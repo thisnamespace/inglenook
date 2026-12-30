@@ -329,10 +329,6 @@ struct MealWeekView: View {
         .navigationDestination(item: $reopening) { open in
             MealSlotEditor(day: open.day, slot: open.slot, resuming: reopenDish)
         }
-        // A lock keeps the week on screen, to open again after Face ID (Michael's decision, 23 Dec 2026).
-        .keepsPlaceOnLock { place in
-            if let first = self.days.first { place.mealWeek = MealWeekPlace(week: first) }
-        }
         .lookPage()
     }
 
@@ -568,9 +564,6 @@ struct MealSlotEditor: View {
         .navigationDestination(item: $reopening) { dish in
             DishEditor(day: day, slot: slot, dishID: dish.dishID, resuming: dish)
         }
-        .keepsPlaceOnLock { place in
-            place.mealWeek = MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot))
-        }
         // Whether a plate should differ at all may turn on how weight has been going.
         .task { await model.readHealthPlan() }
         .lookPage()
@@ -596,7 +589,6 @@ struct DishEditor: View {
     @State private var draft = Dish(title: "", eaters: [])
     /// The dish as it was when the form opened, to tell whether anything has changed.
     @State private var original: Dish?
-    @State private var confirmingDiscard = false
     /// The "Instead of" switch, once it has been touched. Until then `insteadOfOthers` decides.
     @State private var instead: Bool?
     /// After a lock: the swap form that was open, opened again as it was left.
@@ -753,38 +745,23 @@ struct DishEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .navigationBarBackButtonHidden(changed)
-        .interactiveDismissDisabled(changed)
-        .toolbar {
-            if inSheet || changed {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        if changed { confirmingDiscard = true } else { dismiss() }
-                    }
-                }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(dishID == nil ? "Add" : "Save") { save() }
-                    .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .confirmationDialog("Discard what you changed?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive) { dismiss() }
-            Button("Keep editing", role: .cancel) {}
-        }
+        .wayOut(inSheet ? .cancel(hasChanges: changed) : .page(hasChanges: changed))
+        .saveButton(dishID == nil ? "Add" : "Save", missing: WhatIsMissing.name(draft.title)) { save() }
         .onAppear(perform: load)
         .navigationDestination(item: $reopeningSwap) { swap in
             SwapEditor(dish: $draft, swapID: swap.swapID, keep: { kept(swap: $0) }, resuming: swap)
         }
+        // A lock keeps the dish as it stands, once something in it is changed (Michael's decision, 23 Dec 2026).
         .keepsPlaceOnLock { place in
-            place.mealWeek = kept(swap: nil)
+            if let kept = kept(swap: nil) { place.mealWeek = kept }
         }
     }
 
     /// Where you were, for keeping across a lock: this form as it stands, with the swap form on top
-    /// of it, if any.
-    private func kept(swap: KeptSwap?) -> MealWeekPlace {
-        MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot),
+    /// of it, if it holds a change. Nil with nothing changed in either.
+    private func kept(swap: KeptSwap?) -> MealWeekPlace? {
+        guard changed || swap != nil else { return nil }
+        return MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot),
                       dish: KeptDish(dishID: dishID, draft: draft, swap: swap))
     }
 
@@ -868,7 +845,7 @@ struct SwapEditor: View {
     @Binding var dish: Dish
     let swapID: UUID?
     /// The dish form's place with this swap form on top, for keeping across a lock.
-    let keep: (KeptSwap) -> MealWeekPlace
+    let keep: (KeptSwap?) -> MealWeekPlace?
     /// The form as it was left when Inglenook locked, to carry on from.
     var resuming: KeptSwap?
 
@@ -879,7 +856,6 @@ struct SwapEditor: View {
     @State private var with = ""
     /// The form as it was when it opened, to tell whether anything has changed.
     @State private var original: KeptSwap?
-    @State private var confirmingDiscard = false
     @ScaledMetric(relativeTo: .body) private var boxHeight: CGFloat = 100
 
     private var current: KeptSwap { KeptSwap(swapID: swapID, title: title, eaters: eaters, without: without, with: with) }
@@ -932,29 +908,13 @@ struct SwapEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // Back would drop what was typed without a word, so once something differs it is Cancel.
-        .navigationBarBackButtonHidden(changed)
-        .interactiveDismissDisabled(changed)
-        .toolbar {
-            if changed {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { confirmingDiscard = true }
-                }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(swapID == nil ? "Add" : "Save") { save() }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || eaters.isEmpty)
-            }
-        }
-        .confirmationDialog("Discard what you changed?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive) { dismiss() }
-            Button("Keep editing", role: .cancel) {}
-        }
+        .wayOut(.page(hasChanges: changed))
+        .saveButton(swapID == nil ? "Add" : "Save", missing: WhatIsMissing.swap(title: title, eaters: eaters.count)) { save() }
         .scrollDismissesKeyboard(.immediately)
         .onAppear(perform: load)
         // A lock keeps the swap form as typed, with the dish form under it (Michael's decision, 23 Dec 2026).
         .keepsPlaceOnLock { place in
-            place.mealWeek = keep(current)
+            if let kept = keep(changed ? current : nil) { place.mealWeek = kept }
         }
     }
 

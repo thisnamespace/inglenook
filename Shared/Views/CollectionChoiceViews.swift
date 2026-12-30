@@ -130,7 +130,7 @@ struct RangeSearchSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 480)
@@ -288,7 +288,7 @@ struct BoxNameSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)
@@ -323,7 +323,7 @@ struct HeardNamesView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)

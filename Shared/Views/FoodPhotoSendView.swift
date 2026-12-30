@@ -87,17 +87,10 @@ private struct PictureSendForm: View {
             // accessibility sizes on an iPhone (29 Dec 2026), so there it goes under them.
             .navigationBarTitleDisplayMode(textSize.isAccessibilitySize ? .large : .inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Don't send") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") {
-                        if let checked { send(checked) }
-                        dismiss()
-                    }
-                    .disabled(checked == nil)
-                }
+            .wayOut(.answer("Don't send"))
+            .saveButton("Send", missing: checked == nil ? "There's no checked picture to send." : nil) {
+                if let checked { send(checked) }
+                dismiss()
             }
         }
         #if os(macOS)
@@ -151,10 +144,9 @@ struct FoodPhotoCropView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            // A drag down the picture moves a corner, never the sheet.
+            .wayOut(.cancel(hasChanges: false), holdsSwipe: true)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Crop") {
                         done(box)
@@ -163,8 +155,6 @@ struct FoodPhotoCropView: View {
                 }
             }
         }
-        // A drag down the picture moves a corner, never the sheet.
-        .interactiveDismissDisabled()
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 480)
         #endif

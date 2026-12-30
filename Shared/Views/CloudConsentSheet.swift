@@ -51,10 +51,8 @@ struct CloudConsentSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(.answer("Don't send")) { model.answerConsent(false) }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Don't send") { model.answerConsent(false) }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Agree and send") { model.answerConsent(true) }
                 }

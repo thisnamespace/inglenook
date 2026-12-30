@@ -102,13 +102,11 @@ struct HandoverPreview: View {
             .navigationTitle("Continue in Claude")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Share") { sharing = true }
                 }
             }
+            .wayOut(.cancel(hasChanges: false))
             .sheet(isPresented: $sharing) {
                 HandoverShareSheet(text: handover.text) { destination in
                     sharing = false
@@ -152,7 +150,6 @@ struct PasteAnswerSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
-    @State private var confirmingDiscard = false
 
     /// A pasted answer not yet added, which Cancel would throw away.
     private var hasChanges: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -174,19 +171,11 @@ struct PasteAnswerSheet: View {
             }
             .navigationTitle("Paste Claude's answer")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        model.addPastedAnswer(text)
-                        dismiss()
-                    }
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
+            .wayOut(.cancel(hasChanges: hasChanges))
+            .saveButton("Add", missing: WhatIsMissing.words(text, says: "Paste Claude's answer first.")) {
+                model.addPastedAnswer(text)
+                dismiss()
             }
-            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
             .lookPage()
         }
     }

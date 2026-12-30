@@ -32,6 +32,14 @@ struct KeptPlaceTests {
         #expect(Self.place.isExpired(now: Self.saved.addingTimeInterval(-2 * 60 * 60)))
     }
 
+    /// With nothing ticked and no look through the photos going, Clean up has nothing to lose, so a lock leads to
+    /// Home's day and nothing opens over it.
+    @Test func cleanUpIsKeptOnlyForSomethingUnsaved() {
+        #expect(!CleanUpPlace.isWorthKeeping(chosen: 0, isLooking: false))
+        #expect(CleanUpPlace.isWorthKeeping(chosen: 1, isLooking: false))
+        #expect(CleanUpPlace.isWorthKeeping(chosen: 0, isLooking: true))
+    }
+
     @Test func savedInTheVaultAndReadBack() throws {
         var vault = Vault()
         vault.keptPlace = Self.place

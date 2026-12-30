@@ -183,7 +183,7 @@ struct HomePhotoSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         .task {
             guard model.photoAbility(.picture) != nil else { return }

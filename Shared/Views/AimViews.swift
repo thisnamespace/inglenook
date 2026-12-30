@@ -423,10 +423,8 @@ struct AimForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
+            .wayOut(askingAbout: title, people, times, ends, givesStars)
+            .saveButton(missing: nil, action: save)
             .onAppear {
                 guard !started else { return }
                 started = true

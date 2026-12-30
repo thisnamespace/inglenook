@@ -116,7 +116,6 @@ struct EventEditorView: View {
     /// The form once it has read the event's own repeat, alerts and calendar as it opens, so only
     /// the person's own changes make Cancel ask first.
     @State private var baseline: KeptEvent?
-    @State private var confirmingDiscard = false
 
     init(seed: EditorSeed, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
         func kept(_ draft: EventDraft) -> KeptEvent {
@@ -293,18 +292,11 @@ struct EventEditorView: View {
                 }
             }
             .navigationTitle(existingID == nil ? "New event" : "Event")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(existingID == nil ? "Add" : "Save") {
-                        if spans.contains(.futureEvents) { askingSeries = true } else { saveThisOne() }
-                    }
-                    .disabled(!model.canWriteCalendar || !draft.problems.isEmpty || unchanged)
-                }
+            .wayOut(.cancel(hasChanges: hasChanges))
+            .saveButton(existingID == nil ? "Add" : "Save", missing: WhatIsMissing.event(draft, mayAdd: model.canWriteCalendar)) {
+                // Nothing changed, so there is nothing to write.
+                if unchanged { dismiss() } else if spans.contains(.futureEvents) { askingSeries = true } else { saveThisOne() }
             }
-            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
             // A repeating event: this one, or this and later ones. Undo isn't offered for either: a
             // form's Save has none.
             .confirmationDialog("Change a repeating event?", isPresented: $askingSeries, titleVisibility: .visible) {

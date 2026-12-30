@@ -11,7 +11,7 @@ import SwiftUI
 struct StoriesSheet: View {
     var body: some View {
         NavigationStack {
-            StoriesView().toolbar { CloseToolbarItem() }
+            StoriesView().wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
@@ -320,15 +320,13 @@ struct StoryForm: View {
                 .lookRows()
                 if let story = subject.story { existing(story) } else { who }
             }
+            .wayOut(askingAbout: title, justMe, isFamily, people)
+            .saveButton(missing: nil, action: save)
             .lookPage()
             .navigationTitle(subject.story == nil ? "A story" : "Change it")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 440)
@@ -484,15 +482,13 @@ struct StoryMomentForm: View {
                 .lookRows()
                 if let moment = subject.moment { place(moment) }
             }
+            .wayOut(askingAbout: words, saidBy, title, exactness, day, chapterID, picture, isQuiet, justMe)
+            .saveButton(missing: nil, action: save)
             .lookPage()
             .navigationTitle(subject.moment == nil ? "A moment" : "Change it")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 540)

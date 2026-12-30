@@ -59,6 +59,8 @@ struct ConversationHomeView: View {
     @State private var showsStage = false
     /// Whether the day or the conversation comes first has been chosen for this visit.
     @State private var opened = false
+    /// How many times the Home tab was tapped while Home was showing.
+    @Environment(\.homeTaps) private var homeTaps
     /// What was said to the Talk button, here or on another screen, which is answered out loud.
     @Environment(HomeTalk.self) private var talk
     /// The sheets the stage's buttons open.
@@ -90,9 +92,12 @@ struct ConversationHomeView: View {
         .environment(door)
         .modifier(HomeSheets(door: door))
         .onAppear(perform: openOnTheDay)
-        // Siri or another screen handed something over, or a lock put a screen back: the conversation
-        // picks each up, so it has to be there.
+        // Siri or another screen handed something over: the conversation picks each up, so it has to be there.
         .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
+        // A lock put a half-done screen back: it opens over the day, and Back from it is the day.
+        .onChange(of: model.reopenScreen != nil, initial: true) { _, isBack in if isBack { showDay() } }
+        // The Home tab was tapped while on Home, as in Apple's apps: back to the day.
+        .onChange(of: homeTaps) { goHome() }
         // Something was asked. Said to the Talk button, on the day or on another screen, it is answered out
         // loud and the day stays. From a to-do or another screen, the conversation is where it is. A
         // thread put back after a lock was asked before, so the day stays.
@@ -115,7 +120,7 @@ struct ConversationHomeView: View {
 
     /// Something waits that only the conversation takes in.
     private var isWanted: Bool {
-        IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil || model.reopenScreen != nil
+        IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil
     }
 
     /// The day first, unless a question was half typed as Inglenook locked, or something is handed over.
@@ -157,7 +162,8 @@ struct ConversationHomeView: View {
 
     /// Ask, whole, in place of its tab: the thread, or Quick add with no brain (rule 12), what Siri and
     /// other screens hand over, and the question put back after a lock.
-    private func conversation(strip: Bool = false, switcher: Bool = false) -> some View {
+    /// - Parameter isAlone: the day isn't beside it, so it has a way back to it.
+    private func conversation(isAlone: Bool = false, strip: Bool = false) -> some View {
         NavigationStack {
             AskPage(overAnotherScreen: false, focusesField: false, title: model.vault.app.assistantName ?? AssistantName.standard)
                 #if os(iOS)
@@ -165,12 +171,21 @@ struct ConversationHomeView: View {
                 #endif
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if strip { StageStripBar(view: follower.showing) { stageOpen = true } }
-                    if switcher { switchBar }
                 }
+                .wayOut(isAlone ? .back("Home") : nil) { goHome() }
                 .solidHeader()
-                // Its tab is Today's place: there is no Ask tab with this home screen.
-                .reopensKeptPlace(.today)
         }
+    }
+
+    /// The day itself, whatever the stage was on.
+    private func goHome() {
+        follower.startAgain()
+        showDay()
+    }
+
+    private func showDay() {
+        stageOpen = true
+        showsStage = true
     }
 
     private func showConversation() {
@@ -188,7 +203,7 @@ struct ConversationHomeView: View {
                 day { stageOpen = false }
                     .transition(.move(edge: .top).combined(with: .opacity))
             } else {
-                conversation(strip: true)
+                conversation(isAlone: true, strip: true)
             }
         }
         .animation(.snappy, value: stageOpen)
@@ -201,37 +216,15 @@ struct ConversationHomeView: View {
             .environment(\.conversationIsBeside, false)
     }
 
-    /// The largest text sizes: one at a time. The conversation has the switch under its header.
+    /// The largest text sizes: one at a time, with Back between them and no strip.
     private var oneAtATime: some View {
         Group {
             if showsStage {
                 day { showsStage = false }
             } else {
-                conversation(switcher: true)
+                conversation(isAlone: true)
             }
         }
-    }
-
-    /// The way back to the day at the largest sizes: one short word, so it stays on one line.
-    private var switchBar: some View {
-        Button {
-            showsStage = true
-        } label: {
-            Label {
-                Text("Overview")
-                    .foregroundStyle(Color.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } icon: {
-                Image(systemName: "rectangle.on.rectangle")
-            }
-        }
-        .buttonStyle(.bordered)
-        .accessibilityLabel("Show the overview")
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(Brand.page)
-        .overlay(alignment: .bottom) { Divider() }
     }
 
     /// Moves the stage for a new answer, unless your own tap holds it (`StageFollower`).

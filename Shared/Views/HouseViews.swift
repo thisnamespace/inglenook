@@ -327,10 +327,8 @@ struct ReplaceForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
+            .wayOut(askingAbout: name, hasOneDate, by, count, unit, knowsLast, last, note)
+            .saveButton(missing: nil, action: save)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)
@@ -542,10 +540,8 @@ struct BinsForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: add).disabled(!canAdd || !model.canWriteReminders) }
-            }
+            .wayOut(askingAbout: collected, evening, takesTurns, first, second, turns)
+            .saveButton("Add", missing: WhatIsMissing.bins(takesTurns ? [first, second] : [], mayAdd: model.canWriteReminders), action: add)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)

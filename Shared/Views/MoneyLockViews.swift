@@ -34,6 +34,7 @@ struct MoneyLockView: View {
                 }
                 .lookRows()
             } else if model.moneyIsLocked {
+                codeNotKept
                 Section {
                     Button("Unlock", systemImage: "lock.open") { sheet = .unlock }
                 } header: {
@@ -49,6 +50,7 @@ struct MoneyLockView: View {
                 }
                 .lookRows()
             } else {
+                codeNotKept
                 Section {
                     Button("Lock now", systemImage: "lock") { model.closeMoney() }
                 } header: {
@@ -107,6 +109,28 @@ struct MoneyLockView: View {
         }
     }
 
+    /// The code is shown once, and leaving to put it somewhere closes it. Until it is said to be kept, this says so.
+    @ViewBuilder private var codeNotKept: some View {
+        if model.vault.moneyLock?.hasKeptCode == false {
+            Section {
+                NoticeRow("You haven't said you kept your recovery code.", kind: .warning)
+                    .accessibilityIdentifier("money-code-not-kept")
+                if model.moneyIsLocked {
+                    Button("Unlock to make a new one") { sheet = .unlock }
+                } else {
+                    Button("Make a new one") { sheet = .newCode }
+                        .accessibilityIdentifier("money-new-code")
+                }
+                Button("I've kept it") { model.setMoneyCodeKept(true) }
+            } header: {
+                SectionHeader("Recovery code")
+            } footer: {
+                FooterText("It opens money if you forget the PIN or password. A new one takes the place of the old one.")
+            }
+            .lookRows()
+        }
+    }
+
     private func attempt(_ change: () throws -> Void) {
         problem = nil
         do { try change() } catch { problem = error.localizedDescription }
@@ -139,16 +163,22 @@ struct MoneyLockedSection: View {
 enum MoneySheet: Identifiable, Hashable {
     case unlock
     case setUp(changing: Bool)
+    /// A new recovery code, for one that was never kept.
+    case newCode
     var id: Self { self }
 }
 
 extension View {
     func moneySheet(_ sheet: Binding<MoneySheet?>) -> some View {
         self.sheet(item: sheet) { which in
-            switch which {
-            case .unlock: MoneyUnlockSheet().talksInFront()
-            case .setUp(let changing): MoneySecretSheet(changing: changing).talksInFront()
+            Group {
+                switch which {
+                case .unlock: MoneyUnlockSheet()
+                case .setUp(let changing): MoneySecretSheet(changing: changing)
+                case .newCode: MoneyNewCodeSheet()
+                }
             }
+            .talksInFront()
         }
     }
 }
@@ -181,6 +211,15 @@ private struct MoneyUnlockSheet: View {
                             Button("Open with the code", action: openWithCode).disabled(code.isEmpty)
                         } footer: {
                             FooterText("25 letters and numbers, in fives. Dashes and spaces don't matter. You'll choose a new PIN or password next.")
+                        }
+                        .lookRows()
+                        Section {
+                            Button(kind == .pin ? "Use the PIN instead" : "Use the password instead") {
+                                problem = nil
+                                code = ""
+                                usingCode = false
+                            }
+                            .accessibilityIdentifier("money-use-secret")
                         }
                         .lookRows()
                     } else {
@@ -219,7 +258,7 @@ private struct MoneyUnlockSheet: View {
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                .wayOut(.cancel(hasChanges: false))
             }
             .task { if model.moneyBiometrics != nil { await openWithBiometrics() } }
             #if os(macOS)
@@ -283,9 +322,6 @@ private struct MoneySecretSheet: View {
     @State private var problem: String?
     @State private var code: RecoveryCode?
 
-    /// As long as the footer says: 6 digits for a PIN, 10 characters for a password.
-    private var longEnough: Bool { kind == .pin ? secret.count >= 6 : secret.count >= 10 }
-
     var body: some View {
         NavigationStack {
             Group {
@@ -295,8 +331,6 @@ private struct MoneySecretSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
         }
-        // Swiped away with the code unseen, there would be no way back in.
-        .interactiveDismissDisabled(code != nil || working)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 420)
         #endif
@@ -339,13 +373,11 @@ private struct MoneySecretSheet: View {
         .numberPadDone()
         .lookPage()
         .navigationTitle(changing ? "New PIN or password" : "Money lock")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(working) }
-            ToolbarItem(placement: .confirmationAction) {
-                // Off until the PIN or password is long enough: Next with four digits, then "Use 6 to 12 digits",
-                // read as a fault (30 Dec 2026).
-                Button(working ? "Saving" : "Next", action: save).disabled(working || !longEnough || again.isEmpty)
-            }
+        // Left while it saves, the lock may be on with its code unseen: Money lock then says so and offers a new one.
+        .wayOut(.cancel(hasChanges: false), holdsSwipe: working)
+        .saveButton(working ? "Saving" : "Next",
+                    missing: WhatIsMissing.moneySecret(length: secret.count, again: again.count, isPIN: kind == .pin)) {
+            if !working { save() }
         }
     }
 
@@ -370,8 +402,45 @@ private struct MoneySecretSheet: View {
     }
 }
 
+/// A new recovery code for the lock as it is, when the last one wasn't kept. The old one stops working.
+private struct MoneyNewCodeSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var code: RecoveryCode?
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let code {
+                    RecoveryCodeView(code: code) { dismiss() }
+                } else {
+                    Form {
+                        Section { if let problem { NoticeRow(problem, kind: .problem) } }
+                            .lookRows()
+                    }
+                    .lookPage()
+                    .navigationTitle("New recovery code")
+                    .wayOut(.close)
+                }
+            }
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+        }
+        .onAppear {
+            guard code == nil else { return }
+            do { code = try model.newMoneyRecoveryCode() } catch { problem = error.localizedDescription }
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 420)
+        #endif
+    }
+}
+
 /// The recovery code, shown this once.
 private struct RecoveryCodeView: View {
+    @Environment(AppModel.self) private var model
     let code: RecoveryCode
     let done: () -> Void
     @State private var kept = false
@@ -405,14 +474,16 @@ private struct RecoveryCodeView: View {
             .lookRows()
             Section {
                 Toggle("I've kept it somewhere safe", isOn: $kept)
+                    .onChange(of: kept) { _, isKept in model.setMoneyCodeKept(isKept) }
             } footer: {
-                FooterText("Not in a photo or a note on this device: anyone who can open it could read it.")
+                FooterText("Not in a photo or a note on this device: anyone who can open it could read it. Until this is on, Money lock offers you a new code.")
             }
             .lookRows()
         }
         .lookPage()
         .navigationTitle("Keep this code")
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: done).disabled(!kept) } }
+        // A swipe is too easy to do by accident over something shown once.
+        .wayOut(.close, holdsSwipe: true, leave: done)
     }
 
     /// The code's groups, `each` to a line, joined as they are on one line.

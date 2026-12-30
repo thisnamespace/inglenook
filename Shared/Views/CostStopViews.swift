@@ -85,6 +85,7 @@ private struct CostStopSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(.answer("Not now")) { model.answerCost(.notNow) }
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 380)

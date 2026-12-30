@@ -215,7 +215,7 @@ struct CaptureView: View {
                 }
             }
             .navigationTitle("Capture")
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
             .dropDestination(for: CaptureItem.self) { items, _ in
                 take(items)
                 return !items.isEmpty

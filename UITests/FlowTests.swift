@@ -33,9 +33,10 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         snap("Home")
         more.tap()
-        for entry in ["Find a time", "Days out", "Share the day", "Open Today in full"] {
+        for entry in ["Find a time", "Days out", "Share the day", "Edit home"] {
             XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 5), "Home's More menu has no \(entry).")
         }
+        XCTAssertFalse(app.buttons["Open Today in full"].exists, "Home still opens the screen it replaced.")
         app.buttons["Share the day"].firstMatch.tap()
         let share = app.navigationBars["Share the day"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 5), "Share the day doesn't open.")
@@ -181,8 +182,8 @@ final class FlowTests: FlowTestCase {
     @MainActor
     private func closeEditHome() {
         let bar = app.navigationBars["Edit home"]
-        bar.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "Done doesn't close Edit home.")
+        bar.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "Close doesn't close Edit home.")
     }
 
     /// The Board and To do have home's foot, with the conversation in a sheet over them.
@@ -197,11 +198,11 @@ final class FlowTests: FlowTestCase {
             snap("The foot of \(tab)")
             guard tab != "Home" else { continue }
             app.buttons["home-conversation"].firstMatch.tap()
-            let done = app.buttons["Done"].firstMatch
-            XCTAssertTrue(done.waitForExistence(timeout: 5), "\(tab)'s conversation button opens nothing.")
+            let close = app.buttons["way-out"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 5), "\(tab)'s conversation button opens nothing.")
             snap("The conversation over \(tab)")
-            done.tap()
-            XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Done doesn't close the conversation over \(tab).")
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Close doesn't close the conversation over \(tab).")
         }
     }
 
@@ -351,8 +352,9 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(kept, swipes: 6), "The recovery code has no switch to say it was kept.")
         let knob = kept.switches.firstMatch
         (knob.exists ? knob : kept).tap()
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["way-out"].firstMatch.tap()
         XCTAssertTrue(find(app.buttons["Lock now"].firstMatch, swipes: 8), "Money lock has no Lock now.")
+        XCTAssertFalse(app.descendants(matching: .any)["money-code-not-kept"].exists, "It says a code that was kept wasn't.")
         app.buttons["Lock now"].firstMatch.tap()
         XCTAssertTrue(find(app.buttons["Unlock"].firstMatch, swipes: 8), "Money lock doesn't offer Unlock once locked.")
         snap("Money locked")
@@ -613,7 +615,7 @@ final class FlowTests: FlowTestCase {
         save.tap()
         XCTAssertTrue(text(containing: "Family aims stay away from weight").waitForExistence(timeout: 5), "It took an aim about eating less.")
         snap("An aim that is refused")
-        app.buttons["Cancel"].firstMatch.tap()
+        discardForm()
 
         reach(button(startingWith: "Family walks"))
         XCTAssertTrue(save.waitForExistence(timeout: 5), "An idea doesn't open the form.")
@@ -776,7 +778,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "It's up at home.").waitForExistence(timeout: 10), "The home didn't say it was up.")
         XCTAssertTrue(find(text(containing: "Also on it")), "What was read off it isn't offered.")
         snap("Pinned, with what was on it")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["way-out"].firstMatch.tap()
         let down = app.buttons["Take it down: A picture"].firstMatch
         XCTAssertTrue(find(down, swipes: 8), "It isn't in the list.")
         snap("Up at home")
@@ -1178,8 +1180,9 @@ final class FlowTests: FlowTestCase {
         let starts = app.datePickers.firstMatch
         XCTAssertTrue(starts.exists, "The form has no Starts.")
         XCTAssertTrue(starts.buttons[time].exists, "The form doesn't start at \(time): \(starts.debugDescription)")
-        XCTAssertFalse(app.buttons["Save"].firstMatch.isEnabled, "Save is ready while Calendars are Read only.")
         snap("The form at the time found")
+        app.buttons["Save"].firstMatch.tap()
+        dismissAlert("Let Inglenook add events first, at the top of the form.")
         app.buttons["Cancel"].firstMatch.tap()
     }
 
@@ -1316,7 +1319,7 @@ final class FlowTests: FlowTestCase {
         // Other tests' to-dos due today may be in the same simulator, so the count isn't always 1.
         XCTAssertTrue(text(containing: " to tomorrow.").waitForExistence(timeout: 5), "Rough day didn't say what it moved.")
         snap("Rough day moved it")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["way-out"].firstMatch.tap()
 
         open("To do")
         XCTAssertTrue(find(text(containing: "Tomorrow")), "The to-do is not due tomorrow.")
@@ -1401,8 +1404,9 @@ final class FlowTests: FlowTestCase {
 
         XCTAssertTrue(app.navigationBars["New event"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["Title"].firstMatch.value as? String, "Swimming")
-        XCTAssertFalse(app.buttons["Add"].firstMatch.isEnabled, "Add is offered while Calendars are off.")
         snap("Quick add filled in the form")
+        app.navigationBars["New event"].buttons["Add"].firstMatch.tap()
+        dismissAlert("Let Inglenook add events first, at the top of the form.")
         app.buttons["Cancel"].firstMatch.tap()
     }
 

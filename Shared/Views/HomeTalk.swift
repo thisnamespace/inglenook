@@ -80,7 +80,7 @@ private struct IsTalkControl: ViewModifier {
 }
 
 /// What talking and asking may have to show on the screen: the distress card, the consent sheet before a
-/// first send, and why the microphone can't listen. Shown once, by whatever is in front: the last sheet
+/// first send, a message to look over and send, and why the microphone can't listen. Shown once, by whatever is in front: the last sheet
 /// to come up that has this, or the screens under them all. As a sheet goes, the next one takes over, so
 /// a card that is waiting is never lost with it.
 private struct HomeTalkSheets: ViewModifier {
@@ -100,6 +100,17 @@ private struct HomeTalkSheets: ViewModifier {
             }
             .background {
                 Color.clear.costStopSheet(model: model, when: isInFront)
+            }
+            // A confirmed message, email or invite in the system's own sheet, a family invite tapped in Messages,
+            // Mail or Safari, and the family's chat: over whatever is showing, or a sheet would hold them back.
+            .background {
+                Color.clear.outboundSheet(when: isInFront)
+            }
+            .background {
+                Color.clear.familyInviteSheet(when: isInFront)
+            }
+            .background {
+                Color.clear.familyChatSheets(when: isInFront)
             }
             .background {
                 Color.clear.sheet(item: card) { card in DistressCardView(carryOn: card.carryOn) }
@@ -143,7 +154,7 @@ struct HomeTalkBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            mainButton
+            if isGettingModel { SpeechModelWait() } else { mainButton }
             if hasConversationButton { conversationButton }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -176,6 +187,14 @@ struct HomeTalkBar: View {
         .onChange(of: talk.layers.sheets) { old, new in
             if new.count < old.count { HandsFreeCall.shared.carryOn { said($0) } }
         }
+        #endif
+    }
+
+    private var isGettingModel: Bool {
+        #if os(iOS)
+        HandsFreeCall.shared.speech.phase == .downloading
+        #else
+        false
         #endif
     }
 
@@ -224,7 +243,6 @@ struct HomeTalkBar: View {
                 }
             }
             .buttonStyle(CollectionFootButtonStyle(prominent: true))
-            .disabled(HandsFreeCall.shared.speech.phase == .downloading)
             .accessibilityLabel(label(tap))
             .accessibilityValue(standing == .idle ? "" : standing.words)
             .accessibilityHint(tap == .begin ? "Starts listening. A pause sends what you said, and the answer is read aloud" : "")
@@ -305,6 +323,29 @@ struct HomeTalkBar: View {
     #endif
 }
 
+/// In Talk's place while iOS gets Apple's speech model: what it is waiting for, and a way to stop waiting.
+private struct SpeechModelWait: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // One under the other at the largest text, so neither is cut.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Label("Getting the speech model", systemImage: "arrow.down.circle")
+                .font(.headline)
+                .foregroundStyle(Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            #if os(iOS)
+            Button("Cancel") { HandsFreeCall.shared.speech.stopWaitingForModel() }
+                .buttonStyle(CollectionFootButtonStyle(prominent: false))
+                .accessibilityLabel("Cancel getting the speech model")
+                .accessibilityIdentifier("speech-model-cancel")
+            #endif
+        }
+    }
+}
+
 #if os(iOS)
 /// Apple's speech model to download, and why the microphone can't listen: said wherever talking starts.
 struct SpeechProblems: ViewModifier {
@@ -320,7 +361,7 @@ struct SpeechProblems: ViewModifier {
                 get: { isInFront && speech.phase == .needsModel },
                 set: { if !$0 { speech.dismissProblem() } }
             )) {
-                Button("Download") { Task { await speech.downloadModel(); await retry() } }
+                Button("Download") { Task { if await speech.downloadModel() { await retry() } } }
                 Button("Not now", role: .cancel) { speech.dismissProblem() }
             } message: {
                 Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")

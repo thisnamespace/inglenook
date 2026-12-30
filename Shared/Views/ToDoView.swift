@@ -617,7 +617,6 @@ struct ReminderEditorView: View {
     /// The form once it has picked a list as it opens, so only the person's own changes make
     /// Cancel ask first.
     @State private var baseline: KeptReminder?
-    @State private var confirmingDiscard = false
     /// Told once the reminder is saved, as Capture takes its draft off the list.
     private var onSaved: (() -> Void)?
 
@@ -747,16 +746,8 @@ struct ReminderEditorView: View {
                 }
             }
             .navigationTitle(existingID == nil ? "New reminder" : "Reminder")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(existingID == nil ? "Add" : "Save") { save() }
-                        .disabled(!model.canWriteReminders || !draft.problems.isEmpty)
-                }
-            }
-            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
+            .wayOut(.cancel(hasChanges: hasChanges))
+            .saveButton(existingID == nil ? "Add" : "Save", missing: WhatIsMissing.reminder(draft, mayAdd: model.canWriteReminders)) { save() }
             .onAppear {
                 // Once, as it first opens, after the list below is picked: coming back from a
                 // picker shows it again.

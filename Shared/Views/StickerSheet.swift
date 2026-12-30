@@ -53,11 +53,7 @@ struct StickerSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Not now") { model.stickerDesk.notNow() }
-                }
-            }
+            .wayOut(.answer("Not now")) { model.stickerDesk.notNow() }
         }
         .sensoryFeedback(trigger: picked) { _, new in new == nil ? nil : .success }
         #if os(macOS)

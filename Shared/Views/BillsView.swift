@@ -369,7 +369,6 @@ struct BillForm: View {
     private let opened: Fields
     @State private var fields: Fields
     @State private var error: String?
-    @State private var confirmingDiscard = false
     @State private var moneySheet: MoneySheet?
     /// Money was open while this was: a price in it then goes out of sight when money locks itself.
     @State private var wasOpen = false
@@ -532,16 +531,9 @@ struct BillForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: fields != opened, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(subject.item == nil ? "Add" : "Save", action: save)
-                        .disabled(name.isEmpty || priceIsWrong || !model.canWriteReminders)
-                }
-            }
-            .asksBeforeDiscarding(fields != opened, isAsking: $confirmingDiscard) { dismiss() }
+            .wayOut(.cancel(hasChanges: fields != opened))
+            .saveButton(subject.item == nil ? "Add" : "Save",
+                        missing: WhatIsMissing.bill(name: name, priceIsWrong: priceIsWrong, mayAdd: model.canWriteReminders), action: save)
             .onAppear { if !model.moneyIsLocked { wasOpen = true } }
             .moneySheet($moneySheet)
         }
@@ -634,12 +626,8 @@ private struct FoundBillsView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add \(chosen.count)", action: add).disabled(chosen.isEmpty)
-                }
-            }
+            .wayOut(askingAbout: left)
+            .saveButton("Add \(chosen.count)", missing: chosen.isEmpty ? "Switch on at least one to add." : nil, action: add)
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)

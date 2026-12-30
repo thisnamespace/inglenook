@@ -218,17 +218,13 @@ struct SizeForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(size) }.disabled(isBlank(what) || isBlank(size)) }
-            }
+            .wayOut(askingAbout: what, size)
+            .saveButton(missing: WhatIsMissing.size(what: what, size: size)) { save(size) }
         }
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 320)
         #endif
     }
-
-    private func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func save(_ size: String) {
         model.noteSize(size, what: what, for: child.id)
@@ -365,10 +361,8 @@ struct StoredClothesForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
+            .wayOut(askingAbout: what, size, isShoes, forWhom, place)
+            .saveButton(missing: nil, action: save)
         }
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 420)

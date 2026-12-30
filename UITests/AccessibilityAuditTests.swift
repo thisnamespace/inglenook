@@ -1391,7 +1391,11 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
         XCTAssertTrue(app.navigationBars.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.navigationBars.buttons["Done"].firstMatch.isEnabled, "Nothing is in until it is confirmed")
+        // Nothing is in until it is confirmed, and Done says so.
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        let nothingYet = app.alerts["Say yes to at least one food first."]
+        XCTAssertTrue(nothingYet.waitForExistence(timeout: 5), "Done doesn't say what is missing")
+        nothingYet.buttons["OK"].tap()
         try auditAtLargeText(app, "A photo of the fridge", into: &findings)
         tapWhenVisible(app.buttons["fridge-in-Cheddar"].firstMatch, in: app, reach: 20)
         settle(app)
@@ -1568,7 +1572,6 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "A fridge photo, before a send", into: &findings)
         app.navigationBars.buttons["Send"].firstMatch.tap()
         XCTAssertTrue(reveal(words("Claude named 3 more foods."), in: app, below: true))
-        XCTAssertFalse(app.navigationBars.buttons["Done"].firstMatch.isEnabled, "Nothing is in until it is confirmed")
         XCTAssertFalse(words("example.com").exists)
         try auditAtLargeText(app, "A fridge photo, with Claude's names", into: &findings)
 

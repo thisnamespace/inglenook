@@ -129,12 +129,8 @@ struct GiftDraftView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", action: add).disabled(isEmpty(who) || isEmpty(what) || priceIsWrong)
-                }
-            }
+            .wayOut(askingAbout: who, what, price, draft.size)
+            .saveButton("Add", missing: WhatIsMissing.gift(who: who, what: what, priceIsWrong: priceIsWrong), action: add)
             .onAppear {
                 who = draft.personID.flatMap { model.vault.gifts.person($0)?.name } ?? draft.who
                 what = draft.what
@@ -145,8 +141,6 @@ struct GiftDraftView: View {
         .frame(minWidth: 400, minHeight: 320)
         #endif
     }
-
-    private func isEmpty(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func optional(_ path: WritableKeyPath<GiftDraft, String?>) -> Binding<String> {
         Binding(get: { draft[keyPath: path] ?? "" }, set: { draft[keyPath: path] = $0.isEmpty ? nil : $0 })

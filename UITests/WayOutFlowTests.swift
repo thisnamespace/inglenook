@@ -1,0 +1,207 @@
+import XCTest
+
+/// Every screen can be left: one button, at the top left, that is always there. The rule itself is read from the
+/// source by `WayOutTests`, and these tap it.
+extension FlowTests {
+    private static let home = ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedExtras"]
+
+    /// The sheets that open by themselves for a test, each with its seed: the button is there, takes a tap, and the
+    /// screen goes. At the usual text size and the largest.
+    @MainActor
+    func testEveryScreenCanBeLeft() throws {
+        let screens: [(name: String, title: String, seed: [String])] = [
+            ("statement", "Bank statement", ["-InglenookSeedBills", "-InglenookSeedMonths"]),
+            ("cookerybook", "From a cookery book", ["-InglenookSeedRecipePages"]),
+            ("pastelist", "Paste a list", ["-InglenookSeedFavourites"]),
+            ("newaim", "New aim", ["-InglenookSeedAims"]),
+            ("newfirst", "A first", ["-InglenookSeedFirsts"]),
+            ("newquestion", "A question", ["-InglenookSeedFirsts"]),
+            ("newbook", "Add a book", ["-InglenookSeedBooks"]),
+            ("newstory", "A story", ["-InglenookSeedStories"]),
+            ("replace", "Change it", ["-InglenookSeedHouse"]),
+            ("bins", "Bins", ["-InglenookSeedHouse"])
+        ]
+        for size in [nil, "UICTContentSizeCategoryAccessibilityXXXL"] {
+            for screen in screens {
+                let text = size.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? []
+                try launch(arguments: ["-InglenookSeedBoard"] + screen.seed + text + ["-InglenookOpenSettings", screen.name])
+                let bar = app.navigationBars[screen.title].firstMatch
+                XCTAssertTrue(bar.waitForExistence(timeout: 10), "\(screen.title) didn't open.")
+                let out = app.buttons["way-out"].firstMatch
+                XCTAssertTrue(out.waitForExistence(timeout: 5) && out.isHittable, "\(screen.title) has no way out in reach.")
+                XCTAssertTrue(out.isEnabled, "\(screen.title)'s way out is turned off.")
+                XCTAssertLessThan(out.frame.midX, app.frame.midX, "\(screen.title)'s way out isn't at the left.")
+                snap("\(screen.title)\(size == nil ? "" : ", largest text")")
+                out.tap()
+                // Recipes not saved yet, or a list pasted, are asked about first.
+                for answer in ["Don't save", "Discard changes"] {
+                    let button = app.buttons[answer].firstMatch
+                    if button.waitForExistence(timeout: 1) { button.tap() }
+                }
+                XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "\(screen.title) didn't go.")
+            }
+        }
+    }
+
+    /// The sheets from Home's More menu, upright and on its side.
+    @MainActor
+    func testHomesSheetsCanBeLeft() throws {
+        try launch(arguments: Self.home)
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        for side in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = side
+            for entry in ["Days out", "Share the day", "Edit home"] {
+                let more = app.buttons["home-more"].firstMatch
+                XCTAssertTrue(more.waitForExistence(timeout: 8), "Home isn't on show.")
+                more.tap()
+                let item = app.buttons[entry].firstMatch
+                XCTAssertTrue(item.waitForExistence(timeout: 5), "Home's More menu has no \(entry).")
+                item.tap()
+                let bar = app.navigationBars[entry].firstMatch
+                XCTAssertTrue(bar.waitForExistence(timeout: 5), "\(entry) didn't open.")
+                let out = bar.buttons["way-out"].firstMatch
+                XCTAssertTrue(out.waitForExistence(timeout: 5) && out.isHittable, "\(entry) has no way out in reach.")
+                out.tap()
+                XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "\(entry) didn't go.")
+            }
+        }
+    }
+
+    /// Bills on Home has Back at the top left, named Home, and so does the conversation. Tapping Home's tab does the same.
+    @MainActor
+    func testHomeHasAWayBackToTheDay() throws {
+        try launch(brain: .scripted, arguments: Self.home + ["-InglenookSeedBills", "-InglenookStageShow", "bills"])
+        let back = app.buttons["way-out"].firstMatch
+        XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 8), "Home isn't on bills.")
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Bills on Home has no Back.")
+        XCTAssertEqual(back.label, "Back to Home")
+        snap("Bills on Home, with Back")
+        back.tap()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Back doesn't lead to the day.")
+        XCTAssertFalse(back.exists, "The day has a Back to itself.")
+
+        // An iPad has the conversation beside the day.
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        app.buttons["home-conversation"].firstMatch.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "The conversation has no Back.")
+        XCTAssertEqual(back.label, "Back to Home")
+        snap("The conversation, with Back")
+        back.tap()
+        XCTAssertTrue(app.buttons["home-more"].firstMatch.waitForExistence(timeout: 5), "Back doesn't lead to the day.")
+
+        app.buttons["home-conversation"].firstMatch.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        app.tab("Home").tap()
+        XCTAssertTrue(app.buttons["home-more"].firstMatch.waitForExistence(timeout: 5), "Tapping Home's tab doesn't lead to the day.")
+    }
+
+    /// Send puts the keyboard away, so the tabs are in reach again.
+    @MainActor
+    func testSendPutsTheKeyboardAway() throws {
+        try launch(brain: .scripted, arguments: Self.home)
+        if UIDevice.current.userInterfaceIdiom == .phone { app.buttons["home-conversation"].firstMatch.tap() }
+        type("What's on this week?", into: growingField)
+        app.buttons["ask-send"].firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stayed up after Send.")
+    }
+
+    /// Something typed is never dropped without a word, and Save says what is missing.
+    @MainActor
+    func testAFormAsksBeforeItDropsWhatWasTyped() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedHouse", "-InglenookOpenSettings", "replace"])
+        let bar = app.navigationBars["Change it"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "The form didn't open.")
+        type(" for the fridge", into: growingField)
+        app.buttons["way-out"].firstMatch.tap()
+        let keep = app.buttons["Keep editing"].firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 5), "Cancel dropped what was typed without asking.")
+        snap("Discard what you changed?")
+        keep.tap()
+        XCTAssertTrue(bar.exists, "Keep editing left the form.")
+        discardForm()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "Discard changes didn't leave the form.")
+
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBooks", "-InglenookOpenSettings", "newbook"])
+        XCTAssertTrue(app.navigationBars["Add a book"].waitForExistence(timeout: 10), "The form didn't open.")
+        app.buttons["form-save"].firstMatch.tap()
+        dismissAlert("Give the book a title.")
+        XCTAssertTrue(app.navigationBars["Add a book"].exists, "Save left the form with nothing saved.")
+    }
+
+    /// The recovery code is shown once. Closed without saying it was kept, Money lock says so and makes a new one.
+    @MainActor
+    func testARecoveryCodeNotKeptIsOfferedAgain() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
+        openSettings()
+        reach(button(startingWith: "Money lock"))
+        reach(app.buttons["Set up the lock"].firstMatch)
+        type("482915", into: app.secureTextFields["PIN"].firstMatch)
+        app.buttons["Next"].firstMatch.tap()
+        dismissAlert("Type it again in the second box.")
+        type("482915", into: app.secureTextFields["PIN again"].firstMatch)
+        app.buttons["Next"].firstMatch.tap()
+        let code = app.staticTexts["recovery-code"].firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 15), "No recovery code was shown.")
+        let first = code.label
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(code.waitForNonExistence(timeout: 5), "The code can't be closed.")
+
+        XCTAssertTrue(text(containing: "You haven't said you kept your recovery code").waitForExistence(timeout: 5), "Money lock says nothing of it.")
+        snap("A recovery code not kept")
+        reach(app.buttons["money-new-code"].firstMatch)
+        XCTAssertTrue(code.waitForExistence(timeout: 10), "No new code was shown.")
+        XCTAssertNotEqual(code.label, first, "It is the same code.")
+        let kept = app.switches["I've kept it somewhere safe"].firstMatch
+        XCTAssertTrue(find(kept, swipes: 6))
+        let knob = kept.switches.firstMatch
+        (knob.exists ? knob : kept).tap()
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "You haven't said you kept").waitForNonExistence(timeout: 5), "It still says so once it was kept.")
+
+        // The recovery code's box has a way back to the PIN.
+        reach(app.buttons["Lock now"].firstMatch)
+        reach(app.buttons["Unlock"].firstMatch)
+        reach(app.buttons["Use the recovery code"].firstMatch)
+        XCTAssertTrue(app.buttons["money-use-secret"].firstMatch.waitForExistence(timeout: 5), "There is no way back to the PIN.")
+        app.buttons["money-use-secret"].firstMatch.tap()
+        XCTAssertTrue(app.secureTextFields["PIN"].firstMatch.waitForExistence(timeout: 5), "The PIN didn't come back.")
+    }
+
+    /// An event opened from Home can be deleted there, after a second tap, with Undo.
+    @MainActor
+    func testAnEventOpenedFromHomeCanBeDeleted() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES"])
+        turnOn("Calendars")
+        open("Home")
+        let title = unique("Swimming")
+        app.buttons["Add event"].firstMatch.tap()
+        type(title, into: app.textFields["Title"].firstMatch)
+        app.navigationBars["New event"].buttons["Add"].firstMatch.tap()
+        // The day's own list has it whatever the hour, and Home's cards may not.
+        let today = app.buttons["day-0"].firstMatch
+        XCTAssertTrue(find(today) || findAbove(today), "Home has no week.")
+        today.tap()
+        let row = eventRow(title)
+        reach(row)
+        reach(app.buttons["Edit"].firstMatch)
+        reach(app.buttons["Delete event"].firstMatch)
+        let alert = app.alerts["Delete \(title)?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Delete did not ask first.")
+        snap("Delete, from Home")
+        alert.buttons["Delete event"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "Deleting offers no Undo.")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The event is still there after Delete.")
+    }
+
+    /// Any day at all is reached from Home, now that it has Today's place.
+    @MainActor
+    func testHomeGoesToADate() throws {
+        try launch(arguments: Self.home)
+        XCTAssertTrue(app.buttons["Show"].firstMatch.waitForExistence(timeout: 8))
+        app.buttons["Show"].firstMatch.tap()
+        app.buttons["Go to date"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
+        app.buttons["goToDate.today"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Its Today didn't show today.")
+    }
+}

@@ -117,7 +117,6 @@ struct CheckInDayEditor: View {
     @State private var note: String
     /// Minutes, 0 for none.
     @State private var planned: Int
-    @State private var confirmingDiscard = false
 
     /// A note or planned length that differs from the day's, which Cancel would throw away.
     private var hasChanges: Bool {
@@ -187,21 +186,17 @@ struct CheckInDayEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
-                }
                 // Saves the note and the planned length. A correction below is its own button.
                 if model.extraSupport.has(.learning) {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") {
-                            model.annotate(checkIn, day: entry.day, note: note, planned: planned)
+                            if hasChanges { model.annotate(checkIn, day: entry.day, note: note, planned: planned) }
                             dismiss()
                         }
-                        .disabled(!hasChanges)
                     }
                 }
             }
-            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
+            .wayOut(.cancel(hasChanges: hasChanges))
         }
         .presentationDetents([.medium, .large])
     }

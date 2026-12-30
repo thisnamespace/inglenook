@@ -260,13 +260,9 @@ struct NewCollectionSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                CloseToolbarItem()
-                if let person {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Start") { start(person) }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
+            .wayOut(askingAbout: name)
+            .saveButton("Start", missing: person == nil ? "Add your family in Settings, People first." : WhatIsMissing.name(name)) {
+                if let person { start(person) }
             }
         }
         #if os(macOS)
@@ -329,7 +325,8 @@ struct CollectionTypeView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            // Each is kept as it is added, so there is only something to lose while one is half typed.
+            .wayOut(name.isEmpty && code.isEmpty ? .close : .cancel(hasChanges: true))
             .onAppear { naming = true }
         }
         #if os(macOS)
@@ -435,7 +432,7 @@ struct CollectionPicturesView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .wayOut(.close)
         }
         .onChange(of: chosen) { _, picked in
             guard let picked, let item = left.first else { return }
@@ -530,7 +527,7 @@ struct CollectionLookUpView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
             .onAppear { if words.isEmpty, !startWords.isEmpty { words = startWords } }
         }
         #if os(macOS)

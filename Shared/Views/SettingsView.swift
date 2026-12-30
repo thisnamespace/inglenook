@@ -465,7 +465,6 @@ struct SettingsView: View {
             }
             .lookPage()
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
-            .reopensKeptPlace(.settings)
             .reopensEmailGuide()
             #if DEBUG
             // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.
@@ -1891,7 +1890,6 @@ struct FactEditor: View {
     @Environment(\.dismiss) private var dismiss
     let item: MemoryItem
     @State private var text: String
-    @State private var confirmingDiscard = false
 
     init(item: MemoryItem) {
         self.item = item
@@ -1922,21 +1920,8 @@ struct FactEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // Back would drop what was typed without a word, so once something differs it is Cancel,
-        // as on the recipe form.
-        .navigationBarBackButtonHidden(changed)
-        .toolbar {
-            if changed {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: changed, isAsking: $confirmingDiscard) { dismiss() }
-                }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !changed)
-            }
-        }
-        .asksBeforeDiscarding(changed, isAsking: $confirmingDiscard) { dismiss() }
+        .wayOut(.page(hasChanges: changed))
+        .saveButton(missing: WhatIsMissing.words(text, says: "Type the fact, or delete it.")) { if changed { save() } else { dismiss() } }
     }
 
     private func save() {

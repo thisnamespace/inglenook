@@ -100,7 +100,7 @@ struct WhatWasSentSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)

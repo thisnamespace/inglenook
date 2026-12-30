@@ -126,7 +126,7 @@ private struct HomeToolSheet: View {
                 case .pinAtHome: HomePinsView()
                 }
             }
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 560)
@@ -138,8 +138,6 @@ private struct HomeToolSheet: View {
 struct HomeMoreMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
-    /// Today's own screen, whole.
-    let openToday: () -> Void
 
     var body: some View {
         // Only what this person has a hand with. The rest is in Settings, Find a setting, and there for the asking.
@@ -201,7 +199,6 @@ struct HomeMoreMenu: View {
             Divider()
             Button("Edit home", systemImage: "square.grid.2x2") { door.sheet = .editHome }
                 .accessibilityHint("Changes what is on home, and the order")
-            Button("Open Today in full", systemImage: "rectangle.portrait", action: openToday)
         } label: {
             Label("More", systemImage: "ellipsis.circle")
         }

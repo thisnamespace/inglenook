@@ -203,7 +203,7 @@ private struct VoiceButtons: View {
         switch speech.phase {
         case .listening where call.isOn: "Stop listening"
         case _ where call.isOn: "End conversation"
-        case .downloading: "Downloading the speech model…"
+        case .downloading: "Cancel getting the speech model"
         default: "Talk"
         }
     }
@@ -212,7 +212,7 @@ private struct VoiceButtons: View {
         switch speech.phase {
         case .listening where call.isOn: "stop.fill"
         case _ where call.isOn: "waveform.slash"
-        case .downloading: "arrow.down"
+        case .downloading: "xmark"
         default: "waveform"
         }
     }
@@ -232,7 +232,10 @@ private struct VoiceButtons: View {
             .accessibilityLabel(call.dictating ? "Stop dictating" : "Dictate")
             .accessibilityHint(call.dictating ? "" : "Types what you say, for you to send")
             .accessibilityIdentifier("ask-dictate")
+            .disabled(speech.phase == .downloading)
             Button {
+                // While Apple's speech model is on its way, a tap stops waiting for it.
+                if speech.phase == .downloading { return speech.stopWaitingForModel() }
                 Task {
                     if call.isOn { await call.end() } else { await begin(.talk, from: .reply) }
                 }
@@ -247,7 +250,6 @@ private struct VoiceButtons: View {
             .accessibilityIdentifier("ask-talk")
         }
         .buttonStyle(.plain)
-        .disabled(speech.phase == .downloading)
         .onChange(of: speech.text) { _, heard in
             // Not while it answers: what is heard then may be its own voice.
             if call.isOn, !call.answering, speech.phase == .listening { text = heard }

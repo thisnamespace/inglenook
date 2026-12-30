@@ -314,7 +314,7 @@ private struct HomeStickerChooser: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .wayOut(.cancel(hasChanges: false))
         }
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 620)
@@ -598,7 +598,7 @@ private struct HomeStickerApproval: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Not this one") { dismiss() } } }
+            .wayOut(.answer("Not this one"))
             .lookPage()
         }
         #if os(macOS)

@@ -205,7 +205,7 @@ struct CheckInSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
             .sensoryFeedback(.success, trigger: marked)
             .alert("Not recorded", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { problem = nil }
@@ -331,7 +331,6 @@ struct CheckInEditor: View {
     /// The check-in as the form showed it on opening, so only the person's own changes make
     /// Cancel ask first.
     @State private var baseline: CheckIn?
-    @State private var confirmingDiscard = false
 
     private var hasChanges: Bool { baseline.map { edited != $0 } ?? false }
 
@@ -517,15 +516,8 @@ struct CheckInEditor: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(!canSave)
-                }
-            }
-            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
+            .wayOut(.cancel(hasChanges: hasChanges))
+            .saveButton(missing: missing) { save() }
             .onAppear { if baseline == nil { baseline = edited } }
         }
     }
@@ -568,9 +560,9 @@ struct CheckInEditor: View {
                 set: { on in if on { weekdays.insert(weekday) } else { weekdays.remove(weekday) } })
     }
 
-    private var canSave: Bool {
-        if case .reminder = original.subject { return !weekdays.isEmpty }
-        return !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !weekdays.isEmpty
+    private var missing: String? {
+        if case .reminder = original.subject { return WhatIsMissing.checkIn(question: nil, days: weekdays.count) }
+        return WhatIsMissing.checkIn(question: question, days: weekdays.count)
     }
 
     /// The steps chosen.

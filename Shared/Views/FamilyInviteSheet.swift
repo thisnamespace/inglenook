@@ -4,23 +4,21 @@ import UniformTypeIdentifiers
 
 extension View {
     /// Opens Family over whatever is showing when an invite was tapped, once Inglenook is unlocked.
-    func familyInviteSheet() -> some View { modifier(FamilyInviteSheet()) }
+    /// The layer in front shows it (`HomeTalkSheets`).
+    func familyInviteSheet(when isInFront: Bool) -> some View { modifier(FamilyInviteSheet(isInFront: isInFront)) }
 }
 
 private struct FamilyInviteSheet: ViewModifier {
     @Environment(AppModel.self) private var model
+    let isInFront: Bool
 
     func body(content: Content) -> some View {
         let activity = model.familyActivity
-        content.sheet(isPresented: Binding(get: { activity.inviteOpened && model.state == .unlocked },
-                                           set: { if !$0 { activity.inviteOpened = false } })) {
+        content.sheet(isPresented: Binding(get: { isInFront && activity.inviteOpened && model.state == .unlocked },
+                                           set: { if !$0, isInFront { activity.inviteOpened = false } })) {
             NavigationStack {
                 FamilyView()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Done") { activity.inviteOpened = false }
-                        }
-                    }
+                    .wayOut(.close) { activity.inviteOpened = false }
             }
             .environment(model)
         }

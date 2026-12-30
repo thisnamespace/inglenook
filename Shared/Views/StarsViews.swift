@@ -200,8 +200,6 @@ struct RewardForm: View {
         _person = State(initialValue: subject.reward?.person)
     }
 
-    private var isEmpty: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -235,16 +233,11 @@ struct RewardForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let reward = StarReward(id: subject.reward?.id ?? UUID().uuidString, name: name, stars: stars, person: person)
-                        model.setStars { $0.setReward(reward) }
-                        dismiss()
-                    }
-                    .disabled(isEmpty)
-                }
+            .wayOut(askingAbout: name, stars, person)
+            .saveButton(missing: WhatIsMissing.name(name)) {
+                let reward = StarReward(id: subject.reward?.id ?? UUID().uuidString, name: name, stars: stars, person: person)
+                model.setStars { $0.setReward(reward) }
+                dismiss()
             }
         }
         #if os(macOS)

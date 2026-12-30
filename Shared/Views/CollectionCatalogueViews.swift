@@ -50,9 +50,8 @@ struct CatalogueSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close, holdsSwipe: saving)
         }
-        .interactiveDismissDisabled(saving)
         // Closing the sheet cancels it.
         .task { await read() }
         #if os(macOS)

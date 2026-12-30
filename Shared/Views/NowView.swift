@@ -104,7 +104,7 @@ struct NowView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
             // Moves the time, the countdown and the one thing along while Now is on screen.
             .task {
                 now = Date()

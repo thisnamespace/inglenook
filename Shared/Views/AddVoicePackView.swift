@@ -50,10 +50,8 @@ struct AddVoicePackView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: add).disabled(!agreed) }
-            }
+            .wayOut(.cancel(hasChanges: agreed))
+            .saveButton("Add", missing: agreed ? nil : "Say whose voice it is first, with the switch above.", action: add)
             .lookPage()
         }
         .onDisappear { AnswerSpeaker.shared.stop() }

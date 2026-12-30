@@ -14,8 +14,7 @@ struct StagePane<Foot: View>: View {
     @Binding var follower: StageFollower
     /// What sits at the foot of what is shown: the Talk button, where the conversation isn't beside it.
     @ViewBuilder let foot: Foot
-    /// Today's own screen, whole, from the Show menu: the stage is in its place on the tab.
-    @State private var showingToday = false
+    @State private var goingToDate = false
 
     var body: some View {
         NavigationStack {
@@ -27,17 +26,13 @@ struct StagePane<Foot: View>: View {
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
+                .navigationSubtitle(dayShown.flatMap { model.weekName(on: $0) } ?? "")
+                // Anything but the day has a way back to it, in the place Back always is.
+                .wayOut(follower.showing == .today ? nil : .back("Home")) { follower.tapped(.today) }
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        if follower.showing != .today {
-                            Button {
-                                follower.tapped(.today)
-                            } label: {
-                                Label("Back to today", systemImage: "house")
-                            }
-                        }
                         showMenu
-                        HomeMoreMenu { showingToday = true }
+                        HomeMoreMenu()
                         if let day = dayShown, model.vault.policy.allows(.read, on: .calendar) {
                             Button {
                                 door.sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: day)))
@@ -50,10 +45,14 @@ struct StagePane<Foot: View>: View {
                 }
                 .solidHeader()
                 .settingsWithinReach()
+                // After a lock, what was half done opens again, over the day.
+                .reopensKeptPlace()
         }
-        .sheet(isPresented: $showingToday) {
-            // Its own foot has Talk on it.
-            TodayInFull().talksInFront()
+        .sheet(isPresented: $goingToDate) {
+            GoToDateSheet(day: dayShown ?? Date()) { day in
+                follower.tapped(Calendar.current.isDateInToday(day) ? .today : .day(MealDay.stamp(day, calendar: .current)))
+            }
+            .talksInFront()
         }
     }
 
@@ -63,6 +62,9 @@ struct StagePane<Foot: View>: View {
             Button("Today", systemImage: "sun.max") { follower.tapped(.today) }
             Button("Tomorrow", systemImage: "calendar") { tomorrow.map { follower.tapped(.day($0)) } }
             Button("This week", systemImage: "calendar.day.timeline.left") { follower.tapped(.week) }
+            if model.vault.policy.allows(.read, on: .calendar) {
+                Button("Go to date", systemImage: "calendar.badge.clock") { goingToDate = true }
+            }
             let use = model.vault.whatIUse
             Button("To do", systemImage: "checklist") { follower.tapped(.toDos) }
             if use.uses(.meals) {
@@ -94,30 +96,6 @@ struct StagePane<Foot: View>: View {
 
     private var tomorrow: String? {
         Calendar.current.date(byAdding: .day, value: 1, to: Date()).map { MealDay.stamp($0, calendar: .current) }
-    }
-}
-
-/// Today's own screen over the stage, from the Show menu. Today has its own navigation bar, so on
-/// the Mac, where a sheet can't be swiped away, Done sits in a bar above it.
-private struct TodayInFull: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        TodayView()
-            #if os(macOS)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HStack {
-                    Spacer()
-                    Button("Done") { dismiss() }
-                        .keyboardShortcut(.defaultAction)
-                }
-                .padding(10)
-                .background(Brand.page)
-            }
-            .frame(minWidth: 520, minHeight: 600)
-            #else
-            .presentationDragIndicator(.visible)
-            #endif
     }
 }
 
@@ -354,36 +332,6 @@ struct StageEventLine: View {
     }
 }
 
-/// An event opened from the stage, and its form after Edit, as on Today.
-struct OpensEvents: ViewModifier {
-    @Environment(AppModel.self) private var model
-    @Binding var viewing: FamilyEvent?
-    @State private var editAfterViewing: FamilyEvent?
-    @State private var editor: EditorSeed?
-
-    func body(content: Content) -> some View {
-        content
-            .sheet(item: $viewing, onDismiss: {
-                if let event = editAfterViewing {
-                    editAfterViewing = nil
-                    editor = EditorSeed(editing: event)
-                }
-            }) { event in
-                EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil)
-                    .talksInFront()
-            }
-            .sheet(item: $editor) { seed in
-                EventEditorView(seed: seed).talksInFront()
-            }
-    }
-}
-
-extension View {
-    func opensEvents(_ viewing: Binding<FamilyEvent?>) -> some View {
-        modifier(OpensEvents(viewing: viewing))
-    }
-}
-
 /// One day: its events, what is due, and its meals. A change to one of its events waits under it.
 private struct StageDayList: View {
     @Environment(AppModel.self) private var model
@@ -437,7 +385,7 @@ private struct StageDayList: View {
             MealsTodaySection(day: day)
         }
         .lookPage()
-        .opensEvents($viewing)
+        .opensEvents($viewing, clashes: inHeldWeek ? nil : ClashDetector.clashes(in: otherWeek))
         .stageProblem($problem)
         .onAppear(perform: load)
         .onChange(of: model.calendarReads) { load() }

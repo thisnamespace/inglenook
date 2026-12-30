@@ -41,16 +41,17 @@ enum SystemHandOff {
 }
 
 extension View {
-    /// Presents the draft waiting in `AppModel.outbound`, wherever the user confirmed it.
-    func outboundSheet() -> some View { modifier(OutboundSheet()) }
+    /// Presents the draft waiting in `AppModel.outbound`, wherever the user confirmed it. Every layer has this,
+    /// and the one in front shows it (`HomeTalkSheets`): a screen under a sheet can't open another over it.
+    func outboundSheet(when isInFront: Bool) -> some View { modifier(OutboundSheet(isInFront: isInFront)) }
 }
 
 private struct OutboundSheet: ViewModifier {
     @Environment(AppModel.self) private var model
+    let isInFront: Bool
 
     func body(content: Content) -> some View {
-        @Bindable var model = model
-        content.sheet(item: $model.outbound, onDismiss: { model.finishOutbound() }) { item in
+        content.sheet(item: Binding(get: { isInFront ? model.outbound : nil }, set: { if isInFront { model.outbound = $0 } }), onDismiss: { model.finishOutbound() }) { item in
             switch item.kind {
             #if os(iOS)
             case .message(let draft):
@@ -153,18 +154,16 @@ private struct MacShareInvite: View {
     let onFinish: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Share the invite").font(.headline)
-            Text("Pick who it goes to and how. Nothing is sent until you do.")
-            HStack {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Pick who it goes to and how. Nothing is sent until you do.")
                 ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") }
-                Spacer()
-                Button("Done") { onFinish() }
-                    .keyboardShortcut(.cancelAction)
             }
+            .padding(24)
+            .navigationTitle("Share the invite")
+            .wayOut(.close, leave: onFinish)
         }
-        .padding(24)
-        .frame(minWidth: 360)
+        .frame(minWidth: 360, minHeight: 200)
     }
 }
 #endif

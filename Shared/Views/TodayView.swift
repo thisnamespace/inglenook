@@ -26,6 +26,8 @@ struct TodayView: View {
     @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
     @State private var deleting: FamilyEvent?
+    /// Asked for on the form, and asked about once it has closed.
+    @State private var deleteAfterEditing: FamilyEvent?
     /// Clean up, Find or Tidy, opened from the More menu.
     @State private var tool: AskShortcut?
     /// The day picked in the week strip or with Go to date. Nil for today, so Today follows the
@@ -158,7 +160,7 @@ struct TodayView: View {
             .contentMargins(.top, 0, for: .scrollContent)
             #endif
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
-            .reopensKeptPlace(.today)
+            .reopensKeptPlace()
             // The day on show, the one place its date is said.
             .navigationTitle(title)
             #if os(iOS)
@@ -202,9 +204,14 @@ struct TodayView: View {
             }
             .toolbar { dayMenu }
             .toolbar { actions }
-            .sheet(item: $editor) { seed in
+            .sheet(item: $editor, onDismiss: {
+                if let event = deleteAfterEditing {
+                    deleteAfterEditing = nil
+                    deleting = event
+                }
+            }) { seed in
                 // Today moves to the day the event is now on, so it is there to see.
-                EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleting = event } },
+                EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleteAfterEditing = event } },
                                 onSaved: { show($0) })
                     .talksInFront()
             }
@@ -291,52 +298,12 @@ struct TodayView: View {
                 await model.refresh()
                 loadWeek(showing: selectedDay)
             }
-            // Deleting always takes a second tap: shared calendars lose it on every device too.
-            .confirmationDialog("Delete \(deleting?.title ?? "event")?",
-                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                                titleVisibility: .visible, presenting: deleting) { event in
-                // The same event in several calendars: one card offers every copy Inglenook may
-                // change, and still waits for this tap (rule 4).
-                let copies = event.changeableCopies.count
-                if copies > 1 {
-                    Button("Delete all \(copies) copies", role: .destructive) {
-                        Task {
-                            messageIsProblem = false
-                            message = await model.deleteEvent(event, allCopies: true)
-                            loadWeek(showing: selectedDay)
-                        }
-                    }
-                }
-                let repeats = model.eventRepeats(id: event.id)
-                Button(copies > 1 ? "Delete only from \(event.calendarTitle.isEmpty ? "this calendar" : event.calendarTitle)"
-                       : repeats ? EventSpan.thisEvent.title(deleting: true) : "Delete event",
-                       role: .destructive) {
-                    Task {
-                        messageIsProblem = false
-                        message = await model.deleteEvent(event)
-                        loadWeek(showing: selectedDay)
-                    }
-                }
-                // A repeating event: this and later ones, from the calendar it is in. No Undo follows.
-                if repeats {
-                    Button(EventSpan.futureEvents.title(deleting: true), role: .destructive) {
-                        Task {
-                            messageIsProblem = false
-                            message = await model.deleteEvent(event, span: .futureEvents)
-                            loadWeek(showing: selectedDay)
-                        }
-                    }
-                }
-            } message: { event in
-                Text(deleteMessage(for: event))
-            }
+            .asksToDelete($deleting) { loadWeek(showing: selectedDay) }
             // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
                 feedback.map { $0.refused ? .warning : .success }
             }
-            // What happened, at the foot of the screen, with Undo after a delete: Apple's Calendar
-            // has no bin, so the moment after a delete is the chance to undo it.
-            .resultBanner($message, problem: messageIsProblem, undo: undoDelete)
+            .resultBanner($message, problem: messageIsProblem)
             .undoesDeletedReminder()
             .undoesTick()
         }
@@ -616,10 +583,7 @@ struct TodayView: View {
                     : AnyLayout(HStackLayout(spacing: 12))
                 layout {
                     if model.extraSupport.has(.sitWithMe) {
-                        Button { sitting = true } label: {
-                            Text("Sit with me").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
-                        }
-                        .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
+                        SitWithMeButton(now: now) { sitting = true }
                     }
                     if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
                         Button { roughDay = model.roughDayProposal() } label: {
@@ -675,36 +639,6 @@ struct TodayView: View {
     }
 
     private let maxToDo = 5
-
-    /// Where a delete reaches. What happens to a series is said only for an event that is one of a
-    /// series, and copies in calendars Inglenook can't change are said to stay.
-    private func deleteMessage(for event: FamilyEvent) -> String {
-        var text: String
-        if event.changeableCopies.count > 1 {
-            text = "It's in \(EventRowStyle.list(event.changeableCopies.map(\.calendarTitle))). It goes from each calendar you choose, on every device that shares it."
-        } else {
-            text = "It goes from \(event.calendarTitle.isEmpty ? "its calendar" : event.calendarTitle), on every device that shares it."
-        }
-        let fixed = event.fixedCopies.map(\.calendarTitle).filter { !$0.isEmpty }
-        if !fixed.isEmpty {
-            text += " \(EventRowStyle.list(fixed)) can't be changed from here, so \(fixed.count == 1 ? "its copy stays" : "their copies stay")."
-        }
-        if model.eventRepeats(id: event.id) { text += " " + EventSpan.question(deleting: true, changesRepeat: false) }
-        return text
-    }
-
-    /// Undo, while the banner is still the one about the event just deleted.
-    private var undoDelete: (() -> Void)? {
-        guard let deleted = model.deletedEvent, deleted.message == message else { return nil }
-        return {
-            Task {
-                let result = await model.undoDeleteEvent()
-                loadWeek(showing: selectedDay)
-                messageIsProblem = false
-                message = result
-            }
-        }
-    }
 
     private func showProblem(_ text: String) {
         messageIsProblem = true
@@ -839,9 +773,7 @@ struct GoToDateSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                CloseToolbarItem()
-            }
+            .wayOut(.close)
             // The tap on a day is the choice: it shows that day and puts the calendar away.
             .onChange(of: day) { _, picked in
                 onPick(picked)

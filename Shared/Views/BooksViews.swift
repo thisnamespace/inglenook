@@ -9,7 +9,7 @@ import SwiftUI
 struct BooksSheet: View {
     var body: some View {
         NavigationStack {
-            BooksView().toolbar { CloseToolbarItem() }
+            BooksView().wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
@@ -430,7 +430,6 @@ struct BookForm: View {
     @State private var note: String?
     @State private var looking = false
     @State private var scanning = false
-    @State private var confirmingDiscard = false
 
     init(subject: Subject, onSaved: (() -> Void)? = nil) {
         let today = MealDay.stamp(Date(), calendar: .current)
@@ -521,15 +520,8 @@ struct BookForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(!hasTitle)
-                }
-            }
-            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
+            .wayOut(.cancel(hasChanges: hasChanges))
+            .saveButton(missing: hasTitle ? nil : "Give the book a title.", action: save)
             // A lock keeps the form as it is, to open again after Face ID.
             .keepsPlaceOnLock { place in
                 if hasChanges { place.form = .book(KeptBook(bookID: bookID, book: draft)) }
@@ -669,7 +661,7 @@ private struct BookScanner: View {
                 }
                 .navigationTitle("Scan its barcode")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                .wayOut(.cancel(hasChanges: false))
         }
     }
 }

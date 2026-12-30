@@ -142,7 +142,7 @@ struct CollectionDraftRow: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { checking = false } } }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)

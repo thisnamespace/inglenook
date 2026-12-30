@@ -174,13 +174,13 @@ final class CleanupSession {
     // MARK: Locking
 
     /// Inglenook is locking. Returns Clean up's place to keep in the vault, or nil when Clean up isn't
-    /// on screen, and clears everything readable here either way.
+    /// on screen or has nothing unsaved, and clears everything readable here either way.
     func packForLock() -> (place: CleanUpPlace, scanKey: Data?)? {
-        let wasOnScreen = onScreen
+        let isKept = onScreen && CleanUpPlace.isWorthKeeping(chosen: chosen.count, isLooking: lookTask != nil)
         // The screen goes with the lock. The one reopened after Face ID says it is back.
         onScreen = false
-        defer { clear(keepingScan: wasOnScreen) }
-        guard wasOnScreen else {
+        defer { clear(keepingScan: isKept) }
+        guard isKept else {
             lookTask?.cancel()
             return nil
         }

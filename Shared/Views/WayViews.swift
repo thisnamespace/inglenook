@@ -184,9 +184,8 @@ struct WayForm: View {
         }
         .lookPage()
         .pushedTitle(existing == nil ? "A new way" : "How we get there")
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).accessibilityIdentifier("way-save") }
-        }
+        .wayOut(askingAbout: name, words, codes, londonBuses, usual, tells, onAPage: true)
+        .saveButton(missing: nil, identifier: "way-save", action: save)
         .onAppear {
             // Once, so that coming back from another screen doesn't undo a choice.
             guard !hasOpened else { return }

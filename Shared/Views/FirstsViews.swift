@@ -9,7 +9,7 @@ import SwiftUI
 struct FirstsSheet: View {
     var body: some View {
         NavigationStack {
-            FirstsView().toolbar { CloseToolbarItem() }
+            FirstsView().wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
@@ -275,10 +275,8 @@ struct FirstForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
+            .wayOut(askingAbout: line, words, day, childID, kind, justMe)
+            .saveButton(missing: nil, action: save)
             .onAppear {
                 if childID == nil, children.count == 1 { childID = children[0].id }
             }
@@ -491,10 +489,8 @@ struct QuestionForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
+            .wayOut(askingAbout: text, to, childID, answer, justMe)
+            .saveButton(missing: nil, action: save)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 440)

@@ -59,16 +59,10 @@ private struct OffersDockedBoard: ViewModifier {
 
 #if os(iOS)
 private struct DockedBoardSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
     var body: some View {
         NavigationStack {
             DockedBoardSettingsView()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { dismiss() }
-                    }
-                }
+                .wayOut(.close)
         }
     }
 }

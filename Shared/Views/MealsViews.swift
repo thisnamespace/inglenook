@@ -287,7 +287,6 @@ struct RecipeEditor: View {
     @State private var confirmingDelete = false
     /// The form as it was when it opened, to tell whether anything has changed.
     @State private var original: KeptRecipe?
-    @State private var confirmingDiscard = false
     /// Grows with the text size, so the boxes keep about five lines.
     @ScaledMetric(relativeTo: .body) private var boxHeight: CGFloat = 140
 
@@ -396,30 +395,13 @@ struct RecipeEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // Back would drop what was typed without a word, so once something differs it is Cancel.
-        .navigationBarBackButtonHidden(changed)
-        .interactiveDismissDisabled(changed)
-        .toolbar {
-            if inSheet || changed {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        if changed { confirmingDiscard = true } else { dismiss() }
-                    }
-                }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || read.isEmpty)
-            }
-        }
-        .confirmationDialog("Discard what you changed?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive) { dismiss() }
-            Button("Keep editing", role: .cancel) {}
-        }
+        .wayOut(inSheet ? .cancel(hasChanges: changed) : .page(hasChanges: changed))
+        .saveButton(missing: WhatIsMissing.recipe(title: title, ingredients: read.count)) { save() }
         .onAppear(perform: load)
-        // A lock keeps the form as typed, to open again after Face ID (Michael's decision, 23 Dec 2026).
+        // A lock keeps the form as typed, to open again after Face ID (Michael's decision, 23 Dec 2026). With
+        // nothing changed there is nothing to keep.
         .keepsPlaceOnLock { place in
-            place.form = .recipe(current)
+            if changed { place.form = .recipe(current) }
         }
         .confirmationDialog("Delete this recipe?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete recipe", role: .destructive) {

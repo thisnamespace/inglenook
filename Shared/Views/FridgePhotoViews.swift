@@ -93,15 +93,10 @@ private struct FridgePhotoSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        if let words = model.finishFridgePhotos() { done(words) }
-                        dismiss()
-                    }
-                    .disabled(session.finds.confirmed == 0)
-                }
+            .wayOut(.cancel(hasChanges: session.finds.confirmed > 0))
+            .saveButton("Done", missing: session.finds.confirmed == 0 ? "Say yes to at least one food first." : nil) {
+                if let words = model.finishFridgePhotos() { done(words) }
+                dismiss()
             }
         }
         .onChange(of: chosen) { _, picked in

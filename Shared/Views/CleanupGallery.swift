@@ -176,10 +176,8 @@ struct CleanupGallery: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(.close)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
                 ToolbarItem(placement: .status) {
                     Text(PhotoSetChoice.selectedLabel(chosen, of: request.photos))
                         .font(.footnote)

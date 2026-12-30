@@ -161,9 +161,7 @@ struct EventDetailView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                CloseToolbarItem()
-            }
+            .wayOut(.close)
         }
         // Full height: at half height the day behind shows cut off above the sheet, and the
         // audit reports those rows as clipped.

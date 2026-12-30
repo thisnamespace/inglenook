@@ -169,16 +169,11 @@ private struct EatsElsewhereEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .lookPage()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    let entry = draft
-                    model.setMeals { $0.setElsewhere(entry, today: MealDay.stamp(Date(), calendar: .current), calendar: .current) }
-                    dismiss()
-                }
-                .disabled(!draft.isComplete)
-            }
+        .wayOut(askingAbout: person, place, weekdays, slots)
+        .saveButton(missing: WhatIsMissing.eatsElsewhere(draft)) {
+            let entry = draft
+            model.setMeals { $0.setElsewhere(entry, today: MealDay.stamp(Date(), calendar: .current), calendar: .current) }
+            dismiss()
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)

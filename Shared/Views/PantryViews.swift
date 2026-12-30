@@ -291,13 +291,8 @@ private struct PantryItemEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
+        .wayOut(askingAbout: name, amount, isThere, needsUsing, isFrozen, knowsBought, bought, hasUseBy, useBy, hasBestBefore, bestBefore)
+        .saveButton(missing: WhatIsMissing.words(name, says: "Say what the food is."), action: save)
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)
         #endif

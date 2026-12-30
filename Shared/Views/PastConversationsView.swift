@@ -240,7 +240,6 @@ private struct ShareConversationView: View {
                             Button("Start a new one without those") { share(.newWithout) }
                         }
                     }
-                    Button("Cancel", role: .cancel) { dismiss() }
                     if let problem { NoticeRow(problem, kind: .problem) }
                 }
                 .disabled(working)
@@ -251,6 +250,7 @@ private struct ShareConversationView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(.cancel(hasChanges: false))
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 420)
@@ -306,8 +306,8 @@ private struct TidyConversationsView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(askingAbout: keeping)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Clear away \(conversations.count - keeping.count)") {
                         let ids = conversations.map(\.id)

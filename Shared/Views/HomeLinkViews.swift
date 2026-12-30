@@ -194,11 +194,7 @@ struct HomeLinkView: View {
             }
             .navigationTitle("Scan the code")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { scanning = false }
-                }
-            }
+            .wayOut(.cancel(hasChanges: false)) { scanning = false }
         }
     }
     #endif

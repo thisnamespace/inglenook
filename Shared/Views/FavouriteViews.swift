@@ -144,15 +144,10 @@ private struct FavouriteEditor: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        model.setMeals { $0.renameFavourite(favourite.id, to: title) }
-                        dismiss()
-                    }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
+            .wayOut(.cancel(hasChanges: title != favourite.title))
+            .saveButton(missing: WhatIsMissing.name(title)) {
+                model.setMeals { $0.renameFavourite(favourite.id, to: title) }
+                dismiss()
             }
         }
         // Its recipe was saved, so this is done.
@@ -230,17 +225,9 @@ struct DishListSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    if !lines.isEmpty {
-                        Button("Add \(chosen)", action: add)
-                            .disabled(chosen == 0)
-                            .accessibilityLabel("Add \(FavouritesView.count(chosen))")
-                            .accessibilityIdentifier("dish-list-add")
-                    }
-                }
-            }
+            .wayOut(.cancel(hasChanges: !text.isEmpty))
+            .saveButton("Add \(chosen)", missing: chosen == 0 ? "Switch on at least one dinner to add." : nil, isShown: !lines.isEmpty,
+                        identifier: "dish-list-add", action: add)
         }
         // Read as it arrives, but not while it is being typed.
         .onChange(of: text, initial: true) { old, new in

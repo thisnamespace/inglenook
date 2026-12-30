@@ -97,6 +97,7 @@ struct RecipePagesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: [PhotosPickerItem] = []
     @State private var scanning = false
+    @State private var leaving = false
     @State private var checking: ReadRecipe?
 
     var body: some View {
@@ -123,15 +124,29 @@ struct RecipePagesSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            // Leaving would drop recipes not saved yet, so it asks.
+            .wayOut(.close, holdsSwipe: !session.recipes.isEmpty) {
+                if session.recipes.isEmpty { dismiss() } else { leaving = true }
+            }
+            .alert(session.recipes.count == 1 ? "Save 1 recipe?" : "Save \(session.recipes.count) recipes?", isPresented: $leaving) {
+                let sure = session.sure
+                if !sure.isEmpty {
+                    Button(sure.count == session.recipes.count ? "Save" : "Save the \(sure.count) that look right") {
+                        model.saveReadRecipes(sure)
+                        dismiss()
+                    }
+                }
+                Button("Keep looking", role: .cancel) {}
+                Button("Don't save", role: .destructive) { dismiss() }
+            } message: {
+                Text("What isn't saved goes. The pictures aren't kept.")
+            }
             .navigationDestination(item: $checking) { read in
                 RecipeEditor(recipeID: nil, prefill: RecipePrefill(read, from: session.book)) { saved in
                     session.noteSaved([(read: read.id, saved: saved)], model.meals)
                 }
             }
         }
-        // Swiping it away would drop recipes not saved yet.
-        .interactiveDismissDisabled(!session.recipes.isEmpty)
         .onChange(of: chosen) { _, picked in
             guard !picked.isEmpty else { return }
             chosen = []
@@ -188,7 +203,7 @@ struct RecipePagesSheet: View {
                 ForEach(Array(known), id: \.self) { name in Button(name) { session.book = name }.accessibilityHint("Uses this book's name") }
             }
         } footer: {
-            FooterText("Up to \(RecipePages.most) pages at a time, in the book's order. They are read on this device. The pictures are never kept or sent, and what isn't saved goes when you tap Done or Inglenook locks.")
+            FooterText("Up to \(RecipePages.most) pages at a time, in the book's order. They are read on this device. The pictures are never kept or sent, and what isn't saved goes when you close this or Inglenook locks.")
         }
         .lookRows()
     }

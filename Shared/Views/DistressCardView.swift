@@ -77,9 +77,7 @@ struct DistressCardView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                if carryOn == nil { CloseToolbarItem() }
-            }
+            .wayOut(carryOn == nil ? .close : .answer(DistressCard.dontSend))
         }
     }
 

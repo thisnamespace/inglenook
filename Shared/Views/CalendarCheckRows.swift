@@ -55,7 +55,7 @@ struct CalendarCheckRows: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint("Opens it, to move or change")
             // On the row and not the section: a section's modifiers go on every row in it.
-            .background { if overlap.id == check.overlaps.first?.id { Color.clear.opensEvents($viewing) } }
+            .background { if overlap.id == check.overlaps.first?.id { Color.clear.opensEvents($viewing, mayDelete: false) } }
         }
         if check.overlaps.count > Self.most {
             Text("And \(check.overlaps.count - Self.most) more after those.").foregroundStyle(Brand.inkMuted)
