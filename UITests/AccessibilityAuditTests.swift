@@ -2023,6 +2023,63 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Spending (30 Dec 2026): a month under way with today's share used, a quiet day, a key with no limit yet, and no key
+    /// at all; the limits, a day's uses, and What Inglenook knows; at both sizes (`CostSeed`).
+    @MainActor
+    func testSpendingPassesTheAudit() throws {
+        var findings: [String] = []
+        let over = ["-InglenookSeedSpending", "over"]
+        let shown: [(screen: String, name: String, seed: [String])] = [
+            ("spending", "Spending", over), ("spending", "Spending, a quiet day", ["-InglenookSeedSpending", "quiet"]),
+            ("spending", "Spending, no limit yet", ["-InglenookSeedSpending", "new"]), ("spending", "Spending, no key", []),
+            ("spending", "Spending, a child", ["-InglenookSeedSpending", "child"]), ("spendinglimits", "Limits", over),
+            ("spendingday", "One day", over), ("spendingday", "One day, nothing used", ["-InglenookSeedSpending", "quiet"]),
+            ("brain", "Brain, with Spending", over), ("websearch", "Web search, with Spending", over), ("knows", "Known, with spending", over)
+        ]
+        for (screen, name, seed) in shown {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                closeSidebarOverContent(app)
+                settle(app)
+                if screen == "knows" {
+                    XCTAssertTrue(reveal(app.buttons["Clear what has been counted"].firstMatch, in: app, below: true, reach: 14), "Spending isn't in What Inglenook knows")
+                }
+                if name == "Spending, a child" {
+                    XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '$'")).firstMatch.exists, "A child is shown money")
+                }
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The sheet that asks before something on another screen goes past today's share.
+    @MainActor
+    func testTheSpendingStopPassesTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedSpending", "over", "-InglenookOpenSettings", "braindump"]
+                + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+            app.launch()
+            settle(app)
+            tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ask Claude'")).firstMatch, in: app)
+            XCTAssertTrue(app.descendants(matching: .any)["cost-stop"].firstMatch.waitForExistence(timeout: 10), "It went past today's share without asking")
+            settle(app)
+            try auditAtLargeText(app, "At today's share" + (large ? ", large text" : ""), into: &findings)
+            tapWhenVisible(app.buttons["cost-notNow"].firstMatch, in: app)
+            XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Nothing was sent.'")).firstMatch, in: app, below: true),
+                          "Not now doesn't say that nothing went")
+            app.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Shopping, a dish's portions, a recipe's figures and wish lists, with something in them and with
     /// nothing, at both sizes (`ShoppingSeed`).
     @MainActor
