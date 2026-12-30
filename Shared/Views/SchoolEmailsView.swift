@@ -21,6 +21,7 @@ struct SchoolEmailsView: View {
     @State private var netIsSet = false
     @State private var hands = EmailWatch.Hands.details
     @State private var copiedWords = false
+    @State private var copiedDescription = false
     #if os(iOS)
     @State private var picking = false
     #endif
@@ -46,6 +47,7 @@ struct SchoolEmailsView: View {
             if model.captureOn {
                 who
                 if net == .chosen { senders(watch) }
+                quickly
                 steps
                 test(watch)
                 AskSiriSection()
@@ -105,7 +107,10 @@ struct SchoolEmailsView: View {
             SectionHeader("1. Which emails")
         }
         .lookRows()
-        .onChange(of: net) { copiedWords = false }
+        .onChange(of: net) {
+            copiedWords = false
+            copiedDescription = false
+        }
     }
 
     private func senders(_ watch: EmailWatch) -> some View {
@@ -148,6 +153,34 @@ struct SchoolEmailsView: View {
         return problem == nil
     }
 
+    // MARK: The quick way
+
+    private var quickly: some View {
+        Section {
+            if net == .everyone, let ready = EmailWatch.readyMade {
+                Button("Add the shortcut") { open(ready) { problem = $0 } }
+                    .accessibilityHint("Opens Shortcuts, where you look it over and tap Add Shortcut")
+                    .accessibilityIdentifier("emails-add-shortcut")
+            } else {
+                Text("Copy the description, open Shortcuts and paste it where it says Describe a Shortcut. Apple Intelligence builds it for you to look over.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(copiedDescription ? "Copied" : "Copy the description") {
+                    Clipboard.copy(EmailWatch.description(net), for: 600)
+                    copiedDescription = true
+                }
+                .accessibilityIdentifier("emails-copy-description")
+                Button("Open Shortcuts") { open(EmailWatch.newShortcut) { problem = $0 } }
+                    .accessibilityIdentifier("emails-describe")
+            }
+            ForEach(EmailWatch.builtChecks, id: \.self) { Text($0).font(.footnote).fixedSize(horizontal: false, vertical: true) }
+        } header: {
+            SectionHeader("2. The quick way")
+        } footer: {
+            FooterText("Then check these three things in Shortcuts before you leave it to run.")
+        }
+        .lookRows()
+    }
+
     // MARK: What to tap
 
     private var steps: some View {
@@ -173,7 +206,7 @@ struct SchoolEmailsView: View {
             Button("Open Shortcuts") { open(EmailWatch.newShortcut) { problem = $0 } }
                 .accessibilityIdentifier("emails-open-shortcuts")
         } header: {
-            SectionHeader("2. In Shortcuts, once")
+            SectionHeader("Or step by step")
         } footer: {
             FooterText("Come back as often as you like: this page opens again when you unlock Inglenook.")
         }

@@ -144,6 +144,25 @@ public struct EmailWatch: Codable, Sendable, Equatable {
     /// Opens the Shortcuts app on a new, empty shortcut, where automations are made since iOS 27.
     public static let newShortcut = URL(string: "shortcuts://create-shortcut")
 
+    /// The shortcut ready made, as an iCloud link that opens Shortcuts on Add Shortcut. An app can't add one by itself,
+    /// so it is always the person's own tap there. Since iOS 27 a shared shortcut brings its automation along. Nil until
+    /// one has been made and shared: it holds only the words above and Inglenook's own action, and nobody's address.
+    public static let readyMade: URL? = nil
+
+    /// What to paste where Shortcuts says Describe a Shortcut, for Apple Intelligence to build it (iOS 27).
+    public static func description(_ net: Net) -> String {
+        let when = net == .everyone ? "Every time I receive an email, from any sender" : "Every time I receive an email from the senders I choose"
+        return when + ", run this automatically without asking me. First, use the On-Device model with this prompt, followed by the email's content: \"" + words(net)
+            + "\" Then run the Inglenook action Save for Inglenook, with Text set to the model's response, Subject set to the email's subject and Sender set to the email's sender. Show no results."
+    }
+
+    /// What to look at once it is built or added, since neither Inglenook nor Apple's AI can promise it is right.
+    public static let builtChecks = [
+        "Use Model says On-Device. Anything else would send your emails to Apple's servers or another company.",
+        "Text in Save for Inglenook is the model's response, not the email.",
+        "Confirm Before Run is off, and Allow Running When Locked is on, under the i button, Privacy."
+    ]
+
     /// What the shortcut hands over: what Apple's own AI on the phone picked out of the email, or all of it.
     public enum Hands: String, CaseIterable, Sendable, Identifiable {
         case details, whole

@@ -232,4 +232,15 @@ struct SavedEmailTests {
         for said in ["Nothing to add", "Nothing to add.", " nothing to add \n", "**Nothing to add.**"] { #expect(EmailWatch.isNothingToAdd(said), "\(said)") }
         for said in ["Nothing to add but bring a towel", "Friday 9 January: fairy outfit", "", nil] as [String?] { #expect(!EmailWatch.isNothingToAdd(said)) }
     }
+
+    @Test func theDescriptionKeepsTheEmailOnThisDevice() {
+        for net in EmailWatch.Net.allCases {
+            let said = EmailWatch.description(net)
+            #expect(said.contains("On-Device"))
+            #expect(said.contains("Save for Inglenook"))
+            #expect(said.contains(EmailWatch.words(net)))
+        }
+        // A ready-made one is Apple's own link and nothing else.
+        if let ready = EmailWatch.readyMade { #expect(ready.host == "www.icloud.com" && ready.path.hasPrefix("/shortcuts/")) }
+    }
 }
