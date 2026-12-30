@@ -89,13 +89,18 @@ extension FlowTests {
         let use = app.buttons["picture-sites-use"].firstMatch
         XCTAssertTrue(use.waitForExistence(timeout: 15), "It didn't ask which sites it may use.")
         XCTAssertTrue(app.switches["picture-site-sidings.example"].firstMatch.exists)
-        app.buttons["Tick all of them"].firstMatch.tap()
+        // The two that have everything between them come up ticked, and nothing goes to either before this tap.
+        XCTAssertEqual(use.label, "Allow these 2 sites")
         snap("Which sites it may ask")
         use.tap()
         let add = app.buttons["collection-job-add"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 15), "Nothing came to look through.")
-        XCTAssertEqual(add.label, "Keep 2 pictures")
+        XCTAssertEqual(add.label, "Keep 2 pictures and 3 prices")
         XCTAssertTrue(app.descendants(matching: .any)["collection-job-missing"].firstMatch.label.contains("Level crossing"))
+        // And why, with what to do about it.
+        let why = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The page at sidings.example has no picture'")).firstMatch
+        XCTAssertTrue(why.exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'has no picture'")).firstMatch.exists,
+                      "It doesn't say why the crossing has none.")
         snap("What Find pictures found")
         add.tap()
         let undo = app.buttons["collection-job-undo"].firstMatch
@@ -114,12 +119,12 @@ extension FlowTests {
         app.buttons["collection-fix-open"].firstMatch.tap()
         let add = app.buttons["collection-job-add"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 20), "Nothing came to look through.")
-        XCTAssertEqual(add.label, "Add 2 things, 1 corrected name, 1 number and 4 pictures")
+        XCTAssertEqual(add.label, "Add 2 things, 1 corrected name, 1 number, 4 pictures and 10 prices")
         let tunnel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stone tunnel, Was Tunnel'")).firstMatch
         XCTAssertTrue(tunnel.exists, "The corrected name doesn't say what it was.")
         snap("What Fix found")
         tunnel.tap()
-        let fewer = NSPredicate(format: "label == 'Add 2 things and 3 pictures'")
+        let fewer = NSPredicate(format: "label == 'Add 2 things, 3 pictures and 9 prices'")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: fewer, object: add)], timeout: 5), .completed)
         add.tap()
         let done = app.buttons["collection-job-done"].firstMatch
@@ -128,6 +133,53 @@ extension FlowTests {
         let progress = app.descendants(matching: .any)["collection-progress"].firstMatch
         let more = NSPredicate(format: "label CONTAINS '4 of 10'")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: more, object: progress)], timeout: 10), .completed)
+    }
+
+    /// Two rough names: one that may be either of two things, chosen by its picture, and one that is two run together.
+    @MainActor
+    func testChoosingWhatARoughNameMeans() throws {
+        try launchCollection([:], arguments: ["-InglenookSeedPictures", "rough"])
+        app.buttons["collection-fix-open"].firstMatch.tap()
+        let choice = app.buttons.matching(identifier: "collection-choice").matching(NSPredicate(format: "label BEGINSWITH 'Express engine'")).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 20), "It didn't offer what the green engine may be.")
+        snap("What a rough name may be")
+        reach(choice)
+        let both = app.buttons["collection-choice-both"].firstMatch
+        XCTAssertTrue(both.waitForExistence(timeout: 5), "It didn't offer both.")
+        XCTAssertEqual(both.label, "Both: Buffer stop and Goods shed")
+        reach(both)
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: both)], timeout: 5), .completed)
+        let engine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Express engine, Was green engine'")).firstMatch
+        XCTAssertTrue(engine.waitForExistence(timeout: 5), "The name chosen isn't there to add.")
+        snap("After choosing what each is")
+        reach(app.buttons["collection-job-add"].firstMatch)
+        let done = app.buttons["collection-job-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "It wasn't added.")
+        done.tap()
+        // What was chosen is listed, to delete.
+        app.buttons["collection-more"].firstMatch.tap()
+        let names = app.buttons["Names you've chosen"].firstMatch
+        XCTAssertTrue(names.waitForExistence(timeout: 5))
+        names.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'green engine'")).firstMatch.waitForExistence(timeout: 5))
+        snap("Names you've chosen")
+    }
+
+    /// "Has she got it?" with a name that isn't on the list asks which it is, and answers.
+    @MainActor
+    func testARoughNameInTheShopIsAnswered() throws {
+        try launchCollection([:])
+        app.buttons["collection-look-up"].firstMatch.tap()
+        let words = app.textFields["collection-look-up-words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5))
+        words.tap()
+        words.typeText("footbrige")
+        let near = app.buttons["did-you-mean"].firstMatch
+        XCTAssertTrue(near.waitForExistence(timeout: 5), "It didn't ask what was meant.")
+        snap("Did you mean")
+        near.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["collection-look-up-answer"].firstMatch.waitForExistence(timeout: 5))
     }
 
     /// With Web search off it says so, with the way to switch it on there.

@@ -1982,6 +1982,9 @@ final class AccessibilityAuditTests: XCTestCase {
         for (screen, seed, waitsFor, name) in [("findpictures", "off", "product-pictures-on", "Before Product pictures is on"),
                                                ("findpictures", "on", "picture-sites-use", "Which sites it may ask"),
                                                ("fixcollection", "agreed", "collection-job-add", "What Fix found"),
+                                               ("fixcollection", "rough", "collection-choice", "What a rough name may be"),
+                                               ("checkprices", "agreed", "collection-job-add", "What Check prices found"),
+                                               ("collectionnames", "rough", "Names you've chosen", "Names you've chosen"),
                                                ("findpictures", "nosearch", "collection-job-web-search", "Find pictures with Web search off"),
                                                ("productpictures", "agreed", "product-pictures-switch", "Product pictures")] {
             for large in [false, true] {
