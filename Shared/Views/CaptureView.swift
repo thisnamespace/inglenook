@@ -46,6 +46,9 @@ struct CaptureView: View {
     @State private var noteKind = NoticeRow.Kind.note
     /// What you handed over, in memory only while the sheet is open, for a brain to read.
     @State private var captured = ""
+    /// Emails an automation handed over, in memory while the sheet is open. Apart from `captured`, so none is offered to
+    /// an AI off this device.
+    @State private var emails: [SavedEmail] = []
     @State private var cleaning = false
     @State private var readingOnDevice = false
     @State private var askingCloud = false
@@ -118,6 +121,26 @@ struct CaptureView: View {
                         Button(model.quietWaiting == 1 ? "Read 1 more" : "Read \(model.quietWaiting) more") { model.syncCaptureInbox() }
                     } footer: {
                         FooterText("Saved by a shortcut, and still sealed. Inglenook reads as many as fit at once.")
+                    }
+                    .lookRows()
+                }
+
+                if model.savedEmails.waiting > 0 {
+                    Section {
+                        Button(model.savedEmails.waiting == 1 ? "Read 1 email" : "Read \(model.savedEmails.waiting) emails") { model.openSavedEmails() }
+                    } footer: {
+                        FooterText("Handed over by your automation in Shortcuts, and still sealed.")
+                    }
+                    .lookRows()
+                }
+
+                if !emails.isEmpty {
+                    Section {
+                        ForEach(emails) { SavedEmailRow(email: $0) }
+                    } header: {
+                        SectionHeader("From your email")
+                    } footer: {
+                        FooterText("Gone from here when you close this. The email itself is still in Mail. Inglenook can't check who really sent it.")
                     }
                     .lookRows()
                 }
@@ -203,6 +226,10 @@ struct CaptureView: View {
                 guard pending, let handover = IntentInbox.shared.pendingCapture else { return }
                 IntentInbox.shared.pendingCapture = nil
                 Task { await readHandover(handover) }
+            }
+            // From Home's card, or Read above.
+            .onChange(of: model.savedEmails.opened.count, initial: true) { _, count in
+                if count > 0 { readEmails() }
             }
             .onChange(of: photo) { _, item in
                 guard let item else { return }
@@ -370,6 +397,18 @@ struct CaptureView: View {
         if model.captureReadsOnDevice, !words.isEmpty { Task { await readOnDevice(words, origin: origin) } }
     }
 
+    /// Emails were screened as they were sealed. Each date found says who sent it.
+    private func readEmails() {
+        let opened = model.savedEmails.opened
+        model.savedEmails.opened = []
+        emails += opened
+        for email in opened {
+            merge(model.drafts(in: email))
+            // Apple's model counts "tomorrow" from today, so it reads only what came today.
+            if model.captureReadsOnDevice, Calendar.current.isDateInToday(email.cameAt) { Task { await readOnDevice(email.words, email: email) } }
+        }
+    }
+
     /// Read it anyway: the lines left out are read too, from the words still on the sheet.
     private func readAnyway() {
         let held = heldBack
@@ -383,14 +422,14 @@ struct CaptureView: View {
     }
 
     /// Apple's model reads it after plain code, and adds anything plain code missed.
-    private func readOnDevice(_ text: String, origin: UUID? = nil) async {
+    private func readOnDevice(_ text: String, origin: UUID? = nil, email: SavedEmail? = nil) async {
         readingOnDevice = true
         defer {
             readingOnDevice = false
             offerToDelete()
         }
         do {
-            let found = try await model.captureDraftsOnDevice(from: text, readCodes: true)
+            let found = try await model.captureDraftsOnDevice(from: text, readCodes: true).map { email?.marked($0) ?? $0 }
             merge(found)
             // What Apple's model found in a picture is the picture's too.
             if let index = origins.firstIndex(where: { $0.id == origin }) {
@@ -517,6 +556,9 @@ struct CaptureDraftRow: View {
                 Text(when)
                 if let person = draft.person {
                     Text("For \(person)").font(.footnote).foregroundStyle(Brand.inkMuted)
+                }
+                if let sentBy = draft.sentBy {
+                    Text("Email from \(sentBy)").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
                 if draft.weekdayDiffers {
                     Label("The text gives a different weekday for this date.", systemImage: "exclamationmark.triangle")

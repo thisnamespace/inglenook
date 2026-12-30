@@ -17,6 +17,7 @@ struct QuietInboxSection: View {
                 ForEach(QuietInbox.Limits.dayChoices, id: \.self) { Text($0 == 1 ? "1 day" : "\($0) days").tag($0) }
             }
             .tint(Brand.inkMuted)
+            SchoolEmailsLink()
             HowThisWorksLink("Save without opening the app", paragraphs: Self.steps)
         } header: {
             SectionHeader("Save for Inglenook")

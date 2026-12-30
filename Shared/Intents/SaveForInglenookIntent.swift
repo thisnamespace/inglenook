@@ -7,17 +7,25 @@ import UniformTypeIdentifiers
 /// "Save for Inglenook" (Michael, 26 Dec 2026): a Shortcuts action that keeps text, a link or the words
 /// in a picture without opening the app, for a shortcut that runs by itself. It seals them to Capture's
 /// public key and never sees the vault, a brain or the network. Nothing is proposed until Inglenook is
-/// opened and unlocked (rules 4 and 10). It says what happened as its result, never with a pop-up.
+/// opened and unlocked (rules 4 and 10). With a subject or a sender it is an email, from an Email automation, and
+/// they are kept with it (`SavedEmail`). It says what happened as its result, never with a pop-up.
 struct SaveForInglenookIntent: AppIntent {
     static let title: LocalizedStringResource = "Save for Inglenook"
     static let description = IntentDescription(
-        "Keeps text, a link or the words in a picture, sealed, for Inglenook to read when you next open it. It never opens the app.")
+        "Keeps text, an email, a link or the words in a picture, sealed, for Inglenook to read when you next open it. It never opens the app.")
     static let openAppWhenRun = false
     // It runs while the phone is locked: it can add a sealed item and read nothing.
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
-    @Parameter(title: "Text", description: "Some text, such as a message.", inputConnectionBehavior: .connectToPreviousIntentResult)
+    @Parameter(title: "Text", description: "Some text, such as a message or an email.", inputConnectionBehavior: .connectToPreviousIntentResult)
     var text: String?
+
+    // Shortcuts hands an automation's email over as text, and its subject and sender as parts of it.
+    @Parameter(title: "Subject", description: "An email's Subject.")
+    var subject: String?
+
+    @Parameter(title: "Sender", description: "An email's Sender.")
+    var sender: String?
 
     @Parameter(title: "Link")
     var link: URL?
@@ -28,6 +36,8 @@ struct SaveForInglenookIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary {
         Summary("Save \(\.$text) for Inglenook") {
+            \.$subject
+            \.$sender
             \.$link
             \.$picture
         }
@@ -41,7 +51,10 @@ struct SaveForInglenookIntent: AppIntent {
             words.append(read)
         }
         let inbox = QuietInboxFolder(root: root)
-        let refused = inbox.put(text: words.isEmpty ? nil : words.joined(separator: "\n"), link: link?.absoluteString, now: Date())
+        let joined = words.isEmpty ? nil : words.joined(separator: "\n")
+        let refused = SavedEmail.isOne(text: joined, subject: subject, sender: sender)
+            ? inbox.saveEmail(text: joined, subject: subject, sender: sender, now: Date())
+            : inbox.put(text: joined, link: link?.absoluteString, now: Date())
         await QuietNotice.sendIfDue(inbox)
         return .result(value: refused?.message ?? "Saved for Inglenook.")
     }

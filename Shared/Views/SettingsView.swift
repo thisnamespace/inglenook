@@ -203,6 +203,11 @@ struct SettingsView: View {
                     } label: {
                         SettingsRow("Save payments as you spend", value: model.savingPayments ? "On" : "Off", systemImage: "creditcard", tint: .accentColor)
                     }
+                    NavigationLink {
+                        SchoolEmailsView()
+                    } label: {
+                        SettingsRow("Emails from school and clubs", systemImage: "envelope", tint: .accentColor)
+                    }
                     #endif
                     NavigationLink {
                         MadeByAIView()
@@ -424,6 +429,7 @@ struct SettingsView: View {
             .lookPage()
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.settings)
+            .reopensEmailGuide()
             #if DEBUG
             // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.
             .opensSettingForTest()
@@ -1604,6 +1610,7 @@ struct KnowsView: View {
             HomeLayoutKnownSection()
             FoodPhotosKnownSection()
             MailKnownSection()
+            EmailWatchKnownSection()
             HealthPlanKnownSection()
             StickersKnownSection()
             WishesKnownSection()

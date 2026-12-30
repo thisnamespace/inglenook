@@ -186,6 +186,8 @@ final class AppModel {
     /// Gmail's access token, the dates found in email and Clean up's groups, gone at a lock (`AppModel+Mail.swift`).
     /// In memory only.
     let mail = MailDesk()
+    /// Emails an automation in Shortcuts handed over (`AppModel+SavedEmails.swift`). In memory only.
+    let savedEmails = SavedEmailDesk()
     /// The Fix or Find pictures under way in a collection. In memory only.
     let collectionJob = CollectionJob()
     /// Photos of the fridge and the foods found in them, gone at a lock (`AppModel+FridgePhotos.swift`). In memory only.
@@ -339,6 +341,11 @@ final class AppModel {
             vault = Self.seededOwner(vault)
             if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }
             if MailSeed.isOn { vault = MailSeed.vault(vault) }
+            if EmailsSeed.isOn {
+                vault = EmailsSeed.vault(vault)
+                savedEmails.seeded = EmailsSeed.waiting
+                savedEmails.waiting = savedEmails.seeded.count
+            }
             if CalendarCheckSeed.isOn { vault = CalendarCheckSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLongThread") { seedLongThread() }
@@ -615,6 +622,7 @@ final class AppModel {
         movement.clear()
         foodPhoto.clear()
         mail.clear()
+        savedEmails.clear()
         homeLinkActivity.clear()
         homeControl.clear()
         fridgePhoto.clear()
@@ -898,6 +906,8 @@ final class AppModel {
         collectionJob.clear()
         foodPhoto.clear()
         mail.clear()
+        savedEmails.clear()
+        savedEmails.guideIsOpen = false
         fridgePhoto.clear()
         askDraft = ""
         reopenScreen = nil

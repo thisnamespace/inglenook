@@ -1,0 +1,349 @@
+import InglenookCore
+import SwiftUI
+#if os(iOS)
+import Contacts
+import ContactsUI
+#endif
+
+// "Emails from school and clubs" (30 Dec 2026): how to have the emails that matter come to Inglenook by themselves, from
+// any account in Apple's Mail app, with an automation the person makes in Shortcuts. Inglenook reads no mailbox, signs in
+// to nothing and sends nothing. The rules are `EmailWatch` and `SavedEmail` in InglenookCore.
+
+/// The guide: who, what to tap in Shortcuts, a test, and whether it works.
+struct SchoolEmailsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var typed = ""
+    @State private var yours = ""
+    @State private var problem: String?
+    @State private var testProblem: String?
+    @State private var copied: WatchedSender.ID?
+    #if os(iOS)
+    @State private var picking = false
+    #endif
+
+    private static let facts = [
+        "Apple's Mail app gets your email as it always has. When one comes from a sender you chose, the Shortcuts app hands it to Inglenook on this device. Nobody signs in to anything, and nothing is sent.",
+        "It works with every account in Mail: iCloud, Gmail, Hotmail, Outlook and your own domain.",
+        "Each email waits sealed, so only Inglenook can open it, for up to 3 days. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
+        "Nothing goes in a calendar or a list until you add it. Links in an email are never opened, and a one-time code or a sign-in message is never kept.",
+        "No AI off this device is shown them. With Apple's on-device brain chosen for Capture, it looks for dates in them here.",
+        "Inglenook can't check who really sent an email. If one asks for money, look at it in Mail first.",
+        "To stop, turn the automation off in Shortcuts. Switching Capture off deletes anything waiting."
+    ]
+
+    var body: some View {
+        let watch = model.vault.emailWatch
+        List {
+            Section { status(watch) } footer: {
+                FooterText("Emails from the people who matter come here by themselves. Any account in Apple's Mail app works, with no sign-in and nothing sent.")
+            }
+            .lookRows()
+            if model.captureOn {
+                senders(watch)
+                steps
+                test(watch)
+            }
+            Section { HowThisWorksLink("What is kept, and where", paragraphs: Self.facts) }
+                .lookRows()
+        }
+        .pushedTitle("Emails from school and clubs")
+        .lookPage()
+        .onAppear { model.savedEmails.guideIsOpen = true }
+        // Going while locked is the lock itself, and it opens here again after it.
+        .onDisappear { if model.state == .unlocked { model.savedEmails.guideIsOpen = false } }
+        // One may come while this is on screen.
+        .task {
+            while !Task.isCancelled {
+                model.countSavedEmails()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        #if os(iOS)
+        .background(ContactEmailPicker(isPresented: $picking) { name, address in add(name.isEmpty ? address : "\(name), \(address)") })
+        #endif
+    }
+
+    // MARK: Whether it works
+
+    @ViewBuilder private func status(_ watch: EmailWatch) -> some View {
+        let now = watch.status(captureOn: model.captureOn, now: Date(), calendar: .current)
+        switch now {
+        case .captureOff:
+            Text("Capture must be on. It keeps each email sealed until you open it.")
+            Button("Turn on Capture") { Task { await model.turnOnCapture() } }
+                .accessibilityIdentifier("emails-capture")
+        case .working:
+            NoticeRow(now.words, kind: .done).accessibilityIdentifier("emails-status")
+        case .nothingYet, .quiet:
+            NoticeRow(now.words, kind: .note).accessibilityIdentifier("emails-status")
+        }
+    }
+
+    // MARK: Who
+
+    private func senders(_ watch: EmailWatch) -> some View {
+        Section {
+            ForEach(watch.senders) { sender in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(sender.name)
+                    HostRow(host: sender.address).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    // Words only: a list button with a symbol fails the audit at large sizes.
+                    Button(copied == sender.id ? "Copied" : "Copy address") {
+                        Clipboard.copy(sender.address, for: 600)
+                        copied = sender.id
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel(copied == sender.id ? "Copied \(sender.name)" : "Copy \(sender.name)'s address")
+                }
+                .padding(.vertical, 2)
+            }
+            .onDelete { offsets in offsets.map { watch.senders[$0].id }.forEach { model.removeWatchedSender($0) } }
+            AddRow("Name, then email address", text: $typed, addLabel: "Add sender", wraps: true) {
+                if add(typed) { typed = "" }
+            }
+            .plainInput()
+            #if os(iOS)
+            Button("Choose from Contacts") { picking = true }
+            #endif
+            if let problem { NoticeRow(problem, kind: .problem) }
+        } header: {
+            SectionHeader("1. Who matters")
+        } footer: {
+            FooterText("The school, a club, the surgery. Use the exact address they write from.")
+        }
+        .lookRows()
+    }
+
+    @discardableResult private func add(_ text: String) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        problem = model.addWatchedSender(text)
+        return problem == nil
+    }
+
+    // MARK: What to tap
+
+    private var steps: some View {
+        Section {
+            ForEach(Array(EmailWatch.steps.enumerated()), id: \.offset) { step in
+                Text("\(step.offset + 1). \(step.element)").fixedSize(horizontal: false, vertical: true)
+            }
+            Button("Open Shortcuts") { open(EmailWatch.newShortcut) { problem = $0 } }
+                .accessibilityIdentifier("emails-open-shortcuts")
+        } header: {
+            SectionHeader("2. In Shortcuts, once")
+        } footer: {
+            FooterText("Come back as often as you like: this page opens again when you unlock Inglenook.")
+        }
+        .lookRows()
+    }
+
+    // MARK: The test
+
+    @ViewBuilder private func test(_ watch: EmailWatch) -> some View {
+        Section {
+            if let you = watch.you {
+                Text("Add \(you.address) to Sender too. Then send yourself the test.")
+                Button("Send yourself a test") { open(watch.test()) { testProblem = $0 } }
+                    .accessibilityHint("Opens an email to you in your mail app. It goes when you tap Send there")
+                    .accessibilityIdentifier("emails-test")
+            } else {
+                AddRow("Your own email address", text: $yours, addLabel: "Add your address") {
+                    guard !yours.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                    testProblem = model.addWatchedSender(yours, isYou: true)
+                    if testProblem == nil { yours = "" }
+                }
+                .plainInput()
+            }
+            if let testProblem { NoticeRow(testProblem, kind: .problem) }
+            HowThisWorksLink("If it doesn't come", paragraphs: EmailWatch.checks)
+        } header: {
+            SectionHeader("3. Try it")
+        } footer: {
+            FooterText("It can take a few minutes. The top of this page says when it came.")
+        }
+        .lookRows()
+    }
+
+    /// A tap that opens another app. Nothing goes from Inglenook.
+    private func open(_ url: URL?, failed: @escaping (String?) -> Void) {
+        failed(nil)
+        // A UI test stays in the app.
+        guard let url, !model.isUITest else { return }
+        Task {
+            if !(await SystemHandOff.open(url)) { failed("Nothing on this device could open that.") }
+        }
+    }
+}
+
+// MARK: The ways to it
+
+/// A row that opens the guide. Shortcuts has an Email automation on iPhone and iPad only.
+struct SchoolEmailsLink: View {
+    var body: some View {
+        #if os(iOS)
+        NavigationLink("Emails from school and clubs") { SchoolEmailsView() }
+            .accessibilityIdentifier("school-emails")
+        #endif
+    }
+}
+
+/// Above Gmail's own sign-in, while nobody is signed in: the simpler way.
+struct SimplerThanGmailSection: View {
+    var body: some View {
+        #if os(iOS)
+        Section {
+            SchoolEmailsLink()
+        } header: {
+            SectionHeader("A simpler way first")
+        } footer: {
+            FooterText("Have the emails that matter come here by themselves. It works with Gmail and every other account in Apple's Mail app, with no sign-in and nothing sent.")
+        }
+        .lookRows()
+        #endif
+    }
+}
+
+private struct ReopensEmailGuide: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var isOpen = false
+
+    func body(content: Content) -> some View {
+        content
+            .navigationDestination(isPresented: $isOpen) { SchoolEmailsView() }
+            .onAppear { if model.savedEmails.guideIsOpen { isOpen = true } }
+    }
+}
+
+extension View {
+    /// On the Settings list: the guide again, if it was on screen when Inglenook locked.
+    func reopensEmailGuide() -> some View { modifier(ReopensEmailGuide()) }
+}
+
+// MARK: What came
+
+/// On Home, straight under the date, while emails are waiting: how many. A tap opens them in Capture.
+struct SavedEmailsSection: View {
+    @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+
+    var body: some View {
+        let waiting = model.savedEmails.waiting
+        if waiting > 0 {
+            Section {
+                Button {
+                    model.openSavedEmails()
+                    door.sheet = .capture
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(waiting == 1 ? "1 email came for you" : "\(waiting) emails came for you").foregroundStyle(Color.primary)
+                        Text("Through your automation in Shortcuts").font(.footnote).foregroundStyle(Brand.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home-saved-emails")
+                .accessibilityHint("Opens them, with any dates to add or skip")
+            }
+            .lookRows()
+        }
+    }
+}
+
+/// One email on the Capture sheet: who it says it is from, its subject and, a tap away, its words. Gone with the sheet.
+struct SavedEmailRow: View {
+    let email: SavedEmail
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(email.title, systemImage: "envelope").font(.headline)
+            Text("From \(email.from)").font(.footnote).foregroundStyle(Brand.inkMuted)
+            Text(email.cameAt.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute()))
+                .font(.footnote).foregroundStyle(Brand.inkMuted)
+        }
+        .accessibilityElement(children: .combine)
+        if !email.body.isEmpty {
+            DisclosureGroup("What it says") {
+                // Plain text: a link in it is words, and nothing opens.
+                Text(verbatim: email.body).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// What Inglenook knows: the list, and when the last one came (rule 6).
+struct EmailWatchKnownSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let watch = model.vault.emailWatch
+        if watch != .none {
+            Section {
+                ForEach(watch.senders) { sender in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(sender.name)
+                        HostRow(host: sender.address).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                .onDelete { offsets in offsets.map { watch.senders[$0].id }.forEach { model.removeWatchedSender($0) } }
+                if let last = watch.lastCame {
+                    ValueRow("Last email came", value: last.formatted(date: .abbreviated, time: .shortened))
+                }
+                SchoolEmailsLink()
+                Button("Clear", role: .destructive) { model.update { $0.emailWatch = .none } }
+                    .accessibilityLabel("Clear the senders")
+            } header: {
+                SectionHeader("Emails from school and clubs")
+            } footer: {
+                FooterText("The senders you listed, to copy into Shortcuts, and when the last email came. Never what one says. No AI sees these.")
+            }
+            .lookRows()
+        }
+    }
+}
+
+#if os(iOS)
+/// Apple's own contact picker. It needs no permission, and Inglenook is given only the one address tapped.
+private struct ContactEmailPicker: UIViewControllerRepresentable {
+    @Binding var isPresented: Bool
+    let onPick: (_ name: String, _ address: String) -> Void
+
+    // The picker is shown over an empty controller: put straight in a SwiftUI sheet it comes up blank.
+    func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        context.coordinator.onPick = onPick
+        guard isPresented, !context.coordinator.isShowing else { return }
+        context.coordinator.isShowing = true
+        let picker = CNContactPickerViewController()
+        picker.displayedPropertyKeys = [CNContactEmailAddressesKey]
+        picker.predicateForEnablingContact = NSPredicate(format: "emailAddresses.@count > 0")
+        // A tap on a person opens their addresses, rather than handing over the person.
+        picker.predicateForSelectionOfContact = NSPredicate(value: false)
+        picker.delegate = context.coordinator
+        let coordinator = context.coordinator, showing = $isPresented
+        Task { @MainActor in
+            showing.wrappedValue = false
+            controller.present(picker, animated: true) { coordinator.isShowing = false }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+    final class Coordinator: NSObject, CNContactPickerDelegate {
+        var onPick: (_ name: String, _ address: String) -> Void
+        var isShowing = false
+
+        init(onPick: @escaping (_ name: String, _ address: String) -> Void) { self.onPick = onPick }
+
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {
+            guard let address = contactProperty.value as? String else { return }
+            let contact = contactProperty.contact
+            let hasName = contact.areKeysAvailable([CNContactFormatter.descriptorForRequiredKeys(for: .fullName)])
+            onPick(hasName ? CNContactFormatter.string(from: contact, style: .fullName) ?? "" : "", address)
+        }
+    }
+}
+#endif

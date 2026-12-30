@@ -26,7 +26,13 @@ public struct KeptCapture: Codable, Sendable, Equatable {
         let kept = drafts.filter { !SecurityCodes.isSecurityLine($0.line) && !SecurityCodes.isSecurityLine($0.title) }
         guard !kept.isEmpty else { return nil }
         let form = formDraftID.flatMap { id in kept.contains { $0.id == id } ? id : nil }
-        return KeptCapture(drafts: Array(kept.prefix(CaptureReader.maxDrafts)), formDraftID: form)
+        // Who sent an email isn't kept, only the draft's own line.
+        let drafts = kept.prefix(CaptureReader.maxDrafts).map { draft in
+            var draft = draft
+            draft.sentBy = nil
+            return draft
+        }
+        return KeptCapture(drafts: drafts, formDraftID: form)
     }
 
     /// What Settings, What Inglenook knows says about it.

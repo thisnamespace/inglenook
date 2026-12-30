@@ -135,6 +135,8 @@ import Testing
                                   "homeLayout",
                                   // Google's sign-in, and which emails were dealt with here.
                                   "mail", "handledMailIDs",
+                                  // Who this device's own Email automation is for, and when one last came.
+                                  "emailWatch",
                                   // The link with the home, which is this phone's own keys.
                                   "homeLink",
                                   // What another adult shared of their steps today.

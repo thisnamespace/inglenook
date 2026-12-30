@@ -38,6 +38,7 @@ extension AppModel {
             inbox.erase()
             if vault.captureInboxKey != nil { update { $0.captureInboxKey = nil } }
             quietWaiting = 0
+            savedEmails.clear()
             savingPayments = false
             QuietNotice.clear()
             return
@@ -53,6 +54,8 @@ extension AppModel {
         }
         try? inbox.publish(key.publicKey)
         takeInPayments(with: key, now: now)
+        // Emails stay sealed until they are asked for. Home says how many.
+        countSavedEmails()
 
         let shared = inbox.drain(with: key, now: now)
         // Then what a Shortcut saved, as much as Capture reads at once. The rest stays sealed, and

@@ -131,7 +131,7 @@ extension QuietInboxFolder {
         case let .failure(refusal): return refusal
         }
         deleteExpired(now: now)
-        guard waiting().count + paymentsWaiting().count < limits.maxItems else {
+        guard everythingWaiting < limits.maxItems else {
             countMissed(in: missedPaymentsURL)
             return .full
         }

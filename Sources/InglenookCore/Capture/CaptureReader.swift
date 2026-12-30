@@ -21,6 +21,8 @@ public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
     public var weekdayDiffers = false
     /// The brain that read it, such as "Claude (Anthropic)". Nil when plain code read it.
     public var readBy: String?
+    /// Who the email it was read from is from (`SavedEmail`). Nil for anything else, and never kept.
+    public var sentBy: String?
 
     public var id: String { "\(kind.rawValue)|\(title.lowercased())|\(start.timeIntervalSince1970)" }
 

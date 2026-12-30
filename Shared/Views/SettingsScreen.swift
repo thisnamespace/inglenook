@@ -18,6 +18,7 @@ import SwiftUI
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
+/// - `schoolemails` (Emails from school and clubs), with "-InglenookSeedEmails", which takes `off` or `none` (`EmailsSeed`)
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -42,6 +43,8 @@ enum SettingsScreen: Hashable {
     /// card's three months read; add "-InglenookSeedSpent" for the money lock, on and open.
     case money, statement
     case savePayments, spent
+    /// Emails from school and clubs, with "-InglenookSeedEmails" (`EmailsSeed`).
+    case schoolEmails
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
     case placeLook
     /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
@@ -82,6 +85,7 @@ enum SettingsScreen: Hashable {
         case "statement": self = .statement
         case "savepayments": self = .savePayments
         case "spent": self = .spent
+        case "schoolemails": self = .schoolEmails
         case "placelook": self = .placeLook
         case "companylogossites": self = .companyLogosSites
         case "bundledlogos": self = .bundledLogos
@@ -202,6 +206,7 @@ enum SettingsScreen: Hashable {
         case .statement: StatementScreen()
         case .savePayments: SavePaymentsView()
         case .spent: SpentPaymentsView()
+        case .schoolEmails: SchoolEmailsView()
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .companyLogosSites: CompanyLogosListView()
         case .bundledLogos: BundledLogosView()
