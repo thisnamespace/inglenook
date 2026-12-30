@@ -649,6 +649,7 @@ final class AppModel {
             vault.meals.forget(person: gone)
             vault.healthPlan.forget(person: gone)
             vault.aims.forget(person: gone)
+            vault.house.changeClothes { $0.forget(gone) }
         }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
@@ -1425,19 +1426,21 @@ final class AppModel {
         /// The days out as they were, with that person's ratings in them.
         let outings: OutingBook
         let wishes: WishBook
+        let clothes: ClothesBook
     }
 
     /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
-        let outings = vault.outings, wishes = vault.wishes
+        let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes
         update {
             removed = $0.profiles.remove(id)
             $0.outings.forget(id)
             $0.wishes.forget(id)
         }
         deletedProfile = removed.map {
-            DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings, wishes: wishes)
+            DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings, wishes: wishes,
+                           clothes: clothes)
         }
     }
 
@@ -1449,6 +1452,7 @@ final class AppModel {
             $0.profiles.restore(deleted.removed)
             $0.outings = deleted.outings
             $0.wishes = deleted.wishes
+            $0.house.changeClothes { $0 = deleted.clothes }
         }
     }
 

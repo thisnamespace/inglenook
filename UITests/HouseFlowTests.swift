@@ -15,7 +15,10 @@ extension FlowTests {
         XCTAssertTrue(text(containing: "Water filter: due now").waitForNonExistence(timeout: 5), "Done didn't move it on.")
         XCTAssertTrue(find(text(containing: "Gran arrives")), "The washing doesn't say who needs the room.")
         reach(app.buttons["OK, the washing"].firstMatch)
-        // With nothing else to say, the better gap for nappies is offered. A no keeps the one there is.
+        // Clothes wait for a day with nothing else to say: what Juno has moved on from is kept for Robin.
+        XCTAssertTrue(find(text(containing: "Juno has moved on from age 5 to 6 clothes")), "What was grown out of isn't mentioned.")
+        reach(app.buttons["Keep for Robin"].firstMatch)
+        // Then the better gap for nappies is offered. A no keeps the one there is.
         XCTAssertTrue(find(text(containing: "Tell you every 7 days, not 10?")), "The better gap isn't offered.")
         reach(app.buttons["No, keep 10"].firstMatch)
         XCTAssertTrue(app.buttons["All, The house"].firstMatch.waitForNonExistence(timeout: 5), "The card stays with nothing to say.")
@@ -58,6 +61,25 @@ extension FlowTests {
         reach(row)
         reach(app.buttons["Delete"].firstMatch)
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "It is still there.")
+    }
+
+    /// A child's page: a size goes up with one tap, and what that leaves behind is offered. Something needed is bought.
+    @MainActor
+    func testAChildGoesUpASize() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedHouse", "-InglenookOpenSettings", "clothes"])
+        reach(button(startingWith: "Shoes, size 11"))
+        let up = app.buttons["clothes-size-up"].firstMatch
+        XCTAssertTrue(up.waitForExistence(timeout: 5), "The next size isn't offered.")
+        up.tap()
+        XCTAssertTrue(button(startingWith: "Shoes, size 12").waitForExistence(timeout: 5), "The new size isn't noted.")
+        XCTAssertTrue(findAbove(text(containing: "Juno has moved on from size 11 shoes")), "What was grown out of isn't mentioned.")
+        snap("A child's clothes")
+        let pyjamas = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Pyjamas, age 7 to 8'")).firstMatch
+        reach(pyjamas)
+        let bought = app.buttons["Bought"].firstMatch
+        XCTAssertTrue(bought.waitForExistence(timeout: 5), "It can't be said to be bought.")
+        bought.tap()
+        XCTAssertTrue(pyjamas.waitForNonExistence(timeout: 5), "It is still needed.")
     }
 
     /// A chore shared out: whose week it is shows on its form, and To do has it under that name.
