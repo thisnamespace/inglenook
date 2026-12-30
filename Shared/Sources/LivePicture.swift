@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import InglenookCore
 
 // A picture by reference: drawn from where it is kept each time it comes on screen, held in memory while it is looked
@@ -18,6 +19,21 @@ extension PhotoLibrarySource: LivePictureSource {
     func livePicture(_ id: String, side: CGFloat) async -> CGImage? { await image(id, side: side) }
 }
 
+/// The family's shared photos, asked of the linked home each time one is looked at.
+private struct HomePictures: LivePictureSource {
+    let shared: any SharedPhotoSource
+
+    init(_ shared: any SharedPhotoSource) { self.shared = shared }
+
+    func livePicture(_ id: String, side: CGFloat) async -> CGImage? {
+        guard let data = try? await shared.picture(of: id, large: side > 600),
+              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: max(side, 1)]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+}
+
 extension AppModel {
     /// Where a picture is kept, or nil while that is switched off.
     private func livePictures(in place: StoryPicture.Place) -> (any LivePictureSource)? {
@@ -26,8 +42,8 @@ extension AppModel {
             guard vault.policy.allows(.read, on: .photos), photos.allowed else { return nil }
             return photos
         case .home:
-            // The family's shared photos join here once this build has a home that offers them.
-            return nil
+            // Nil while the home isn't linked, or photos from it are off.
+            return sharedPhotos.map(HomePictures.init)
         }
     }
 
