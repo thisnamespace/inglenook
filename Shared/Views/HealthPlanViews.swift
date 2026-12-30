@@ -80,6 +80,7 @@ struct HealthPlanView: View {
                 if !settings.numbersHidden {
                     week(settings)
                     weight(settings)
+                    if !settings.paused, let rate = settings.gainRate { gaining(rate) }
                     if let suggestion = model.currentPlanReview()?.suggestion { suggested(suggestion) }
                     if !settings.paused {
                         targets(settings)
@@ -167,6 +168,17 @@ struct HealthPlanView: View {
         .lookRows()
     }
 
+    private func gaining(_ rate: GainRate) -> some View {
+        Section {
+            GainRateRows(rate: rate, weight: model.weightForGain) { new in Task { await model.setHealthPlan { $0.setGainRate(new) } } }
+        } header: {
+            SectionHeader("How fast to gain")
+        } footer: {
+            FooterText(GainRateRows.footer(weightOn: model.weightOn))
+        }
+        .lookRows()
+    }
+
     private func suggested(_ suggestion: PlanSuggestion) -> some View {
         Section {
             Text(suggestion.words).fixedSize(horizontal: false, vertical: true)
@@ -248,7 +260,7 @@ struct HealthPlanView: View {
     private func plan(_ settings: HealthPlanSettings) -> some View {
         Section {
             if let goal = settings.goal { ValueRow("Goal", value: goal.label) }
-            NavigationLink("Change the goal") { HealthPlanSetUpView(goal: settings.goal ?? .maintain) }
+            NavigationLink("Change the goal") { HealthPlanSetUpView(goal: settings.goal ?? .maintain, gainRate: settings.gainRate ?? .start) }
             Toggle("Pause my plan", isOn: Binding(get: { settings.paused }, set: { on in Task { await model.setHealthPlan { $0.paused = on } } }))
             Button("End my plan", role: .destructive) { ending = true }
                 .confirmationDialog("End your health plan?", isPresented: $ending, titleVisibility: .visible) {
@@ -318,6 +330,32 @@ private struct TargetRow: View {
     }
 }
 
+/// How fast to gain, for Bulk: a percentage of their weight, and roughly what that is for them.
+private struct GainRateRows: View {
+    let rate: GainRate
+    /// From Apple Health as the page opened. Nil with Weight off or nothing recorded.
+    let weight: Double?
+    let set: (GainRate) -> Void
+
+    var body: some View {
+        Stepper(value: Binding(get: { rate.hundredths }, set: { set(GainRate(hundredths: $0)) }), in: GainRate.range, step: GainRate.step) {
+            Text(rate.words).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityLabel("How fast to gain")
+        .accessibilityValue(rate.words)
+        .accessibilityIdentifier("health-plan-gain")
+        if let kilograms = rate.kilograms(at: weight) {
+            Text(kilograms).foregroundStyle(Brand.inkMuted).fixedSize(horizontal: false, vertical: true)
+        }
+        if rate.isNearTheTop { NoticeRow(GainRate.fasterIsFat, kind: .note) }
+    }
+
+    static func footer(weightOn: Bool) -> String {
+        "Yours to set. A slow gain, with strength work, is more likely to be muscle."
+            + (weightOn ? " The kilograms are worked out from Apple Health when you look, and never kept." : " With Weight on, your plan shows roughly what that is in kg.")
+    }
+}
+
 /// Which activities the person counts as strength work.
 private struct StrengthKindsView: View {
     @Environment(AppModel.self) private var model
@@ -350,16 +388,21 @@ struct HealthPlanSetUpView: View {
     @State private var height = ""
     @State private var weight = ""
     @State private var goalWeight = ""
+    @State private var gainRate: GainRate
     @State private var hasDay = false
     @State private var day = Calendar.current.date(byAdding: .month, value: 3, to: Date()) ?? Date()
     @State private var refusal: String?
     @State private var supporting: DistressCardRequest?
 
-    init(goal: HealthGoal = .maintain) { _goal = State(initialValue: goal) }
+    init(goal: HealthGoal = .maintain, gainRate: GainRate = .start) {
+        _goal = State(initialValue: goal)
+        _gainRate = State(initialValue: gainRate)
+    }
 
     private var request: HealthPlanRequest {
         HealthPlanRequest(goal: goal, height: Self.number(height), weightNow: Self.number(weight), goalWeight: Self.number(goalWeight),
-                          by: hasDay && Self.number(goalWeight) != nil ? day : nil, anyApply: anyApply, hasAsked: hasAsked)
+                          by: hasDay && Self.number(goalWeight) != nil ? day : nil, anyApply: anyApply, hasAsked: hasAsked,
+                          gainRate: goal == .bulk ? gainRate : nil)
     }
 
     var body: some View {
@@ -398,6 +441,16 @@ struct HealthPlanSetUpView: View {
             .lookRows()
 
             if goal == .lose { losing }
+            if goal == .bulk {
+                Section {
+                    GainRateRows(rate: gainRate, weight: model.weightForGain) { gainRate = $0 }
+                } header: {
+                    SectionHeader("How fast to gain")
+                } footer: {
+                    FooterText(GainRateRows.footer(weightOn: model.weightOn))
+                }
+                .lookRows()
+            }
 
             Section {
                 if let refusal { NoticeRow(refusal, kind: .warning) }

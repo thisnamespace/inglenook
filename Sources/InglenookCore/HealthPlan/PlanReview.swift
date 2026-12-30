@@ -29,8 +29,8 @@ public enum PlanWords {
                 part(week.strengthDays, targets.strengthDays, "strength day", "strength days")].compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// The trend in a line, with what the goal makes of it. For bulking it is the trend alone: there is no
-    /// rate Inglenook goes by, so it says nothing of whether the pace is right.
+    /// The trend in a line, with what the goal makes of it. For bulking it is the trend alone:
+    /// the rate is the person's own and is shown beside it, with nothing said of whether they are keeping to it.
     public static func weight(_ trend: WeightTrend, goal: HealthGoal?) -> String {
         guard case .moving(let rate) = trend, let direction = trend.direction else {
             return trend == .noneRecorded ? "Weight: none recorded in the last 4 weeks" : "Weight: not enough yet for a trend. It takes a few weigh-ins over two weeks."

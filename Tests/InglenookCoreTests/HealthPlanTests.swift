@@ -165,7 +165,7 @@ struct HealthPlanTests {
         }
     }
 
-    /// Until a rate is agreed there is none: the trend alone, whatever it is, and nothing about whether it is right.
+    /// The trend alone, whatever it is and whatever rate was chosen, and nothing about whether it is right.
     @Test func bulkingShowsTheTrendWithNoVerdict() {
         #expect(PlanWords.weight(Self.trend(Self.weights(perWeek: 0.4)), goal: .bulk) == "Rising by about 0.4 kg a week over the last few weeks.")
         for rate in [-0.8, -0.3, 0, 0.1, 0.3, 0.9, 2.0] {
@@ -174,6 +174,79 @@ struct HealthPlanTests {
             for verdict in ["steady", "good", "right", "fast", "slow", "chose", "aim", "should", "%"] { #expect(!words.contains(verdict), "\(words)") }
         }
         #expect(HealthPlanSafety.hold(Self.plan(.bulk), weights: Self.weights(perWeek: 2), now: Self.now, calendar: Self.utc) == nil)
+    }
+
+    // MARK: How fast to gain
+
+    @Test func eachPersonSetsHowFastTheyGain() throws {
+        var settings = Self.plan(.bulk)
+        #expect(settings.gainRate == .start && GainRate.start.words == "0.25% of your weight a week")
+        settings.setGainRate(GainRate(hundredths: 40))
+        #expect(settings.gainRate?.percent == "0.4%")
+        // Saving the goal again keeps it, one that comes with the goal takes its place, and any other goal has none.
+        try settings.start(HealthPlanRequest(goal: .bulk, anyApply: false), person: Self.robin, now: Self.now, calendar: Self.utc)
+        #expect(settings.gainRate?.hundredths == 40)
+        try settings.start(HealthPlanRequest(goal: .bulk, anyApply: false, gainRate: GainRate(hundredths: 15)), person: Self.robin, now: Self.now, calendar: Self.utc)
+        #expect(settings.gainRate?.hundredths == 15)
+        try settings.start(HealthPlanRequest(goal: .maintain, anyApply: false, gainRate: .start), person: Self.robin, now: Self.now, calendar: Self.utc)
+        settings.setGainRate(.start)
+        #expect(settings.gainRate == nil)
+        #expect(Self.plan(.lose).gainRate == nil)
+    }
+
+    @Test func theRateHasATopNothingGetsPast() throws {
+        #expect(HealthPlanSafety.mostGainAWeek == 0.5 && GainRate.range == 10...50 && GainRate.range.contains(GainRate.start.hundredths))
+        for (asked, given) in [(500, 50), (51, 50), (50, 50), (10, 10), (0, 10), (-30, 10)] {
+            #expect(GainRate(hundredths: asked).hundredths == given)
+            #expect(try JSONDecoder().decode([GainRate].self, from: Data("[\(asked)]".utf8)) == [GainRate(hundredths: given)])
+        }
+        // Near the top it says plainly what faster gain is.
+        #expect(GainRate(hundredths: 50).isNearTheTop && GainRate(hundredths: 40).isNearTheTop && !GainRate(hundredths: 35).isNearTheTop && !GainRate.start.isNearTheTop)
+        #expect(GainRate.fasterIsFat.contains("mostly adds fat"))
+    }
+
+    @Test func theKilogramsAreWorkedOutAndNeverKept() throws {
+        #expect(GainRate.start.kilograms(at: 80) == "Roughly 0.2 kg a week at your weight now")
+        #expect(GainRate(hundredths: 10).kilograms(at: 80) == "Roughly 0.08 kg a week at your weight now")
+        #expect(GainRate(hundredths: 50).kilograms(at: 90) == "Roughly 0.45 kg a week at your weight now")
+        for wrong in [nil, .nan, 0, 900] as [Double?] { #expect(GainRate.start.kilograms(at: wrong) == nil) }
+        // The last week's average, one weigh-in when that is all there is, and nothing with none.
+        #expect(PlanFigures().roughWeight(now: Self.now, calendar: Self.utc) == nil)
+        #expect(PlanFigures(weights: [PlanWeight(date: Self.date("2026-12-28T08:00:00Z"), kilograms: 81)]).roughWeight(now: Self.now, calendar: Self.utc) == 81)
+        #expect(PlanFigures(weights: Self.weights(perWeek: 0)).roughWeight(now: Self.now, calendar: Self.utc) == 80)
+        let kept = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.plan(.bulk))) as? [String: Any])
+        #expect(kept["gainRate"] as? Int == 25 && kept["goalWeight"] == nil && kept["lowest"] == nil)
+    }
+
+    @Test func aRateIsListedGoesWithTheGoalAndStaysHere() throws {
+        var vault = Vault.fresh
+        vault.healthPlan = Self.plan(.bulk)
+        #expect(vault.healthPlan.listings.contains("How fast you chose to gain: 0.25% of your weight a week"))
+        #expect(vault.forAnotherDevice().healthPlan.gainRate == nil)
+        let travelling = try vault.ownDeviceRecords().values.map { String(decoding: $0, as: UTF8.self) }.joined()
+        #expect(!travelling.contains("gainRate"))
+        // Out of sight with the other numbers.
+        vault.healthPlan.numbersHidden = true
+        #expect(!vault.healthPlan.listings.joined().contains("%"))
+        vault.healthPlan.end()
+        #expect(vault.healthPlan.gainRate == nil)
+        // A plan to bulk from before there was a rate starts where a new one does.
+        #expect(try JSONDecoder().decode(HealthPlanSettings.self, from: Data(#"{"goal":"bulk"}"#.utf8)).gainRate == .start)
+        #expect(try JSONDecoder().decode(HealthPlanSettings.self, from: Data(#"{"goal":"maintain","gainRate":30}"#.utf8)).gainRate == nil)
+    }
+
+    /// A brain that may be told the goal is told the same words, whatever rate was chosen.
+    @Test func noBrainIsToldTheRate() throws {
+        var slow = Self.plan(.bulk), fast = Self.plan(.bulk)
+        slow.setGainRate(GainRate(hundredths: 10))
+        fast.setGainRate(GainRate(hundredths: 50))
+        let notes = try [slow, fast].map { settings in
+            try #require(MealGoalNote(preview: settings, owner: Self.robin, people: [Self.robin], holdsLoss: false, now: Self.now, calendar: Self.utc))
+        }
+        #expect(notes[0].text == notes[1].text && !notes[0].text.contains("%"))
+        let review = try #require(Self.review(fast, PlanFigures(workouts: Self.fullWeek, weights: Self.weights(perWeek: 0.3))))
+        let shown = PlanBrief.items(review, settings: fast, activityOn: true, weightOn: true).compactMap(\.detail).joined()
+        #expect(!shown.isEmpty && !shown.contains("%"))
     }
 
     @Test func oneDayIsNeverJudged() {

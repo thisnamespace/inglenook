@@ -1304,6 +1304,28 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// A plan to bulk, near the top of how fast ("-InglenookSeedHealthPlan bulk"): the rate, what it comes to and
+    /// what faster gain is, then the same on the screen that changes the goal.
+    @MainActor
+    func testBulkingInAHealthPlanPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookOwner", "Robin", "-InglenookSeedHealthPlan", "bulk", "-InglenookOpenSettings", "healthPlan"]
+        app.launch()
+        var findings: [String] = []
+        func words(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertTrue(reveal(words("kg a week at your weight now"), in: app, below: true, reach: 8), "The rate isn't shown in kilograms")
+        XCTAssertTrue(reveal(words("mostly adds fat"), in: app, below: true), "Near the top, it doesn't say what faster gain is")
+        try auditAtLargeText(app, "Health plan, bulking", into: &findings)
+        tapWhenVisible(app.buttons["Change the goal"].firstMatch, in: app, reach: 20)
+        settle(app)
+        XCTAssertTrue(reveal(words("mostly adds fat"), in: app, below: true, reach: 12), "Changing the goal lost the rate")
+        try auditAtLargeText(app, "Changing the goal, bulking", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// A meal with a health plan on: the plate and what to cook, then the recipes that suit it.
     @MainActor
     func testMealsThatFitAHealthPlanPassTheAudit() throws {
