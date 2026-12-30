@@ -46,7 +46,7 @@ struct QuietInboxTests {
         let read = folder.drain(with: key, now: now)
         #expect(read.items.count == 50)
         #expect(read.missed == 2)
-        #expect(QuietInbox.missedLine(read.missed) == "2 things couldn't be saved because the inbox was full.")
+        #expect(QuietInbox.missedLine(read.missed) == "2 things couldn't be kept because the inbox was full.")
         #expect(folder.missed() == 0)
         // The count file holds a number and nothing else.
         #expect(folder.put(text: "After", now: now) == nil)

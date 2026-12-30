@@ -131,12 +131,13 @@ extension QuietInboxFolder {
         case let .failure(refusal): return refusal
         }
         deleteExpired(now: now)
-        guard everythingWaiting < limits.maxItems else {
+        guard ownWaiting < limits.maxItems else {
             countMissed(in: missedPaymentsURL)
             return .full
         }
         do {
             let sealed = try payment.sealed(to: key)
+            makePlace(within: limits)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             CaptureInboxFolder.excludeFromBackup(folder)
             let url = folder.appendingPathComponent(UUID().uuidString).appendingPathExtension(QuietInbox.paymentExtension)

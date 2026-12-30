@@ -10,7 +10,7 @@ import Crypto
 // seals it in the quiet inbox like anything else, with who sent it and its subject kept beside the words.
 //
 // - Nobody signs in to anything, and nothing is sent: the email is already on the device.
-// - It is one of the quiet inbox's 50, for its 3 days, under an ending of its own, so Inglenook can say how many are
+// - It is one of the quiet inbox's 50, of which at most 20 are emails, for its 3 days, under an ending of its own, so Inglenook can say how many are
 //   waiting without opening one. It is opened when the person taps, and deleted then.
 // - A line with a security code goes, as in anything shared. One whose subject is about a code is refused whole.
 // - What it says is someone else's words. Every date found in it waits for a tap (rule 4), and links are never opened.
@@ -209,7 +209,8 @@ extension QuietInboxFolder {
         case .failure(let refusal): return refusal
         }
         deleteExpired(now: now)
-        guard everythingWaiting < limits().maxItems else {
+        let limits = limits()
+        guard emailsWaiting().count < limits.maxEmails, everythingWaiting < limits.maxItems else {
             countMissed(in: missedURL)
             return .full
         }

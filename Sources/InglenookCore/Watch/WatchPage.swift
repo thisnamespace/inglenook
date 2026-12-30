@@ -200,6 +200,8 @@ public struct WatchShelf: Sendable, Equatable {
     @discardableResult
     public mutating func take(_ new: WatchPage, now: Date) -> Bool {
         if let page, new.made < page.made { return false }
+        // watchOS hands over the last page again at each launch. One that has run out is no use, and isn't kept.
+        guard new.empty != nil || now < new.expires else { return false }
         guard new.version == WatchPage.current, new.empty == nil else {
             // A page this watch app can't read is as good as none.
             page = new.version == WatchPage.current ? WatchPage(made: new.made, expires: new.expires, empty: new.empty) : nil

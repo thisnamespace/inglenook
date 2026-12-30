@@ -124,18 +124,47 @@ struct SavedEmailTests {
         #expect(read.map(\.subject) == ["Ballet show"] && folder.emailsWaiting().isEmpty, "deleted once read")
     }
 
-    /// The limits are the inbox's own: emails are among its 50 and go after its 3 days.
+    /// The limits are the inbox's own: emails are among its 50, have 20 places of them, and go after its 3 days.
     @Test func theInboxsLimitsHold() throws {
         let folder = QuietInboxFolder(root: FileManager.default.temporaryDirectory.appendingPathComponent("emails-\(UUID().uuidString)"))
         let now = Date()
         try folder.capture.publish(CaptureInbox.newPrivateKey().publicKey)
-        for index in 0..<49 { _ = folder.saveEmail(text: "Hello", subject: "Email \(index)", sender: Self.school, now: now) }
-        let fiftieth = folder.put(text: "A note", now: now)
+        for index in 0..<20 { _ = folder.saveEmail(text: "Hello", subject: "Email \(index)", sender: Self.school, now: now) }
         let more = folder.saveEmail(text: "Hello", subject: "One more", sender: Self.school, now: now)
-        #expect(fiftieth == nil && more == .full && folder.missed() == 1)
+        #expect(more == .full && folder.emailsWaiting().count == 20 && folder.missed() == 1)
         let late = now.addingTimeInterval(3 * 86_400 + 60)
         let deleted = folder.deleteExpired(now: late)
-        #expect(deleted == 50 && folder.emailsWaiting().isEmpty)
+        #expect(deleted == 20 && folder.emailsWaiting().isEmpty)
+    }
+
+    /// The person's own notes and payments have every place if they need it, and an email never has one of theirs.
+    @Test func anEmailGivesWayToWhatThePersonSaved() throws {
+        let folder = QuietInboxFolder(root: FileManager.default.temporaryDirectory.appendingPathComponent("emails-\(UUID().uuidString)"))
+        let now = Date()
+        try folder.capture.publish(CaptureInbox.newPrivateKey().publicKey)
+        try folder.setLimits(QuietInbox.Limits(maxItems: 10, days: 3, payments: true), now: now)
+        for index in 0..<4 { _ = folder.saveEmail(text: "Hello", subject: "Email \(index)", sender: Self.school, now: now) }
+        var refused: [QuietInbox.Refusal] = []
+        for index in 0..<8 { if let refusal = folder.put(text: "Note \(index)", now: now) { refused.append(refusal) } }
+        #expect(refused.isEmpty && folder.waiting().count == 8 && folder.emailsWaiting().count == 2)
+        let payment = folder.savePayment(amount: "£5", place: "Corner shop", card: nil, now: now)
+        #expect(payment == nil && folder.paymentsWaiting().count == 1 && folder.emailsWaiting().count == 1)
+        #expect(folder.missed() == 3 && folder.missedPayments() == 0)
+        let email = folder.saveEmail(text: "Hello", subject: "One more", sender: Self.school, now: now)
+        #expect(email == .full && folder.waiting().count == 8)
+        let tenth = folder.put(text: "The tenth", now: now), eleventh = folder.put(text: "The eleventh", now: now)
+        #expect(tenth == nil && eleventh == .full && folder.emailsWaiting().isEmpty)
+    }
+
+    @Test func aSmallerInboxHasFewerEmails() throws {
+        #expect(QuietInbox.Limits.itemChoices.map { QuietInbox.Limits(maxItems: $0, days: 3).maxEmails } == [4, 8, 20])
+        let folder = QuietInboxFolder(root: FileManager.default.temporaryDirectory.appendingPathComponent("emails-\(UUID().uuidString)"))
+        let now = Date()
+        try folder.capture.publish(CaptureInbox.newPrivateKey().publicKey)
+        for index in 0..<12 { _ = folder.saveEmail(text: "Hello", subject: "Email \(index)", sender: Self.school, now: now) }
+        for index in 0..<8 { _ = folder.put(text: "Note \(index)", now: now) }
+        try folder.setLimits(QuietInbox.Limits(maxItems: 10, days: 3), now: now)
+        #expect(folder.waiting().count == 8 && folder.emailsWaiting().count == 2)
     }
 
     // MARK: The senders, and whether it works
