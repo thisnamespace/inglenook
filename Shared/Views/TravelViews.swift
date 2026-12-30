@@ -11,11 +11,26 @@ struct JourneyChoice: Identifiable {
     let handOff: JourneyHandOff
     let fallback: JourneyHandOff
     var id: TravelMode { mode }
+
+    /// The chosen app if it is installed, otherwise its website, or Apple Maps for walking and cycling.
+    @MainActor
+    func open(_ openURL: OpenURLAction) {
+        #if os(iOS)
+        if handOff != fallback {
+            let website = fallback.url
+            UIApplication.shared.open(handOff.url, options: [.universalLinksOnly: true]) { opened in
+                if !opened { UIApplication.shared.open(website) }
+            }
+            return
+        }
+        #endif
+        openURL(fallback.url)
+    }
 }
 
 /// Directions for an event with a place: one choice per way of travelling, each saying which app
-/// opens. Nothing leaves Inglenook until it is tapped, and then only the place's name and position,
-/// to the app named.
+/// opens. Nothing leaves Inglenook until it is tapped, and then only the place's name and position, and
+/// for Citymapper the time to be there, to the app named.
 struct DirectionsMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -29,7 +44,7 @@ struct DirectionsMenu: View {
         if !choices.isEmpty {
             Menu {
                 ForEach(choices) { choice in
-                    Button("\(choice.mode.byLabel), in \(choice.handOff.label)") { open(choice) }
+                    Button("\(choice.mode.byLabel), in \(choice.handOff.label)") { choice.open(openURL) }
                 }
             } label: {
                 Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond")
@@ -42,20 +57,6 @@ struct DirectionsMenu: View {
             .accessibilityLabel("Directions to \(event.title)")
             .accessibilityHint("Opens the journey in a maps app")
         }
-    }
-
-    /// The chosen app if it is installed, otherwise its website, or Apple Maps for walking and cycling.
-    private func open(_ choice: JourneyChoice) {
-        #if os(iOS)
-        if choice.handOff != choice.fallback {
-            let fallback = choice.fallback.url
-            UIApplication.shared.open(choice.handOff.url, options: [.universalLinksOnly: true]) { opened in
-                if !opened { UIApplication.shared.open(fallback) }
-            }
-            return
-        }
-        #endif
-        openURL(choice.fallback.url)
     }
 }
 
@@ -76,7 +77,7 @@ struct TravelSettingsView: View {
                                   choices: route.choices, name: \.name)
                 }
                 HowThisWorksLink("What the app gets", paragraphs: [
-                    "Directions on an event opens the app you choose, with only the place's name and position, and only when you tap.",
+                    "Directions on an event opens the app you choose, with only the place's name and position, and only when you tap. Citymapper gets the time to be there too, since its links take one.",
                     "If the app isn't on this device, its website opens, or Apple Maps for walking and cycling.",
                     "Citymapper is offered for public transport only.",
                     "Once it opens, that app's own privacy applies."
@@ -84,7 +85,14 @@ struct TravelSettingsView: View {
             } header: {
                 SectionHeader("Directions open in")
             } footer: {
-                FooterText("The app you choose gets only the place's name and position, and only when you tap Directions.")
+                FooterText("The app you choose gets only the place's name and position, and Citymapper the time to be there, and only when you tap.")
+            }
+            .lookRows()
+
+            Section {
+                NavigationLink { WaysView() } label: { ValueRow("How we get there", value: WaysView.count(model.vault.ways.ways.count)) }
+            } footer: {
+                FooterText("Say once how you get somewhere, and Inglenook can say when there's a problem on the way.")
             }
             .lookRows()
 

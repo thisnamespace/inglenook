@@ -63,6 +63,15 @@ public struct WhatWasSent: Sendable, Equatable {
                             "Apple never got your question, who is going or why. No AI was asked, and none was told."], listedInSentLog: true)
     }
 
+    /// How a line, a bus or the trains between two stations are running.
+    /// - Parameter sources: TfL line status, National Rail or both.
+    public static func running(_ sources: [ConnectorID]) -> WhatWasSent {
+        var lines: [String] = []
+        if sources.contains(.tflStatus) { lines.append("Transport for London was asked how a line or a bus is running, by its name. Nothing else went.") }
+        if sources.contains(.nationalRail) { lines.append("National Rail was asked for the trains between two stations, by their codes, with your own key. Nothing else went.") }
+        return WhatWasSent(lines: lines + ["Neither is ever sent home, the event, who is going or why. No AI was asked, and none was told."], listedInSentLog: true)
+    }
+
     /// An email looked for in Gmail by plain code.
     public static let mail = WhatWasSent(lines: ["Inglenook looked in Gmail itself, from this device. Google was sent the words it searched your inbox for. No AI was asked, or shown an email."],
                                          listedInSentLog: true)

@@ -100,6 +100,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, Travel: which app opens each journey, how the family usually travels, the margin,
     /// and home if the user saves it as a starting point. Home is listed there, to change or delete.
     public var travel: TravelSettings
+    /// How we get there: the ways the family has told Inglenook, by place, and the person's own National Rail key
+    /// (`WayBook`). No brain sees it. A copy carries the ways and never the key. Listed in What Inglenook knows (rule 6).
+    public var ways: WayBook = .empty
     /// Choices about the app itself: when it locks, and whether the first-run list is put away.
     public var app: AppSettings
     /// Settings, Week names: names that take turns week by week, such as "Week A" and "Week B". Off by default.
@@ -316,7 +319,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, firsts, nextWeek, daysThatMatter
-        case house
+        case house, ways
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -367,6 +370,7 @@ public struct Vault: Codable, Sendable, Equatable {
         profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
         captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
         travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
+        ways = (try? c.decodeIfPresent(WayBook.self, forKey: .ways)) ?? .empty
         app = (try? c.decodeIfPresent(AppSettings.self, forKey: .app)) ?? .standard
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
@@ -618,6 +622,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.aims = aims.forAnotherDevice
         copy.firsts = firsts.forAnotherDevice
         copy.nextWeek = .off
+        copy.ways = ways.forAnotherDevice
         copy.stepsTogether = .off
         copy.daysThatMatter = daysThatMatter.forAnotherDevice
         copy.keptPlace = nil
@@ -675,6 +680,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.aims = next.aims.keepingChoices(of: aims)
         next.stepsTogether = stepsTogether
         next.nextWeek = nextWeek
+        next.ways = ways.restoring(copy.ways)
         next.daysThatMatter = next.daysThatMatter.keepingOwn(of: daysThatMatter)
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations

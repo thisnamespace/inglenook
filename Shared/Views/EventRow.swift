@@ -22,8 +22,8 @@ struct EventRow: View {
 
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
     private var name: String { EventRowStyle.names(for: event) }
-    /// "Leave by 16:35", when Travel times has worked one out.
-    private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
+    /// "Leave by 16:35", when Travel times has worked one out, and what is wrong on the way.
+    private var leaveBy: String? { model.leaveByLine(for: event) }
     @ScaledMetric(relativeTo: .headline) private var avatarSize: CGFloat = 44
     /// Whose it is only says something once the family has people: before that every row would
     /// carry the same grey disc and the word Everyone.
@@ -241,7 +241,7 @@ struct DayEventLine: View {
     /// The clash as the row shows it, each other title cut at its first comma or about 24
     /// characters. VoiceOver says `clash`, whole, and the opened event shows it whole.
     private var shortClash: String? { EventRowStyle.shortClashLine(for: event, in: clashes ?? model.clashes) }
-    private var leave: String? { (leaveTime ?? model.leaveBy(for: event)).map { LeaveByPlanner.label($0, calendar: .current) } }
+    private var leave: String? { leaveTime.map { LeaveByPlanner.label($0, calendar: .current) } ?? model.leaveByLine(for: event) }
     private var place: String? {
         guard showsPlace else { return nil }
         let text = event.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

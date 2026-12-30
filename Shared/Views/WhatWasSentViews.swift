@@ -51,6 +51,7 @@ extension WhatWasSent {
         if result.sentTo == ConnectorManifest.appleWeatherDestination { return .weather(named: exchange.weather?.named == true) }
         if exchange.weather != nil, result.sentTo != nil { return .placeNotFound }
         if exchange.plainly, result.sentTo == ConnectorManifest.appleMapsDestination { return .dayOut(weather: result.sentSources?.contains(.weather) == true) }
+        if exchange.plainly, let asked = result.sentSources, !Set(asked).isDisjoint(with: [.tflStatus, .nationalRail]) { return .running(asked) }
         if result.sentTo != nil, result.sawMail { return .mail }
         guard !AskAttribution.hasNoBrain(exchange), let brain = exchange.brain else { return .plainly }
         let sources = result.sentSources?.map { ConnectorManifest.manifest(for: $0).name }

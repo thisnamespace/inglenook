@@ -70,6 +70,8 @@ struct EventDetailView: View {
                     .lookRows()
                 }
 
+                WayRows(event: event)
+
                 // What can be done, together in one card: Edit, Directions, and Find a time and Move
                 // on a clash. Rows, not buttons in the bar: the bar's glass fails the audit's
                 // contrast check. A maps app opens only on the tap of a way of travelling (rule 1).

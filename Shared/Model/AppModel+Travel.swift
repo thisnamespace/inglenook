@@ -12,8 +12,9 @@ extension AppModel {
     /// Leave-by times by event id, for the events with a place in the next day.
     var leaveByTimes: [String: Date] {
         guard travelOn else { return [:] }
-        return LeaveByPlanner.times(events: events, estimates: travelEstimates, mode: vault.travel.usualMode,
-                                    marginMinutes: vault.travel.marginMinutes, now: Date())
+        let now = Date(), modes = wayModes(now: now)
+        return LeaveByPlanner.times(events: events, estimates: travelEstimates, mode: vault.travel.usualMode, modes: modes,
+                                    sooner: modes.isEmpty ? [:] : waySooner(now: now), marginMinutes: vault.travel.marginMinutes, now: now)
     }
 
     func leaveBy(for event: FamilyEvent) -> Date? { leaveByTimes[event.id] }
@@ -25,13 +26,15 @@ extension AppModel {
     /// straight to the fallback.
     func directions(for event: FamilyEvent) -> [JourneyChoice] {
         guard let destination = JourneyDestination(event: event) else { return [] }
-        let usual = vault.travel.usualMode
+        let usual = way(for: event)?.mode ?? vault.travel.usualMode
+        // For Citymapper, whose links take one. Nothing else about the event goes.
+        let arriving = event.isAllDay ? nil : event.arrival()
         let modes = [usual] + TravelMode.allCases.filter { $0 != usual }
         let apps = vault.travel.apps
         return modes.compactMap { mode in
-            guard let fallback = JourneyLink.handOff(to: destination, by: mode, apps: apps, installed: []) else { return nil }
+            guard let fallback = JourneyLink.handOff(to: destination, by: mode, apps: apps, installed: [], arriving: arriving) else { return nil }
             #if os(iOS)
-            let chosen = JourneyLink.handOff(to: destination, by: mode, apps: apps, installed: Set(JourneyApp.allCases)) ?? fallback
+            let chosen = JourneyLink.handOff(to: destination, by: mode, apps: apps, installed: Set(JourneyApp.allCases), arriving: arriving) ?? fallback
             #else
             let chosen = fallback
             #endif
@@ -104,6 +107,7 @@ extension AppModel {
     /// Drops every travel time and the last known location, for lock and erase.
     func forgetTravel() {
         travelEstimates = [:]
+        wayDesk.clear()
         lastLocation = nil
         travelProblem = nil
     }
@@ -126,7 +130,10 @@ extension AppModel {
         guard state == .unlocked else { return }
         let before = leaveByTimes
         await lookUpTravelTimes()
-        if leaveByTimes != before { await syncBriefing() }
+        let mark = openMark
+        let waysChanged = await lookAtWays()
+        guard stillOpen(mark) else { return }
+        if waysChanged || leaveByTimes != before { await syncBriefing() }
     }
 
     private func lookUpTravelTimes() async {
@@ -153,19 +160,21 @@ extension AppModel {
             return
         }
         travelProblem = nil
-        let due = LeaveByPlanner.lookups(events: wanted, estimates: travelEstimates, mode: settings.usualMode,
+        let modes = wayModes(now: now)
+        let due = LeaveByPlanner.lookups(events: wanted, estimates: travelEstimates, mode: settings.usualMode, modes: modes,
                                          from: origin, now: now)
         for event in due {
             guard let destination = JourneyDestination(event: event), stillOpen(mark), travelOn else { break }
+            let mode = modes[event.id] ?? settings.usualMode
             // In the Sent log before Apple Maps is asked, so a lock while it answers can't leave it out.
             let line = recordAppleMapsLookup(purpose: "Travel time")
             do {
-                let seconds = try await travelTimes.seconds(from: origin, to: destination, by: settings.usualMode,
+                let seconds = try await travelTimes.seconds(from: origin, to: destination, by: mode,
                                                             arriving: event.arrival())
                 finishSend(line, .answered)
                 // Locked while Apple Maps answered: no travel time stays in memory.
                 guard stillOpen(mark) else { return }
-                travelEstimates[event.id] = TravelEstimate(eventID: event.id, eventStart: event.start, mode: settings.usualMode,
+                travelEstimates[event.id] = TravelEstimate(eventID: event.id, eventStart: event.start, mode: mode,
                                                            from: origin, seconds: seconds, lookedUp: Date())
             } catch {
                 finishSend(line, SendOutcome.of(error))
@@ -186,9 +195,12 @@ extension AppModel {
                                sources: [.travel], bytesSent: 0))
     }
 
-    /// Leave-by nudges, at the briefing level, with the others in `syncNudges`.
+    /// Leave-by nudges, at the briefing level, with the others in `syncNudges`, and those for a way with a problem,
+    /// within the same share of iOS's 64.
     func leaveByNudges(level: BriefingLevel, now: Date) -> [Nudge] {
-        guard vault.nudges.leaveBy, travelOn else { return [] }
-        return LeaveByPlanner.nudges(events: eventsForOthers, times: leaveByTimes, level: level, now: now, calendar: .current)
+        let ways = wayNudges(level: level, now: now)
+        guard vault.nudges.leaveBy, travelOn else { return ways }
+        let leaving = LeaveByPlanner.nudges(events: eventsForOthers, times: leaveByTimes, level: level, now: now, calendar: .current)
+        return Array((ways + leaving).prefix(LeaveByPlanner.maxNudges))
     }
 }

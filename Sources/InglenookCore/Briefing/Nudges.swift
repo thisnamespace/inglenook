@@ -137,6 +137,8 @@ public struct Nudge: Sendable, Equatable, Identifiable {
     public var fire: Date
     public var title: String
     public var body: String
+    /// What iOS says with previews hidden, when it isn't what the kind says.
+    public var preview: NotificationPreview?
 
     public var id: String { key }
 }

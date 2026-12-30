@@ -67,9 +67,16 @@ struct MorningTalkTests {
         }
     }
 
-    /// News and train disruption wait for a decision: nothing in the talk names a source of either.
-    @Test func newsAndTrainsAreNotBuilt() {
-        #expect(MorningTalk.Part.allCases.map(\.rawValue) == ["hello", "weather", "people", "bring", "leave", "dinner"])
+    /// News waits for a decision: nothing in the talk names a source of it. Trouble on the way comes just before when to leave.
+    @Test func newsIsNotBuilt() {
+        #expect(MorningTalk.Part.allCases.map(\.rawValue) == ["hello", "weather", "people", "bring", "way", "leave", "dinner"])
+    }
+
+    @Test func aProblemOnTheWayIsSaidBeforeWhenToLeave() {
+        let swim = Self.event("s", "Swimming", Self.date(9), who: "Sam")
+        let line = "The Northern line has severe delays, on the way to Swimming."
+        let said = Self.words(.init(events: [swim], leaveBy: ["s": Self.date(8, 15)], way: [line, "Two.", "Three."]))
+        #expect(said.hasSuffix(line + " Two. Leave by 08:15 for Swimming."))
     }
 
     @Test func theButtonStartsOff() {
