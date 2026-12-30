@@ -41,11 +41,15 @@ struct FamilyAIKeyView: View {
                     FamilyKeySections(key: key, working: working) { step in run(step) }
                 } else if model.vault.familyKey.wasDeletedHere {
                     Section {
-                        Text("You deleted the family's key from this phone. If the family still has one, this phone can get it again.")
+                        Text("The family's key was deleted from this phone. If the family still has one, this phone can get it again.")
                             .fixedSize(horizontal: false, vertical: true)
-                        Button("Get it again") { run { await model.getFamilyAIKeyAgain() } }
-                            .disabled(working)
-                            .accessibilityIdentifier("family-key-again")
+                        if model.vault.familyKey.asksAgain {
+                            NoticeRow("Asked for. It isn't here yet.")
+                        } else {
+                            Button("Get it again") { run { await model.getFamilyAIKeyAgain() } }
+                                .disabled(working)
+                                .accessibilityIdentifier("family-key-again")
+                        }
                     } footer: {
                         FooterText("It comes the next time this phone is in step with the family.")
                     }

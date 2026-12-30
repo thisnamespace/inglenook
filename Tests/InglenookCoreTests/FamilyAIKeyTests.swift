@@ -47,6 +47,13 @@ struct FamilyAIKeyTests {
         var payer: KeyPayer? { vault.keyPayer(for: .claude, now: FamilyAIKeyTests.now, calendar: FamilyAIKeyTests.utc) }
         var shown: FamilyAIKey? { vault.familyAIKey(now: FamilyAIKeyTests.now, calendar: FamilyAIKeyTests.utc) }
 
+        /// Whether a text is anywhere in what this phone keeps, with the family's records opened.
+        func holds(_ text: String) throws -> Bool {
+            let records = vault.family?.replica.map { Array($0.entries.values) } ?? []
+            for entry in records where String(decoding: try entry.record.encoded(), as: UTF8.self).contains(text) { return true }
+            return String(decoding: try JSONEncoder().encode(vault), as: UTF8.self).contains(text)
+        }
+
         func stop(byItself: Bool = false) -> CostStop? {
             let job = CostJob(BrainSettings(kind: .claude), guess: CostEstimate.question(characters: 40), byItself: byItself)
             return vault.costStop(job, now: FamilyAIKeyTests.now, calendar: FamilyAIKeyTests.utc)
@@ -154,7 +161,7 @@ struct FamilyAIKeyTests {
     // MARK: Never a person's own
 
     @Test func theSameTextAsAnyOfTheirOwnIsRefused() async throws {
-        var (sam, alex, cloud) = try await Self.phones()
+        var (sam, alex, _) = try await Self.phones()
         sam.vault.setBrainKey(Self.samsOwn, for: .claude)
         sam.vault.setBrainKey("sams-other-canary-0004", for: .openAI)
         for own in [Self.samsOwn, "  \(Self.samsOwn)\n", "sams-other-canary-0004"] {
@@ -164,12 +171,13 @@ struct FamilyAIKeyTests {
         try sam.add()
         await sam.sync()
         await alex.sync()
-        // Everything Alex's phone holds, and everything in iCloud, opened: Sam's own key is in none of it.
-        let held = String(decoding: try JSONEncoder().encode(alex.vault), as: UTF8.self)
-        let texts = alex.vault.family?.replica?.entries.values.compactMap { try? $0.record.encoded() }.map { String(decoding: $0, as: UTF8.self) } ?? []
-        #expect(!held.contains(Self.samsOwn) && !texts.isEmpty)
-        for text in texts { #expect(!text.contains(Self.samsOwn) && !text.contains("sams-other-canary-0004")) }
-        #expect(await !cloud.records.isEmpty)
+        // Everything that reached Alex's phone, opened: the family's key, and neither of Sam's own.
+        let family = try alex.holds(Self.familyKey)
+        #expect(family)
+        for own in [Self.samsOwn, "sams-other-canary-0004"] {
+            let holds = try alex.holds(own)
+            #expect(!holds)
+        }
     }
 
     @Test func thereIsNoOtherWayToShareOne() async throws {
@@ -215,7 +223,7 @@ struct FamilyAIKeyTests {
             }
         }
         // Putting a copy back leaves it as it was here.
-        let restored = alex.vault.restoring(Vault.fresh)
+        let restored = alex.vault.restoring(alex.vault)
         #expect(restored.familyKey == alex.vault.familyKey)
         #expect(restored.brainKey(for: .claude, now: Self.now, calendar: Self.utc) == Self.familyKey)
     }
@@ -304,7 +312,8 @@ struct FamilyAIKeyTests {
         await sam.sync()
         await alex.sync()
         #expect(alex.key == nil && alex.payer == nil && alex.vault.waitsForOwnKey(.claude))
-        #expect(alex.vault.missingKey(for: .claude) as? FamilyKeyStopped == FamilyKeyStopped(kind: .claude, why: .gone, hasOwn: true))
+        let why = alex.vault.missingKey(for: .claude) as? FamilyKeyStopped
+        #expect(why == FamilyKeyStopped(kind: .claude, why: .gone, hasOwn: true))
         // Out of the family altogether, it still waits.
         alex.vault.family = nil
         alex.vault.settleFamilyAIKey(now: Self.now, calendar: Self.utc)
@@ -318,7 +327,8 @@ struct FamilyAIKeyTests {
         try sam.vault.deleteFamilyAIKey(now: Self.now)
         await sam.sync()
         await alex.sync()
-        #expect(alex.vault.missingKey(for: .claude) as? BrainError == .missingAPIKey)
+        let why = alex.vault.missingKey(for: .claude) as? BrainError
+        #expect(why == BrainError.missingAPIKey)
         alex.vault.setBrainKey(Self.alexsOwn, for: .claude)
         #expect(alex.payer == .own)
     }
@@ -345,7 +355,8 @@ struct FamilyAIKeyTests {
         await alex.sync()
         for phone in [sam, alex] {
             #expect(phone.key == nil && phone.shown == nil)
-            #expect(!String(decoding: try JSONEncoder().encode(phone.vault), as: UTF8.self).contains(Self.familyKey))
+            let holds = try phone.holds(Self.familyKey)
+            #expect(!holds)
             #expect(phone.vault.familyKey.gone == .claude)
         }
         #expect(await cloud.records["aikey"] != nil)
@@ -363,7 +374,8 @@ struct FamilyAIKeyTests {
         await sam.sync()
         try alex.vault.deleteFamilyAIKey(now: Self.now)
         #expect(alex.key == nil && alex.vault.familyKey.wasDeletedHere)
-        #expect(!String(decoding: try JSONEncoder().encode(alex.vault), as: UTF8.self).contains(Self.familyKey))
+        let alexHolds = try alex.holds(Self.familyKey)
+        #expect(!alexHolds)
         // A change to it, or to the family's keys, doesn't bring it back.
         try sam.vault.setFamilyAIKeyMonth(50 * Self.dollar, now: Self.now)
         try sam.vault.family?.replica?.changeKeys()
@@ -375,6 +387,8 @@ struct FamilyAIKeyTests {
         // What it had spent still counts, there and once the key is back.
         #expect(sam.shown?.spent == 5 * Self.dollar)
         alex.vault.askForFamilyAIKeyAgain()
+        #expect(alex.key == nil && alex.vault.familyKey.asksAgain)
+        #expect(throws: FamilyReplicaError.refused(FamilyKeyWords.oneAtATime)) { try alex.add("another-family-canary") }
         await alex.sync()
         #expect(alex.key == Self.familyKey && alex.shown?.month == 50 * Self.dollar && alex.shown?.spent == 5 * Self.dollar)
     }
@@ -404,7 +418,8 @@ struct FamilyAIKeyTests {
         await sam.sync()
         for phone in [sam, alex] {
             #expect(phone.key == nil)
-            #expect(!String(decoding: try JSONEncoder().encode(phone.vault), as: UTF8.self).contains(Self.familyKey))
+            let holds = try phone.holds(Self.familyKey)
+            #expect(!holds)
         }
         #expect(sam.vault.familyKey.gone == .claude)
     }
@@ -417,7 +432,8 @@ struct FamilyAIKeyTests {
         await sam.sync()
         await alex.sync()
         #expect(alex.vault.family?.spaceGoneNotice != nil)
-        #expect(alex.key == nil && !String(decoding: try JSONEncoder().encode(alex.vault), as: UTF8.self).contains(Self.familyKey))
+        let alexHolds = try alex.holds(Self.familyKey)
+        #expect(alex.key == nil && !alexHolds)
         // One made since is the family's, and stays.
         try sam.add("second-family-canary")
         await sam.sync()
@@ -535,8 +551,8 @@ struct FamilyAIKeyTests {
 
     // MARK: When it has run out
 
-    @Test(arguments: [
-        (BrainKind.claude, 400, "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the API.\"}}", true),
+    static let refusals: [(BrainKind, Int, String, Bool)] = [
+        (.claude, 400, "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low to access the API.\"}}", true),
         (.claude, 400, "You have reached your specified API usage limits.", true),
         (.claude, 402, "", true),
         (.claude, 429, "{\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Too many requests\"}}", false),
@@ -549,7 +565,9 @@ struct FamilyAIKeyTests {
         (.gemini, 429, "Your prepayment credits are depleted.", true),
         (.gemini, 429, "You exceeded your current quota, please try again in 20s", false),
         (.gemini, 500, "credit balance", false)
-    ])
+    ]
+
+    @Test(arguments: refusals)
     func runningOutIsToldFromBeingBusy(kind: BrainKind, status: Int, message: String, ranOut: Bool) {
         #expect(KeyRunOut.isWhy(BrainError.provider(status: status, message: message), kind: kind) == ranOut)
     }
@@ -562,13 +580,14 @@ struct FamilyAIKeyTests {
         #expect(id != nil)
         let refused = BrainError.provider(status: 402, message: "")
         let said = alex.vault.familyKeyError(refused, familyKeyID: id, kind: .claude, now: Self.now, calendar: Self.utc)
-        #expect(said as? FamilyKeyStopped == FamilyKeyStopped(kind: .claude, why: .ranOut, hasOwn: true))
+        let stopped = said as? FamilyKeyStopped
+        #expect(stopped == FamilyKeyStopped(kind: .claude, why: .ranOut, hasOwn: true))
         #expect(SendOutcome.of(said) == .refused)
         #expect(BrainRouting.reason(said, brain: BrainSettings(kind: .claude)).contains("What it costs is yours"))
         #expect(alex.payer == .family && alex.vault.familyKey.ranOut == "2027-01-15")
         // Their own key running out is told as it always was.
-        let own = alex.vault.familyKeyError(refused, familyKeyID: nil, kind: .claude, now: Self.now, calendar: Self.utc)
-        #expect(own as? BrainError == refused)
+        let own = alex.vault.familyKeyError(refused, familyKeyID: nil, kind: .claude, now: Self.now, calendar: Self.utc) as? BrainError
+        #expect(own == refused)
         // An answer later says it works again.
         try alex.spend(1)
         #expect(alex.vault.familyKey.ranOut == nil)

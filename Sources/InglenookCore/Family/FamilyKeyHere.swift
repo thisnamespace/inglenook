@@ -28,6 +28,8 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
     var takenKind: BrainKind?
     /// One deleted from this phone, so it isn't taken in again unless asked for.
     var declined: UUID?
+    /// The person asked for that one back, and it hasn't come yet.
+    public private(set) var asksAgain = false
     /// This month's spending and last month's, by "2027-01", on the key in `spentOn`.
     var spent: [String: String] = [:]
     var spentOn: UUID?
@@ -40,7 +42,7 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case pays, ownUntil, taken, takenKind, declined, spent, spentOn, ranOut, gone }
+    enum CodingKeys: String, CodingKey { case pays, ownUntil, taken, takenKind, declined, asksAgain, spent, spentOn, ranOut, gone }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -49,6 +51,7 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
         taken = try? c.decodeIfPresent(UUID.self, forKey: .taken)
         takenKind = try? c.decodeIfPresent(BrainKind.self, forKey: .takenKind)
         declined = try? c.decodeIfPresent(UUID.self, forKey: .declined)
+        asksAgain = (try? c.decodeIfPresent(Bool.self, forKey: .asksAgain)) ?? false
         spent = (try? c.decodeIfPresent([String: String].self, forKey: .spent)) ?? [:]
         spentOn = try? c.decodeIfPresent(UUID.self, forKey: .spentOn)
         ranOut = try? c.decodeIfPresent(String.self, forKey: .ranOut)
@@ -81,6 +84,14 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
     /// This person deleted the family's key from this phone, and may ask for it again.
     public var wasDeletedHere: Bool { declined != nil }
 
+    /// - Parameter key: the one deleted from this phone, or nil once there is nothing to get back.
+    mutating func decline(_ key: UUID?) {
+        declined = key
+        asksAgain = false
+    }
+
+    mutating func askAgain() { asksAgain = declined != nil }
+
     /// The person has read that the family's key went.
     public mutating func hasReadItWent() { gone = nil }
 
@@ -98,7 +109,7 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
         }
         taken = key.id
         takenKind = key.kind
-        declined = nil
+        decline(nil)
         ranOut = nil
         gone = nil
     }
@@ -328,13 +339,13 @@ extension Vault {
             family?.replica?.dropAIKeyHere()
             settlePayers(without: key.kind)
             familyKey.take(nil)
-            familyKey.declined = key.id
+            familyKey.decline(key.id)
         }
     }
 
     /// The person wants the key they deleted from this phone back: the next sync brings it, if the family still has it.
     public mutating func askForFamilyAIKeyAgain() {
-        familyKey.declined = nil
+        familyKey.askAgain()
         family?.replica?.readEverythingAgain()
     }
 
@@ -343,19 +354,19 @@ extension Vault {
     /// what was agreed to before is asked again.
     public mutating func settleFamilyAIKey(now: Date = Date(), calendar: Calendar = .current) {
         guard let replica = family?.replica, policy.allows(.read, on: .family) else {
-            if family?.replica == nil { loseFamilyAIKey() }
+            if family?.replica == nil { loseFamilyAIKey(forGood: true) }
             return
         }
         guard let key = replica.aiKey else {
             // Out of reach isn't gone: what this phone spent this month still counts if the key comes back.
-            if replica.spaceGoneSince == nil { loseFamilyAIKey() }
+            if replica.spaceGoneSince == nil { loseFamilyAIKey(forGood: replica.aiKeyWasTakenBack || replica.phase != .member) }
             return
         }
-        if costAsker == .child || familyKey.declined == key.id {
+        if costAsker == .child || (familyKey.declined == key.id && !familyKey.asksAgain) {
             family?.replica?.dropAIKeyHere()
             if costAsker == .child {
                 familyKey.take(nil)
-                familyKey.declined = key.id
+                familyKey.decline(key.id)
             }
             return
         }
@@ -367,14 +378,16 @@ extension Vault {
         if ownBrainKey(for: key.kind) == nil { withdrawConsent(for: key.kind) }
     }
 
-    private mutating func loseFamilyAIKey() {
+    /// - Parameter forGood: it was deleted for everyone, or this phone is out of the family. One deleted from this phone
+    ///   alone isn't here either, and may still be asked for.
+    private mutating func loseFamilyAIKey(forGood: Bool) {
         if familyKey.taken != nil {
             let kinds = BrainKind.allCases.filter { familyKey.pays[$0.rawValue] == .family }
             for kind in kinds { settlePayers(without: kind) }
             if let kind = familyKey.takenKind { familyKey.wentAway(kind) }
         }
         familyKey.take(nil)
-        familyKey.declined = nil
+        if forGood { familyKey.decline(nil) }
     }
 
     /// With no key of their own to hold back, there is nothing to remember.
@@ -429,8 +442,8 @@ extension FamilyState {
     public mutating func shareAISpend(_ here: FamilyKeyHere, now: Date = Date(), calendar: Calendar = .current) {
         guard let replica else { return }
         guard let key = replica.aiKey, here.taken == key.id else {
-            // One that is out of reach, or was deleted from this phone alone, may come back.
-            if replica.spaceGoneSince == nil, here.declined == nil { self.replica?.shareAISpend(nil, now: now) }
+            // One that is out of reach, or was deleted from this phone alone, may come back, and what was spent still counts.
+            if replica.aiKeyWasTakenBack { self.replica?.shareAISpend(nil, now: now) }
             return
         }
         let month = FamilyKeyHere.month(now, calendar), cost = here.total(on: key.id, in: month).cost

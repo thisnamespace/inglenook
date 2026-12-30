@@ -119,6 +119,9 @@ extension FamilyReplica {
         return key
     }
 
+    /// The family's key was deleted for everyone, and none has taken its place.
+    var aiKeyWasTakenBack: Bool { entries[SharedAIKey.recordName]?.record.deleted == true }
+
     /// What the other phones have spent on this key this month, in cents, by the adult whose phones they are.
     func aiSpendElsewhere(on key: UUID, in month: String) -> [UUID: Int] {
         var owners: [UUID: UUID] = [:]
