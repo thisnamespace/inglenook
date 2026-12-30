@@ -29,7 +29,9 @@ docs/page.md
 /VoiceModel/*
 !/VoiceModel/.keep
 
-# Company logos for your own builds: got by scripts/fetch-company-logos.py, never committed. The second is which to leave out.
+# Company logos for your own builds: got by scripts/fetch-company-logos.py, never committed. Then the pictures you save by
+# hand for it to use, and which to leave out.
 /CompanyLogos/*
 !/CompanyLogos/.keep
+/LogosByHand/
 /Config/logos-leave-out.txt
