@@ -2242,6 +2242,8 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for (screen, seed, name) in [("companylogos", [], "Company logos, off"), ("companylogos", ["-InglenookSeedLogos"], "Company logos, on"),
                                      ("companylogossites", [], "Every site Company logos asks"),
+                                     ("bundledlogos", ["-InglenookSeedBundledLogos"], "Logos in this build"), ("bundledlogos", [], "Logos in this build, as it is"),
+                                     ("companylogos", ["-InglenookSeedBundledLogos", "-InglenookSeedLogos"], "Company logos, once the app came with them"),
                                      ("placelook", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Choose a picture"),
                                      ("spent", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Places with pictures"),
                                      ("bills", ["-InglenookSeedBills", "-InglenookSeedMonths"], "Bills with tiles"),

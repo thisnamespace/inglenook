@@ -48,7 +48,9 @@ struct ConnectionsView: View {
         Form {
             ForEach(Kind.allCases, id: \.self) { group in
                 // The link with the home isn't named at all while this build hides it.
+                // Nor is Company logos where the app came with them, unless it was switched on before.
                 let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && (![.homeLink, .homeControl].contains($0.id) || HomeLink.isShown) }
+                    .filter { $0.id != .companyLogos || model.offersLogoDownload || model.vault.companyLogosOn }
                 if !sources.isEmpty {
                     Section {
                         ForEach(sources) { manifest in

@@ -55,6 +55,7 @@ final class CompanyLogoShelf {
         book = nil
         drawn = [:]
         drawnBytes = [:]
+        BundledLogoShelf.shared.clear()
     }
 }
 
@@ -62,6 +63,10 @@ final class CompanyLogoShelf {
 /// whatever this family has bought: nothing here is given a payment, a place or a bill (`CompanyLogosTests` checks it).
 extension AppModel {
     var companyLogoShelf: CompanyLogoShelf { .shared }
+
+    /// A build that came with the logos has no need of the switch, so there is one way and not two. Where it was switched
+    /// on before, it is still in Connections, to switch off.
+    var offersLogoDownload: Bool { !BundledLogoShelf.shared.isInBuild }
 
     // MARK: The switch
 
@@ -102,7 +107,7 @@ extension AppModel {
     /// Asks for the whole list, or carries on where the last run stopped. `again` starts it over.
     func askForCompanyLogos(again: Bool = false) {
         let shelf = companyLogoShelf
-        guard state == .unlocked, vault.companyLogosOn, !shelf.isRunning, !isUITest else { return }
+        guard state == .unlocked, vault.companyLogosOn, offersLogoDownload, !shelf.isRunning, !isUITest else { return }
         // Kept from the first run on, so the vault knows which source was said yes to.
         if vault.companyLogos == nil { update { $0.companyLogos = CompanyLogosState() } }
         shelf.done = 0

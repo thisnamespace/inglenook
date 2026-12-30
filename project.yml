@@ -53,6 +53,11 @@ targets:
       - path: VoiceModel
         type: folder
         buildPhase: resources
+      # Company logos, copied as they are. scripts/fetch-company-logos.py fills the folder, which git ignores;
+      # without it only CompanyLogos/.keep is copied, and each place has its symbol or first letters.
+      - path: CompanyLogos
+        type: folder
+        buildPhase: resources
       # The sounds a check-in can ask with, made by scripts/make-chimes.py. Each goes at the top of the bundle,
       # the only place in it iOS looks for a notification's sound.
       - path: Assets/Chimes
@@ -244,6 +249,11 @@ targets:
       # The speech model, voices and dictionaries, copied as they are. scripts/fetch-voice-model.sh
       # fills the folder; without it only VoiceModel/.keep is copied and Apple's voice speaks.
       - path: VoiceModel
+        type: folder
+        buildPhase: resources
+      # Company logos, copied as they are. scripts/fetch-company-logos.py fills the folder, which git ignores;
+      # without it only CompanyLogos/.keep is copied, and each place has its symbol or first letters.
+      - path: CompanyLogos
         type: folder
         buildPhase: resources
       # The sounds a check-in can ask with, made by scripts/make-chimes.py. Each goes at the top of the bundle,

@@ -463,6 +463,20 @@ final class FlowTests: FlowTestCase {
         snap("A payment by hand")
     }
 
+    /// A build that came with the logos shows them with nothing switched on, and has no switch to get them.
+    @MainActor
+    func testLogosThatCameWithTheApp() throws {
+        for came in [true, false] {
+            try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "money"] + (came ? ["-InglenookSeedBundledLogos"] : []))
+            XCTAssertTrue(app.navigationBars["Money"].waitForExistence(timeout: 8), "Money didn't open.")
+            XCTAssertEqual(find(app.buttons["money-company-logos"].firstMatch), !came, came ? "The switch is still offered." : "There's no way to the switch.")
+            app.terminate()
+        }
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBundledLogos", "-InglenookOpenSettings", "bundledlogos"])
+        XCTAssertTrue(text(containing: "In this build: ").waitForExistence(timeout: 8), "The set isn't shown.")
+        snap("Logos in this build")
+    }
+
     /// A place is given a symbol and put back, and another has its photo removed and photos switched off.
     @MainActor
     func testAPlaceIsGivenAPicture() throws {

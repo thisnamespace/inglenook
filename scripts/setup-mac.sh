@@ -73,6 +73,15 @@ if [ -n "$team" ]; then
   echo "Saved your team to $local_config."
 fi
 
+# Company logos come with a build made here once they have been got (project.yml). XcodeGen needs the folder either way.
+mkdir -p CompanyLogos
+logos="$(find CompanyLogos -name '*.png' | wc -l | tr -d ' ')"
+if [ "$logos" -gt 0 ]; then
+  echo "$logos company logos will come with the app."
+else
+  echo "No company logos to put in the app. To get them, run: python3 scripts/fetch-company-logos.py"
+fi
+
 xcodegen
 
 # A Debug build of the iOS app signs with its own entitlements, which add iCloud for the

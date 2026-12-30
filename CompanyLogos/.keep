@@ -1,0 +1,1 @@
+# Kept so project.yml always finds this folder. scripts/fetch-company-logos.py fills it; git ignores the rest.

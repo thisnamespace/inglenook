@@ -26,11 +26,17 @@ struct PlaceMark: View {
         .task { await model.openCompanyLogos() }
     }
 
-    /// The person's own photo, or the company's logo unless they chose a symbol.
+    /// The first there is (`PlaceFace.sources`): the person's own, the one that came with the app, then one got by Company logos.
     private func picture(_ look: PlaceLook?) -> CGImage? {
-        if let photo = look?.photo { return model.companyLogoShelf.image(from: photo) }
-        guard model.vault.companyLogosOn, look?.tile == nil else { return nil }
-        return face.domain.flatMap { model.companyLogoShelf.image(for: $0) }
+        for source in face.sources(look: look, bundled: BundledLogoShelf.shared.ids, downloads: model.vault.companyLogosOn) {
+            let image = switch source {
+            case .chosen(let picture): model.companyLogoShelf.image(from: picture)
+            case .bundled(let id): BundledLogoShelf.shared.image(for: id)
+            case .downloaded(let id): model.companyLogoShelf.image(for: id)
+            }
+            if let image { return image }
+        }
+        return nil
     }
 }
 
