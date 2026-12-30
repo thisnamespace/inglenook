@@ -640,6 +640,8 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Connections"].waitForExistence(timeout: 8), "Connections didn't open.")
         XCTAssertTrue(find(button(startingWith: "Home Assistant"), swipes: 12))
         XCTAssertFalse(find(button(startingWith: "Your home"), swipes: 12), "The link with the home shows in Connections.")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Family'")).firstMatch.exists, "A build without families lists Family.")
+        XCTAssertFalse(text(containing: "Coming later").exists, "Connections lists something that can't be switched on.")
         openSettings()
         XCTAssertFalse(find(button(startingWith: "Link this phone to your home"), swipes: 12), "The link with the home shows in Settings.")
     }
@@ -1098,13 +1100,12 @@ final class FlowTests: FlowTestCase {
     func testAClashShowsOnTodayAndTheBoard() throws {
         try launch()
         turnOn("Calendars")
-        openSettings()
-        reach(app.buttons["People"].firstMatch)
-        // The simulator's own calendar, which new events go to.
-        let whose = app.textFields.matching(NSPredicate(
-            format: "placeholderValue == 'Who is Calendar for?' OR label == 'Calendar'")).firstMatch
-        type("Robin", into: whose)
-        snap("Robin's calendar named in People")
+        addProfile("Robin")
+        // From their own page to every calendar, and the simulator's own one, which new events go to.
+        reach(app.buttons["Choose their calendars and lists"].firstMatch)
+        reach(button(startingWith: "Calendar, "))
+        choose("Robin", for: "Whose it is")
+        snap("Robin's calendar chosen from the list")
         goBack()
 
         // Both start at the next full hour, so they mustn't be added either side of it.
@@ -1465,13 +1466,15 @@ final class FlowTests: FlowTestCase {
         turnOn("Calendars")
         openSettings()
         reach(button(startingWith: "Travel"))
-        // Below the Travel times footer, so off screen on an iPhone until the list is scrolled.
+        // Below the Travel times footer, so off screen on an iPhone until the list is scrolled. It is People's Home too.
+        reach(app.buttons["travel-home"].firstMatch)
         let home = app.textFields["Home address"].firstMatch
-        XCTAssertTrue(find(home), "Travel has no field for a home address.")
+        XCTAssertTrue(find(home), "Home has no field for an address.")
         type("1 Sample Street", into: home)
         hideKeyboard()
         reach(app.buttons["Save home"].firstMatch)
         XCTAssertTrue(find(app.buttons["Delete home"].firstMatch), "Home wasn't saved.")
+        goBack()
         switchOn("Leave-by times")
         XCTAssertTrue(find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usually travel by'")).firstMatch),
                       "Travel times has no way of travelling to choose.")

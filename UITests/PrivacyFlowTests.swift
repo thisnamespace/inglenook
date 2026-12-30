@@ -66,9 +66,8 @@ final class PrivacyFlowTests: FlowTestCase {
         XCTAssertTrue(find(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Help")).firstMatch), "Settings has no Help section.")
         XCTAssertTrue(find(app.switches["Show tips"].firstMatch), "Show tips is gone from Settings.")
         reach(app.buttons["Set-up guide"].firstMatch)
-        XCTAssertTrue(app.staticTexts["Your answers"].firstMatch.waitForExistence(timeout: 5), "The guide doesn't open on the list of answers.")
-        XCTAssertTrue(button(startingWith: "Go through all six again").exists, "The six questions can't be gone through.")
-        snap("Set-up guide from Help")
+        XCTAssertTrue(app.buttons["use-days"].firstMatch.waitForExistence(timeout: 5), "Help doesn't open the set-up.")
+        snap("The set-up from Help")
     }
 
     /// Erase takes back grants and everything Inglenook has kept.
