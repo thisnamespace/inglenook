@@ -463,7 +463,7 @@ final class FlowTests: FlowTestCase {
         snap("A payment by hand")
     }
 
-    /// A place is given a symbol and put back, one that isn't on the list has its logo looked up and used.
+    /// A place is given a symbol and put back, and another has its photo removed and photos switched off.
     @MainActor
     func testAPlaceIsGivenAPicture() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookSeedLogos", "-InglenookOpenSettings", "spent"])
@@ -482,11 +482,20 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(reset), "The picture chosen wasn't kept.")
         reset.tap()
         XCTAssertTrue(reset.waitForNonExistence(timeout: 5), "It wasn't put back.")
-        reach(app.buttons["place-look-up"].firstMatch)
-        XCTAssertTrue(app.buttons["place-look-use"].firstMatch.waitForExistence(timeout: 5), "It doesn't ask whether the logo is right.")
-        snap("Is this the one?")
-        reach(app.buttons["place-look-use"].firstMatch)
-        XCTAssertTrue(find(reset), "The logo wasn't kept.")
+        app.navigationBars.buttons.firstMatch.tap()
+        reach(button(startingWith: "Harbour cinema"))
+        XCTAssertTrue(find(reset), "Its photo isn't there.")
+        reach(app.buttons["place-look-choose"].firstMatch)
+        XCTAssertTrue(find(app.buttons["place-look-photo"].firstMatch, swipes: 8), "There's no way to choose a photo.")
+        snap("A photo for a place")
+        let remove = app.buttons["place-look-remove-photo"].firstMatch
+        reach(remove)
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5), "The photo is still there.")
+        // The switch itself, at the right of its row: a tap on the words does nothing on some devices.
+        let photos = app.switches["place-photos"].firstMatch
+        XCTAssertTrue(findAbove(photos), "There's no switch for photos.")
+        photos.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["place-look-photo"].firstMatch.waitForNonExistence(timeout: 5), "Photos are still offered with the switch off.")
     }
 
     /// A child's own screen, from the Board: today's chores, and stars traded for a reward the

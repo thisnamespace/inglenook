@@ -33,6 +33,8 @@ struct NetworkGuardTests {
         if id == .webSearch { expected = [] }
         // Nor does a food photo, for the same reason (`Vault.foodPhotoGuard`).
         if id == .foodPhotos { expected = [] }
+        // Nor do the couple of hundred companies' sites, each opened only for its own logo (`Vault.companyLogosGuard`).
+        if id == .companyLogos { expected = [] }
         #expect(guardian.allowedHosts == expected)
     }
 

@@ -283,7 +283,7 @@ struct SpendingPlaceView: View {
                 SectionHeader(worked.spending.month.label)
             }
             .lookRows()
-            PlaceLookSection(name: place.name, payee: place.payee, category: place.category, payments: worked.all)
+            PlaceLookSection(name: place.name, payee: place.payee, category: place.category)
             Section {
                 Picker("Kind of place", selection: Binding(get: { place.category }, set: { choose($0) })) {
                     ForEach(MoneyCategory.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }

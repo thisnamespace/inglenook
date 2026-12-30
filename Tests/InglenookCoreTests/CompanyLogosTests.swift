@@ -1,8 +1,5 @@
 import Foundation
 import Testing
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 @testable import InglenookCore
 
 /// Telling a place at a glance (Michael, 30 Dec 2026): matching a statement's words to the fixed list, the tiles that are
@@ -119,6 +116,13 @@ struct PlaceTileTests {
 
 @Suite("Company logos: what is asked for, and what is kept")
 struct CompanyLogosTests {
+    private static func on() -> Vault {
+        var vault = Vault.fresh
+        vault.policy.set(Grant(access: .read), for: .companyLogos)
+        vault.companyLogos = CompanyLogosState()
+        return vault
+    }
+
     // MARK: Nothing of the family's changes what is asked
 
     @Test func theWholeListIsAskedForInItsOwnOrder() {
@@ -143,85 +147,137 @@ struct CompanyLogosTests {
     @Test func theRunIsNeverHandedAPaymentAPlaceOrABill() throws {
         let source = try OutsideClearingSourceTests.source("Shared/Model/AppModel+CompanyLogos.swift")
         let run = try #require(OutsideClearingSourceTests.body(of: "private func runCompanyLogos(again: Bool) async", in: source))
-        #expect(run.contains("let list = CompanyLogos.toAsk(book)") && run.contains("for domain in list"))
+        let one = try #require(OutsideClearingSourceTests.body(of: "private func findCompanyLogo(", in: source))
+        #expect(run.contains("let list = run.list") && run.contains("let domain = list[next]"))
         for word in ["PlaceTotal", "Payment", "pence", "moneyMonths", "moneyOpen", "dueItems", "billNotes", "reminders", "placeLooks", "KnownPlaces.find"] {
-            #expect(!run.contains(word), "The run mentions \(word)")
+            #expect(!run.contains(word) && !one.contains(word), "The run mentions \(word)")
         }
         // Only the switch's own screen starts one, never a row that shows a place.
         let starters = try RepositoryRulesTests.swiftFiles(in: ["Shared"]).filter { $0.source.contains("askForCompanyLogos(") }.map(\.path)
         #expect(Set(starters.map { $0.split(separator: "/").last.map(String.init) ?? "" }) == ["AppModel+CompanyLogos.swift", "CompanyLogosView.swift"])
+        // Wi-Fi only, unless the person said otherwise, and always by way of the one company's own guard.
+        #expect(one.contains("request.allowsCellularAccess = mobile") && one.contains("vault.companyLogosGuard(for: at, of: domain)"))
+        #expect(!CompanyLogosState().usesMobileData)
     }
 
-    @Test func aRequestHoldsTheAddressAndTheKeyAndNothingElse() throws {
-        let request = try #require(CompanyLogos.request(domain: "tesco.com", key: "sk_test"))
-        #expect(request.url?.absoluteString == "https://api.logo.dev/v2/brands/logo?domain=tesco.com" && request.httpBody == nil)
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sk_test")
-        let named = try #require(CompanyLogos.request(name: "quayside gifts", key: "sk_test"))
-        #expect(named.url?.query == "name=quayside%20gifts")
-        #expect(CompanyLogos.purpose(asking: KnownPlaces.all.count).contains("the whole list of \(KnownPlaces.all.count)"))
-        #expect(CompanyLogos.purpose(asking: 3) == "Company logos, the last 3 of the list")
-    }
-
-    @Test func onlyLogoDevsOwnPictureIsFollowed() throws {
-        func read(_ text: String) -> CompanyLogos.Answer { CompanyLogos.read(Data(text.utf8)) }
-        guard case let .picture(url) = read(#"{"data":{"status":"ready","url":"https://img.logo.dev/assets/abc?size=600"}}"#) else {
-            Issue.record("The picture wasn't read")
-            return
-        }
-        #expect(url.absoluteString == "https://img.logo.dev/assets/abc?size=128&format=jpg")
-        #expect(CompanyLogos.request(picture: url).value(forHTTPHeaderField: "Authorization") == nil, "The key goes to the first address only")
-        #expect(read(#"{"data":{"object":"image","status":"not_indexed"}}"#) == .notYet)
-        for other in [#"{"data":{"url":"https://example.com/a.jpg"}}"#, #"{"data":{"url":"http://img.logo.dev/a"}}"#, #"{"data":{"url":"https://img.logo.dev:8443/a"}}"#,
-                      #"{"data":{"url":"https://me@img.logo.dev/a"}}"#, #"{"data":{}}"#, "not json"] {
-            #expect(read(other) == .nothing, "\(other)")
-        }
-        #expect(CompanyLogos.isPicture(Data([0xFF, 0xD8, 0xFF, 0xE0])) && !CompanyLogos.isPicture(Data("<svg>".utf8)))
-        #expect(!CompanyLogos.isPicture(Data([0xFF, 0xD8, 0xFF]) + Data(count: 300_000)))
-    }
-
-    @Test func theWrongKindOfKeyIsSaidSo() throws {
-        #expect(try CompanyLogos.key(typed: " sk_abc \n") == "sk_abc")
-        #expect(throws: CompanyLogos.KeyProblem.publishable) { try CompanyLogos.key(typed: "pk_abc") }
-        #expect(throws: CompanyLogos.KeyProblem.missing) { try CompanyLogos.key(typed: "  ") }
-        #expect(CompanyLogos.stops(status: 402) != nil && CompanyLogos.stops(status: 404) == nil && CompanyLogos.stops(status: 500) == nil)
+    @Test func theLogSaysHowManyAndWhereToReadWhich() {
+        let all = KnownPlaces.all.count
+        #expect(CompanyLogos.sentTo(asking: all) == "\(all) companies' own sites")
+        #expect(CompanyLogos.purpose(asking: all).hasPrefix("Company logos, the whole list of \(all).") && CompanyLogos.purpose(asking: all).contains("Settings, Connections"))
+        #expect(CompanyLogos.purpose(asking: 3).hasPrefix("Company logos, the last 3 of the list."))
+        #expect(CompanyLogos.got(212) == "Got 212 of \(all)")
     }
 
     // MARK: Off, and off again
 
-    @Test func aFreshInstallMayAskNobody() {
-        #expect(!Vault.fresh.companyLogosOn && Vault.fresh.companyLogosGuard.allowedHosts.isEmpty && Vault.fresh.companyLogos == nil)
-        var vault = Vault.fresh
-        vault.policy.set(Grant(access: .read), for: .companyLogos)
-        #expect(vault.companyLogosGuard.allowedHosts == ["api.logo.dev", "img.logo.dev"])
-        #expect(ConnectorManifest.manifest(for: .companyLogos).ownKeyMaxCloudVisibility == .none)
+    @Test func aFreshInstallMayAskNobody() throws {
+        let icon = try #require(URL(string: "https://www.tesco.com/apple-touch-icon.png"))
+        #expect(!Vault.fresh.companyLogosOn && Vault.fresh.companyLogosGuard(for: icon, of: "tesco.com").allowedHosts.isEmpty && Vault.fresh.companyLogos == nil)
+        let manifest = ConnectorManifest.manifest(for: .companyLogos)
+        #expect(manifest.hosts == KnownPlaces.all.map(\.domain), "Every site it may ask is declared, and nothing else")
+        #expect(manifest.ownKeyMaxCloudVisibility == .none)
         #expect(ToolDescriptor.all.allSatisfy { $0.connector != .companyLogos })
     }
 
-    @Test func switchingItOffDeletesTheLogosAndTheKey() throws {
-        var vault = Vault.fresh
-        vault.policy.set(Grant(access: .read), for: .companyLogos)
-        var state = CompanyLogosState()
-        state.apiKey = "sk_canary"
-        state.fileKey = SealedPicture.newKey()
-        vault.companyLogos = state
+    /// One host at a time, on the site of the company being asked, and open to nothing else in Inglenook.
+    @Test func eachRequestIsLetThroughToItsOwnCompanyOnly() throws {
+        let vault = Self.on()
+        func allowed(_ text: String, of domain: String = "tesco.com") throws -> Set<String> {
+            vault.companyLogosGuard(for: try #require(URL(string: text)), of: domain).allowedHosts
+        }
+        #expect(try allowed("https://www.tesco.com/apple-touch-icon.png") == ["www.tesco.com"])
+        #expect(try allowed("https://tesco.com/") == ["tesco.com"])
+        #expect(try allowed("https://www2.hm.com/en_gb/", of: "hm.com") == ["www2.hm.com"])
+        for text in ["https://www.asda.com/", "https://tesco.com.example.com/", "https://nottesco.com/", "http://www.tesco.com/", "https://www.tesco.com:8443/", "https://me@www.tesco.com/"] {
+            let hosts = try allowed(text)
+            #expect(hosts.isEmpty, "\(text)")
+        }
+        let offTheList = try allowed("https://www.example.com/", of: "example.com")
+        #expect(offTheList.isEmpty)
+        #expect(vault.networkGuard.allowedHosts.isEmpty, "Switching it on opens the sites to nothing else")
+        // Each address on the list is a site by itself, so the check above can tell them apart.
+        for place in KnownPlaces.all {
+            #expect(ShopAddress.site(ofHost: "www." + place.domain) == place.domain && ShopAddress.site(ofHost: place.domain) == place.domain, "\(place.domain)")
+            #expect(LogoHunt(domain: place.domain) != nil, "\(place.domain)")
+        }
+    }
+
+    @Test func switchingItOffDeletesTheLogosAndTheirKey() throws {
+        var vault = Self.on()
+        vault.companyLogos?.fileKey = SealedPicture.newKey()
         vault.policy.set(.off, for: .companyLogos)
         vault.forgetCompanyLogos()
-        #expect(vault.companyLogos == nil && vault.companyLogosGuard.allowedHosts.isEmpty)
-        let kept = String(decoding: try JSONEncoder().encode(vault), as: UTF8.self)
-        #expect(!kept.contains("sk_canary"))
-        // One looked up for a place goes as the money lock next opens. What the person drew stays.
-        var store = MoneyStore()
-        store.setLook(PlaceLook(logo: Data([1])), for: "harbour cinema")
-        store.setLook(PlaceLook(symbol: "star.fill", colour: .teal), for: "quayside gifts")
-        store.forgetLogos()
-        #expect(store.looks?.byPlace.keys.sorted() == ["quayside gifts"])
+        #expect(vault.companyLogos == nil && !vault.companyLogosOn)
         // And the app does each of them.
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel.swift")
         #expect(app.contains("if id == .companyLogos, grant.access == .off { forgetCompanyLogos() }") && app.contains("eraseCompanyLogos()"))
         let logos = try OutsideClearingSourceTests.source("Shared/Model/AppModel+CompanyLogos.swift")
         let forget = try #require(OutsideClearingSourceTests.body(of: "func forgetCompanyLogos()", in: logos))
-        for part in ["eraseCompanyLogos()", "$0.forgetCompanyLogos()", "$0.forgetLogos()"] { #expect(forget.contains(part), "\(part)") }
-        #expect(try OutsideClearingSourceTests.source("Shared/Model/AppModel+Money.swift").contains("if !vault.companyLogosOn { open.store.forgetLogos() }"))
+        for part in ["eraseCompanyLogos()", "$0.forgetCompanyLogos()"] { #expect(forget.contains(part), "\(part)") }
+    }
+
+    /// A vault from when Logo.dev was the source: it opens, its key is gone, and the new source waits for a yes.
+    @Test func aVaultWithALogoDevKeyOpensAndDropsIt() throws {
+        let vault = Self.on()
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(vault)) as? [String: Any])
+        json["companyLogos"] = ["apiKey": "sk_canary", "count": 12, "left": 3, "fileKey": SealedPicture.newKey().base64EncodedString()] as [String: Any]
+        let opened = try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(opened.companyLogos == nil && !opened.companyLogosOn)
+        let kept = String(decoding: try JSONEncoder().encode(opened), as: UTF8.self)
+        #expect(!kept.contains("sk_canary"))
+        // No word of it is left in the app.
+        for file in try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders) {
+            #expect(!file.source.contains("api.logo.dev") && !file.source.contains("img.logo.dev"), "\(file.path)")
+        }
+    }
+
+    // MARK: How a run goes
+
+    private func find(_ domain: String, _ end: LogoFind.End) -> LogoFind { LogoFind(domain: domain, end: end, bytes: 10) }
+
+    @Test func aRunCarriesOnPastSitesThatFail() {
+        var run = LogoRun(LogoBook())
+        let list = run.list
+        run.take(find(list[0], .logo(Data([1]))))
+        run.take(find(list[1], .nothing))
+        run.take(find(list[2], .noAnswer))
+        #expect(run.stop == nil && run.done == 3 && run.bytes == 30)
+        #expect(CompanyLogos.toAsk(run.book).first == list[2], "Not given up on until another site answers")
+        run.take(find(list[3], .logo(Data([1]))))
+        #expect(CompanyLogos.toAsk(run.book).first == list[4])
+        run.take(find(list[4], .noAnswer))
+        run.finish()
+        #expect(CompanyLogos.toAsk(run.book).first == list[5] && run.book.logos.count == 2)
+    }
+
+    @Test func aLostConnectionIsNotTakenForSitesWithNoLogo() {
+        var run = LogoRun(LogoBook())
+        let list = run.list
+        for domain in list.prefix(CompanyLogos.givesUpAfter) { run.take(find(domain, .noAnswer)) }
+        #expect(run.stop == .lost)
+        run.finish()
+        #expect(CompanyLogos.toAsk(run.book) == list, "All of them are asked again")
+        var offline = LogoRun(LogoBook())
+        offline.take(find(list[0], .offline))
+        #expect(offline.stop == .offline && offline.done == 0)
+        #expect(LogoRun.Stop.offline.words(usingMobileData: false).contains("Wi-Fi") && !LogoRun.Stop.offline.words(usingMobileData: true).contains("Wi-Fi"))
+        // Again keeps the old ones until new ones come.
+        var book = LogoBook()
+        book.keep(Data([1]), for: list[0])
+        #expect(LogoRun(book, again: true).list == list && LogoRun(book, again: true).book.logos.count == 1 && LogoRun(book).list.count == list.count - 1)
+    }
+
+    @Test func eachTroubleIsTakenForWhatItIs() {
+        func web(_ code: Int) -> NSError { NSError(domain: NSURLErrorDomain, code: code) }
+        #expect(CompanyLogos.trouble(BrainError.provider(status: 404, message: "")) == .notThere)
+        #expect(CompanyLogos.trouble(BrainError.provider(status: 403, message: "")) == .leftAlone)
+        #expect(CompanyLogos.trouble(BrainError.provider(status: 429, message: "")) == .leftAlone)
+        #expect(CompanyLogos.trouble(CompanyLogos.LedAway()) == .notThere)
+        #expect(CompanyLogos.trouble(web(NSURLErrorNotConnectedToInternet)) == .offline)
+        #expect(CompanyLogos.trouble(web(NSURLErrorTimedOut)) == .timedOut)
+        #expect(CompanyLogos.trouble(web(NSURLErrorCannotFindHost)) == .noAnswer)
+        #expect(CompanyLogos.trouble(web(NSURLErrorCancelled)) == .stopped && CompanyLogos.trouble(CancellationError()) == .stopped)
+        #expect(CompanyLogos.trouble(NetworkGuardError.hostNotAllowed("www.tesco.com")) == .stopped)
     }
 
     // MARK: Kept
@@ -237,12 +293,11 @@ struct CompanyLogosTests {
     }
 
     @Test func itIsThisDevicesOwnAndAnOlderVaultOpens() throws {
-        var vault = Vault.fresh
-        vault.policy.set(Grant(access: .read), for: .companyLogos)
-        vault.companyLogos = CompanyLogosState()
-        vault.companyLogos?.apiKey = "sk_canary"
+        var vault = Self.on()
         vault.companyLogos?.count = 12
-        #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).companyLogos == vault.companyLogos)
+        vault.companyLogos?.usesMobileData = true
+        let back = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+        #expect(back.companyLogos == vault.companyLogos && back.companyLogosOn)
         #expect(vault.forAnotherDevice().companyLogos == nil)
         // A copy neither brings a switch nor takes the one that is here.
         #expect(vault.restoring(.fresh).companyLogos == vault.companyLogos && vault.restoring(.fresh).companyLogosOn)
@@ -271,6 +326,41 @@ struct CompanyLogosTests {
         #expect(Set(PlaceLooks.symbols.map(\.name)).count == PlaceLooks.symbols.count)
     }
 
+    /// The person's own photo of a place (Michael's decision, 30 Dec 2026): off to start with, and gone with Remove, with
+    /// another picture for the place, or with the switch.
+    @Test func aPhotoForAPlaceIsKeptOnlyWhileItIsWanted() throws {
+        let place = "harbour cinema", photo = PlaceLook(photo: Data([7, 7]))
+        var store = MoneyStore()
+        store.setLook(photo, for: place)
+        #expect(store.looks == nil, "Off until switched on")
+        store.setUsesPhotos(true)
+        store.setLook(photo, for: place)
+        #expect(store.looks?.byPlace[place] == photo && photo.tile == nil)
+        let back = try JSONDecoder().decode(MoneyStore.self, from: JSONEncoder().encode(store))
+        #expect(back == store)
+        store.setLook(nil, for: place)
+        #expect(store.looks?.byPlace.isEmpty == true && store.looks?.usesPhotos == true)
+        store.setLook(photo, for: place)
+        store.setLook(PlaceLook(symbol: "star.fill", colour: .teal), for: place)
+        #expect(store.looks?.byPlace[place]?.photo == nil, "A symbol takes its place")
+        store.setLook(photo, for: "quayside gifts")
+        store.setUsesPhotos(false)
+        #expect(store.looks?.byPlace.keys.sorted() == [place], "The symbol stays, the photo goes")
+        store.setLook(nil, for: place)
+        #expect(store.looks == nil)
+        // It is never drawn from as it came: the app cuts it square and draws it again first.
+        let logos = try OutsideClearingSourceTests.source("Shared/Model/AppModel+CompanyLogos.swift")
+        let taking = try #require(OutsideClearingSourceTests.body(of: "func setPlacePhoto(", in: logos))
+        #expect(taking.contains("PlacePicture.photo(from: photo)"))
+    }
+
+    /// A logo once looked up at Logo.dev is left out, and what stands beside it is read.
+    @Test func aLogoLookedUpBeforeIsLeftOut() throws {
+        let old = #"{"byPlace":{"harbour cinema":{"logo":"AQ=="},"quayside gifts":{"symbol":"star.fill","colour":"teal"}}}"#
+        let looks = try JSONDecoder().decode(PlaceLooks.self, from: Data(old.utf8))
+        #expect(looks.byPlace.keys.sorted() == ["quayside gifts"] && !looks.usesPhotos)
+    }
+
     @Test func monthsAreAddedUpOnceWhenMorePlacesAreKnown() throws {
         var store = try SavingsTests.locked()
         let before = try #require(store.months)
@@ -282,26 +372,12 @@ struct CompanyLogosTests {
         #expect(store == again, "Only the once")
     }
 
-    // MARK: One place by its name
-
-    @Test func aNameIsLookedUpOnlyWhereATillGaveItAndItSaysNothingPrivate() {
-        let shield = Vault.fresh.appShield(now: Date(timeIntervalSince1970: 1_798_000_000)), day = SavingsTests.day(12, 1)
-        func may(_ payee: String, _ origin: PaymentOrigin = .kept(UUID(), account: "Puffin card"), _ kind: PaymentKind = .card) -> Bool {
-            CompanyLogos.mayLookUp(payee, payments: [Payment(origin: origin, day: day, payee: payee, pence: -500, kind: kind)], shield: shield)
-        }
-        #expect(may("SPARROW AND SONS 0042") && may("SPARROW AND SONS", .spent(UUID(), card: "Puffin card")))
-        #expect(!may("TESCO STORES 3021"), "On the list, so it is never asked for by itself")
-        #expect(!may("SPARROW AND SONS", .spent(UUID(), card: nil)), "Typed by hand")
-        #expect(!may("WREN BUILDING", .kept(UUID(), account: "Joint account"), .other), "A bank transfer may be to a person")
-        #expect(!may("MEADOW FERTILITY CLINIC") && !may("ST CLARE CHURCH"))
-        #expect(!CompanyLogos.mayLookUp("SPARROW AND SONS", payments: [], shield: shield))
-    }
-
     // MARK: No company's logo is in the repository
 
     /// Names and web addresses only. A picture in an asset catalogue, or a drawing, would be somebody's trade mark.
     @Test func noFileIsNamedAfterACompanyOnTheList() throws {
-        let names = Set(KnownPlaces.all.filter { $0.domain.count > 6 }.map { String($0.domain.split(separator: ".")[0]) })
+        // "home.bargains" is a company, and "home" is only a word.
+        let names = Set(KnownPlaces.all.filter { $0.domain.count > 6 }.map { String($0.domain.split(separator: ".")[0]) }).subtracting(["home"])
         for folder in ["Shared", "Assets", "Widget", "Tests", "UITests"] {
             let root = RepositoryRulesTests.repo.appendingPathComponent(folder)
             guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { continue }

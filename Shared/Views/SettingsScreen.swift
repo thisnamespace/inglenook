@@ -41,6 +41,8 @@ enum SettingsScreen: Hashable {
     case savePayments, spent
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
     case placeLook
+    /// Every site Company logos asks. Needs no seed: the list is in the app.
+    case companyLogosSites
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -71,6 +73,7 @@ enum SettingsScreen: Hashable {
         case "savepayments": self = .savePayments
         case "spent": self = .spent
         case "placelook": self = .placeLook
+        case "companylogossites": self = .companyLogosSites
         case "maildates": self = .mailDates
         case "mailcleanup": self = .mailCleanUp
         case "stars": self = .stars
@@ -176,6 +179,7 @@ enum SettingsScreen: Hashable {
         case .savePayments: SavePaymentsView()
         case .spent: SpentPaymentsView()
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
+        case .companyLogosSites: CompanyLogosListView()
         case .mailDates: MailDatesView()
         case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()

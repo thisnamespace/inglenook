@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Gmail, Open Food Facts, Logo.dev, Apple Maps, or the AI you chose."
+            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Apple Maps, well-known companies' own sites for their logos, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }

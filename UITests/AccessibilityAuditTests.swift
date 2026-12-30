@@ -2030,12 +2030,13 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Company logos: the switch off and on, choosing a picture for a place, and the money screens with a chosen
-    /// picture, a white logo and tiles on them, at both sizes.
+    /// Company logos: the switch off and on, every site it asks, choosing a picture or a photo for a place, and the money
+    /// screens with a chosen picture, a white photo and tiles on them, at both sizes.
     @MainActor
     func testCompanyLogosPassTheAudit() throws {
         var findings: [String] = []
         for (screen, seed, name) in [("companylogos", [], "Company logos, off"), ("companylogos", ["-InglenookSeedLogos"], "Company logos, on"),
+                                     ("companylogossites", [], "Every site Company logos asks"),
                                      ("placelook", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Choose a picture"),
                                      ("spent", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Places with pictures"),
                                      ("bills", ["-InglenookSeedBills", "-InglenookSeedMonths"], "Bills with tiles"),

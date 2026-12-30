@@ -154,7 +154,7 @@ public struct Vault: Codable, Sendable, Equatable {
     public var pictureKey: Data?
     /// When each picture file no item has was first seen, so it goes a week later (`PictureTidying`).
     public var unusedPictures: [UUID: Date] = [:]
-    /// Company logos, while the person has them on: their Logo.dev key and the key to the file (`CompanyLogosState`).
+    /// Company logos, while the person has them on: the key to the file and how the last run went (`CompanyLogosState`).
     /// This device's own: a copy never carries it. Listed in What Inglenook knows (rule 6).
     public var companyLogos: CompanyLogosState?
     /// The sites a collection's pictures may come from, each agreed to by name (`PictureSites`). On this device
@@ -364,6 +364,8 @@ public struct Vault: Codable, Sendable, Equatable {
         statementReminder = (try? c.decodeIfPresent(StatementReminder.self, forKey: .statementReminder)) ?? .off
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
         companyLogos = try? c.decodeIfPresent(CompanyLogosState.self, forKey: .companyLogos)
+        // Switched on when Logo.dev was the source: off, and its key dropped, until the person says yes to this one.
+        if companyLogos == nil, policy.allows(.read, on: .companyLogos) { policy.set(.off, for: .companyLogos) }
         dueMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .dueMissing)) ?? [:]
         eventOwnersMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .eventOwnersMissing)) ?? [:]
         seenHere = (try? c.decodeIfPresent(SeenHere.self, forKey: .seenHere)) ?? .nothing

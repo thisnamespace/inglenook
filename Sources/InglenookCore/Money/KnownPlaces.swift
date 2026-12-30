@@ -2,11 +2,11 @@ import Foundation
 
 // Well-known UK places (Michael, 30 Dec 2026: "make sure we have logos etc to make it easier to visually identify").
 // A fixed list, the same in every copy of Inglenook: a statement's words are matched to it by plain code on the
-// device, for a better name, a first category and the web address a logo is known by. Nothing is sent to match one.
+// device, for a better name, a first category and the web address its logo is on. Nothing is sent to match one.
 
 public struct KnownPlace: Sendable, Hashable, Identifiable {
     public let name: String
-    /// Its web address, which is what a logo is asked for by (`CompanyLogos`).
+    /// Its own web address, where its logo is asked for (`CompanyLogos`).
     public let domain: String
     /// Nil where the name says too little to choose one.
     public let category: MoneyCategory?

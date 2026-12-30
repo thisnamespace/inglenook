@@ -1,145 +1,175 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 #if canImport(CryptoKit)
 import CryptoKit
 #else
 import Crypto
 #endif
 
-// Company logos, from Logo.dev with the person's own key (Michael, 30 Dec 2026). Asking for the logo of a place someone
-// paid says where they spend, so that is never what is asked. The whole of a fixed list is (`KnownPlaces`), the same
-// places in the same order for every family, whatever they have bought and whether or not a statement was ever read.
-// What is kept is sealed in a file of its own, and says nothing about them either.
+// Company logos, each from its company's own site (Michael, 30 Dec 2026: a source with no key). Asking for the logo of a
+// place someone paid says where they spend, so that is never what is asked. The whole of a fixed list is (`KnownPlaces`),
+// the same places in the same order for every family, whatever they have bought and whether or not a statement was ever
+// read. What is kept is sealed in a file of its own, and says nothing about them either.
 //
-// Logo.dev, because its documents let any plan keep what its API gives (logo.dev/docs/platform/self-hosting, read 30 Dec
-// 2026). Its picture address, meant for a page that loads one each time, doesn't. Each logo is two requests: where it is,
-// then the picture.
+// A site's own icon, because it is put there to be fetched and shown small: Apple's Safari Web Content Guide gives the
+// file its name, and Google asks for one to put beside a result. Nobody in between learns that the list was asked for.
+// `LogoHunt` says what is asked of one site. A site that fails, or doesn't want to be asked, keeps its tile.
 
 public enum CompanyLogos {
-    public static let host = "api.logo.dev"
-    public static let pictureHost = "img.logo.dev"
-    public static let site = "https://logo.dev"
-    public static let keysPage = "https://www.logo.dev/dashboard/api-keys"
-    public static let onePurpose = "Look up a logo"
-
-    /// A logo costs 2 of the 500 credits a free account has in a month, so the whole list is one month's.
+    /// The most a run asks, so it takes a few minutes and no more.
     public static let most = 240
     /// Pixels: enough for the largest mark on any screen.
-    static let side = 128
-    /// Anything bigger than this isn't a logo of that size.
-    static let mostBytes = 200_000
+    public static let side = 128
+    /// How many sites are asked at once.
+    public static let atOnce = 4
+    /// Seconds between one request to a site and the next.
+    public static let pause = 1.0
     /// A run is kept as it goes, this many at a time.
     public static let batch = 20
-    /// So many failures in a row, and the connection has gone.
-    public static let givesUpAfter = 3
+    /// So many sites in a row with no answer at all, and it is the connection and not them.
+    static let givesUpAfter = 8
 
-    /// "Company logos, the whole list of 238". Said of a list, since a line for each would fill the log.
+    /// Where a run went, for its one line in the Sent log. A line for each site would push out every other.
+    public static func sentTo(asking count: Int) -> String { "\(count) companies' own sites" }
+
+    /// "Company logos, the whole list of 238". Every site is named on the switch's own screen, which this says.
     public static func purpose(asking count: Int) -> String {
-        count == KnownPlaces.all.count ? "Company logos, the whole list of \(count)" : "Company logos, the last \(count) of the list"
+        (count == KnownPlaces.all.count ? "Company logos, the whole list of \(count)" : "Company logos, the last \(count) of the list")
+            + ". Each site is named in Settings, Connections, Company logos"
     }
 
+    /// "Got 212 of 238".
+    public static func got(_ count: Int) -> String { "Got \(count) of \(KnownPlaces.all.count)" }
+
     /// Whose logos to ask for next, in the list's own order: all of them, or those the last run didn't reach. It is
-    /// given nothing but what Logo.dev has answered, so nothing of the family's can change it.
+    /// given nothing but which sites have answered, so nothing of the family's can change it.
     public static func toAsk(_ book: LogoBook) -> [String] {
         KnownPlaces.all.map(\.domain).filter { !book.answered.contains($0) }
     }
 
-    public enum KeyProblem: Error, Equatable, Sendable {
-        case missing, publishable
+    /// Whether an address is on this company's own site: "www.tesco.com" and "assets.tesco.com" for "tesco.com", over
+    /// https, and nobody else's.
+    static func isOwn(_ url: URL, of domain: String) -> Bool {
+        guard let safe = ShopAddress.safe(url.absoluteString) else { return false }
+        return ShopAddress.site(of: safe) == domain
+    }
 
-        public var message: String {
+    // MARK: What went wrong
+
+    public enum Trouble: Sendable, Equatable {
+        /// The device has no connection it may use.
+        case offline
+        /// The site doesn't want to be asked, so it is left alone.
+        case leftAlone
+        /// Nothing there, or it leads to another site. The next place on the same site may still have one.
+        case notThere
+        /// No answer from that name.
+        case noAnswer
+        case timedOut
+        /// Switched off, locked or stopped: nothing more goes.
+        case stopped
+    }
+
+    /// The answer led to another site, or round and round.
+    public struct LedAway: Error { public init() {} }
+
+    public static func trouble(_ error: Error) -> Trouble {
+        if error is NetworkGuardError || error is CancellationError { return .stopped }
+        if error is LedAway { return .notThere }
+        if case .provider(let status, _)? = error as? BrainError { return ShopAddress.isRefusal(status) ? .leftAlone : .notThere }
+        let ns = error as NSError
+        guard ns.domain == NSURLErrorDomain else { return .noAnswer }
+        switch ns.code {
+        case NSURLErrorCancelled: return .stopped
+        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff: return .offline
+        case NSURLErrorTimedOut: return .timedOut
+        default: return .noAnswer
+        }
+    }
+}
+
+/// What came of one company's site.
+public struct LogoFind: Sendable, Equatable {
+    public enum End: Sendable, Equatable {
+        /// Drawn again on this device, as a small JPEG.
+        case logo(Data)
+        /// It answered, and has none to use.
+        case nothing
+        case noAnswer
+        case offline
+        case stopped
+    }
+
+    public let domain: String
+    public let end: End
+    /// How much was sent: the addresses asked for and nothing else.
+    public let bytes: Int
+
+    public init(domain: String, end: End, bytes: Int) {
+        self.domain = domain
+        self.end = end
+        self.bytes = bytes
+    }
+}
+
+/// One run through the list: what has come, what is left, and why it stopped.
+public struct LogoRun: Sendable {
+    public enum Stop: Sendable, Equatable {
+        case offline, lost
+
+        public func words(usingMobileData: Bool) -> String {
             switch self {
-            case .missing: "This needs a Logo.dev key of your own."
-            case .publishable: "That is Logo.dev's publishable key, which can't be used for logos that are kept. Copy the secret one, which starts with sk_."
+            case .offline where !usingMobileData: "This device isn't on Wi-Fi. Carry on once it is, or switch on Use mobile data. What came is kept."
+            case .offline, .lost: "The connection went. Carry on once it's back: what came is kept."
             }
         }
     }
 
-    /// The key as typed, or what is wrong with it.
-    public static func key(typed: String) throws -> String {
-        let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { throw KeyProblem.missing }
-        guard !key.hasPrefix("pk_") else { throw KeyProblem.publishable }
-        return key
+    public private(set) var book: LogoBook
+    /// Whose sites to ask, in the list's order.
+    public let list: [String]
+    public private(set) var done = 0
+    public private(set) var bytes = 0
+    public private(set) var stop: Stop?
+    /// The last few that gave no answer at all. Theirs is no answer only once another site gives one.
+    private var silent: [String] = []
+
+    /// - Parameter again: the whole list over again. The old logos stay until new ones come.
+    public init(_ book: LogoBook, again: Bool = false) {
+        var book = book
+        if again { book.askAgain() }
+        self.book = book
+        list = CompanyLogos.toAsk(book)
     }
 
-    /// Where one company's logo is. Its web address and nothing else about anyone.
-    public static func request(domain: String, key: String) -> URLRequest? { request(URLQueryItem(name: "domain", value: domain), key: key) }
-
-    /// Where the logo for one name is, for a place that isn't on the list, after the person's own tap.
-    public static func request(name: String, key: String) -> URLRequest? { request(URLQueryItem(name: "name", value: name), key: key) }
-
-    private static func request(_ asked: URLQueryItem, key: String) -> URLRequest? {
-        var parts = URLComponents()
-        parts.scheme = "https"
-        parts.host = host
-        parts.path = "/v2/brands/logo"
-        parts.queryItems = [asked]
-        guard let url = parts.url else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 20)
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        return request
-    }
-
-    public enum Answer: Sendable, Equatable {
-        /// Where the picture is, for a day.
-        case picture(URL)
-        /// It has none.
-        case nothing
-        /// Logo.dev is still finding it.
-        case notYet
-    }
-
-    private struct Reply: Decodable {
-        struct Logo: Decodable {
-            let url: String?
-            let status: String?
+    public mutating func take(_ find: LogoFind) {
+        bytes += find.bytes
+        switch find.end {
+        case .logo(let logo):
+            settle()
+            book.keep(logo, for: find.domain)
+        case .nothing:
+            settle()
+            book.keep(nil, for: find.domain)
+        case .noAnswer:
+            silent.append(find.domain)
+            if silent.count >= CompanyLogos.givesUpAfter { stop = stop ?? .lost }
+        case .offline:
+            stop = stop ?? .offline
+            return
+        case .stopped:
+            return
         }
-        let data: Logo?
+        done += 1
     }
 
-    /// Reads the first answer. Only an address on Logo.dev's own picture host is ever followed.
-    public static func read(_ data: Data) -> Answer {
-        guard let logo = (try? JSONDecoder().decode(Reply.self, from: data))?.data else { return .nothing }
-        if logo.status == "not_indexed" { return .notYet }
-        guard let text = logo.url, var parts = URLComponents(string: text), parts.scheme == "https", parts.host?.lowercased() == pictureHost,
-              parts.port == nil, parts.user == nil else { return .nothing }
-        // A JPEG has a white ground, so a dark logo can be seen on a dark screen.
-        parts.queryItems = (parts.queryItems ?? []).filter { !["size", "format"].contains($0.name) }
-            + [URLQueryItem(name: "size", value: "\(side)"), URLQueryItem(name: "format", value: "jpg")]
-        return parts.url.map(Answer.picture) ?? .nothing
+    /// Every site was asked, so one with no answer keeps its tile, and isn't asked again until the whole list is.
+    public mutating func finish() {
+        if stop == nil { settle() }
     }
 
-    /// The picture, without the key: its address is signed.
-    public static func request(picture url: URL) -> URLRequest { URLRequest(url: url, timeoutInterval: 20) }
-
-    /// A JPEG of a likely size, or nothing.
-    public static func isPicture(_ data: Data) -> Bool { data.count <= mostBytes && data.starts(with: [0xFF, 0xD8, 0xFF]) }
-
-    /// Why a run stopped, for the screen. Nil for a status that is one company's own trouble.
-    public static func stops(status: Int) -> String? {
-        switch status {
-        case 401: "Logo.dev refused the key. Check it's the secret one, then try again."
-        case 402: "Your Logo.dev account has no credits left this month. Carry on once they're renewed: what came is kept."
-        case 403: "Logo.dev says your account can't do this. Its website will say why."
-        case 429: "Logo.dev asked Inglenook to slow down. Carry on in a few minutes: what came is kept."
-        default: nil
-        }
-    }
-
-    /// Whether "Look up its logo" may be offered for a place: never one on the list, a bank transfer, or a name that may be
-    /// a person or says something about health, a school, faith, politics or the law (`PlaceSorter.mayBeSent`).
-    public static func mayLookUp(_ payee: String, payments: [Payment], shield: CloudShield) -> Bool {
-        let place = PlaceTotal(key: PaymentKey.payee(payee), payee: payee, pence: 0, times: 0, category: .other)
-        // One only ever typed by hand may be anybody: a till has to have given the name.
-        guard payments.contains(where: { payment in
-            if case let .spent(_, card) = payment.origin, card == nil { return false }
-            return PaymentKey.payee(payment.payee) == place.key
-        }) else { return false }
-        return KnownPlaces.find(payee) == nil && !PlaceSorter.sendable([place], payments: payments, shield: shield).isEmpty
+    private mutating func settle() {
+        for domain in silent { book.keep(nil, for: domain) }
+        silent = []
     }
 }
 
@@ -147,7 +177,7 @@ public enum CompanyLogos {
 /// switched this on, so what is in it says nothing about where they spend.
 public struct LogoBook: Codable, Sendable, Hashable {
     public private(set) var logos: [String: Data] = [:]
-    /// Asked for and answered, with a logo or without.
+    /// Asked and done with, with a logo or without.
     public private(set) var answered: Set<String> = []
 
     public init() {}
@@ -166,7 +196,7 @@ public struct LogoBook: Codable, Sendable, Hashable {
 
     public enum Problem: Error, Equatable { case badKey, cannotOpen }
 
-    private static let label = Data("inglenook-company-logos-1".utf8)
+    private static let label = Data("inglenook-company-logos-2".utf8)
 
     public func sealed(key: Data) throws -> Data {
         guard key.count == 32, let sealed = try AES.GCM.seal(JSONEncoder().encode(self), using: SymmetricKey(data: key), authenticating: Self.label).combined else {
@@ -184,28 +214,44 @@ public struct LogoBook: Codable, Sendable, Hashable {
     }
 }
 
-/// What the vault keeps about them: the person's Logo.dev key, the key to the file, and when the list was last got.
-/// This device's own: a copy never carries it.
+/// What the vault keeps about them: the key to the file, when the list was last got, and how it went. This device's own:
+/// a copy never carries it. There is one for as long as the switch is on.
 public struct CompanyLogosState: Codable, Sendable, Hashable {
-    public var apiKey: String?
     public var fileKey: Data?
     public var lastAsked: Date?
     /// How many logos the file has.
     public var count = 0
     /// How many of the list no run has reached.
     public var left = 0
+    /// Whether a run may use mobile data. Wi-Fi only until the person says otherwise.
+    public var usesMobileData = false
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case apiKey, fileKey, lastAsked, count, left }
+    enum CodingKeys: String, CodingKey { case fileKey, lastAsked, count, left, usesMobileData, ownSites }
 
+    /// One without `ownSites` is from when Logo.dev was the source. Its key is dropped with the rest of it, and the
+    /// switch goes off (`Vault.init(from:)`): saying yes to Logo.dev wasn't saying yes to these sites.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        apiKey = try? c.decodeIfPresent(String.self, forKey: .apiKey)
+        guard try c.decode(Bool.self, forKey: .ownSites) else {
+            throw DecodingError.dataCorruptedError(forKey: .ownSites, in: c, debugDescription: "Not the companies' own sites")
+        }
         fileKey = try? c.decodeIfPresent(Data.self, forKey: .fileKey)
         lastAsked = try? c.decodeIfPresent(Date.self, forKey: .lastAsked)
         count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? 0
         left = (try? c.decodeIfPresent(Int.self, forKey: .left)) ?? 0
+        usesMobileData = (try? c.decodeIfPresent(Bool.self, forKey: .usesMobileData)) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(true, forKey: .ownSites)
+        try c.encodeIfPresent(fileKey, forKey: .fileKey)
+        try c.encodeIfPresent(lastAsked, forKey: .lastAsked)
+        try c.encode(count, forKey: .count)
+        try c.encode(left, forKey: .left)
+        try c.encode(usesMobileData, forKey: .usesMobileData)
     }
 
     /// The whole list is asked for again only by hand, and not twice in a month.
@@ -217,11 +263,14 @@ public struct CompanyLogosState: Codable, Sendable, Hashable {
 extension Vault {
     public var companyLogosOn: Bool { policy.allows(.read, on: .companyLogos) }
 
-    /// Only Logo.dev, and only while it is on.
-    public var companyLogosGuard: NetworkGuard {
-        NetworkGuard(allowing: companyLogosOn ? [CompanyLogos.host, CompanyLogos.pictureHost] : [])
+    /// The guard for one request to one company on the list: the one host asked, only while it is on, and only when that
+    /// host is on that company's own site. Switching this on opens nothing to anything else (`NetworkGuard.init`).
+    public func companyLogosGuard(for url: URL, of domain: String) -> NetworkGuard {
+        guard companyLogosOn, KnownPlaces.all.contains(where: { $0.domain == domain }), CompanyLogos.isOwn(url, of: domain),
+              let host = url.host?.lowercased() else { return NetworkGuard(allowing: []) }
+        return NetworkGuard(allowing: [host])
     }
 
-    /// Off: the logos, the key to their file and the Logo.dev key go together. The file is the app's to delete.
+    /// Off: the logos and the key to their file go together. The file is the app's to delete.
     public mutating func forgetCompanyLogos() { companyLogos = nil }
 }

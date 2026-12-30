@@ -1,23 +1,24 @@
 import Foundation
 
-// What the person chose for one place: a symbol and a colour, or a logo looked up by its name. A place in here is
+// What the person chose for one place: a symbol and a colour, or a photo of their own. A place in here is
 // somewhere they spend, so it is only ever in the money lock's file (`MoneyStore`), and goes with it.
 
 public struct PlaceLook: Codable, Sendable, Hashable {
     /// One of `PlaceLooks.symbols`.
     public var symbol: String?
     public var colour: TileColour?
-    /// A logo looked up on its own, as a small JPEG. It goes when Company logos is switched off.
-    public var logo: Data?
+    /// The person's own photo, cut square and drawn again as a small JPEG, with nothing else of the photo's (Michael's
+    /// decision, 30 Dec 2026). It goes with this, and when photos for places is switched off.
+    public var photo: Data?
 
     public init(symbol: String, colour: TileColour) {
         self.symbol = symbol
         self.colour = colour
     }
 
-    public init(logo: Data) { self.logo = logo }
+    public init(photo: Data) { self.photo = photo }
 
-    /// Nil for a logo, and for a symbol this build hasn't got.
+    /// Nil for a photo, and for a symbol this build hasn't got.
     public var tile: PlaceTile? {
         guard let symbol, let colour, PlaceLooks.symbols.contains(where: { $0.name == symbol }) else { return nil }
         return PlaceTile(symbol: symbol, colour: colour)
@@ -27,25 +28,37 @@ public struct PlaceLook: Codable, Sendable, Hashable {
 public struct PlaceLooks: Codable, Sendable, Hashable {
     /// By the place's plain words (`PaymentKey.payee`).
     public private(set) var byPlace: [String: PlaceLook] = [:]
+    /// Whether the person may choose photos of their own. Off until they switch it on.
+    public private(set) var usesPhotos = false
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case byPlace }
+    enum CodingKeys: String, CodingKey { case byPlace, usesPhotos }
 
     /// One this build can't read is left out, never the money beside it.
     public init(from decoder: Decoder) throws {
         let c = try? decoder.container(keyedBy: CodingKeys.self)
+        let photos = (try? c?.decodeIfPresent(Bool.self, forKey: .usesPhotos)) ?? false
+        usesPhotos = photos
+        // One that is empty was a logo looked up at Logo.dev, which is no longer a source.
         byPlace = ((try? c?.decodeIfPresent([String: Lenient<PlaceLook>].self, forKey: .byPlace)) ?? [:]).compactMapValues(\.value)
+            .filter { $0.value.photo == nil ? $0.value.symbol != nil : photos }
     }
 
-    /// Nil puts it back as it was.
+    /// Nil puts it back as it was. A photo is kept only while they are switched on.
     public mutating func set(_ look: PlaceLook?, for place: String) {
-        guard !place.isEmpty else { return }
+        guard !place.isEmpty, look?.photo == nil || usesPhotos else { return }
         byPlace[place] = look
     }
 
-    /// Company logos is off: what it brought goes, and what the person drew stays.
-    public mutating func forgetLogos() { byPlace = byPlace.filter { $0.value.logo == nil } }
+    /// Off deletes every photo. A symbol stays.
+    public mutating func setUsesPhotos(_ on: Bool) {
+        usesPhotos = on
+        if !on { byPlace = byPlace.filter { $0.value.photo == nil } }
+    }
+
+    /// Nothing chosen and nothing switched on, so there is nothing to keep.
+    var isEmpty: Bool { byPlace.isEmpty && !usesPhotos }
 
     /// A symbol that may be chosen, with its name for VoiceOver.
     public struct Symbol: Sendable, Hashable, Identifiable {
@@ -69,14 +82,14 @@ extension MoneyStore {
     public mutating func setLook(_ look: PlaceLook?, for place: String) {
         var all = looks ?? PlaceLooks()
         all.set(look, for: place)
-        looks = all.byPlace.isEmpty ? nil : all
+        looks = all.isEmpty ? nil : all
     }
 
-    /// As the file opens with Company logos off, however long ago it was switched off.
-    public mutating func forgetLogos() {
-        guard var all = looks else { return }
-        all.forgetLogos()
-        looks = all.byPlace.isEmpty ? nil : all
+    /// The switch for the person's own photos of places. Off deletes them.
+    public mutating func setUsesPhotos(_ on: Bool) {
+        var all = looks ?? PlaceLooks()
+        all.setUsesPhotos(on)
+        looks = all.isEmpty ? nil : all
     }
 
     /// The months with payments, added up again once where this build knows more places than the one that kept them, so a

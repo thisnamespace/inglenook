@@ -1,26 +1,21 @@
 import InglenookCore
+import PhotosUI
 import SwiftUI
 
-/// On one place's own page: what stands for it, a symbol and colour to choose, and, for a place that isn't on the fixed
-/// list, one look-up by its name. Behind the money lock, since what is kept names the place.
+/// On one place's own page: what stands for it, and a symbol and colour or a photo to choose. Behind the money lock,
+/// since what is kept names the place.
 struct PlaceLookSection: View {
     @Environment(AppModel.self) private var model
     /// The name shown, and the words a statement has for it.
     let name: String
     let payee: String
     let category: MoneyCategory
-    /// Everything paid, so a place paid by bank transfer, which may be a person, is never offered.
-    let payments: [Payment]
-    @State private var found: Data?
-    @State private var asking = false
     @State private var problem: String?
 
     private var key: String { PaymentKey.payee(payee) }
 
     var body: some View {
         let look = model.placeLooks?.byPlace[key]
-        let mayAsk = model.vault.companyLogosOn && model.companyLogosHaveKey && look?.logo == nil
-            && CompanyLogos.mayLookUp(payee, payments: payments, shield: model.vault.appShield(now: Date()))
         if !key.isEmpty, model.moneyOpen != nil {
             Section {
                 Marked(PlaceFace(payee: payee, category: category)) {
@@ -33,12 +28,6 @@ struct PlaceLookSection: View {
                 }
                 NavigationLink { PlaceLookPicker(name: name, place: key, category: category) } label: { Text("Choose a picture") }
                     .accessibilityIdentifier("place-look-choose")
-                if let found { check(found) } else if mayAsk {
-                    Button(asking ? "Looking" : "Look up its logo", systemImage: "magnifyingglass") { Task { await lookUp() } }
-                        .disabled(asking)
-                        .accessibilityHint("Tells Logo.dev this one name")
-                        .accessibilityIdentifier("place-look-up")
-                }
                 if look != nil {
                     Button("Put it back as it was", systemImage: "arrow.uturn.backward") { keep(nil) }
                         .accessibilityIdentifier("place-look-reset")
@@ -46,42 +35,14 @@ struct PlaceLookSection: View {
                 if let problem { NoticeRow(problem, kind: .problem) }
             } header: {
                 SectionHeader("How it looks")
-            } footer: {
-                if mayAsk, found == nil {
-                    FooterText("Look up its logo sends the name \u{201C}\(key)\u{201D} to Logo.dev, so Logo.dev learns that somebody with your key asked about it. Nothing else goes: no amount, day or card.")
-                }
             }
             .lookRows()
         }
     }
 
-    @ViewBuilder private func check(_ logo: Data) -> some View {
-        if let image = model.companyLogoShelf.image(from: logo) {
-            HStack(spacing: 12) {
-                LogoSquare(image: image, side: 44).accessibilityHidden(true)
-                Text("Is this the one?").frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .accessibilityElement(children: .combine)
-            Button("Use it", systemImage: "checkmark") { keep(PlaceLook(logo: logo)) }
-                .accessibilityIdentifier("place-look-use")
-            Button("No, leave it out", systemImage: "xmark") { found = nil }
-        }
-    }
-
-    private func lookUp() async {
-        asking = true
-        problem = nil
-        switch await model.lookUpLogo(named: key) {
-        case .found(let logo): found = logo
-        case .problem(let words): problem = words
-        }
-        asking = false
-    }
-
     private func keep(_ look: PlaceLook?) {
         do {
             try model.setPlaceLook(look, for: key)
-            found = nil
             problem = nil
         } catch {
             problem = error.localizedDescription
@@ -89,7 +50,7 @@ struct PlaceLookSection: View {
     }
 }
 
-/// A symbol and a colour for one place.
+/// A symbol and a colour for one place, or a photo of the person's own.
 struct PlaceLookPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -99,6 +60,8 @@ struct PlaceLookPicker: View {
     @State private var symbol: String?
     @State private var colour: TileColour?
     @State private var problem: String?
+    @State private var picked: PhotosPickerItem?
+    @State private var isWorking = false
     @ScaledMetric(relativeTo: .body) private var spot: CGFloat = 44
 
     private var kept: PlaceLook? { model.placeLooks?.byPlace[place] }
@@ -110,11 +73,16 @@ struct PlaceLookPicker: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    TileSquare(tile: tile, side: 44).accessibilityHidden(true)
+                    // The photo kept, until a symbol or a colour is tapped.
+                    if symbol == nil, colour == nil, let photo = kept?.photo, let image = model.companyLogoShelf.image(from: photo) {
+                        LogoSquare(image: image, side: 44).accessibilityHidden(true)
+                    } else {
+                        TileSquare(tile: tile, side: 44).accessibilityHidden(true)
+                    }
                     Text(name).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
-                Button("Use this", systemImage: "checkmark", action: save)
+                Button("Use this symbol", systemImage: "checkmark", action: save)
                     .accessibilityIdentifier("place-look-save")
                 if let problem { NoticeRow(problem, kind: .problem) }
             } footer: {
@@ -141,9 +109,61 @@ struct PlaceLookPicker: View {
                 SectionHeader("Colour")
             }
             .lookRows()
+            photos
         }
         .pushedTitle("Choose a picture")
         .lookPage()
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            picked = nil
+            Task { await use(item) }
+        }
+    }
+
+    private var photos: some View {
+        Section {
+            PlacePhotosToggle()
+            if model.placeLooks?.usesPhotos == true {
+                // iOS shows the library: Inglenook gets only the photo tapped.
+                PhotosPicker(selection: $picked, matching: .images) {
+                    Label(isWorking ? "Adding the photo" : kept?.photo == nil ? "Choose a photo" : "Choose another photo", systemImage: "photo.on.rectangle")
+                }
+                .disabled(isWorking)
+                .accessibilityIdentifier("place-look-photo")
+                if kept?.photo != nil {
+                    Button("Remove the photo", role: .destructive, action: removePhoto)
+                        .accessibilityIdentifier("place-look-remove-photo")
+                }
+            }
+        } header: {
+            SectionHeader("Your own photo")
+        } footer: {
+            FooterText("Cut square and drawn again small, without where or when it was taken. Only that small copy is kept, behind the money lock on this device. Switching this off deletes every photo you chose for a place.")
+        }
+        .lookRows()
+    }
+
+    private func use(_ item: PhotosPickerItem) async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw AppModel.PictureProblem.unreadable }
+            try await model.setPlacePhoto(data, for: place)
+            symbol = nil
+            colour = nil
+            problem = nil
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    private func removePhoto() {
+        do {
+            try model.setPlaceLook(nil, for: place)
+            problem = nil
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 
     private func grid<Choices: View>(@ViewBuilder _ choices: () -> Choices) -> some View {
@@ -180,5 +200,26 @@ struct PlaceLookPicker: View {
         } catch {
             problem = error.localizedDescription
         }
+    }
+}
+
+/// The switch for photos of the person's own on places, here and in What Inglenook knows. Off until they switch it on.
+struct PlacePhotosToggle: View {
+    @Environment(AppModel.self) private var model
+    @State private var problem: String?
+
+    var body: some View {
+        Toggle("Use your own photos for places", isOn: Binding(
+            get: { model.placeLooks?.usesPhotos == true },
+            set: { on in
+                do {
+                    try model.setUsesPlacePhotos(on)
+                    problem = nil
+                } catch {
+                    problem = error.localizedDescription
+                }
+            }))
+            .accessibilityIdentifier("place-photos")
+        if let problem { NoticeRow(problem, kind: .problem) }
     }
 }
