@@ -12,13 +12,14 @@ on:
   schedule:
     - cron: '17 4 * * 1'
   # Choose "core" to run only the core tests on Linux, or "build" for those and one build for iPhone and iPad: the Mac runners are few, and a job
-  # that waits too long for one is cancelled and shows as a failure (Michael, 29 Dec 2026).
+  # that waits too long for one is cancelled and shows as a failure (Michael, 29 Dec 2026). "others" builds the Mac and
+  # Apple Watch apps instead, with no tests of their own.
   workflow_dispatch:
     inputs:
       only:
         description: What to run
         type: choice
-        options: [everything, core, build]
+        options: [everything, core, build, others]
         default: everything
 
 permissions:
@@ -71,7 +72,7 @@ jobs:
             fi
           elif [ "$EVENT" = workflow_dispatch ]; then
             # Asked for by hand: the audit and the flows, whatever has changed, or the core tests alone.
-            [ "$ONLY" = core ] || ios=true
+            [ "$ONLY" = core ] || [ "$ONLY" = others ] || ios=true
           elif [ "$EVENT" != pull_request ]; then
             mac=true ios=true
           else
@@ -204,6 +205,34 @@ jobs:
           path: MacTestResults.xcresult
           retention-days: 14
           if-no-files-found: ignore
+
+  # Only when asked for with "others". The watch app isn't in the iPhone app yet (project.yml), so nothing else builds it.
+  others-build:
+    name: Mac and Apple Watch builds (Xcode 27)
+    if: github.event_name == 'workflow_dispatch' && inputs.only == 'others'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select the newest released Xcode 27
+        run: |
+          NEWEST="$(ls -d /Applications/Xcode_27.[0-9].app | sort -t. -k2 -n | tail -1)"
+          echo "Using $NEWEST"
+          sudo xcode-select -s "$NEWEST"
+      - name: Generate the Xcode project
+        run: scripts/setup-mac.sh --no-open
+      - name: Mac app builds
+        run: |
+          set -o pipefail
+          xcodebuild build -project Inglenook.xcodeproj -scheme InglenookMac \
+            -destination "platform=macOS" CODE_SIGNING_ALLOWED=NO
+      # Even when the Mac app doesn't build, so one run says what is wrong with both.
+      - name: Apple Watch app builds
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcodebuild build -project Inglenook.xcodeproj -scheme InglenookWatch \
+            -destination "generic/platform=watchOS Simulator" CODE_SIGNING_ALLOWED=NO
 
   # The iPhone and iPad app is built once, here, and each test job below runs that build. Each
   # used to build it for itself: four builds of 9 to 14 minutes on a pull request (run
