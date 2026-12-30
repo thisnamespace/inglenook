@@ -94,12 +94,23 @@ extension AppModel {
         return moneyOpen?.store.payments
     }
 
+    /// Changes the open store and saves it: for payments as they are spent (`AppModel+Spent.swift`). Nothing changes
+    /// when the save fails.
+    @discardableResult
+    func changeOpenMoney<Value>(_ change: (inout MoneyStore) throws -> Value) throws -> Value {
+        guard state == .unlocked, var open = moneyOpen else { throw MoneyProblem.notOpen }
+        let result = try change(&open.store)
+        try saveMoney(open)
+        moneyOpen = open
+        return result
+    }
+
     /// Keeps statements' totals, and with the money lock on every payment too, in one save.
     func keepStatements(_ statements: [Statement], as account: String, beside others: [String], corrections: [String: MoneyCategory]) throws -> MoneyMonths.KeptMany {
         guard var open = moneyOpen else {
             return try changeMoneyMonths { try $0.keepAll(statements, as: account, beside: others, corrections: corrections) }
         }
-        let done = try open.store.keepAll(statements, as: account, beside: others, corrections: corrections)
+        let done = try open.store.keepAll(statements, as: account, beside: others, corrections: corrections, bills: dueItems)
         try saveMoney(open)
         moneyOpen = open
         return done
@@ -200,7 +211,9 @@ extension AppModel {
         let before = open.store
         let notes = open.store.absorb(vault.due)
         open.store.absorb(vault.moneyMonths)
-        // The locked file first: until it is written, a price that waited stays in the vault.
+        let waiting = vault.moneyLock
+        if let waiting { open.store.takeIn(waiting) }
+        // The locked file first: until it is written, a price that waited stays in the vault, and so does a payment.
         if open.store != before { try saveMoney(open) }
         moneyOpen = open
         if notes != vault.due || !vault.moneyMonths.isEmpty {
@@ -209,6 +222,7 @@ extension AppModel {
                 $0.moneyMonths = .empty
             }
         }
+        if waiting?.hasPaymentsWaiting == true { update { $0.moneyLock?.clearPaymentsWaiting() } }
         try? saveMoneyAttempts(StoreAttempts())
         moneyCloses?.cancel()
         moneyCloses = Task { [weak self] in
@@ -280,7 +294,11 @@ extension AppModel {
         }.value
         let recovery = try StoreRecovery(key, store: .money, code: code)
         guard stillOpen(mark), vault.moneyLock != nil else { throw LockedMeanwhile() }
-        update { $0.moneyLock = MoneyLock(lock: lock, recovery: recovery, biometrics: before.biometrics) }
+        update {
+            // The rest of it stays: what opens payments saved as they were spent is in the same file.
+            $0.moneyLock?.lock = lock
+            $0.moneyLock?.recovery = recovery
+        }
         saveNow()
         // The old PIN is still the one on the disk, so no new code is shown.
         guard saveProblem == nil else {
@@ -317,6 +335,7 @@ extension AppModel {
         saveNow()
         // Not saved: the locked file stays, and so does the lock on disk.
         guard saveProblem == nil else { return }
+        stopSavingPayments()
         eraseMoney()
     }
 
@@ -325,6 +344,8 @@ extension AppModel {
     /// first: whoever is holding an open Inglenook may not be them (Fable's review, 28 Dec 2026).
     func setLockedMoneyAside() async {
         guard moneyIsLocked, await ownerAgrees(to: "Put the money lock aside"), moneyIsLocked else { return }
+        // Nothing could open a new payment while it is aside.
+        stopSavingPayments()
         update { $0.moneyLock?.setAside = true }
         saveNow()
     }
@@ -405,4 +426,17 @@ extension AppModel {
         testMoney.device = secret
         return secret
     }
+
+    #if DEBUG
+    /// A test's money, locked with 482915 and open, with this in its file. Only in the throwaway vault (rule 7).
+    func openSeededMoney(_ store: MoneyStore) throws {
+        guard isUITest else { return }
+        let key = StoreLock.newKey()
+        let lock = try StoreLock(key, store: .money, kind: .pin, secret: "482915", deviceSecret: try makeMoneyDeviceSecret())
+        let recovery = try StoreRecovery(key, store: .money, code: RecoveryCode())
+        update { $0.moneyLock = MoneyLock(lock: lock, recovery: recovery, biometrics: false) }
+        try saveMoney(OpenMoney(key: key, store: store))
+        try finishOpeningMoney(key)
+    }
+    #endif
 }

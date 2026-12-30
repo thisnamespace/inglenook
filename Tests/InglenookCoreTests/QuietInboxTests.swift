@@ -96,7 +96,7 @@ struct QuietInboxTests {
     }
 
     @Test func theActionIsToldWhyAndNeverWhatItSaid() {
-        for refusal in [QuietInbox.Refusal.captureOff, .empty, .full, .securityCode, .notWritten] {
+        for refusal in [QuietInbox.Refusal.captureOff, .empty, .full, .securityCode, .notWritten, .paymentsOff, .noAmount] {
             #expect(!refusal.message.isEmpty)
             #expect(!refusal.message.contains("\u{2014}"))
         }

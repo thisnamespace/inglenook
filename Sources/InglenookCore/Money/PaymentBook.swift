@@ -16,23 +16,36 @@ public struct KeptPayment: Codable, Sendable, Hashable, Identifiable {
     /// Below zero for money out.
     public let pence: Int
     public let kind: PaymentKind
+    /// The person's own words about it.
+    public internal(set) var note: String?
+    /// The payment saved as it was spent that this line took the place of, and the card it was paid with. No other
+    /// may take the line.
+    var spentID: UUID?
+    var card: String?
 }
 
 public struct PaymentBook: Codable, Sendable, Hashable {
-    public private(set) var payments: [KeptPayment] = []
+    public internal(set) var payments: [KeptPayment] = []
+    /// Saved as they were spent, and on no statement yet, oldest first (`SpentMatch.swift`).
+    public internal(set) var spent: [SpentPayment] = []
+    /// How many were lost on the way in, until the person has seen it said.
+    public internal(set) var missed = 0
 
     public init() {}
     public static let empty = PaymentBook()
 
-    enum CodingKeys: String, CodingKey { case payments }
+    enum CodingKeys: String, CodingKey { case payments, spent, missed }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         // One this version can't read is left out, not all of them.
         payments = (try c.decodeIfPresent([Lenient<KeptPayment>].self, forKey: .payments) ?? []).compactMap(\.value)
+        spent = (try c.decodeIfPresent([Lenient<SpentPayment>].self, forKey: .spent) ?? []).compactMap(\.value)
+        missed = try c.decodeIfPresent(Int.self, forKey: .missed) ?? 0
     }
 
-    public var isEmpty: Bool { payments.isEmpty }
+    public var isEmpty: Bool { payments.isEmpty && spent.isEmpty }
+    /// The months with payments from a statement.
     public var months: [MoneyMonth] { Set(payments.map { MoneyMonth($0.day) }).sorted(by: >) }
 
     /// Takes in a statement's lines for the days its totals were kept for, in place of anything the account had on
@@ -40,16 +53,25 @@ public struct PaymentBook: Codable, Sendable, Hashable {
     mutating func take(_ statement: Statement, account: String, days: [ClosedRange<StatementDay>]) {
         guard !days.isEmpty else { return }
         func covered(_ day: StatementDay) -> Bool { days.contains { $0.contains(day) } }
+        // A line that was there already keeps its note, and the payment it took the place of.
+        var before = Dictionary(grouping: payments.filter { MoneyMonths.isSame($0.account, account) && covered($0.day) }) {
+            PaymentKey(payee: $0.payee, day: $0.day, pence: $0.pence)
+        }
         payments.removeAll { MoneyMonths.isSame($0.account, account) && covered($0.day) }
-        payments += statement.lines.filter { covered($0.day) }.map {
-            KeptPayment(id: UUID(), account: account, day: $0.day, payee: $0.description, pence: $0.pence, kind: $0.kind)
+        payments += statement.lines.filter { covered($0.day) }.map { line in
+            let same = before[PaymentKey(payee: line.description, day: line.day, pence: line.pence)]?.popLast()
+            return KeptPayment(id: same?.id ?? UUID(), account: account, day: line.day, payee: line.description, pence: line.pence, kind: line.kind,
+                               note: same?.note, spentID: same?.spentID, card: same?.card)
         }
         payments.sort { ($0.day, $0.account) < ($1.day, $1.account) }
     }
 
-    public mutating func delete(_ month: MoneyMonth) { payments.removeAll { month.contains($0.day) } }
+    public mutating func delete(_ month: MoneyMonth) {
+        payments.removeAll { month.contains($0.day) }
+        spent.removeAll { month.contains($0.day) }
+    }
 
-    /// As payments to add up, with moves between the accounts kept marked, whatever order they were kept in.
+    /// The statements' lines as payments to add up, with moves between the accounts kept marked, whatever order they were kept in.
     public func all(accounts: [String]) -> [Payment] {
         let lines = payments.enumerated().map { StatementLine(id: $0.offset, day: $0.element.day, description: $0.element.payee, pence: $0.element.pence, kind: $0.element.kind) }
         let marked = MoneyMonths.markingOwn(Statement(layout: "", lines: lines), accounts: accounts)
@@ -60,12 +82,17 @@ public struct PaymentBook: Codable, Sendable, Hashable {
 }
 
 extension MoneyStore {
-    /// Keeps statements' totals and every payment on them, together or not at all.
+    /// Keeps statements' totals and every payment on them, together or not at all. A payment saved as it was spent
+    /// gives way to its line, and the kind its place was given goes to the statement's name for the place.
+    @discardableResult
     public mutating func keepAll(_ statements: [Statement], as account: String, beside others: [String] = [],
-                                 corrections: [String: MoneyCategory] = [:]) throws -> MoneyMonths.KeptMany {
+                                 corrections: [String: MoneyCategory] = [:], bills: [DueItem] = []) throws -> MoneyMonths.KeptMany {
         var totals = months ?? .empty, book = payments ?? .empty
         let done = try totals.keepAll(statements, as: account, beside: others, corrections: corrections)
         for (index, days) in done.covered { book.take(statements[index], account: done.account, days: days) }
+        if totals.carry(book.match(accounts: totals.accounts), over: corrections, bills: bills) {
+            totals.addUpAgain(book.all(accounts: totals.accounts), bills: bills)
+        }
         months = totals
         payments = book
         return done

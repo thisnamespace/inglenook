@@ -14,6 +14,11 @@ public struct MoneyLock: Codable, Sendable, Hashable {
     /// "I can't open it": the lock is out of use and its file is still there, sealed as it was, to bring
     /// back or delete for good. Optional, so a lock made before this opens.
     public var setAside: Bool?
+    /// Saving payments as they are spent (`SpentPayment`): the public half of a key whose private half is in the
+    /// locked file, the payments that came while money was locked, sealed to it, and how many were lost.
+    public var paymentsKey: Data?
+    var paymentsWaiting: [Data]?
+    var paymentsMissed: Int?
 
     public init(lock: StoreLock, recovery: StoreRecovery, biometrics: Bool) {
         self.lock = lock
@@ -37,6 +42,8 @@ public struct MoneyStore: Codable, Sendable, Hashable {
     public var months: MoneyMonths?
     /// Every payment on the statements kept (`PaymentBook`). Nowhere but here: turning the lock off deletes them.
     public var payments: PaymentBook?
+    /// Opens the payments that wait in the vault while money is locked. Made when saving them is first switched on.
+    var paymentsKey: Data?
     /// When each amount no bill has was first seen to be, so it goes a month later.
     private var unusedSince: [UUID: Date]?
 

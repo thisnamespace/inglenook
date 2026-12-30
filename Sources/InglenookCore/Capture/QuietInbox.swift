@@ -17,6 +17,8 @@ import Crypto
 // - At most one notification a day, and it says only how many are waiting.
 // - Security codes are refused before anything is sealed (`SecurityCodes`).
 // - Switching Capture off deletes the key, this inbox and its count.
+// - A payment from "Save a payment" (`SpentPayment`) is one of the 50, sealed the same way under an ending of its
+//   own, so it is never read as something captured or counted in the notification. Off until switched on.
 //
 // Like `CaptureInbox`, this uses only Foundation and CryptoKit: no vault, no brain, no network.
 
@@ -25,9 +27,11 @@ public enum QuietInbox {
     public static let settingsName = "quiet.settings"
     public static let missedName = "missed"
     public static let noticedName = "noticed"
+    public static let paymentExtension = "payment"
+    public static let missedPaymentsName = "missed-payments"
 
     /// How much it may hold and for how long. The app writes the user's choice where the action can
-    /// read it; it holds two numbers and nothing of the family's.
+    /// read it; it holds two numbers, whether payments may be saved, and nothing of the family's.
     public struct Limits: Codable, Sendable, Hashable {
         public static let itemChoices = [10, 20, 50]
         public static let dayChoices = [1, 2, 3]
@@ -38,20 +42,24 @@ public enum QuietInbox {
 
         public var maxItems: Int
         public var days: Int
+        /// "Save payments as you spend" is on.
+        public var payments: Bool
 
-        public init(maxItems: Int, days: Int) {
+        public init(maxItems: Int, days: Int, payments: Bool = false) {
             // Never more than the standard: a setting can only make it less.
             self.maxItems = min(max(maxItems, 1), Self.mostItems)
             self.days = min(max(days, 1), Self.mostDays)
+            self.payments = payments
         }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.init(maxItems: (try? c.decode(Int.self, forKey: .maxItems)) ?? Self.mostItems,
-                      days: (try? c.decode(Int.self, forKey: .days)) ?? Self.mostDays)
+                      days: (try? c.decode(Int.self, forKey: .days)) ?? Self.mostDays,
+                      payments: (try? c.decode(Bool.self, forKey: .payments)) ?? false)
         }
 
-        enum CodingKeys: String, CodingKey { case maxItems, days }
+        enum CodingKeys: String, CodingKey { case maxItems, days, payments }
 
         public var lifetime: TimeInterval { TimeInterval(days) * 24 * 60 * 60 }
     }
@@ -63,6 +71,9 @@ public enum QuietInbox {
         case full
         case securityCode
         case notWritten
+        /// "Save payments as you spend" is off, or Capture is, which turns it off.
+        case paymentsOff
+        case noAmount
 
         /// What the Shortcut is told. Never what the text said.
         public var message: String {
@@ -72,6 +83,8 @@ public enum QuietInbox {
             case .full: "Inglenook's inbox is full. Open Inglenook to read what's waiting. This one wasn't kept."
             case .securityCode: "That looks like a security code or a sign-in message, so Inglenook didn't keep it."
             case .notWritten: "Inglenook couldn't save it. Nothing was kept."
+            case .paymentsOff: "Save payments as you spend is off. Switch it on in Inglenook, in Settings. Nothing was kept."
+            case .noAmount: "There was no amount to save. Nothing was kept."
             }
         }
     }
@@ -106,6 +119,7 @@ public struct QuietInboxFolder: Sendable {
     var settingsURL: URL { capture.root.appendingPathComponent(QuietInbox.settingsName) }
     var missedURL: URL { folder.appendingPathComponent(QuietInbox.missedName) }
     var noticedURL: URL { folder.appendingPathComponent(QuietInbox.noticedName) }
+    var missedPaymentsURL: URL { folder.appendingPathComponent(QuietInbox.missedPaymentsName) }
 
     // MARK: Settings
 
@@ -118,18 +132,36 @@ public struct QuietInboxFolder: Sendable {
     /// The app writes the user's choice. Lowering it deletes what no longer fits, oldest first.
     public func setLimits(_ limits: QuietInbox.Limits, now: Date) throws {
         try FileManager.default.createDirectory(at: capture.root, withIntermediateDirectories: true)
-        try CaptureInboxFolder.write(try JSONEncoder().encode(limits), to: settingsURL)
+        // Readable while the phone is locked, since an action may run then.
+        try CaptureInboxFolder.write(try JSONEncoder().encode(limits), to: settingsURL, whileLocked: true)
         deleteExpired(now: now)
-        let files = waiting().sorted { $0.created < $1.created }
-        for file in files.dropLast(limits.maxItems) { try? FileManager.default.removeItem(at: file.url) }
+        let files = (waiting() + paymentsWaiting()).sorted { $0.created < $1.created }
+        for file in files.dropLast(limits.maxItems) where (try? FileManager.default.removeItem(at: file.url)) != nil {
+            if file.url.pathExtension == QuietInbox.paymentExtension { countMissed(in: missedPaymentsURL) }
+        }
+    }
+
+    /// "Save payments as you spend". Switched off, any payment still sealed here goes, with its count.
+    public func setTakesPayments(_ on: Bool, now: Date) throws {
+        var limits = limits()
+        limits.payments = on
+        try setLimits(limits, now: now)
+        guard !on else { return }
+        for file in paymentsWaiting() { try? FileManager.default.removeItem(at: file.url) }
+        clearMissedPayments()
     }
 
     // MARK: What is waiting
 
-    public func waiting() -> [(url: URL, created: Date)] {
+    /// What was captured. Payments aren't among them.
+    public func waiting() -> [(url: URL, created: Date)] { sealed(CaptureInbox.fileExtension) }
+
+    public func paymentsWaiting() -> [(url: URL, created: Date)] { sealed(QuietInbox.paymentExtension) }
+
+    private func sealed(_ ending: String) -> [(url: URL, created: Date)] {
         let files = FileManager.default
         guard let names = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
-        return names.filter { $0.pathExtension == CaptureInbox.fileExtension }.map { url in
+        return names.filter { $0.pathExtension == ending }.map { url in
             let attributes = (try? files.attributesOfItem(atPath: url.path)) ?? [:]
             let dates = [attributes[.creationDate], attributes[.modificationDate]].compactMap { $0 as? Date }
             return (url, dates.min() ?? .distantPast)
@@ -149,12 +181,26 @@ public struct QuietInboxFolder: Sendable {
         for file in waiting() where isExpired(file.created, now: now, limits: limits) {
             if (try? FileManager.default.removeItem(at: file.url)) != nil { deleted += 1 }
         }
+        // A payment that goes unread is counted, since a month would look smaller than it was.
+        for file in paymentsWaiting() where isExpired(file.created, now: now, limits: limits) {
+            if (try? FileManager.default.removeItem(at: file.url)) != nil {
+                deleted += 1
+                countMissed(in: missedPaymentsURL)
+            }
+        }
         return deleted
     }
 
     /// How many couldn't be kept because it was full, since the app last read it.
-    public func missed() -> Int {
-        (try? String(contentsOf: missedURL, encoding: .utf8)).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
+    public func missed() -> Int { count(in: missedURL) }
+
+    /// How many payments were too many or waited too long, since the app last read it.
+    public func missedPayments() -> Int { count(in: missedPaymentsURL) }
+
+    public func clearMissedPayments() { try? FileManager.default.removeItem(at: missedPaymentsURL) }
+
+    private func count(in url: URL) -> Int {
+        (try? String(contentsOf: url, encoding: .utf8)).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
     }
 
     // MARK: The action's side
@@ -164,8 +210,8 @@ public struct QuietInboxFolder: Sendable {
         guard let key = capture.publicKey() else { return .captureOff }
         deleteExpired(now: now)
         let limits = limits()
-        guard waiting().count < limits.maxItems else {
-            countMissed()
+        guard waiting().count + paymentsWaiting().count < limits.maxItems else {
+            countMissed(in: missedURL)
             return .full
         }
         let item: CaptureInbox.Item
@@ -189,9 +235,9 @@ public struct QuietInboxFolder: Sendable {
         }
     }
 
-    func countMissed() {
+    func countMissed(in url: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? CaptureInboxFolder.write(Data(String(missed() + 1).utf8), to: missedURL, whileLocked: true)
+        try? CaptureInboxFolder.write(Data(String(count(in: url) + 1).utf8), to: url, whileLocked: true)
     }
 
     // MARK: The day's notification

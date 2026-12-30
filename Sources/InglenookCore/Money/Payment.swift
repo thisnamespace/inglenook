@@ -17,10 +17,18 @@ public enum PaymentOrigin: Sendable, Hashable {
     case bill(String)
     /// A payment kept in the locked store (`PaymentBook`), with the name of its account.
     case kept(UUID, account: String)
+    /// A payment saved as it was spent, that no statement has yet (`SpentPayment`), with the card's name.
+    case spent(UUID, card: String?)
 
     public var account: String? {
         if case let .kept(_, account) = self { return account }
         return nil
+    }
+
+    /// Not on a statement yet.
+    public var isSpent: Bool {
+        if case .spent = self { return true }
+        return false
     }
 
     public var isStatement: Bool {
@@ -56,6 +64,7 @@ public struct Payment: Sendable, Hashable, Identifiable {
         case let .statement(fingerprint, line): "statement:\(fingerprint.value.prefix(16)):\(line)"
         case let .bill(id): "bill:\(id):\(day)"
         case let .kept(id, _): "kept:\(id)"
+        case let .spent(id, _): "spent:\(id)"
         }
     }
 
@@ -82,6 +91,12 @@ public struct PaymentKey: Sendable, Hashable {
         payee = PaymentKey.payee(payment.payee)
         day = payment.day
         pence = payment.pence
+    }
+
+    init(payee: String, day: StatementDay, pence: Int) {
+        self.payee = PaymentKey.payee(payee)
+        self.day = day
+        self.pence = pence
     }
 
     /// Words that say how it was paid or which branch, not who: left out when comparing payees.

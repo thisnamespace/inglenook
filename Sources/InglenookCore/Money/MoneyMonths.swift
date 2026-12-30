@@ -351,6 +351,11 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         }
     }
 
+    /// The person's own choice for one place, by its plain words.
+    func chosenKind(_ place: String) -> MoneyCategory? {
+        salts.lazy.compactMap { sorted[Self.mark("place:" + place, salt: $0)].flatMap(MoneyCategory.init) }.first
+    }
+
     public mutating func forgetSorted() {
         sorted = [:]
         dropUnusedSalts()
@@ -475,37 +480,50 @@ public struct MoneyMonthPage: Sendable, Equatable {
     public let spentBefore: Int?
     /// Both months are whole and have the same accounts, so a difference between them means something.
     public let isLikeForLike: Bool
+    /// Payments saved as they were spent, on no statement yet, and what they come to. Counted in every figure here.
+    public let notOnStatement: Int
+    public let notOnStatementPence: Int
+    private let today: StatementDay
+    private let isSaving: Bool
 
     /// Nothing is in for the month.
-    public var isEmpty: Bool { accounts.isEmpty }
+    public var isEmpty: Bool { accounts.isEmpty && notOnStatement == 0 }
     /// More is still to come, so every figure is "so far".
-    public var isSoFar: Bool { isRunning || !missing.isEmpty || !partly.isEmpty }
+    public var isSoFar: Bool { isRunning || !missing.isEmpty || !partly.isEmpty || (accounts.isEmpty && notOnStatement > 0) }
 
-    public init(_ kept: MoneyMonths, month: MoneyMonth, today: StatementDay) {
+    public init(_ kept: MoneyMonths, month: MoneyMonth, today: StatementDay, soFar: SpentSoFar = SpentSoFar.nothing) {
         let now = Cover(kept, month: month, today: today), before = Cover(kept, month: month.previous, today: today)
-        func total(_ parts: [MoneyMonths.Part], _ category: MoneyCategory) -> Int { parts.reduce(0) { $0 + $1.pence(category) } }
+        func total(_ cover: Cover, _ category: MoneyCategory) -> Int {
+            cover.parts.reduce(0) { $0 + $1.pence(category) } + soFar.pence(category, in: cover.month)
+        }
         let spending = MoneyCategory.allCases.filter(\.isSpending)
-        let hasBefore = !before.parts.isEmpty
+        let waiting = soFar.counts[month] ?? 0
+        let hasBefore = !before.parts.isEmpty || soFar.counts[month.previous] != nil
         self.month = month
-        rows = now.parts.isEmpty ? [] : spending.compactMap { category in
-            let row = Row(category: category, pence: total(now.parts, category),
-                          before: hasBefore ? total(before.parts, category) : nil, budget: kept.budget(category))
+        self.today = today
+        isSaving = soFar.isSaving
+        notOnStatement = waiting
+        notOnStatementPence = soFar.pence(in: month)
+        rows = now.parts.isEmpty && waiting == 0 ? [] : spending.compactMap { category in
+            let row = Row(category: category, pence: total(now, category),
+                          before: hasBefore ? total(before, category) : nil, budget: kept.budget(category))
             return row.pence != 0 || row.before ?? 0 != 0 || row.budget != nil ? row : nil
         }
         .sorted { $0.pence != $1.pence ? $0.pence > $1.pence : $0.category.label < $1.category.label }
-        spent = spending.reduce(0) { $0 + total(now.parts, $1) }
-        moneyIn = total(now.parts, .moneyIn)
+        spent = spending.reduce(0) { $0 + total(now, $1) }
+        moneyIn = total(now, .moneyIn)
         accounts = now.accounts
         missing = now.missing
         isRunning = now.isRunning
         partly = now.partly
-        spentBefore = hasBefore ? spending.reduce(0) { $0 + total(before.parts, $1) } : nil
-        isLikeForLike = hasBefore && now.isWhole && before.isWhole
+        spentBefore = hasBefore ? spending.reduce(0) { $0 + total(before, $1) } : nil
+        isLikeForLike = hasBefore && !now.accounts.isEmpty && now.isWhole && before.isWhole
             && now.accounts.map { $0.name.lowercased() } == before.accounts.map { $0.name.lowercased() }
     }
 
     /// Which accounts are in for a month, and for how much of it.
     private struct Cover {
+        let month: MoneyMonth
         let parts: [MoneyMonths.Part]
         let accounts: [Account]
         let missing: [String]
@@ -515,6 +533,7 @@ public struct MoneyMonthPage: Sendable, Equatable {
 
         init(_ kept: MoneyMonths, month: MoneyMonth, today: StatementDay) {
             let parts = kept.parts(in: month)
+            self.month = month
             self.parts = parts
             let accounts = MoneyMonths.names(parts).map { name in
                 var runs: [ClosedRange<Int>] = []
@@ -560,6 +579,35 @@ public struct MoneyMonthPage: Sendable, Equatable {
         if !missing.isEmpty { lines.append("\(MoneyMonths.list(missing)) \(missing.count == 1 ? "has" : "have") no statement in for \(month.label) yet.") }
         if !isRunning, !partly.isEmpty { lines.append("\(MoneyMonths.list(partly)) \(partly.count == 1 ? "is" : "are") in for only part of the month.") }
         return lines
+    }
+
+    /// "Up to date to today, 30 Dec. £35.20 of it isn't on a statement yet (4 payments)." Nil when nothing is saved
+    /// as it is spent. Only card payments are: a Direct Debit shows once its statement is in.
+    public var upToDate: String? {
+        let count = notOnStatement == 1 ? "1 payment" : "\(notOnStatement) payments"
+        let part = notOnStatement == 0 ? nil : notOnStatementPence > 0
+            ? "\(MoneyText.pounds(notOnStatementPence)) of it isn't on a statement yet (\(count))." : "\(count) not on a statement yet."
+        let isCurrent = isRunning && (isSaving || notOnStatement > 0)
+        let lines = [isCurrent ? "Up to date to today, \(MonthBreakdown.dayText(today))." : nil, part].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: " ")
+    }
+
+    /// From this much of a budget, in hundredths, it is said to be near.
+    static let nearly = 80
+
+    /// While the month runs, a line for each budget that is nearly spent or gone over, the furthest along first. Shown
+    /// in Inglenook only: never in a notification, a widget or a briefing.
+    public var budgetLines: [String] {
+        guard isRunning, !isEmpty else { return [] }
+        let days = month.days - today.day
+        let left = days == 0 ? "on the last day" : "with \(days) \(days == 1 ? "day" : "days") to go"
+        return rows.compactMap { row -> (share: Double, text: String)? in
+            guard let budget = row.budget, budget > 0, row.pence * 100 >= budget * Self.nearly else { return nil }
+            let share = Double(row.pence) / Double(budget)
+            if row.pence > budget { return (share, "\(row.category.label) is \(MoneyText.pounds(row.pence - budget)) over the \(MoneyText.pounds(budget)) you planned, \(left).") }
+            return (share, "\(row.category.label) is near its budget: \(MoneyText.pounds(row.pence)) of \(MoneyText.pounds(budget)), \(left).")
+        }
+        .sorted { $0.share > $1.share }.map { $0.text }
     }
 
     /// "Puffin card, 1 to 14 Dec".

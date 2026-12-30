@@ -16,6 +16,7 @@ import SwiftUI
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
+/// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
     case brain, connections, skills
     case sent, knows, done, madeByAI
@@ -27,6 +28,7 @@ enum SettingsScreen: Hashable {
     case stickers, stickerSheet, stickersChosen
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
+    case savePayments, spent
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -52,6 +54,8 @@ enum SettingsScreen: Hashable {
         case "bills": self = .bills
         case "months": self = .months
         case "savings": self = .savings
+        case "savepayments": self = .savePayments
+        case "spent": self = .spent
         case "stars": self = .stars
         case "starshistory": self = .starsHistory
         case "stickers": self = .stickers
@@ -129,6 +133,8 @@ enum SettingsScreen: Hashable {
         case .bills: BillsView()
         case .months: MoneyMonthsView()
         case .savings: MoneySavingsView()
+        case .savePayments: SavePaymentsView()
+        case .spent: SpentPaymentsView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
         case .stickers: ChildStickersView(person: "Pip")

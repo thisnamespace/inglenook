@@ -180,6 +180,13 @@ struct SettingsView: View {
                         SettingsRow("Money lock", value: model.moneyIsSetAside ? "Set aside" : !model.moneyLockIsOn ? "Off" : model.moneyIsLocked ? "Locked" : "Open",
                                     systemImage: "lock", tint: .accentColor)
                     }
+                    #if os(iOS)
+                    NavigationLink {
+                        SavePaymentsView()
+                    } label: {
+                        SettingsRow("Save payments as you spend", value: model.savingPayments ? "On" : "Off", systemImage: "creditcard", tint: .accentColor)
+                    }
+                    #endif
                     NavigationLink {
                         MadeByAIView()
                     } label: {
@@ -1538,6 +1545,7 @@ struct KnowsView: View {
             EventOwnersKnownSection()
             BillsKnownSection()
             MoneyMonthsKnownSection()
+            SpentKnownSection()
             MovementKnownSection()
             HomeLayoutKnownSection()
             FoodPhotosKnownSection()
