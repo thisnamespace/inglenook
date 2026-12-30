@@ -2623,6 +2623,27 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Home, calmer (30 Dec 2026), as a person finds it: a full day, a quiet one, an evening, and once it is quiet, then
+    /// with only some of it in use, and its offer. Then the short set-up and Find a setting, at both sizes.
+    @MainActor
+    func testACalmerHomePassesTheAudit() throws {
+        let full = ["-InglenookSeedBills", "-InglenookSeedExtras", "-InglenookSeedHouse", "-InglenookSeedAims"]
+        func home(_ moment: String) -> [String] {
+            ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all", "-InglenookHomeCalm", moment]
+        }
+        try auditSeeded([
+            ("A calm home, a full day", full + home("day"), false),
+            ("A calm home, a quiet day", ["-InglenookSeedQuiet"] + home("day"), false),
+            ("A calm home, an evening", full + home("evening"), false),
+            ("A calm home, once it is quiet", full + home("quiet"), false),
+            ("A calm home, meals and days only", ["-InglenookSeedQuiet", "-InglenookSeedUse", "days,meals"] + home("day"), false),
+            ("A calm home, offered", ["-InglenookSeedQuiet", "-InglenookOfferUse"] + home("day"), false),
+            ("What would you like a hand with", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "whatiuse"], false),
+            ("Find a setting", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "findsetting"], true),
+            ("Known, with what is used", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "knows"], true)
+        ])
+    }
+
     /// How we get there (30 Dec 2026): the list, one way and a new one, both sources on and off, what is known, home with
     /// a problem on the way, then the same with nothing kept, at both sizes.
     @MainActor
@@ -3538,6 +3559,36 @@ final class AccessibilityAuditTests: XCTestCase {
               toggle.label == "Hide Sidebar", Self.canTap(toggle) else { return }
         toggle.tap()
         Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    /// A new person's first run: the choices, the one question they lead to, and the end, at both sizes. Nothing is
+    /// switched on, so iOS asks for nothing.
+    @MainActor
+    func testTheShortSetUpPassesTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let suffix = large ? ", large text" : ""
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookConversationFirst", "YES", "-InglenookHomeCalm", "day", "-InglenookShowSetup", "-InglenookShowWelcome"]
+                + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+            app.launch()
+            let days = app.buttons["use-days"].firstMatch
+            XCTAssertTrue(days.waitForExistence(timeout: 8), "The first run doesn't ask what you want a hand with.")
+            settle(app)
+            try auditAtLargeText(app, "The short set-up" + suffix, into: &findings)
+            tapWhenVisible(days, in: app)
+            tapWhenVisible(app.buttons["use-continue"].firstMatch, in: app, reach: 20)
+            let notNow = app.buttons["use-not-now"].firstMatch
+            XCTAssertTrue(notNow.waitForExistence(timeout: 5), "It doesn't ask for calendars.")
+            settle(app)
+            try auditAtLargeText(app, "One thing to read" + suffix, into: &findings)
+            tapWhenVisible(notNow, in: app, reach: 20)
+            XCTAssertTrue(app.staticTexts["That's it"].firstMatch.waitForExistence(timeout: 5), "It asks for more than was chosen.")
+            settle(app)
+            try auditAtLargeText(app, "The end of the short set-up" + suffix, into: &findings)
+            app.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 }
 

@@ -218,12 +218,12 @@ final class FlowTests: FlowTestCase {
         }
     }
 
-    /// A first run with the home screen opens the walk-through, as Today did.
+    /// A first run with the home screen opens the short set-up over it (`HomeCalmFlowTests` goes through it).
     @MainActor
     func testAFirstRunOpensTheWelcomeOverHome() throws {
         try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookShowSetup", "-InglenookShowWelcome"])
-        XCTAssertTrue(app.buttons["Get started"].firstMatch.waitForExistence(timeout: 8), "The walk-through doesn't open.")
-        snap("Welcome over home")
+        XCTAssertTrue(app.buttons["use-skip"].firstMatch.waitForExistence(timeout: 8), "The set-up doesn't open.")
+        snap("Set-up over home")
     }
 
     /// A gift idea in a sentence, checked, kept and marked bought.

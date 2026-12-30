@@ -243,6 +243,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Which parts are on home, in what order, and which tiles stay when empty (`HomeLayout`). On this device
     /// only: a copy never carries it. Listed in What Inglenook knows once it is changed (rule 6).
     public var homeLayout: HomeLayout = .standard
+    /// What this person has a hand with; the rest is out of sight (`WhatIUse`). On this device only, as `homeLayout`
+    /// is, and listed the same way (rule 6). Everything shows until something is chosen.
+    public var whatIUse: WhatIUse = .everything
     /// Food photos: the meals logged, by name and mark, and the Claude model to ask (`FoodPhotoBook`). Never a
     /// picture or a figure. On this device only: a copy never carries it. Listed in What Inglenook knows (rule 6).
     public var foodLog: FoodPhotoBook = .empty
@@ -335,7 +338,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
-        case house, emailWatch, mornings, ways
+        case house, emailWatch, mornings, ways, whatIUse
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -439,6 +442,7 @@ public struct Vault: Codable, Sendable, Equatable {
         madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         movement = (try? c.decodeIfPresent(MovementSettings.self, forKey: .movement)) ?? .off
         homeLayout = (try? c.decodeIfPresent(HomeLayout.self, forKey: .homeLayout)) ?? .standard
+        whatIUse = (try? c.decodeIfPresent(WhatIUse.self, forKey: .whatIUse)) ?? .everything
         foodLog = (try? c.decodeIfPresent(FoodPhotoBook.self, forKey: .foodLog)) ?? .empty
         healthPlan = (try? c.decodeIfPresent(HealthPlanSettings.self, forKey: .healthPlan)) ?? .off
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
@@ -642,6 +646,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.taskTimer = nil
         copy.movement = .off
         copy.homeLayout = .standard
+        copy.whatIUse = .everything
         copy.foodLog = .empty
         copy.healthPlan = .off
         copy.aims = aims.forAnotherDevice
@@ -705,6 +710,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.taskTimer = taskTimer
         next.movement = movement
         next.homeLayout = homeLayout
+        next.whatIUse = whatIUse
         next.costs = costs.restoring(copy.costs)
         next.sizing = sizing.restoring(copy.sizing)
         next.foodLog = foodLog

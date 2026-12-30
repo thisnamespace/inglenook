@@ -65,6 +65,7 @@ struct AroundTheHouseMoreView: View {
     let features: [HouseFeature]
     let openDaysOut: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         List {
@@ -86,9 +87,13 @@ struct AroundTheHouseMoreView: View {
                     }
                 }
             } footer: {
-                FooterText("Each shows on Home once it is on or has something in it, unless you took it off there. Settings has them too.")
+                FooterText("Each is on Home, or under the line at its foot, once it is on or has something in it, unless you took it off there. Settings has them too.")
             }
             .lookRows()
+            if !model.vault.whatIUse.putAway.isEmpty {
+                Section { WhatIUseSettingsRow() } footer: { FooterText("What you said you don't need a hand with isn't listed.") }
+                    .lookRows()
+            }
         }
         .lookPage()
         .navigationTitle("Around the house")

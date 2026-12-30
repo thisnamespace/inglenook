@@ -11,6 +11,8 @@ import UIKit
 /// advance, and whose a calendar is is only suggested until Continue (Michael's decisions, 24 Dec
 /// 2026). Finishing puts the first-run list on Home away. Closing part-way leaves it there.
 ///
+/// Over Home a first run opens the short set-up in its place (`WhatIUseView`, 30 Dec 2026).
+///
 /// Opened from Settings it is the list of answers, each opening its own question, so changing one
 /// doesn't mean walking all six.
 struct OnboardingView: View {

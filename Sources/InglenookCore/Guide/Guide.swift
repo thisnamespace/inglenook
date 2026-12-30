@@ -3,7 +3,9 @@ import Foundation
 /// Questions to start from in an empty Ask, built from what is switched on. Fixed text: nothing
 /// here is read from the family's data.
 public enum AskStarters {
-    public static func questions(policy: AccessPolicy) -> [String] {
+    /// - Parameter use: what this person has a hand with. Once they have said, there is one from each of those, up to four.
+    public static func questions(policy: AccessPolicy, using use: WhatIUse = .everything) -> [String] {
+        if use.chosen != nil { return chosen(policy: policy, using: use) }
         var questions: [String] = []
         if policy.allows(.read, on: .calendar) {
             questions.append("What's on this week?")
@@ -12,6 +14,17 @@ public enum AskStarters {
         if policy.allows(.read, on: .reminders) { questions.append("What's left to do today?") }
         if policy.allows(.read, on: .photos) { questions.append("Find screenshots from last week") }
         return questions
+    }
+
+    /// Only questions Inglenook answers by itself with what is on, so none is a dead end.
+    private static func chosen(policy: AccessPolicy, using use: WhatIUse) -> [String] {
+        var questions: [String] = []
+        if use.uses(.days), policy.allows(.read, on: .calendar) { questions.append("What's on this week?") }
+        if use.uses(anyOf: [.remembering, .days]), policy.allows(.read, on: .reminders) { questions.append("What's left to do today?") }
+        if use.uses(.meals) { questions.append("What shall we eat?") }
+        if use.uses(.house) { questions.append("When should I do the washing?") }
+        if use.uses(.daysOut), policy.allows(.read, on: .daysOut) { questions.append("What shall we do on Saturday?") }
+        return Array(questions.prefix(4))
     }
 }
 

@@ -6,6 +6,8 @@ import SwiftUI
 // what is left of the day, the to-dos, and a tile for each part of the house that has something in it.
 // Drawn from what is on the device, with no brain (rule 12); nothing here is new to read, send or keep.
 // Which parts are on it, and in what order, is `HomeLayout`, changed in `EditHomeView`.
+// It shows the day and two other things at most, with the rest under one line that opens them in place, and
+// less in the evening (30 Dec 2026). `HomeDeck` chooses, and `HomeCard.swift` says how a new card joins.
 
 /// Today on the stage, before anything is said and whenever you go back to it.
 struct HomeDayView: View {
@@ -18,6 +20,11 @@ struct HomeDayView: View {
     /// Its own width, not the window's: beside the conversation it has about three fifths of it.
     @State private var width: CGFloat = 0
     @State private var now = Date()
+    /// Whether what waits under "more" is open.
+    @State private var isOpen = HomeShot.startsOpen
+    /// How Home stood when it was last drawn, so that what was just dealt with keeps its place.
+    @State private var last: HomeDeck?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var calendarOn: Bool { model.vault.policy.allows(.read, on: .calendar) }
     private var isLarge: Bool { typeSize.isAccessibilitySize }
@@ -25,39 +32,38 @@ struct HomeDayView: View {
     private var isWide: Bool { !isLarge && width >= 760 }
 
     var body: some View {
-        let today = Calendar.current.startOfDay(for: now)
-        let events = calendarOn ? WeekStrip.events(model.events, on: today, calendar: .current) : []
-        let ahead = calendarOn ? HomeAhead(after: HomeDay(events, now: now), events: model.events, now: now, calendar: .current) : nil
         let _ = model.tickMoments
-        let layout = model.vault.homeLayout
-        let house = model.aroundTheHouse(now: now)
-        let toDo = model.homeToDos(now: now)
-        let rows = layout.toDoRows(toDo)
-        let waiting = StageWaiting(pending: model.pending, rows: Set(rows.map { .reminder($0.id) }))
-        let drawn = layout.drawn(with: model.homeHolds(house: house, now: now))
-        let columns = layout.columns(drawn: drawn)
-        let isTwo = isWide && !columns.right.isEmpty
-        let home = HomeNow(layout: layout, drawn: drawn, today: today, events: events, ahead: ahead, toDo: toDo, rows: rows,
-                           waiting: waiting, house: house)
+        let home = arranged(after: last)
+        // A column for the day and one for the things beside it. The rest, once open, has two of its own.
+        let isTwo = isWide && !home.deck.day.isEmpty && !home.deck.below.isEmpty
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                header(today, layout)
-                always(layout, waiting)
+                header(home)
+                HomeCards { SaveProblemSection() }
+                HomeWaitingCard(items: home.waiting.onTop)
+                if home.deck.moment == .quiet {
+                    HomeNightCard(night: HomeNight(events: canReadCalendar ? model.events : nil, now: now, calendar: .current)) { day in
+                        show(.day(MealDay.stamp(day, calendar: .current)))
+                    }
+                }
+                cards(home.deck.above, home)
                 if isTwo {
-                    blocks(columns.across, home)
                     HStack(alignment: .top, spacing: 20) {
-                        VStack(spacing: 20) { blocks(columns.left, home) }
+                        VStack(spacing: 20) { day(home) }
                             .frame(maxWidth: .infinity)
-                        VStack(spacing: 20) { blocks(columns.right, home) }
+                        VStack(spacing: 20) { cards(home.deck.below, home) }
                             .frame(maxWidth: .infinity)
                     }
                 } else {
-                    blocks(layout.blocks(drawn: drawn), home)
+                    day(home)
+                    cards(home.deck.below, home)
                 }
-                if model.weather(on: today) != nil { AppleWeatherLink().frame(maxWidth: .infinity) }
+                if isOpen || home.deck.moreCount > 0 { moreLine(home) }
+                if isOpen { rest(home) }
+                if home.deck.moment != .quiet, model.weather(on: home.today) != nil { AppleWeatherLink().frame(maxWidth: .infinity) }
             }
             // Wider at the largest text, or seven days don't fit across it on an iPad.
-            .frame(maxWidth: isTwo ? 1_100 : isLarge ? 900 : 640, alignment: .leading)
+            .frame(maxWidth: isTwo || (isOpen && isWide) ? 1_100 : isLarge ? 900 : 640, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
@@ -74,6 +80,9 @@ struct HomeDayView: View {
                 now = Date()
             }
         }
+        // Come back to, it is worked out afresh. From then on what is dealt with keeps its place.
+        .onAppear { last = arranged(after: nil).deck }
+        .onChange(of: home.deck) { _, deck in last = deck }
         .opensEvents($viewing)
         .stageProblem($problem)
         .undoesDeletedReminder()
@@ -82,49 +91,166 @@ struct HomeDayView: View {
         .refreshable { await model.refresh() }
     }
 
+    /// Not read is not free, so nothing is said of a day the calendar couldn't be read for.
+    private var canReadCalendar: Bool { calendarOn && !model.systemRefusesCalendars }
+
     /// What is worked out once for the whole screen, for each part to draw from.
     private struct HomeNow {
         let layout: HomeLayout
+        let held: AppModel.HomeToday
+        let deck: HomeDeck
+        /// The parts of Home drawn just now, over the line or under it.
         let drawn: Set<HomePart>
         let today: Date
-        let events: [FamilyEvent]
-        let ahead: HomeAhead?
-        /// Every to-do for today, and the ones with a row.
-        let toDo: [FamilyReminder]
+        /// The to-dos with a row.
         let rows: [FamilyReminder]
         let waiting: StageWaiting
-        let house: AroundTheHouse
+
+        var events: [FamilyEvent] { held.events }
+        var ahead: HomeAhead? { held.ahead }
+        /// Every to-do for today.
+        var toDo: [FamilyReminder] { held.toDo }
+        var house: AroundTheHouse { held.house }
 
         /// What is coming goes straight under a day with nothing more on, where it is the next thing on home.
         var comingFollowsToday: Bool {
-            let shown = layout.shown
-            guard let place = shown.firstIndex(of: .today), shown.indices.contains(place + 1) else { return false }
-            return shown[place + 1] == .coming
+            guard let place = deck.day.firstIndex(of: .today), deck.day.indices.contains(place + 1) else { return false }
+            return deck.day[place + 1] == .coming
         }
     }
 
-    // MARK: The parts, in the order chosen
+    private func arranged(after last: HomeDeck?) -> HomeNow {
+        let held = model.homeToday(now: now), drawn = model.homeDrawn(held), layout = model.vault.homeLayout
+        let rows = layout.toDoRows(held.toDo)
+        // A change waiting under a to-do is said there, if its row is on show. Any other is over the day, and takes a place.
+        func waiting(_ deck: HomeDeck) -> StageWaiting {
+            let id = HomeCardID.part(.toDos)
+            let isShown = deck.shown.contains(id) || (isOpen && deck.rest.contains(id))
+            return StageWaiting(pending: model.pending, rows: isShown ? Set(rows.map { StagePlacement.Anchor.reminder($0.id) }) : [])
+        }
+        var deck = model.homeDeck(held, drawn: drawn, after: last)
+        if !waiting(deck).onTop.isEmpty { deck = model.homeDeck(held, drawn: drawn, taken: 1, after: last) }
+        let onShow = deck.day + (deck.shown + (isOpen ? deck.rest : [])).compactMap(\.homePart)
+        return HomeNow(layout: layout, held: held, deck: deck, drawn: Set(onShow), today: Calendar.current.startOfDay(for: now), rows: rows,
+                       waiting: waiting(deck))
+    }
+
+    // MARK: The day, the things beside it, and the rest
+
+    /// The calendar's parts, in the order chosen, and a warm line where there is nothing beside them.
+    @ViewBuilder private func day(_ home: HomeNow) -> some View {
+        ForEach(home.deck.day) { part($0, home) }
+        if home.deck.moment != .quiet, home.deck.shown.isEmpty, home.waiting.onTop.isEmpty {
+            // On a day with a card for "Nothing on today", the line is in it.
+            if !home.deck.day.contains(.today) {
+                HomeRestCard(title: warmLine(home), line: nil).homeMenu(nil)
+            } else if canReadCalendar, HomeDay(home.events, now: now).main != nil {
+                Text(warmLine(home))
+                    .foregroundStyle(Brand.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .accessibilityIdentifier("home-warm-line")
+            }
+        }
+    }
+
+    private func warmLine(_ home: HomeNow) -> String {
+        HomeQuiet.line(hasEvents: !home.events.isEmpty, isOver: HomeDay(home.events, now: now).main == nil,
+                       somethingWaits: home.deck.somethingWaits, moment: home.deck.moment)
+    }
+
+    private func cards(_ ids: [HomeCardID], _ home: HomeNow) -> some View {
+        ForEach(ids) { id in
+            switch id {
+            case .part(let part): if part.isTile { tiles([part], headed: false, home) } else { self.part(part, home) }
+            case .aside(let aside): self.aside(aside, home)
+            }
+        }
+    }
+
+    /// One quiet line for everything else, which opens it in place.
+    private func moreLine(_ home: HomeNow) -> some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy) { isOpen.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Text(isOpen ? "Show less" : HomeDeck.moreLine(home.deck.moreCount, moment: home.deck.moment))
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            }
+            .font(.subheadline)
+            .foregroundStyle(Brand.inkMuted)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(isOpen ? "Puts the rest of Home away" : "Shows the rest of Home here")
+        .accessibilityIdentifier("home-more-line")
+    }
+
+    /// Everything else, in Home's own order.
+    @ViewBuilder private func rest(_ home: HomeNow) -> some View {
+        let parts = Set(home.deck.rest.compactMap(\.homePart))
+        let columns = home.layout.columns(drawn: parts)
+        // The layout names every part on home. One that is over the line isn't drawn here as well.
+        let here = home.layout.blocks(drawn: parts).filter { block in
+            switch block {
+            case .part(let part): parts.contains(part)
+            case .asides: true
+            case .tiles(_, let tiles, headed: _): home.deck.hasTiles || !tiles.isEmpty
+            }
+        }
+        if isWide, home.deck.day.isEmpty, !columns.right.isEmpty {
+            // Once it is quiet the day is in here too, with a column of its own.
+            blocks(columns.across, home)
+            twoColumns(columns.left, columns.right, home)
+        } else if isWide {
+            twoColumns(here.indices.filter { $0.isMultiple(of: 2) }.map { here[$0] }, here.indices.filter { !$0.isMultiple(of: 2) }.map { here[$0] }, home)
+        } else {
+            blocks(here, home)
+        }
+        undeclared
+    }
+
+    private func twoColumns(_ left: [HomeBlock], _ right: [HomeBlock], _ home: HomeNow) -> some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack(spacing: 20) { blocks(left, home) }
+                .frame(maxWidth: .infinity)
+            VStack(spacing: 20) { blocks(right, home) }
+                .frame(maxWidth: .infinity)
+        }
+    }
 
     private func blocks(_ blocks: [HomeBlock], _ home: HomeNow) -> some View {
         ForEach(blocks) { block in
             switch block {
-            case .part(let part): self.part(part, home)
-            case .asides:
-                asides(shown: home.events + (home.layout.isShown(.coming) ? home.ahead?.events ?? [] : []))
+            case .part(let part): if home.deck.rest.contains(.part(part)) { self.part(part, home) }
+            case .asides: cards(home.deck.rest.filter { $0.homePart == nil }, home)
             case .tiles(_, let tiles, headed: let headed): self.tiles(tiles, headed: headed, home)
             }
         }
     }
 
+    /// Sections that don't say what they are worth yet, each drawing nothing when it has nothing. They wait at the end of
+    /// the rest until they are a `HomeAside` (see `HomeCard.swift`).
+    @ViewBuilder private var undeclared: some View {
+        EmptyView()
+    }
+
     @ViewBuilder private func part(_ part: HomePart, _ home: HomeNow) -> some View {
         switch part {
         case .week: if calendarOn { week }
-        case .checkIns: HomeCards(part: .checkIns) { CheckInSection(open: checkIn) }
-        case .today: day(home)
+        // Off home, only the ones asking now.
+        case .checkIns:
+            let isWhole = model.vault.homeLayout.isShown(.checkIns) && model.vault.whatIUse.uses(anyOf: part.areas)
+            HomeCards(part: .checkIns) { CheckInSection(open: checkIn, only: isWhole ? nil : model.checkInsAskingNow) }
+        case .today: today(home)
         case .coming:
             if !(home.comingFollowsToday && HomeDay(home.events, now: now).rest.isEmpty) { coming(home.ahead) }
         case .toDos: toDos(home)
-        case .visitors: HomeCards(part: .visitors) { VisitCardSection() }
+        // An allergy is said before anything else about anyone who is coming.
+        case .visitors: HomeCards(part: .visitors) { VisitCardSection(warningsOnly: model.visitWarning != nil || !model.vault.homeLayout.isShown(.visitors)) }
         case .house: if !model.houseNow(now: now).isEmpty { HouseCard(now: now).homeMenu(.house) }
         case .aims: if !model.aimsShowing(now: now).isEmpty || model.hasStepsFromOthers(now: now) { HomeAimsCard().homeMenu(.aims) }
         case .movement: if model.stepsOn || model.standingOn { HomeMovementCard().homeMenu(.movement) }
@@ -134,21 +260,27 @@ struct HomeDayView: View {
         }
     }
 
-    /// What shows whatever is taken off home, straight under the date (`HomeLayout.alwaysShown`).
-    @ViewBuilder private func always(_ layout: HomeLayout, _ waiting: StageWaiting) -> some View {
-        HomeCards {
-            SaveProblemSection()
-            HiddenCalendarsNote()
-            SetupSection()
-            TaskTimerSection(onError: { problem = $0 })
-        }
-        HomeWaitingCard(items: waiting.onTop)
-        HomeCards {
-            if !layout.isShown(.checkIns) { CheckInSection(open: checkIn, only: model.checkInsAskingNow) }
-            if !layout.isShown(.visitors) { VisitCardSection(warningsOnly: true) }
-            SkillResultsSection()
-            MailFoundSection()
-            DaysThatMatterSection()
+    /// What has no place of its own in Edit home. Each draws nothing once there is nothing in it.
+    @ViewBuilder private func aside(_ aside: HomeAside, _ home: HomeNow) -> some View {
+        switch aside {
+        case .timer: HomeCards { TaskTimerSection(onError: { problem = $0 }) }
+        case .sitter, .goodMorning, .covers, .visitTomorrow, .occasions: HomeCards { DaysThatMatterSection(only: aside) }
+        case .packing: HomeCards { PackForTheDaySection() }
+        case .whatIUse: HomeCards { WhatIUseHomeSection() }
+        case .clashes: HomeCards { clashes(home) }
+        case .skills: HomeCards { SkillResultsSection() }
+        case .mailDates: HomeCards { MailFoundSection() }
+        case .dinnerTonight: if model.offersDinnerTonight { WhatToEatButton { door.sheet = .whatToEat }.homeMenu(nil) }
+        case .afterDinner: HomeCards { AfterDinnerSection() }
+        case .outing: HomeCards { HowWasItSection(alone: true) }
+        case .craft: HomeCards { HowWasTheCraftSection() }
+        case .gifts: HomeCards { GiftPromptSection() }
+        case .questions, .lookBack: HomeCards { FirstsHomeSection(now: now, only: aside) }
+        case .nextWeek: HomeCards { NextWeekHomeSection(now: now) }
+        case .statement: HomeCards { StatementReminderSection() }
+        case .hiddenCalendars: HomeCards { HiddenCalendarsNote() }
+        case .startHere: HomeCards { SetupSection() }
+        case .extraSupport: HomeCards { if !model.extraSupport.asked { ExtraSupportQuestion() } }
         }
     }
 
@@ -159,8 +291,9 @@ struct HomeDayView: View {
 
     // MARK: The top
 
-    private func header(_ today: Date, _ arranged: HomeLayout) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func header(_ home: HomeNow) -> some View {
+        let today = home.today
+        return VStack(alignment: .leading, spacing: 6) {
             let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
             layout {
@@ -175,27 +308,31 @@ struct HomeDayView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                WeatherLine(day: today).font(.title3.weight(.semibold))
+                if home.deck.moment != .quiet { WeatherLine(day: today).font(.title3.weight(.semibold)) }
             }
-            summary(arranged)
+            // By the evening most of what it counts is over.
+            if home.deck.moment == .day { summary(home) }
         }
         .contentShape(Rectangle())
         .homeMenu(nil)
     }
 
-    /// Today's line, as at the top of Today, each part showing what it names on the stage. It leaves out
-    /// what is off home.
-    @ViewBuilder private func summary(_ arranged: HomeLayout) -> some View {
-        let saysEvents = calendarOn && arranged.isShown(.today)
-        let parts = TodaySummary.parts(day: now, now: now,
-                                       events: saysEvents ? model.events : [], clashes: saysEvents ? model.clashes : [],
-                                       reminders: arranged.isShown(.toDos) ? model.reminders : [],
-                                       needs: saysEvents ? EventNeeds.needs(on: now, events: model.events, facts: model.vault.memory,
-                                                                            people: model.vault.people, calendar: .current) : [],
-                                       dinner: arranged.isShown(.meals)
-                                           ? model.meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?.dishes.first?.title : nil,
-                                       bills: arranged.isShown(.bills) ? model.billsComingUp : [], calendar: .current,
-                                       time: { $0.formatted(.dateTime.hour().minute()) })
+    /// Today's line, as at the top of Today, each part showing what it names on the stage. It leaves out what is off
+    /// home, what isn't in use, and what a card on show says already.
+    @ViewBuilder private func summary(_ home: HomeNow) -> some View {
+        let use = model.vault.whatIUse
+        let has = { (part: HomePart) in home.layout.isShown(part) && use.uses(anyOf: part.areas) }
+        let saysEvents = calendarOn && has(.today)
+        let said = TodaySummary.parts(day: now, now: now,
+                                      events: saysEvents ? model.events : [], clashes: saysEvents ? model.clashes : [],
+                                      reminders: has(.toDos) ? model.reminders : [],
+                                      needs: saysEvents ? EventNeeds.needs(on: now, events: model.events, facts: model.vault.memory,
+                                                                           people: model.vault.people, calendar: .current) : [],
+                                      dinner: has(.meals)
+                                          ? model.meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?.dishes.first?.title : nil,
+                                      bills: has(.bills) ? model.billsComingUp : [], calendar: .current,
+                                      time: { $0.formatted(.dateTime.hour().minute()) })
+        let parts = TodaySummary.unsaid(said, beside: Set(home.drawn.subtracting(home.deck.repeated.compactMap(\.homePart)).map { HomeCardID.part($0) }))
         if !parts.isEmpty {
             TodaySummaryLine(parts: parts) { target in
                 switch target {
@@ -221,7 +358,7 @@ struct HomeDayView: View {
 
     // MARK: The day
 
-    @ViewBuilder private func day(_ home: HomeNow) -> some View {
+    @ViewBuilder private func today(_ home: HomeNow) -> some View {
         let day = HomeDay(home.events, now: now)
         if !calendarOn {
             VStack(alignment: .leading, spacing: 12) { SourceOffRows(id: .calendar, brief: true) }.homeCard().homeMenu(.today)
@@ -231,15 +368,9 @@ struct HomeDayView: View {
             if let main = day.main {
                 HomeMainEvent(event: main, isOn: day.mainIsOn, now: now) { viewing = main }.homeMenu(.today)
             } else {
-                HStack(spacing: 14) {
-                    Image(systemName: "leaf").font(.title2).foregroundStyle(Brand.tileInk).accessibilityHidden(true)
-                    Text(home.events.isEmpty ? "Nothing on today" : "Nothing else on today")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(Color.primary)
-                }
-                .homeCard(padding: 18, fill: Brand.tileWash)
-                .accessibilityElement(children: .combine)
-                .homeMenu(.today)
+                HomeRestCard(title: home.events.isEmpty ? "Nothing on today" : "Nothing else on today",
+                             line: home.deck.shown.isEmpty && home.waiting.onTop.isEmpty ? warmLine(home) : nil)
+                    .homeMenu(.today)
             }
             // Straight under a day that is over. With something all day still on, after that.
             if day.rest.isEmpty, home.comingFollowsToday { coming(home.ahead) }
@@ -305,34 +436,24 @@ struct HomeDayView: View {
         }
     }
 
-    // MARK: Asked now and then
+    // MARK: Clashes on other days
 
-    /// What Today asks or offers once in a while.
-    /// - Parameter shown: the events with rows above, which say their own clashes.
-    @ViewBuilder private func asides(shown: [FamilyEvent]) -> some View {
-        let elsewhere = calendarOn ? WeekStrip.clashesElsewhere(model.clashes, shown: shown) : []
-        HomeCards {
-            if !elsewhere.isEmpty {
-                Section {
-                    ForEach(elsewhere) { clash in
-                        Label {
-                            Text("\(clash.person): \(clash.first.title) overlaps \(clash.second.title), \(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())")
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
-                        }
+    /// Less any that rows on show say for themselves.
+    @ViewBuilder private func clashes(_ home: HomeNow) -> some View {
+        let elsewhere = model.homeClashes(home.held)
+        if !elsewhere.isEmpty {
+            Section {
+                ForEach(elsewhere) { clash in
+                    Label {
+                        Text("\(clash.person): \(clash.first.title) overlaps \(clash.second.title), \(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
                     }
-                } header: {
-                    SectionHeader("Clashes on other days")
                 }
-                .lookRows()
+            } header: {
+                SectionHeader("Clashes on other days")
             }
-            AfterDinnerSection()
-            HowWasItSection()
-            GiftPromptSection()
-            FirstsHomeSection(now: now)
-            NextWeekHomeSection(now: now)
-            StatementReminderSection()
-            if !model.extraSupport.asked { ExtraSupportQuestion() }
+            .lookRows()
         }
     }
 
@@ -374,7 +495,8 @@ struct HomeDayView: View {
                 HStack(spacing: 12) {
                     Text("Around the house").homeHeading()
                     NavigationLink {
-                        AroundTheHouseMoreView(features: HouseFeature.allCases, openDaysOut: { door.sheet = .daysOut })
+                        AroundTheHouseMoreView(features: HouseFeature.allCases.filter { model.vault.whatIUse.uses(anyOf: $0.areas) },
+                                               openDaysOut: { door.sheet = .daysOut })
                     } label: {
                         Text("All").homeHeadingButton()
                     }
@@ -382,13 +504,14 @@ struct HomeDayView: View {
                     .accessibilityHint("Lists each part, with what it is for")
                 }
             }
-            if tiles.contains(.meals), model.offersDinnerTonight { WhatToEatButton { door.sheet = .whatToEat }.padding(.bottom, 12) }
             HomeTileLayout(oneToARow: isLarge) {
                 ForEach(tiles) { part in
                     if let feature = part.feature {
                         let row = home.house.rows.first { $0.feature == feature }
                         // One kept on home with nothing in it says what a tap does.
-                        tile(feature, value: row?.value, hint: row == nil && home.layout.isPinned(part) ? feature.firstTap : nil)
+                        // What a card on show says already isn't said again here: it is still the way in.
+                        let isSaid = home.deck.repeated.contains(.part(part))
+                        tile(feature, value: isSaid ? nil : row?.value, hint: row == nil && home.layout.isPinned(part) ? feature.firstTap : nil)
                             .homeMenu(part)
                     }
                 }
@@ -428,6 +551,54 @@ struct HomeDayView: View {
 }
 
 // MARK: Parts
+
+/// A day with nothing more on: a leaf, what is so, and one warm line. A quiet home looks looked after, not empty.
+private struct HomeRestCard: View {
+    let title: String
+    let line: String?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "leaf").font(.title2).foregroundStyle(Brand.tileInk).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.title3.weight(.semibold))
+                if let line { Text(line) }
+            }
+            .foregroundStyle(Color.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .homeCard(padding: 18, fill: Brand.tileWash)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// All there is once it is quiet: the one line about the next day, which opens it.
+private struct HomeNightCard: View {
+    let night: HomeNight
+    let open: (Date) -> Void
+
+    var body: some View {
+        Button { open(night.day) } label: {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "moon.stars").font(.title2).foregroundStyle(Brand.tileInk).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(night.title).font(.subheadline.weight(.semibold)).foregroundStyle(Brand.tileInk)
+                    Text(night.line).font(.title3).foregroundStyle(Color.primary)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .homeCard(padding: 18, fill: Brand.tileWash)
+            .contentShape(.rect(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the day")
+        .accessibilityIdentifier("home-night")
+        .homeMenu(nil)
+    }
+}
 
 extension View {
     /// The raised card the home screen's parts sit on.

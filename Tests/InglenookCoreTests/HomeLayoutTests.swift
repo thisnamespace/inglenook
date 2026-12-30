@@ -61,6 +61,29 @@ struct HomeLayoutTests {
         #expect(home.shown.prefix(5) == [.checkIns, .coming, .toDos, .week, .today])
     }
 
+    @Test("A move counts only the rows in the list, and leaves the rest where they are")
+    func movesAmongThoseInUse() {
+        var home = HomeLayout.standard
+        let unseen: Set<HomePart> = [.checkIns, .coming]
+        // The list is week, today, to-dos: the last of them to the top.
+        home.move(.toDos, to: 0, leaving: unseen)
+        #expect(home.shown.prefix(5) == [.toDos, .checkIns, .week, .coming, .today])
+        home.move(.checkIns, to: 0, leaving: unseen)
+        #expect(home.shown.first == .toDos)
+    }
+
+    @Test("Only what someone has a hand with is on home, and what they kept there")
+    func onlyWhatIsUsed() {
+        var home = HomeLayout.standard
+        let everything = Set(HomePart.allCases), meals = WhatIUse([.meals])
+        #expect(home.drawn(with: everything, using: meals) == [.meals, .shopping])
+        home.pin(.house, true)
+        #expect(home.drawn(with: everything, using: meals) == [.meals, .shopping, .house])
+        // New, with nothing in anything: a tile for each thing chosen, and no other.
+        #expect(HomeLayout.standard.drawn(with: [.today], using: WhatIUse([.days, .money])) == [.today, .bills, .money])
+        #expect(HomeLayout.standard.drawn(with: everything, using: .everything) == everything)
+    }
+
     @Test("Moved and moved back, it is home as it starts")
     func movedBack() {
         var home = HomeLayout.standard
@@ -90,15 +113,22 @@ struct HomeLayoutTests {
         #expect(home.shown.firstIndex(of: .meals).map { home.shown[$0 + 1] } == .shopping)
     }
 
-    @Test("A tile kept on home shows when it is empty. A card can't be")
+    @Test("A tile kept on home shows when it is empty. A card shows once it has something, and the day needs no keeping")
     func pins() throws {
         var home = HomeLayout.standard
         let something: Set<HomePart> = [.today, .bills]
         #expect(home.drawn(with: something) == [.today, .bills])
         home.pin(.gifts, true)
+        home.pin(.today, true)
+        #expect(home.isPinned(.gifts) && !home.isPinned(.today))
         home.pin(.toDos, true)
-        #expect(home.isPinned(.gifts) && !home.isPinned(.toDos))
+        #expect(home.kept == [.gifts, .toDos] && home.keptAboveToday.isEmpty)
         #expect(home.drawn(with: something) == [.today, .bills, .gifts])
+        #expect(home.drawn(with: [.toDos, .bills]) == [.toDos, .bills, .gifts])
+        home.move(.toDos, to: 0)
+        #expect(home.keptAboveToday == [.toDos])
+        home.move(.toDos, to: 4)
+        home.pin(.toDos, false)
         #expect(try reopened(home) == home)
         // Off home is off home, kept or not, and it is still kept when it comes back.
         home.hide(.gifts)

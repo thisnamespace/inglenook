@@ -131,8 +131,8 @@ import Testing
                                   "briefing", "nudges", "nudgeHistory", "hiddenCalendars", "seenHere", "dueMissing", "eventOwnersMissing",
                                   // Money kept by the month, and what guards it.
                                   "moneyMonths", "statementReminder", "moneyLock", "companyLogos",
-                                  // How this device's home is arranged.
-                                  "homeLayout",
+                                  // How this device's home is arranged, and what this person has a hand with.
+                                  "homeLayout", "whatIUse",
                                   // Google's sign-in, and which emails were dealt with here.
                                   "mail", "handledMailIDs",
                                   // Who this device's own Email automation is for, and when one last came.

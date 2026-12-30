@@ -5,18 +5,22 @@ import SwiftUI
 /// booked visit, its time and where that time came from.
 struct DaysThatMatterSection: View {
     @Environment(AppModel.self) private var model
+    /// The one of them that is a card on Home just now (`HomeDeck`). Nil is all of them.
+    var only: HomeAside?
+
+    private func says(_ aside: HomeAside) -> Bool { only == nil || only == aside }
 
     var body: some View {
-        let visits = model.visitsTomorrow
+        let visits = says(.visitTomorrow) ? model.visitsTomorrow : []
         let desk = model.dayDesk
-        if let sitter = model.vault.sitterToday(now: Date(), calendar: .current) {
+        if says(.sitter), let sitter = model.vault.sitterToday(now: Date(), calendar: .current) {
             Section {
                 NavigationLink { SitterSheetView() } label: { Text("Sitter's sheet for \(sitter.name)") }
                     .accessibilityHint("Bedtime, meals, allergies and who to call, to show, print or share")
             }
             .lookRows()
         }
-        if model.offersMorning() {
+        if says(.goodMorning), model.offersMorning() {
             Section {
                 Button("Good morning: hear the day") { model.hear(.morning) }
                     .accessibilityHint("Says the day aloud, in under a minute")
@@ -24,18 +28,18 @@ struct DaysThatMatterSection: View {
             }
             .lookRows()
         }
-        ForEach(desk.asks) { ask in
+        ForEach(says(.covers) ? desk.asks : []) { ask in
             Section { CoverAskRows(ask: ask) }
                 .lookRows()
         }
-        if let note = desk.note {
+        if says(.covers), let note = desk.note {
             Section {
                 NoticeRow(note, kind: .done)
                 Button("OK") { desk.note = nil }
             }
             .lookRows()
         }
-        let occasions = model.occasionsToSort
+        let occasions = says(.occasions) ? model.occasionsToSort : []
         if !occasions.isEmpty {
             Section {
                 ForEach(occasions.prefix(2)) { occasion in

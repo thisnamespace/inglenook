@@ -1,0 +1,105 @@
+import XCTest
+
+/// Home as a person finds it (30 Dec 2026): the day and two other things, less in the evening, and only what they said
+/// they want a hand with. "-InglenookHomeCalm" is the part of the day; without it a UI test's Home is daytime with the
+/// rest open, as the flows written before it expect.
+extension FlowTests {
+    private static let calm = ["-InglenookConversationFirst", "YES", "-InglenookHomeCalm"]
+    private static let fullDay = ["-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedExtras", "-InglenookSeedHouse", "-InglenookSeedAims"]
+
+    @MainActor private var moreLine: XCUIElement { app.buttons["home-more-line"].firstMatch }
+    @MainActor private var aroundTheHouse: XCUIElement { app.buttons["All, Around the house"].firstMatch }
+
+    @MainActor
+    func testAFullDayIsTheDayAndTwoThings() throws {
+        try launch(arguments: Self.calm + ["day"] + Self.fullDay)
+        XCTAssertTrue(app.buttons["home-main-event"].firstMatch.waitForExistence(timeout: 8), "Home doesn't open on the day.")
+        snap("A full day, calmer")
+        XCTAssertTrue(find(moreLine, swipes: 6), "There is no line for the rest.")
+        XCTAssertTrue(moreLine.label.contains("more when you want"), "The line doesn't say how many.")
+        XCTAssertFalse(aroundTheHouse.exists, "Around the house is on show before it is asked for.")
+        snap("The end of a full day")
+        moreLine.tap()
+        XCTAssertTrue(aroundTheHouse.waitForExistence(timeout: 5), "The rest doesn't open in place.")
+        XCTAssertEqual(moreLine.label, "Show less")
+        snap("The rest, open")
+        XCTAssertTrue(findAbove(moreLine), "Show less is out of reach.")
+        moreLine.tap()
+        XCTAssertTrue(aroundTheHouse.waitForNonExistence(timeout: 5), "Show less leaves the rest open.")
+    }
+
+    @MainActor
+    func testEveningsShowLessAndThenOneLine() throws {
+        try launch(arguments: Self.calm + ["evening"] + Self.fullDay)
+        XCTAssertTrue(moreLine.waitForExistence(timeout: 8) || find(moreLine, swipes: 6), "Home doesn't open.")
+        XCTAssertFalse(app.buttons["day-0"].firstMatch.exists, "The week is on show in the evening.")
+        snap("An evening")
+        app.terminate()
+
+        try launch(arguments: Self.calm + ["quiet"] + Self.fullDay)
+        let night = app.buttons["home-night"].firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 8), "There is no line about tomorrow.")
+        XCTAssertTrue(night.label.contains("Park run"), "It doesn't say how tomorrow starts.")
+        XCTAssertFalse(app.buttons["home-main-event"].firstMatch.exists, "The day is still on show.")
+        XCTAssertEqual(moreLine.label, "The rest of Home")
+        snap("Once it is quiet")
+        moreLine.tap()
+        XCTAssertTrue(app.buttons["home-main-event"].firstMatch.waitForExistence(timeout: 5), "The rest has no day in it.")
+    }
+
+    /// A new person: two things chosen, one question asked and declined, and the rest out of sight but not lost.
+    @MainActor
+    func testANewPersonChoosesWhatTheyWantAHandWith() throws {
+        try launch(arguments: Self.calm + ["day", "-InglenookShowSetup", "-InglenookShowWelcome"])
+        let days = app.buttons["use-days"].firstMatch
+        XCTAssertTrue(days.waitForExistence(timeout: 8), "The first run doesn't ask what you want a hand with.")
+        snap("What would you like a hand with")
+        days.tap()
+        app.buttons["use-meals"].firstMatch.tap()
+        XCTAssertTrue(days.isSelected, "A tick doesn't show.")
+        reach(app.buttons["use-continue"].firstMatch)
+        XCTAssertTrue(text(containing: "May Inglenook look at your calendars?").waitForExistence(timeout: 5), "It doesn't ask for what the days need.")
+        snap("One thing to read")
+        reach(app.buttons["use-not-now"].firstMatch)
+        XCTAssertTrue(text(containing: "That's it").waitForExistence(timeout: 5), "It asks for more than was chosen.")
+        snap("The end of the set-up")
+        reach(app.buttons["use-done"].firstMatch)
+        XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
+        snap("Home for a new person")
+
+        openSettings()
+        XCTAssertTrue(find(button(startingWith: "Meals"), swipes: 6), "Something chosen isn't in Settings.")
+        XCTAssertFalse(button(startingWith: "Extra support").exists, "Something not chosen is on Settings' front page.")
+        reach(app.buttons["Find a setting"].firstMatch)
+        type("extra", into: app.searchFields.firstMatch)
+        XCTAssertTrue(app.buttons["find-extraSupport"].firstMatch.waitForExistence(timeout: 5), "What isn't chosen can't be found.")
+        snap("Find a setting")
+    }
+
+    /// Someone who had Inglenook already is offered it once, and a no is the end of it.
+    @MainActor
+    func testItIsOfferedOnceToSomeoneWhoHadInglenook() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookOfferUse"])
+        let offer = app.buttons["home-what-i-use"].firstMatch
+        XCTAssertTrue(find(offer, swipes: 8), "Home doesn't offer it.")
+        snap("Offered once")
+        reach(app.buttons["No thanks"].firstMatch)
+        XCTAssertTrue(offer.waitForNonExistence(timeout: 5), "No thanks leaves it there.")
+    }
+
+    /// Asked about something out of sight, it answers, and offers to add it once.
+    @MainActor
+    func testAskingAboutSomethingOutOfSightOffersIt() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedFavourites", "-InglenookSeedUse", "days"])
+        open("Ask")
+        type("What shall we eat tonight?", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        hideKeyboard()
+        XCTAssertTrue(text(containing: "how about").waitForExistence(timeout: 10), "It wasn't answered.")
+        let add = app.buttons["help-add"].firstMatch
+        XCTAssertTrue(find(add), "It didn't offer to add it.")
+        snap("Offered under the answer")
+        add.tap()
+        XCTAssertTrue(text(containing: "on your Home now").waitForExistence(timeout: 5), "A yes didn't say what it did.")
+    }
+}

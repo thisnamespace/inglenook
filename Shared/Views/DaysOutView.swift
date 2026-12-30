@@ -354,12 +354,16 @@ struct OutingRatings: View {
 /// Then, where a kind of place was loved twice, a like offered for that person's profile.
 struct HowWasItSection: View {
     @Environment(AppModel.self) private var model
+    /// Home has the bag, and something made, as cards of their own.
+    var alone = false
     @State private var draft: Outing?
 
     var body: some View {
-        // What to take on the next one, the evening before it.
-        PackForTheDaySection()
-        HowWasTheCraftSection()
+        if !alone {
+            // What to take on the next one, the evening before it.
+            PackForTheDaySection()
+            HowWasTheCraftSection()
+        }
         if let outing = model.outingToAsk() {
             Section {
                 OutingRatings(outing: Binding(get: { draft?.id == outing.id ? draft ?? outing : outing }, set: { draft = $0 }))
