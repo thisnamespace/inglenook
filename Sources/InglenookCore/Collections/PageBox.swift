@@ -4,7 +4,7 @@ import Foundation
 // The app reads them on this device, with PDFKit and Vision, and hands only them and the words here.
 
 /// A rectangle on a page, in points or pixels, from the top left corner.
-public struct PageBox: Sendable, Hashable {
+public struct PageBox: Codable, Sendable, Hashable {
     public var x: Double
     public var y: Double
     public var width: Double

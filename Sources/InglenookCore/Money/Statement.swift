@@ -117,7 +117,7 @@ public enum PaymentKind: String, Sendable, Hashable, Codable, CaseIterable {
 }
 
 /// One line of a statement.
-public struct StatementLine: Sendable, Hashable, Identifiable {
+public struct StatementLine: Codable, Sendable, Hashable, Identifiable {
     /// Its place on the statement, from 0, so two lines alike in every way are still two.
     public let id: Int
     public let day: StatementDay
@@ -142,7 +142,7 @@ public struct StatementLine: Sendable, Hashable, Identifiable {
 }
 
 /// A statement as it was read: its lines in date order, oldest first.
-public struct Statement: Sendable, Hashable {
+public struct Statement: Codable, Sendable, Hashable {
     /// How the columns were read, said to the person so they can check it.
     public let layout: String
     public var lines: [StatementLine]

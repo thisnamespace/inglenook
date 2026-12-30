@@ -6,7 +6,7 @@ import Foundation
 // the top, a column of ingredients, the method beside it. What isn't sure is marked, never guessed at quietly.
 
 /// One line of words read from a photo of a page, and how sure the device was of it.
-public struct PrintedLine: Sendable, Hashable {
+public struct PrintedLine: Codable, Sendable, Hashable {
     public var text: String
     /// In the picture's own pixels, from the top left.
     public var box: PageBox

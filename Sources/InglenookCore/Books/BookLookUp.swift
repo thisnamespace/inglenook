@@ -19,7 +19,7 @@ public enum BookLookUp {
     public enum Problem: Error, Equatable, Sendable { case unreadable }
 
     /// What they know about a book.
-    public struct Found: Sendable, Hashable, Identifiable {
+    public struct Found: Codable, Sendable, Hashable, Identifiable {
         public var title: String
         public var author: String?
         /// When it was first published.
