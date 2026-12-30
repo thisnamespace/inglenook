@@ -1409,6 +1409,7 @@ struct PeopleView: View {
                 }
                 if model.mayKeepFirsts {
                     NavigationLink("Firsts and questions") { FirstsView() }
+                    NavigationLink("Stories") { StoriesView() }
                     NavigationLink { NextWeekSettingsView() } label: { ValueRow("One question a week", value: model.vault.nextWeek.isOn ? "On" : "Off") }
                 }
             }
@@ -1652,6 +1653,7 @@ struct KnowsView: View {
             AimsKnownSection()
             StepsKnownSection()
             FirstsKnownSection()
+            StoriesKnownSection()
             NextWeekKnownSection()
             BooksKnownSection()
             LeftBehindWishesSection()

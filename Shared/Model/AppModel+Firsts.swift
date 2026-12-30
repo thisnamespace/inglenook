@@ -37,15 +37,15 @@ extension AppModel {
         return vault.firsts.visit(in: events, children: firstsChildren, now: now, calendar: .current)
     }
 
-    /// A child whose birthday is today, with something kept from about now in an earlier year.
+    /// A child whose birthday is today, with something kept from about now in an earlier year, in their firsts or a story.
     func birthdayLookBack(now: Date = Date()) -> FamilyProfile? {
-        guard mayKeepFirsts, !vault.firsts.firsts.isEmpty else { return nil }
+        guard mayKeepFirsts, !vault.firsts.firsts.isEmpty || !vault.stories.stories.isEmpty else { return nil }
         var birthdays: [CalendarBirthday] = []
         if vault.policy.allows(.read, on: .calendar) {
             let ids = sources.birthdayCalendarIDs()
             birthdays = events.filter { NudgeBuilder.isBirthday($0, birthdayCalendarIDs: ids) }.map { CalendarBirthday(title: $0.title, date: $0.start) }
         }
-        return vault.firsts.birthday(among: firstsChildren, gifts: vault.gifts, calendarBirthdays: birthdays, now: now, calendar: .current)
+        return vault.birthdayToLookBack(calendarBirthdays: birthdays, now: now, calendar: .current)
     }
 
     func putAwayFirstsCard(_ key: String) {
@@ -58,6 +58,7 @@ extension AppModel {
     func staysHere(_ question: String) -> Bool {
         FirstsAsk.read(question, people: vault.profiles.people, follows: true, now: Date(), calendar: .current) != nil
             || (nextWeekOn && NextWeekAsk.read(question, after: nil) != nil) || isAboutBooks(question)
+            || StoriesAsk.read(question, in: vault, follows: true, now: Date(), calendar: .current) != nil
     }
 
     /// "Ottilie took her first steps today", "Read me my questions" and "Is this normal?", with no brain. False for
@@ -108,7 +109,7 @@ extension AppModel {
         case .readOut(let who):
             return finish(FirstsWords.read(vault.firsts.waiting(for: who), for: who) { vault.profiles.profile($0)?.name }, .questions(who))
         case .lookBack(let child):
-            return finish(FirstsWords.lookBack(vault.firsts.lookBack(at: child, now: now, calendar: calendar), name: name(child), calendar: calendar), .child(child))
+            return finish(FirstsWords.lookBack(vault.lookBack(at: child, now: now, calendar: calendar).firsts, name: name(child), calendar: calendar), .child(child))
         case .find(let words, let child, let sure):
             let found = vault.firsts.find(words, of: child)
             guard sure || !found.isEmpty else { return false }

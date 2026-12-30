@@ -50,7 +50,14 @@ struct FamilyModelTests {
                                    day: "2027-01-14", kind: .moving, words: "From the sofa to Gran.", at: Date(timeIntervalSince1970: 1_800_000_000)))),
         .firsts(.question(SharedQuestion(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000E1")!, childID: ella, text: "Is she having enough naps?",
                                          to: .healthVisitor, added: Date(timeIntervalSince1970: 1_800_000_000), askedOn: "2027-01-15",
-                                         answer: "Two is plenty.", at: Date(timeIntervalSince1970: 1_800_000_060))))
+                                         answer: "Two is plenty.", at: Date(timeIntervalSince1970: 1_800_000_060)))),
+        .stories(.story(SharedStory(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000E2")!, whose: SharedStoryOf(memberIDs: [ella], isFamily: false),
+                                    title: "Ella's story", from: "2026-07", until: nil, chapters: [StoryChapter(name: "By the sea")],
+                                    at: Date(timeIntervalSince1970: 1_800_000_000)))),
+        .stories(.moment(SharedStoryMoment(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000E3")!,
+                                           storyID: UUID(uuidString: "00000000-0000-0000-0000-0000000000E2")!, whose: SharedStoryOf(memberIDs: [ella], isFamily: false),
+                                           chapterID: nil, when: "2026-07", title: "", words: "Sang to the ducks", saidBy: "", liked: "", kind: .other,
+                                           order: nil, at: Date(timeIntervalSince1970: 1_800_000_060))))
     ]
 
     // MARK: Off by default, no host

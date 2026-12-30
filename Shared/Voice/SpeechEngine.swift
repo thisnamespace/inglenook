@@ -62,18 +62,19 @@ final class AnswerSpeaker {
     }
 
     /// A question to say once the next answer has been said, such as an offer to go back to an earlier
-    /// conversation: asked for only then, when what the answer said is known. Used once, and dropped by a stop.
+    /// conversation: asked for only then, when what the answer said is known. Used once, unless it sets another as it
+    /// is asked, as a story read out moment by moment does. Dropped by a stop.
     var afterwards: (() -> (words: String, voice: VoiceSettings)?)?
 
     /// The answer has been said in full: what follows it, if anything, and then it is over.
     private func ended() {
-        let more = afterwards?()
+        let next = afterwards
         afterwards = nil
-        guard let more else {
+        guard let more = next?() else {
             onFinish?()
             return
         }
-        say(more.words, voice: more.voice.spoken) { [weak self] in self?.onFinish?() }
+        say(more.words, voice: more.voice.spoken) { [weak self] in self?.ended() }
     }
 
     /// An answer, with the voice chosen in Settings, Voice, in that voice's own way of speaking unless

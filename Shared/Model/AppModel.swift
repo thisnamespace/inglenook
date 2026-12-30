@@ -106,7 +106,7 @@ final class AppModel {
         var sawHealth = false
         /// The answer holds something from an email, so it is never kept, and no brain is told of it.
         var sawMail = false
-        /// About a child's firsts, a question to ask, or what would make next week easier: never kept with the conversation, and never handed on.
+        /// About a child's firsts, a question to ask, a story, or what would make next week easier: never kept with the conversation, and never handed on.
         var staysHere = false
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
@@ -262,6 +262,8 @@ final class AppModel {
         var news: NewsTurn?
         /// Something about this person's own books (`AppModel+Books.swift`). In memory only.
         var books: BooksTurn?
+        /// Something added to a story, or found in one (`AppModel+Stories.swift`). In memory only.
+        var stories: StoryTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
         /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
@@ -1893,6 +1895,8 @@ final class AppModel {
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        // "Add to Ella's story", "What did Gran say about the beach?": plain code, before any brain could be shown it.
+        if feature == .ask, brain == nil, answerStories(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
         if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // This person's own books: logged and answered by plain code, before any brain could be told what they read.
@@ -2043,12 +2047,13 @@ final class AppModel {
     }
 
     /// Marks an answered turn as staying on this device, with what goes under it.
-    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil, books: BooksTurn? = nil) {
+    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil, books: BooksTurn? = nil, stories: StoryTurn? = nil) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].result?.staysHere = true
         exchanges[index].firsts = firsts
         exchanges[index].nextWeek = nextWeek
         exchanges[index].books = books
+        exchanges[index].stories = stories
     }
 
     /// A question that waits at a spending limit: what it means, with the ways on under it.

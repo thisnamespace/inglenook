@@ -20,6 +20,8 @@ public enum NeverOutside {
         case firsts
         /// What someone reads and what they thought of it, which is theirs alone (`MyBooks`).
         case books
+        /// Stories: whose they are, what is in them, and that there are any.
+        case stories
         /// Money beyond the bills list: amounts in a title are taken out, and the bills widget and
         /// nudges never carry one (`LockScreenBill`, `BillNudges`).
         case money
@@ -35,6 +37,7 @@ public enum NeverOutside {
             case .visitors: "People who visit, and what is noted about them"
             case .firsts: "Children's firsts, and questions to ask"
             case .books: "Your books, and what you thought of them"
+            case .stories: "Your family's stories"
             case .money: "Amounts of money, beyond which bills are due"
             case .health: "Health figures"
             case .securityCodes: "Security codes"

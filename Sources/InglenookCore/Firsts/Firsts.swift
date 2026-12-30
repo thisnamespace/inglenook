@@ -424,14 +424,18 @@ extension FirstsBook {
 
     /// A child with something to look back at whose birthday is today, from the birthdays typed in Gift ideas and
     /// the calendar's, read live. Profiles hold no birth day, so without one of those nothing is said.
+    /// - Parameter hasSomething: whether there is something to look back at, where a child's stories count too.
     public func birthday(among children: [FamilyProfile], gifts: GiftBook, calendarBirthdays: [CalendarBirthday], now: Date,
-                         calendar: Calendar) -> FamilyProfile? {
+                         calendar: Calendar, hasSomething: ((FamilyProfile) -> Bool)? = nil) -> FamilyProfile? {
         let today = calendar.startOfDay(for: now)
         let named = calendarBirthdays.filter { calendar.isDate($0.date, inSameDayAs: today) }.compactMap(\.personName).map(ProfileText.folded)
-        return children.first { child in
-            guard !isPutAway(Self.birthdayKey(child.id, now: now, calendar: calendar)), !lookBack(at: child.id, now: now, calendar: calendar).isEmpty else { return false }
+        func isToday(_ child: FamilyProfile) -> Bool {
             if gifts.people.contains(where: { $0.profileID == child.id && $0.birthday?.next(after: today, calendar: calendar) == today }) { return true }
             return ([child.name] + child.alsoCalled).contains { named.contains(ProfileText.folded($0)) }
+        }
+        return children.first { child in
+            guard isToday(child), !isPutAway(Self.birthdayKey(child.id, now: now, calendar: calendar)) else { return false }
+            return hasSomething?(child) ?? !lookBack(at: child.id, now: now, calendar: calendar).isEmpty
         }
     }
 

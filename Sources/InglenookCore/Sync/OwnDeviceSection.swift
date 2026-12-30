@@ -14,7 +14,7 @@ import Foundation
 /// - what guards one device: the briefing and the nudges, which decide what shows outside its lock, and
 ///   when it locks, how long it keeps conversations and how it looks (`stays`);
 /// - what another adult shared of their steps, and whom this device shares its own with (`StepsTogether`);
-/// - a child's firsts, and questions to ask (`FirstsBook`), and one adult's answer about next week (`NextWeekBook`);
+/// - a child's firsts, and questions to ask (`FirstsBook`), stories (`StoryBook`), and one adult's answer about next week (`NextWeekBook`);
 /// - what names this device's own calendars and reminders in a way no other device could use: calendars
 ///   hidden because another holds the same events, and which reminder is which shopping item.
 public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {

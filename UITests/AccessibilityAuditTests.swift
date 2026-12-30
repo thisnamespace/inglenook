@@ -2549,6 +2549,31 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Stories (30 Dec 2026): each screen and form with something in it, home on a birthday, what is known, then a story
+    /// just begun, one left behind, someone who has died, and none at all, at both sizes.
+    @MainActor
+    func testStoriesPassTheAudit() throws {
+        let seeded = ["-InglenookSeedStories"], quiet = ["-InglenookSeedStories", "-InglenookSeedQuiet"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        try auditSeeded([
+            ("Stories", seeded + ["-InglenookOpenSettings", "stories"], true),
+            ("A story", seeded + ["-InglenookOpenSettings", "story"], true),
+            ("A moment", seeded + ["-InglenookOpenSettings", "storymoment"], false),
+            ("A new story", seeded + ["-InglenookOpenSettings", "newstory"], false),
+            ("Playing a story", seeded + ["-InglenookOpenSettings", "playstory"], true),
+            ("Print or save a story", seeded + ["-InglenookOpenSettings", "savestory"], true),
+            ("A story's chapters", seeded + ["-InglenookOpenSettings", "storychapters"], true),
+            ("Looking back, with a story", seeded + ["-InglenookOpenSettings", "lookback"], true),
+            ("Known, with stories", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("Someone who has died", seeded + ["-InglenookSeedRemembered", "-InglenookOpenSettings", "remembered"], true),
+            ("A story left behind", seeded + ["-InglenookSeedLeftBehind", "-InglenookOpenSettings", "stories"], true),
+            ("A story just begun", quiet + ["-InglenookOpenSettings", "story"], true),
+            ("Home with a story, a quiet day", quiet + home, false),
+            ("Nothing to play", quiet + ["-InglenookOpenSettings", "playstory"], true),
+            ("Stories, none", ["-InglenookOpenSettings", "stories"], true)
+        ])
+    }
+
     /// One question a week (30 Dec 2026): its settings on and off, the question, what an answer could become and what
     /// comes in its place, home with each of its two lines, and what is known, at both sizes.
     @MainActor

@@ -51,7 +51,7 @@ public struct FamilyOnlyMe: FamilyPrivateMarks {
             return setting.names(anyOf: privateReminders)
         case .stickers(.placed(let placed)):
             return privateReminders.contains(placed.choreExternalID)
-        case .stickers, .aims, .firsts, .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
+        case .stickers, .aims, .firsts, .stories, .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
             return false
         }
     }

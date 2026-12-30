@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump, whatToEat, firsts, nextWeek, books
+    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump, whatToEat, firsts, nextWeek, books, stories
     case tool(AskShortcut)
 
     var id: String {
@@ -32,6 +32,7 @@ enum HomeSheet: Identifiable {
         case .firsts: "firsts"
         case .nextWeek: "next week"
         case .books: "books"
+        case .stories: "stories"
         case .tool(let tool): "tool \(tool.menuTitle)"
         }
     }
@@ -75,6 +76,7 @@ struct HomeSheets: ViewModifier {
                     case .firsts: FirstsSheet()
                     case .nextWeek: NextWeekSheet()
                     case .books: BooksSheet()
+                    case .stories: StoriesSheet()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     }
                 }
@@ -166,6 +168,10 @@ struct HomeMoreMenu: View {
             }
             // Once they have started it. The way in is Settings, People, or saying "my books".
             if model.booksOpen { Button("My books", systemImage: "books.vertical") { door.sheet = .books } }
+            if model.showsStories {
+                Button("Stories", systemImage: "book.pages") { door.sheet = .stories }
+                    .accessibilityHint("Your family's moments, in chapters, to play or add to")
+            }
             let tools = AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
             if !tools.isEmpty {
                 Divider()

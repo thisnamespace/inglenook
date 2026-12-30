@@ -38,6 +38,9 @@ public enum FamilyRules {
         /// A child's firsts and questions to ask, between the parents (Michael, 30 Dec 2026). Never one marked Just
         /// me, a question for the doctor, or anything with a health detail in it.
         case childFirsts
+        /// A child's story between the parents, and one an adult chooses to share of themselves or the family (Michael,
+        /// 30 Dec 2026). Words and days only: never a picture, nothing marked Just me, and no health detail.
+        case story
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
@@ -77,6 +80,7 @@ public enum FamilyRules {
         case .stickers: .childStickers
         case .aims: .familyAim
         case .firsts: .childFirsts
+        case .stories: .story
         }
     }
 
@@ -134,7 +138,7 @@ public enum FamilyRules {
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting, .childStickers, .familyAim, .childFirsts:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting, .childStickers, .familyAim, .childFirsts, .story:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }

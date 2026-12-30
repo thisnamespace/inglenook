@@ -156,11 +156,13 @@ struct LookBackView: View {
     let childID: FamilyProfile.ID
 
     var body: some View {
-        let found = model.mayKeepFirsts ? model.vault.firsts.lookBack(at: childID, now: Date(), calendar: .current) : []
+        let back = model.mayKeepFirsts ? model.vault.lookBack(at: childID, now: Date(), calendar: .current) : LookBack()
+        let found = back.firsts
         let earliest = model.mayKeepFirsts ? model.vault.firsts.firsts(of: childID).last : nil
         List {
-            if !found.isEmpty {
+            if !back.isEmpty {
                 Section {
+                    ForEach(back.stories) { StoryLookBackRow(look: $0) }
                     ForEach(found) { FirstRow(first: $0.first, when: $0.when) }
                 } footer: {
                     FooterText("From about this time of year.")

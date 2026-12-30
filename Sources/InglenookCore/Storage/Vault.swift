@@ -136,6 +136,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// but for a question about books, at the level chosen, which starts off. It goes to the same person's own devices and
     /// into an encrypted copy, and shows only to the person it belongs to. Listed in What Inglenook knows (rule 6).
     public var books: MyBooks = .empty
+    /// Stories (`StoryBook`): a gentle timeline for a child, for you or for the family, with a picture only ever named
+    /// and never copied. Where it may go is as for `firsts`. Listed in What Inglenook knows (rule 6).
+    public var stories: StoryBook = .empty
     /// One question a week, for the adult whose device this is: when it is asked, and last week's answer until it has
     /// been asked whether it helped (`NextWeekBook`). On this device only: a copy never carries it. Listed in What
     /// Inglenook knows (rule 6).
@@ -325,7 +328,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
-        case mail, companyLogos, placeWords, costs, firsts, nextWeek, daysThatMatter, books
+        case mail, companyLogos, placeWords, costs, firsts, nextWeek, daysThatMatter, books, stories
         case house, emailWatch, mornings
     }
 
@@ -388,6 +391,7 @@ public struct Vault: Codable, Sendable, Equatable {
         stepsTogether = (try? c.decodeIfPresent(StepsTogether.self, forKey: .stepsTogether)) ?? .off
         firsts = (try? c.decodeIfPresent(FirstsBook.self, forKey: .firsts)) ?? .empty
         books = (try? c.decodeIfPresent(MyBooks.self, forKey: .books)) ?? .empty
+        stories = (try? c.decodeIfPresent(StoryBook.self, forKey: .stories)) ?? .empty
         nextWeek = (try? c.decodeIfPresent(NextWeekBook.self, forKey: .nextWeek)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
