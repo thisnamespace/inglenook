@@ -163,15 +163,21 @@ public enum HealthPlates {
         // Someone having another recipe altogether isn't fed from this one.
         let eating = Set(fitted.dish.eaters).filter { fitted.dish.swap(for: $0)?.recipeID == nil }
         let kept = book.plan.meals.flatMap(\.dishes).filter { $0.leftoverOf == dish.id }.map { fit($0, in: book, to: fits, people: people).dish }
+        // Another dish made with what is left of this one: its share is cooked now too, such as more of a roast.
+        let made = book.plan.meals.flatMap(\.dishes).filter { $0.madeFrom == dish.id }.map { fit($0, in: book, to: fits, people: people).dish }
+        // And what this one has from an earlier dish is there already.
+        let before = dish.madeFrom.flatMap { book.plan.dish($0) }.map { [$0] } ?? []
         // Added up the way the shopping list is, so the two always agree.
-        func needs(_ dishes: [Dish], later: [Dish] = []) -> [GroceryNeed] {
-            let plan = MealPlan(meals: [PlannedMeal(day: "2000-01-01", slot: .dinner, dishes: dishes), PlannedMeal(day: "2000-01-02", slot: .dinner, dishes: later)])
-            return GroceryBuilder.needs(for: plan, days: ["2000-01-01", "2000-01-02"], recipes: book.recipes, portions: sizes).toBuy
+        func needs(_ dish: Dish, later: [Dish] = []) -> [GroceryNeed] {
+            let days = ["2000-01-01", "2000-01-02", "2000-01-03"]
+            let plan = MealPlan(meals: zip(days, [before, [dish], later]).map { PlannedMeal(day: $0, slot: .dinner, dishes: $1) })
+            return GroceryBuilder.needs(for: plan, days: days, recipes: book.recipes, portions: sizes).toBuy.compactMap { $0.only(dish.id) }
         }
         return PlateSheet(dish: fitted.dish, plates: fitted.plates, serves: Double(max(recipe.serves, 1)),
                           onPlates: eating.reduce(0) { $0 + sizes.size(for: $1, at: fitted.dish) },
                           leftovers: kept.reduce(0) { total, later in total + Set(later.eaters).reduce(0) { $0 + sizes.size(for: $1, at: later) } },
-                          needs: needs([fitted.dish], later: kept), asWritten: needs([Dish(recipeID: recipe.id, title: recipe.title, eaters: [])]))
+                          needs: needs(fitted.dish, later: kept + made),
+                          asWritten: needs(Dish(recipeID: recipe.id, title: recipe.title, eaters: [], madeFrom: dish.madeFrom)))
     }
 
     /// The plates at a dish that is leftovers, which has no cooking of its own.

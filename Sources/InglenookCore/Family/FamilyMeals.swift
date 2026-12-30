@@ -63,6 +63,8 @@ public struct SharedMeal: Codable, Sendable, Hashable {
         public var eaters: [UUID]
         public var swaps: [Swap]
         public var leftoverOf: UUID?
+        /// Missing from a phone with an older version.
+        public var madeFrom: UUID?
     }
 
     public var day: String
@@ -143,7 +145,7 @@ public struct FamilyMealPeople: Sendable, Hashable {
                 return SharedMeal.Swap(id: swap.id, eaters: eaters, title: swap.title, recipeID: swap.recipeID, without: swap.without, with: swap.with)
             }
             return SharedMeal.Dish(id: dish.id, recipeID: dish.recipeID, title: dish.title, eaters: dish.eaters.compactMap { members[$0] },
-                                   swaps: swaps, leftoverOf: dish.leftoverOf)
+                                   swaps: swaps, leftoverOf: dish.leftoverOf, madeFrom: dish.madeFrom)
         }
         return dishes.isEmpty ? nil : SharedMeal(day: meal.day, slot: meal.slot, dishes: dishes)
     }
@@ -173,7 +175,7 @@ public struct FamilyMealPeople: Sendable, Hashable {
             }
             let ownSwaps = mine?.swaps.filter { swap in !swap.eaters.isEmpty && swap.eaters.allSatisfy { members[$0] == nil } } ?? []
             return Dish(id: dish.id, recipeID: dish.recipeID, title: dish.title, eaters: eaters,
-                        portions: mine?.portions.filter { eaters.contains($0.key) } ?? [:], swaps: swaps + ownSwaps, leftoverOf: dish.leftoverOf)
+                        portions: mine?.portions.filter { eaters.contains($0.key) } ?? [:], swaps: swaps + ownSwaps, leftoverOf: dish.leftoverOf, madeFrom: dish.madeFrom)
         }
         return dishes + (old?.dishes.filter(isPrivate) ?? [])
     }

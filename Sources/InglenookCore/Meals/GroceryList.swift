@@ -184,8 +184,30 @@ public struct GroceryNeed: Sendable, Hashable, Identifiable {
     /// Set when a recipe asked for a brand.
     public var brand: String?
     public var reasons: [GroceryReason]
+    /// How much each dish asks for, in the order the meals come.
+    public var uses: [GroceryUse] = []
 
     public var id: String { key }
+
+    /// The part of it one dish needs. Nil when it needs none.
+    func only(_ dish: UUID) -> GroceryNeed? {
+        var copy = self
+        copy.uses = uses.filter { $0.dishID == dish }
+        guard !copy.uses.isEmpty else { return nil }
+        copy.amount = copy.uses.reduce(into: GroceryAmount()) { $0.add($1.amount) }
+        return copy
+    }
+}
+
+/// What one dish needs of a food.
+public struct GroceryUse: Sendable, Hashable {
+    public var dishID: UUID
+    /// The day it is cooked.
+    public var day: String
+    /// Who it is for, with anyone having the leftovers. Empty when nobody is named, which is everyone.
+    public var eaters: [UUID]
+    /// Empty when the recipe gives no amount.
+    public var amount: GroceryAmount
 }
 
 /// One line of the list that holds everything.
@@ -305,7 +327,8 @@ public struct GroceryList: Codable, Sendable, Hashable {
     /// What has to change so the list covers these needs. Items a person added are never changed or
     /// removed; if one already covers a need by name, the need is left to it. A plan item that is
     /// ticked and still needed is left as it is: it has been bought.
-    public func diff(toCover needs: [GroceryNeed]) -> GroceryDiff {
+    /// - Parameter ticksCover: false when what was bought has been counted already, as part of what is in (`Pantry`).
+    public func diff(toCover needs: [GroceryNeed], ticksCover: Bool = true) -> GroceryDiff {
         var diff = GroceryDiff(add: [], change: [], remove: [])
         let wanted = Dictionary(needs.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         var covered = Set<String>()
@@ -316,6 +339,7 @@ public struct GroceryList: Codable, Sendable, Hashable {
                 if !item.ticked { diff.remove.append(item) }
                 continue
             }
+            if item.ticked, !ticksCover { continue }
             covered.insert(item.key)
             guard !item.ticked else { continue }
             if item.amount.rounded != need.amount.rounded || item.reasons != need.reasons || item.brand != need.brand {
@@ -357,6 +381,8 @@ public struct GroceryNeeds: Sendable, Hashable {
     public var inCupboard: [GroceryNeed]
     /// Dishes that couldn't be counted, by title: the recipe is gone, or the dish is only a note.
     public var notCounted: [String]
+    /// What the meals need that is in already, as far as anyone has said (`Pantry`). Empty with Use what we have off.
+    public var haveIn: [PantryCover] = []
 }
 
 /// Adds up what the planned meals need.
@@ -371,6 +397,8 @@ public enum GroceryBuilder {
     /// - A recipe that serves 4 and is eaten by portions adding up to 3 buys three quarters of it.
     /// - A dish that is the leftovers of another buys nothing itself; its portions are cooked with the
     ///   dish it comes from, if that dish is among these days.
+    /// - A dish made from what an earlier one left buys everything but that: it is cooked with the earlier
+    ///   dish, if that is among these days, and is in the fridge already if it isn't.
     /// - A dish with no eaters named buys the recipe as it stands.
     /// - A swap with its own recipe buys from that recipe for its eaters; otherwise they have the
     ///   dish's recipe less the swap's `without`, plus its `with` for each of their portions.
@@ -383,16 +411,18 @@ public enum GroceryBuilder {
 
         // Portions eaten later as leftovers, by the dish they are cooked with.
         var leftoverPortions: [UUID: Double] = [:]
+        var leftoverEaters: [UUID: [UUID]] = [:]
         for dish in meals.flatMap(\.dishes) {
             guard let source = dish.leftoverOf, cooked.contains(source) else { continue }
             leftoverPortions[source, default: 0] += Set(dish.eaters).reduce(0) { $0 + portions.size(for: $1, at: dish) }
+            leftoverEaters[source, default: []] += dish.eaters
         }
 
         var totals: [String: GroceryNeed] = [:]
         var order: [String] = []
         var notCounted: [String] = []
 
-        func add(_ ingredient: Ingredient, times factor: Double, reason: GroceryReason) {
+        func add(_ ingredient: Ingredient, times factor: Double, reason: GroceryReason, to dish: Dish, on day: String) {
             guard factor > 0 else { return }
             let key = Self.key(for: ingredient.name)
             guard !key.isEmpty else { return }
@@ -402,7 +432,18 @@ public enum GroceryBuilder {
                                           aisle: Aisle.guess(for: ingredient.name), brand: ingredient.brand, reasons: [])
                 order.append(key)
             }
-            if let amount = ingredient.amount { totals[key]?.amount.add(amount, ingredient.unit, times: factor) }
+            var used = GroceryAmount()
+            if let amount = ingredient.amount {
+                totals[key]?.amount.add(amount, ingredient.unit, times: factor)
+                used.add(amount, ingredient.unit, times: factor)
+            }
+            if let index = totals[key]?.uses.firstIndex(where: { $0.dishID == dish.id }) {
+                totals[key]?.uses[index].amount.add(used)
+            } else {
+                // With nobody named it is for everyone, whoever has the leftovers.
+                let eaters = dish.eaters.isEmpty ? [] : dish.eaters + (leftoverEaters[dish.id] ?? [])
+                totals[key]?.uses.append(GroceryUse(dishID: dish.id, day: day, eaters: eaters, amount: used))
+            }
             if totals[key]?.brand == nil { totals[key]?.brand = ingredient.brand }
             if totals[key]?.reasons.contains(reason) == false { totals[key]?.reasons.append(reason) }
         }
@@ -430,18 +471,31 @@ public enum GroceryBuilder {
                             if !notCounted.contains(swap.title) { notCounted.append(swap.title) }
                             continue
                         }
-                        for ingredient in other.ingredients { add(ingredient, times: size / Double(max(other.serves, 1)), reason: reason) }
+                        for ingredient in other.ingredients { add(ingredient, times: size / Double(max(other.serves, 1)), reason: reason, to: dish, on: meal.day) }
                     } else {
                         mainPortions += size
                         for name in swap.without { withoutPortions[key(for: name), default: 0] += size }
-                        for ingredient in swap.with { add(ingredient, times: size, reason: reason) }
+                        for ingredient in swap.with { add(ingredient, times: size, reason: reason, to: dish, on: meal.day) }
                     }
                 }
 
                 let serves = Double(max(recipe.serves, 1))
+                let source = dish.madeFrom.flatMap { plan.dish($0) }
+                let shared = source.flatMap { from in
+                    from.recipeID.flatMap { book[$0] }.flatMap { LeftoverChain.shared(from: $0, title: from.title, into: recipe) }
+                }
                 for ingredient in recipe.ingredients {
-                    let less = withoutPortions[key(for: ingredient.name)] ?? 0
-                    add(ingredient, times: max(0, mainPortions - less) / serves, reason: reason)
+                    let factor = max(0, mainPortions - (withoutPortions[key(for: ingredient.name)] ?? 0)) / serves
+                    guard let source, let shared, shared.into.contains(ingredient) else {
+                        add(ingredient, times: factor, reason: reason, to: dish, on: meal.day)
+                        continue
+                    }
+                    // Cooked with the dish it comes from, as more of what that dish has in it.
+                    guard cooked.contains(source.id), let day = plan.place(of: source.id)?.day else { continue }
+                    var more = ingredient
+                    more.name = shared.from.name
+                    more.brand = shared.from.brand
+                    add(more, times: factor, reason: reason, to: source, on: day)
                 }
             }
         }

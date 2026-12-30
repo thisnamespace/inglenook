@@ -40,11 +40,15 @@ extension MealBook {
 
     /// What the meals on these days need, and what that would change on the list. Nothing is
     /// changed until `list.apply` is called with the diff, on the user's tap.
+    ///
+    /// With Use what we have on, what is in is left out, and what was bought is part of that (`Pantry`).
     /// - Parameter visitors: anyone counted in for a meal is bought for too, and stays out of the plan.
-    public func proposal(for days: [String], people: [FamilyProfile], visitors: VisitorBook = .empty) -> GroceryProposal {
-        let needs = GroceryBuilder.needs(for: visitors.countedIn(plan, recipes: recipes), days: days, recipes: recipes, portions: portionSizes(people: people),
+    public func proposal(for days: [String], people: [FamilyProfile], visitors: VisitorBook = .empty, now: Date = Date(),
+                         calendar: Calendar = .current) -> GroceryProposal {
+        let all = GroceryBuilder.needs(for: visitors.countedIn(plan, recipes: recipes), days: days, recipes: recipes, portions: portionSizes(people: people),
                                          cupboard: Set(cupboard))
-        return GroceryProposal(days: days, needs: needs, diff: list.diff(toCover: needs.toBuy))
+        let needs = leavingOutWhatIsIn(all, people: people, today: MealDay.stamp(now, calendar: calendar))
+        return GroceryProposal(days: days, needs: needs, diff: list.diff(toCover: needs.toBuy, ticksCover: !countsWhatIsIn))
     }
 
     /// Adds a staple to the cupboard, once. Returns false when there is nothing to add or no room.

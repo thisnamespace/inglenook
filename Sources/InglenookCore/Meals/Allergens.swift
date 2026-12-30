@@ -409,10 +409,15 @@ public enum MealCheck {
         if let other = swap?.recipeID { return book.recipe(other)?.ingredients }
         // Leftovers are the dish they came from.
         let recipeID = dish.recipeID ?? dish.leftoverOf.flatMap { book.plan.dish($0)?.recipeID }
-        guard let recipe = recipeID.flatMap({ book.recipe($0) }) else { return nil }
-        guard let swap else { return recipe.ingredients }
-        let without = Set(swap.without.map(GroceryBuilder.key(for:)))
-        return recipe.ingredients.filter { !without.contains(GroceryBuilder.key(for: $0.name)) } + swap.with
+        // Leftovers keep what was in them, whatever has happened to the recipe since.
+        let kept = dish.leftoverOf.flatMap { book.pantry.leftover(of: $0)?.ingredients }
+        guard let recipe = recipeID.flatMap({ book.recipe($0) }) else { return kept }
+        let without = Set((swap?.without ?? []).map(GroceryBuilder.key(for:)))
+        let own = recipe.ingredients.filter { !without.contains(GroceryBuilder.key(for: $0.name)) } + (swap?.with ?? [])
+        guard dish.madeFrom != nil || kept != nil else { return own }
+        // Made with what another dish left, it has that dish's allergens too. Not known, it isn't checked.
+        guard let carried = book.carried(by: dish) else { return nil }
+        return own + carried.filter { more in !own.contains { text(of: $0) == text(of: more) } }
     }
 
     /// Everything written about an ingredient: its name, and its note and brand, where "(contains

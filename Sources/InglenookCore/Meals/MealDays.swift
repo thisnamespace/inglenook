@@ -44,16 +44,20 @@ public struct MealLine: Sendable, Hashable, Identifiable {
     /// and the week. An ingredient the check doesn't know, or an allergy outside the 14, is a
     /// quiet line inside the dish instead.
     public var checkAllergies: Bool
+    /// "Uses Sunday's roast chicken", under the dish, with Use what we have on. Never copied outside the lock.
+    public var uses: String?
 
     public var id: UUID { dishID }
 
-    public init(slot: MealSlot, title: String, shared: Bool, with: String?, dishID: UUID, checkAllergies: Bool = false) {
+    public init(slot: MealSlot, title: String, shared: Bool, with: String?, dishID: UUID, checkAllergies: Bool = false,
+                uses: String? = nil) {
         self.slot = slot
         self.title = title
         self.shared = shared
         self.with = with
         self.dishID = dishID
         self.checkAllergies = checkAllergies
+        self.uses = uses
     }
 
     /// As VoiceOver reads the row: "Dinner: Cottage pie, shared with everyone".
@@ -64,6 +68,7 @@ public struct MealLine: Sendable, Hashable, Identifiable {
             // "With Sam" is one person's view, where sharing is the point; "For Sam and Robin" already says it.
             text += with.hasPrefix("With") ? ", shared \(lower)" : ", \(lower)"
         }
+        if let uses { text += ". \(uses)" }
         return checkAllergies ? text + ". Check for allergies" : text
     }
 }
@@ -71,7 +76,8 @@ public struct MealLine: Sendable, Hashable, Identifiable {
 extension MealBook {
     /// The day's meals as Today shows them. With a person, their own meals and who each is shared
     /// with; with none, every dish and who it is for.
-    public func lines(on day: String, for person: UUID?, people: [FamilyProfile]) -> [MealLine] {
+    public func lines(on day: String, for person: UUID?, people: [FamilyProfile], now: Date = Date(), calendar: Calendar = .current) -> [MealLine] {
+        let today = pantry.isOn ? MealDay.stamp(now, calendar: calendar) : ""
         let names = Dictionary(people.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let everyone = Set(people.map(\.id))
 
@@ -90,9 +96,10 @@ extension MealBook {
                 // Everyone else in the family is at the table.
                 let all = everyone.count > 2 && others == everyone.subtracting([person])
                 let with = all ? "With everyone" : list(meal.sharedWith).map { "With \($0)" }
-                let flagged = plan.dish(meal.dishID).map { MealCheck.isSerious($0, in: self, people: people) } ?? false
+                let dish = plan.dish(meal.dishID)
+                let flagged = dish.map { MealCheck.isSerious($0, in: self, people: people) } ?? false
                 return MealLine(slot: meal.slot, title: meal.title, shared: meal.isShared, with: with, dishID: meal.dishID,
-                                checkAllergies: flagged)
+                                checkAllergies: flagged, uses: dish.flatMap { usesLine(for: $0, on: day, today: today, people: people) })
             }
         }
         return plan.meals(on: day).flatMap { meal in
@@ -101,7 +108,8 @@ extension MealBook {
                 let all = !everyone.isEmpty && eaters == everyone
                 let with = all && everyone.count > 1 ? "For everyone" : list(dish.eaters).map { "For \($0)" }
                 return MealLine(slot: meal.slot, title: dish.title, shared: dish.isShared, with: with, dishID: dish.id,
-                                checkAllergies: MealCheck.isSerious(dish, in: self, people: people))
+                                checkAllergies: MealCheck.isSerious(dish, in: self, people: people),
+                                uses: usesLine(for: dish, on: day, today: today, people: people))
             }
         }
     }
