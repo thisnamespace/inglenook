@@ -3,6 +3,14 @@ import SwiftUI
 
 /// Settings, Board as a screen: puts it up, and says how it behaves. An iPad only (`AppModel.offersDockedBoard`).
 struct DockedBoardSettingsRow: View {
+    static var isOffered: Bool {
+        #if os(iOS)
+        AppModel.offersDockedBoard
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         #if os(iOS)
         if AppModel.offersDockedBoard {
@@ -89,9 +97,7 @@ struct DockedBoardSettingsView: View {
                     }
                 }
             } footer: {
-                FooterText(Self.shows(level)
-                           + (level != .off && model.weatherOn ? "The weather is the last forecast Inglenook had before it locked, and shows for a day at most. " : "")
-                           + "Inglenook locks first, so anything else asks for Face ID, Touch ID or your passcode.")
+                FooterText(Self.shows(level) + "Inglenook locks first, so anything else asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
 
@@ -118,6 +124,21 @@ struct DockedBoardSettingsView: View {
                 FooterText("On its charger the screen stays on. Off it, the iPad locks itself as usual unless you choose otherwise. A touch brightens a dimmed screen for a minute.")
             }
             .lookRows()
+
+            if model.weatherOn {
+                Section {
+                    Picker("Your area", selection: Binding(
+                        get: { screen.weatherAccuracy },
+                        set: { accuracy in model.setDockedScreen { $0.weatherAccuracy = accuracy } })) {
+                        ForEach(WeatherAccuracy.allCases) { Text($0.label).tag($0) }
+                    }
+                } header: {
+                    SectionHeader("Weather while it's up")
+                } footer: {
+                    FooterText("The Board asks Apple Weather about once an hour, for a rounded point near home and never your address. All that is kept outside Inglenook's lock of where you live is that point, until you unlock. A larger distance rounds it more and gives away less about where you live, and the forecast may fit a little less well. A change counts from the next time the Board goes up.")
+                }
+                .lookRows()
+            }
 
             Section {
                 Text("The iPad itself stays unlocked while the Board is up, so its other apps are in reach. To keep people on the Board, use Guided Access: the Settings app, Accessibility.")

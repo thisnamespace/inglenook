@@ -265,10 +265,11 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .weather, name: "Weather",
             reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People. In the conversation, any other place you ask about",
-            writes: "Nothing. The forecast is kept in memory only, while Inglenook is open",
+            writes: "Nothing. The forecast is kept in memory only, while Inglenook is open, or outside the lock while the Board is up as a screen on an iPad",
             // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
-            // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre. Each look-up goes
-            // in the Sent log as "Apple Weather". No brain sees anything of it.
+            // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre, or as rough as
+            // the user chose for the docked Board (`WeatherAccuracy`). Each look-up goes in the Sent log
+            // as "Apple Weather". No brain sees anything of it.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .daysOut, name: "Days out",

@@ -4,8 +4,8 @@ import Foundation
 /// never for the widget, a notification or Siri (Michael's decision, 30 Dec 2026). Each day's figures and
 /// when they were fetched. Never a place, a position or anything that says where the forecast is for.
 ///
-/// It is written as the Board goes up, from what the app had already fetched, and nothing is asked for while
-/// Inglenook is locked. So it says its age once it is old, and goes when it is a day old.
+/// It is written as the Board goes up, from what the app had already fetched, and again each time the Board
+/// asks for a new one (`DockedWeather`). Where the asking fails it says its age, and goes when it is a day old.
 public struct DockedForecast: Codable, Sendable, Equatable {
     public struct Day: Codable, Sendable, Equatable {
         /// The day alone, "2026-12-08": no time, so not even a time zone.
@@ -24,6 +24,9 @@ public struct DockedForecast: Codable, Sendable, Equatable {
     public static let mostDays = 3
     /// The oldest a forecast may be and still show.
     public static let goodFor: TimeInterval = 24 * 60 * 60
+    /// From here it says its age: a little over the hour between requests, so one that is about to be
+    /// replaced doesn't.
+    public static let ageAfter: TimeInterval = 90 * 60
 
     /// The copy to keep, or nil with Weather off, nothing outside the lock, nothing fetched or a forecast
     /// already too old to show.
@@ -49,10 +52,10 @@ public struct DockedForecast: Codable, Sendable, Equatable {
         }
     }
 
-    /// "as of 08:00", or "as of 20:00 yesterday", once it is older than the app itself would let it get.
+    /// "as of 08:00", or "as of 20:00 yesterday", once a newer one should have come.
     /// - Parameter time: how the screen writes a time.
     public func age(now: Date, calendar: Calendar, time: (Date) -> String) -> String? {
-        guard now.timeIntervalSince(fetched) >= WeatherRules.goodFor else { return nil }
+        guard now.timeIntervalSince(fetched) >= Self.ageAfter else { return nil }
         return "as of \(time(fetched))" + (calendar.isDate(fetched, inSameDayAs: now) ? "" : " yesterday")
     }
 

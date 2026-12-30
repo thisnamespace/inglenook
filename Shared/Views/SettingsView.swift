@@ -1044,7 +1044,8 @@ struct ConnectorView: View {
                     if let problem = model.weatherProblem { NoticeRow(problem, kind: .warning) }
                     AppleWeatherLink()
                 } footer: {
-                    FooterText("Shows on Home, the Board and its week, and answers your questions about the weather. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about.")
+                    FooterText("Shows on Home, the Board and its week, and answers your questions about the weather. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about."
+                               + (DockedBoardSettingsRow.isOffered ? " The Board as a screen has its own choice of how rough your area is." : ""))
                 }
                 .task(id: grant.access) { await model.syncWeather() }
                 .lookRows()
