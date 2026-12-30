@@ -916,6 +916,7 @@ final class AppModel {
         testPictures = [:]
         CollectionPictureStore().eraseAll()
         eraseCompanyLogos()
+        eraseHomeLogos()
     }
 
     /// The button in Settings. The phone's owner agrees first: whoever is holding an open Inglenook, such as
@@ -969,6 +970,7 @@ final class AppModel {
         fridgePhoto.clear()
         recipePages.clear()
         homeControl.clear()
+        dayDesk.clear()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
@@ -1506,12 +1508,13 @@ final class AppModel {
         let outings: OutingBook
         let wishes: WishBook
         let clothes: ClothesBook
+        let sitter: SitterSheet
     }
 
     /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
-        let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes
+        let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
         update {
             removed = $0.profiles.remove(id)
             $0.outings.forget(id)
@@ -1519,7 +1522,7 @@ final class AppModel {
         }
         deletedProfile = removed.map {
             DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings, wishes: wishes,
-                           clothes: clothes)
+                           clothes: clothes, sitter: sitter)
         }
     }
 
@@ -1532,6 +1535,7 @@ final class AppModel {
             $0.outings = deleted.outings
             $0.wishes = deleted.wishes
             $0.house.changeClothes { $0 = deleted.clothes }
+            $0.daysThatMatter.sitter = deleted.sitter
         }
     }
 

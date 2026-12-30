@@ -162,7 +162,9 @@ public enum ClothesSays {
 
 extension ClothesBook {
     /// What Settings, What Inglenook knows says is kept.
+    /// A child's own device says only that there is something.
     public func listings(profiles: ProfileBook) -> [String] {
+        if profiles.ownerProfile?.stage == .child { return self == .empty ? [] : ["Clothes: kept for the grown-ups, and out of sight on a child's own device"] }
         var lines: [String] = []
         for clothes in children {
             let name = profiles.profile(clothes.id)?.name ?? "A child"

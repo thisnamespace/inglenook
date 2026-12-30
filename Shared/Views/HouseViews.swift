@@ -746,7 +746,7 @@ struct HouseKnownSection: View {
             } header: {
                 SectionHeader("The house")
             } footer: {
-                FooterText("What you typed or said, the last few days you bought each thing, the children's sizes, what they need and what is put away, and who takes turns at which chore. On this device only. No AI sees these.")
+                FooterText("What you typed or said, the last few days you bought each thing, the children's sizes, what they need and what is put away, and who takes turns at which chore. On this device, and in an encrypted copy you make. No AI sees these.")
             }
             .lookRows()
         }
