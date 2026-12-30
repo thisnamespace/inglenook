@@ -72,7 +72,7 @@ The three providers differ in what they keep:
 3. **Gemini's free tier.** Done on 12 Dec 2026. Settings, Brain says, above the key field, that free-tier prompts may be used by Google and read by people, and points to setting up billing.
 4. **Siri AI needs its own limits.** If Inglenook offers tools to Siri, decide whether Siri counts as a standard brain. The safe default is yes, since its answers run on Apple's servers under Siri's terms, not Inglenook's.
 5. **Private Cloud Compute's hardware.** A developer forum thread cites reports that PCC now also runs outside Apple's own data centres. Apple's published promise hasn't changed. Watch for Apple's answer before saying more than "Apple says".
-6. **The line under an answer.** Done on 12 Dec 2026. It named the host but not what the provider keeps; it now adds one line from the table above.
+6. **The line under an answer.** Done on 12 Dec 2026. It named the host but not what the provider keeps; it now adds one line from the table above. Since 30 Dec 2026 the badge under each answer still names the brain and the host, and all the rest is one tap on it, in What was sent.
 
 ## Email: organise first, trust later
 

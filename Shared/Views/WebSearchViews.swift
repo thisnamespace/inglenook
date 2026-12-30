@@ -6,7 +6,8 @@ import InglenookCore
 // when it was seen. A link is the user's own tap (rule 1). Nothing here can make a change: a result
 // has no Confirm, and Inglenook never buys.
 
-/// Under a turn web search answered: its results, or Yes and Skip while it waits.
+/// Under a turn web search answered: its results, or Yes and Skip while it waits. What was searched for is
+/// behind the badge on the answer (`WhatWasSentSheet`).
 struct WebTurnRows: View {
     @Environment(AppModel.self) private var model
     let exchange: AppModel.Exchange
@@ -20,20 +21,23 @@ struct WebTurnRows: View {
             let links = WebSearch.links(results, answer: turn.answer)
             // "No price shown" only where another result has one.
             ForEach(links) { WebResultRow(result: $0, showsNoPrice: links.contains { $0.price != nil }) }
-            if let sent = turn.sent {
-                // Exactly what went, so nobody has to ask.
-                Text("Searched for \u{201C}\(sent.text)\u{201D}" + (ShieldDetail.sentence(sent.removed).map { ". Names and contact details removed: \($0)." } ?? "."))
+            // Once for them all: they were looked at together.
+            if let seen = links.first?.seenAt ?? turn.answer?.seenAt {
+                Text("Seen \(seen.formatted(date: .abbreviated, time: .shortened))")
                     .font(.footnote)
                     .foregroundStyle(Brand.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         case .shallI:
             buttons(yes: "Search the web", no: "Don't search")
         case .blocked:
             buttons(yes: "Search anyway", no: "Skip it")
+        case .heldBack:
+            // Back in the field, to change and send again. There is no way to send it as it is.
+            Button("Change the words") { model.askDraft = turn.query }
+                .disabled(disabled)
         case .otherBrain(let kind):
             buttons(yes: "Search with \(WebSearch.searcher(kind) ?? kind.name)", no: "Don't search")
-        case .settled:
+        case .settled, .whatFor:
             EmptyView()
         }
     }
@@ -46,25 +50,18 @@ struct WebTurnRows: View {
     }
 }
 
-/// The page the short answer came from and when it was seen. The answer's words are in the bubble
-/// above, so they aren't said twice (Michael, 27 Dec 2026).
+/// The page the short answer came from. The answer's words and its site are in the bubble above, so they
+/// aren't said twice (Michael, 27 Dec 2026).
 struct WebAnswerRow: View {
     let answer: WebAnswer
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("From \(answer.site), seen \(answer.seenAt.formatted(date: .abbreviated, time: .shortened))")
-                .font(.footnote)
-                .foregroundStyle(Brand.inkMuted)
-            if let url = URL(string: answer.url), url.scheme?.lowercased() == "https" {
-                Link(destination: url) {
-                    Label("Open \(answer.site)", systemImage: "safari")
-                }
-                .accessibilityHint("Opens the page in your browser")
+        if let url = URL(string: answer.url), url.scheme?.lowercased() == "https" {
+            Link(destination: url) {
+                Label("Open \(answer.site)", systemImage: "safari")
             }
+            .accessibilityHint("Opens the page in your browser")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -78,17 +75,19 @@ struct WebResultRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(result.shop)
                 .font(.headline)
-            Text(result.what)
+            if !result.what.isEmpty { Text(result.what) }
             if result.price != nil || showsNoPrice {
                 Text(result.price ?? "No price shown")
                     .foregroundStyle(result.price == nil ? Brand.inkMuted : Color.primary)
             }
-            Text("Seen \(result.seenAt.formatted(date: .abbreviated, time: .shortened))" + (result.pageAge.map { ", page updated \($0)" } ?? ""))
-                .font(.footnote)
-                .foregroundStyle(Brand.inkMuted)
+            if let age = WebSearch.ageNote(result) {
+                Text(age)
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+            }
             if let url = URL(string: result.url), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
                 Link(destination: url) {
-                    Label("Open \(url.host ?? result.shop)", systemImage: "safari")
+                    Label("Open \(result.site)", systemImage: "safari")
                 }
                 .accessibilityHint("Opens the page in your browser")
             }

@@ -108,7 +108,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
     public init(question: String, feature: BrainFeature = .ask, handedOver: Bool = false, brain: BrainSettings? = nil,
                 pasted: Bool = false, reply: String, done: [String] = [], refused: [String] = [], sentTo: String? = nil,
                 proposed: [UUID] = [], sawOthers: Bool = false, refusedSources: [Int: ConnectorID]? = nil, sawHealth: Bool = false) {
-        self.question = question
+        self.question = ShownAsk.short(question)
         self.feature = feature
         self.handedOver = handedOver
         self.brain = brain
@@ -121,6 +121,24 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         self.proposed = proposed
         self.sawOthers = sawOthers
         self.sawHealth = sawHealth
+    }
+
+    /// A turn kept when the thread showed the whole of an instruction Inglenook wrote opens with the short
+    /// form of it (`ShownAsk`).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        question = ShownAsk.short(try c.decode(String.self, forKey: .question))
+        feature = try c.decode(BrainFeature.self, forKey: .feature)
+        handedOver = try c.decode(Bool.self, forKey: .handedOver)
+        brain = try c.decodeIfPresent(BrainSettings.self, forKey: .brain)
+        pasted = try c.decode(Bool.self, forKey: .pasted)
+        reply = try c.decode(String.self, forKey: .reply)
+        done = try c.decode([String].self, forKey: .done)
+        refused = try c.decode([String].self, forKey: .refused)
+        refusedSources = try c.decodeIfPresent([Int: ConnectorID].self, forKey: .refusedSources)
+        sentTo = try c.decodeIfPresent(String.self, forKey: .sentTo)
+        proposed = try c.decode([UUID].self, forKey: .proposed)
+        sawOthers = try c.decode(Bool.self, forKey: .sawOthers)
     }
 }
 

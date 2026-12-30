@@ -125,6 +125,9 @@ public struct WebResult: Sendable, Hashable, Codable, Identifiable {
         self.seenAt = seenAt
         self.pageAge = pageAge
     }
+
+    /// "argos.co.uk", for "Open argos.co.uk".
+    public var site: String { URL(string: url)?.host.map(WebSearch.bareHost) ?? shop }
 }
 
 /// A short answer to the search, in a sentence or two, and the page it came from (Michael, 26 Dec
@@ -220,7 +223,9 @@ public enum WebSearch {
     When you have finished searching, first give a short answer to the search, in one or two \
     sentences, on one line in exactly this form, citing the page it came from:
     ANSWER|the short answer|the page's full URL
-    Leave the ANSWER line out if no page you found answers it.
+    If no page answers it, say in one sentence what the most useful page has, such as "The maker's \
+    site has the whole catalogue, with pictures." Leave the ANSWER line out only if no page is of any use. \
+    Never ask the family a question, and never comment on the search itself.
     Then give one line for each of the best results, up to five, and nothing else, in exactly this form:
     RESULT|shop or site name|price exactly as the page writes it, or none|the page's full URL|what it is, in a few words
     For example:
@@ -458,7 +463,7 @@ public enum WebSearch {
             // The answer's words may hold a "|"; the URL is the last part.
             let url = parts[parts.count - 1]
             let words = oneLine(parts[1..<(parts.count - 1)].joined(separator: " "), max: maxAnswerCharacters)
-            guard !words.isEmpty, let link = URL(string: url), link.scheme == "https", let host = link.host,
+            guard !words.isEmpty, !talksBack(words), let link = URL(string: url), link.scheme == "https", let host = link.host,
                   known.contains(pageKey(url)) || reply.sites.contains(bareHost(host)) else { continue }
             return WebAnswer(text: words, url: url, seenAt: seenAt)
         }
@@ -490,9 +495,8 @@ public enum WebSearch {
             let age = reply.pages.first { pageKey($0.key) == pageKey(url) }?.value ?? nil
             results.append(WebResult(shop: shop, what: oneLine(parts.count > 4 ? parts[4] : "", max: 80), price: price,
                                      url: url, seenAt: seenAt, pageAge: age))
-            if results.count == maxResults { break }
         }
-        return results
+        return Array(oneEach(results).prefix(maxResults))
     }
 
     /// The price as written, if it looks like a price and words tied to that page say it. From
@@ -532,36 +536,13 @@ public enum WebSearch {
         String(text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces).prefix(max))
     }
 
-    // MARK: What is said
+    // MARK: What is said (`WebResultWords.swift` has the reply itself)
 
-    /// A short answer to read out: the best two or three shops, with a price only where a page gave
-    /// one. What a page says about itself is someone else's words, so it is shown, not read out.
-    public static func spoken(_ results: [WebResult]) -> String {
-        guard !results.isEmpty else { return "I searched the web but didn't find anything I could show you." }
-        // "No price shown" only where another shop has one: a forecast or a timetable never does.
-        let priced = results.contains { $0.price != nil }
-        let lines = results.prefix(spokenCount).map { $0.shop + (priced ? ", " + ($0.price ?? "no price shown") : "") }
-        let count = results.count == 1 ? "one result" : "\(results.count) results"
-        return "I found \(count). " + lines.joined(separator: ". ") + ". The links are on screen."
-    }
-
-    /// The short answer with where it came from, then the shops that gave a price. The other pages are
-    /// only links, on screen: nobody needs to hear that a forecast has no price (Michael, 27 Dec 2026).
-    public static func spoken(_ results: [WebResult], answer: WebAnswer?) -> String {
-        guard let answer else { return spoken(results) }
-        let said = answer.text.hasSuffix(".") || answer.text.hasSuffix("?") || answer.text.hasSuffix("!")
-            ? answer.text : answer.text + "."
-        let source = "That's from \(answer.site)."
-        let priced = results.filter { $0.price != nil }
-        guard !priced.isEmpty else { return "\(said) \(source)" }
-        return "\(said) \(source) " + spoken(priced)
-    }
-
-    /// The links to show under a search. With an answer, its own page is already linked, so it isn't
+    /// The links to show under a search. With an answer, its own site is already linked, so it isn't
     /// shown twice unless it gave a price.
     public static func links(_ results: [WebResult], answer: WebAnswer?) -> [WebResult] {
         guard let answer else { return results }
-        return results.filter { $0.price != nil || pageKey($0.url) != pageKey(answer.url) }
+        return results.filter { $0.price != nil || siteName($0.url) != siteName(answer.url) }
     }
 
     /// The Sent log line's text and what was taken out, read back for "What did you send?".

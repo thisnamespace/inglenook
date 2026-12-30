@@ -475,8 +475,15 @@ public enum SearchShield {
         // "Where I was on 27 December" is Inglenook's own name for a place, not an address.
         guard let address, !address.hasPrefix("Where I was") else { return found }
         let parts = address.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        for (index, part) in parts.enumerated() where folded(part) != folded(area) || isHouseOrCode(part) {
-            if (index == 0 && parts.count > 1) || isHouseOrCode(part), !found.contains(part) { found.append(part) }
+        // "Thornbury, Kent" and "Thornbury, Kent, LS6 1AA" are a town and its county, with no house in them.
+        // Taking the town for a house took it out of questions about it (30 Dec 2026).
+        let rest = parts.dropFirst()
+        let isTownFirst = rest.contains { counties.contains(folded($0)) } && rest.allSatisfy { counties.contains(folded($0)) || isPostcode($0) || isPostcodeArea($0) }
+            && parts.first.map { !folded($0).hasPrefix("the ") } == true
+        // "Thornbury, Kent" as the home area names the same town as "Thornbury" does.
+        let town = area.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? area
+        for (index, part) in parts.enumerated() where ![area, town].contains(where: { folded($0) == folded(part) }) || isHouseOrCode(part) {
+            if (index == 0 && parts.count > 1 && !isTownFirst) || isHouseOrCode(part), !found.contains(part) { found.append(part) }
         }
         return found
     }

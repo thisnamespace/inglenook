@@ -14,7 +14,9 @@ public enum BuildTools {
 /// What "Ask AI to build it" asks, from the few words typed or said on a screen. Each is a question put
 /// through Ask in the user's name, and each answer is a proposal that waits for a tap.
 public enum AskToBuild: Sendable, Hashable {
-    case collection(owner: String, named: String?)
+    /// A new collection, or more for one they have. One they have goes with its things (`CollectionBuild.shown`),
+    /// so "fix the three I added" means something to the brain.
+    case collection(owner: String, named: String?, items: [CollectionItem] = [])
     case recipe
     case mealWeek(days: [String])
     /// Someone new in People, or, with a name, more about someone already there.
@@ -37,7 +39,7 @@ public enum AskToBuild: Sendable, Hashable {
 
     public var placeholder: String {
         switch self {
-        case .collection(_, nil): "Such as: Lego Botanical, has the orchid, wants the bonsai"
+        case .collection(_, nil, _): "Such as: Lego Botanical, has the orchid, wants the bonsai"
         case .collection: "Such as: add the rest of the set"
         case .recipe: "Such as: a quick veggie chilli for four"
         case .mealWeek: "Such as: easy dinners, fish on Friday, pasta for the children"
@@ -55,11 +57,13 @@ public enum AskToBuild: Sendable, Hashable {
         let words = String(ProfileText.oneLine(words).prefix(Self.maxWords))
         guard !words.isEmpty else { return nil }
         switch self {
-        case .collection(let owner, let named):
+        case .collection(let owner, let named, let items):
             let which = named.map { "\(owner)'s collection called \($0)" } ?? "a collection for \(owner)"
+            // Only for one they have: its names and maker's numbers, as Fix sends them, and nothing else.
+            let there = named == nil ? "" : CollectionBuild.alreadyThere(items)
             return "Build \(which) from this: \(words). Propose one \(CollectionBuild.tool) action with every thing on its own line. "
                 + "Things I said they have go in text and things I said they want go in wants. If it is a known range or set, "
-                + "put the others in that range in needs from what you know, leaving out any you aren't sure exist."
+                + "put the others in that range in needs from what you know, leaving out any you aren't sure exist." + there
         case .recipe:
             return "Write a recipe from this: \(words). Propose it as one \(MealProposal.recipeTool) action, with an amount for every "
                 + "ingredient and short steps, and leave out anything the family is allergic to."

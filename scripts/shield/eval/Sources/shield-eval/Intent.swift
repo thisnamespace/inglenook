@@ -22,7 +22,9 @@ func intentEval(path: String) async {
         case .search: "web"
         case .followUp: "followup"
         case .maybe: "unsure"
-        case .none, .whatWasSent: "device"
+        case .sameAgain: "unsure"
+        // It asks what to look up, and searches for nothing.
+        case .none, .whatWasSent, .unclear: "device"
         }
     }
 

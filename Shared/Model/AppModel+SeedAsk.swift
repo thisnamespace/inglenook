@@ -3,6 +3,19 @@ import Foundation
 import InglenookCore
 
 extension AppModel {
+    /// "-InglenookSeedWebSearch": Claude for Questions on an invented key, web search agreed to and Weather on, with
+    /// home in an invented town. Nothing goes: a search in UI test mode is answered with two invented shops, and
+    /// the weather with an invented day.
+    static func seededWithWebSearch(_ fresh: Vault) -> Vault {
+        var vault = fresh
+        vault.brain = BrainSettings(kind: .claude)
+        vault.setBrainKey("not-a-real-key", for: .claude)
+        vault.agreeToWebSearch(.claude, perQuestion: 3, perDay: 20)
+        vault.policy.set(Grant(access: .read), for: .weather)
+        vault.profiles.homeArea = "Sampleton"
+        return vault
+    }
+
     /// For a screenshot of Ask with a thread in it, which needs no taps: `-InglenookSeedAskThread`
     /// in UI test mode puts back an invented conversation of a few turns, one answered by a cloud
     /// brain, with a change waiting for Confirm under the last. Only in the throwaway vault a UI
@@ -10,7 +23,7 @@ extension AppModel {
     ///
     /// `-InglenookAskThreadEnds refused` ends it with a change refused at Read only, and
     /// `-InglenookAskThreadEnds cloud` ends it on the cloud brain's answer with nothing waiting, so
-    /// the footer names the host and links the Sent log.
+    /// its badge names the host and opens what was sent.
     ///
     /// It goes in the way a thread kept across a lock does (`restoreKeptThread`), so nothing here
     /// reaches a brain and the change still waits for the tap (rule 4).

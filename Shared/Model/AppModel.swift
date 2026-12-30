@@ -224,6 +224,11 @@ final class AppModel {
         var movement: MovementQuestion?
         /// Plain code on this device answered it, so no brain is named under it.
         var plainly = false
+        /// The whole of an instruction Inglenook wrote for a brain, when `question` is the short form the
+        /// thread shows (`ShownAsk`). In memory only: a retry sends this, not the short form.
+        var instruction: String?
+        /// Something asked for about one of the family's collections. In memory only.
+        var collection: CollectionTurn?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -342,6 +347,8 @@ final class AppModel {
             // "-InglenookSeedCloudBrain" is Claude as the brain with calendars and Memory shown to
             // it, to see the lines that say what a cloud brain is sent.
             if arguments.contains("-InglenookSeedCloudBrain") { vault = Self.seededWithCloudBrain(vault) }
+            // "-InglenookSeedWebSearch" is Claude on an invented key with web search and Weather on (`AppModel+SeedAsk.swift`).
+            if arguments.contains("-InglenookSeedWebSearch") { vault = Self.seededWithWebSearch(vault) }
             // "-InglenookSeedHealthPlan" is a health plan under way, for whoever "-InglenookOwner" names.
             if arguments.contains("-InglenookSeedHealthPlan") { vault = Self.seededWithHealthPlan(vault) }
             // "-InglenookSeedSpent" is money locked, open, with payments saved as they were spent (`SpentSeed`).
@@ -1762,7 +1769,9 @@ final class AppModel {
         // A question about something talked about before carries on from there. Not one from Siri or a
         // Shortcut, which could be anyone's words.
         if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty { pickUpThread(for: asked, brain: settings) }
-        let exchange = Exchange(question: text, feature: feature, handedOver: handedOver, brain: settings)
+        // An instruction Inglenook wrote around a few words shows as those words. The brain gets all of it.
+        let shown = ShownAsk.short(text)
+        let exchange = Exchange(question: shown, feature: feature, handedOver: handedOver, brain: settings, instruction: shown == text ? nil : text)
         exchanges.append(exchange)
         doing(.thinking)
         let slow = spoken ? sayIfSlow(exchange.id) : nil
@@ -1779,10 +1788,12 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver,
            let words = OwnAnswers.answer(asked, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles,
                                          aloud: spoken || vault.readAnswersAloud) {
-            answer(exchange.id, reply: words, web: nil)
+            answer(exchange.id, reply: words, web: nil, plainly: true)
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
+        // Pictures for a collection, or putting one right: a job here, never a web search or a brain's guess.
+        if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to change at home, read by plain code against the home's own names: no brain is told them. A
         // light goes straight away, and a lock only ever waits on a card.
         if feature == .ask, brain == nil, await answerHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
@@ -1850,7 +1861,7 @@ final class AppModel {
     func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
                 diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false,
                 movement: MovementQuestion? = nil, fromMail: Bool = false,
-                proposed: [PendingAction.ID] = []) {
+                proposed: [PendingAction.ID] = [], collection: CollectionTurn? = nil) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
@@ -1865,6 +1876,7 @@ final class AppModel {
         exchanges[index].result = result
         exchanges[index].web = web
         exchanges[index].weather = weather
+        exchanges[index].collection = collection
         doing(nil)
         threadTouchedAt = Date()
     }
@@ -1921,7 +1933,7 @@ final class AppModel {
     /// thread with its reason; the new one is asked as a fresh question to that brain.
     func retry(_ exchange: Exchange, with brain: BrainSettings) async {
         if let index = exchanges.firstIndex(where: { $0.id == exchange.id }) { exchanges[index].alternatives = [] }
-        await say(exchange.question, feature: exchange.feature, using: brain, handedOver: exchange.handedOver)
+        await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: brain, handedOver: exchange.handedOver)
     }
 
     /// True when Ask's brain is Claude, ChatGPT or Gemini and its key is saved.
@@ -2504,7 +2516,7 @@ final class AppModel {
     /// Throws a `CloudShieldStop`, with nothing to share, when the shield can't pass the words.
     func handover() async throws -> Handover? {
         guard state == .unlocked, let last = exchanges.last(where: { !$0.pasted }) else { return nil }
-        let question = last.question
+        let question = last.instruction ?? last.question
         let mark = openMark
         let items = await context(for: question).items
         guard stillOpen(mark) else { return nil }

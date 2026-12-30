@@ -16,7 +16,7 @@ final class BrainFlowTests: FlowTestCase {
         turnOn("Calendars")
 
         ask("Add swimming tomorrow at 10", expecting: "I can add that for you.")
-        XCTAssertTrue(text(containing: "Answered on this device").exists, "Ask doesn't say where the answer came from.")
+        XCTAssertTrue(text(containing: "Apple's on-device brain \u{00B7} On this device").exists, "Ask doesn't say where the answer came from.")
         XCTAssertTrue(text(containing: "Add event: \(title)").waitForExistence(timeout: 5), "The proposal is not under the answer.")
         XCTAssertTrue(text(containing: "Waiting for you, Add event: \(title)").exists,
                       "The card under the answer doesn't say it is waiting.")
@@ -219,7 +219,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "Add reminder: \(waits)")), "The cloud brain's change is not waiting under the answer.")
         XCTAssertTrue(app.buttons["Confirm"].firstMatch.exists, "A cloud brain's change has no Confirm.")
         XCTAssertFalse(text(containing: "Done without asking").exists, "A cloud brain's change ran without being allowed to.")
-        XCTAssertTrue(text(containing: "Leaves this device: api.anthropic.com").exists, "The answer doesn't say where the question went.")
+        XCTAssertTrue(text(containing: "Claude (Anthropic) \u{00B7} Leaves this device: api.anthropic.com").exists, "The answer doesn't say where the question went.")
         snap("A cloud brain's change waits")
         open("To do")
         XCTAssertFalse(app.buttons["Mark \(waits) as done"].exists, "The reminder was added before Confirm.")
@@ -246,10 +246,17 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertFalse(app.buttons["Confirm"].exists, "The change waited although cloud brains were allowed.")
         XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "A change made without asking has no Undo.")
         snap("A cloud brain's change, done with Undo")
-        // The footer says what went and where, and leads to the Sent log.
-        // In words: the host is on the answer's own line, never in a footer (Michael's answer 97).
-        XCTAssertTrue(find(text(containing: "went to Anthropic's servers")), "The footer doesn't say where it went.")
-        XCTAssertTrue(find(app.buttons["Sent log"].firstMatch), "The footer doesn't lead to the Sent log.")
+        // A tap on the badge says what went and where, and leads to the Sent log. Not under the answer:
+        // the badge alone is there (30 Dec 2026).
+        XCTAssertFalse(text(containing: "went to Anthropic's servers").exists, "The small print is still under the answer.")
+        let badges = app.buttons.matching(identifier: "what-was-sent")
+        let badge = badges.element(boundBy: max(badges.count - 1, 0))
+        XCTAssertTrue(findAbove(badge) || find(badge), "The answer has no badge to tap.")
+        badge.tap()
+        XCTAssertTrue(text(containing: "went to Anthropic's servers").waitForExistence(timeout: 5), "The badge doesn't say where it went.")
+        XCTAssertTrue(app.buttons["Sent log"].firstMatch.exists, "The badge doesn't lead to the Sent log.")
+        snap("What was sent")
+        app.buttons["Close"].firstMatch.tap()
 
         XCTAssertTrue(findAbove(app.buttons["Undo"].firstMatch), "Undo can't be reached.")
         app.buttons["Undo"].firstMatch.tap()
