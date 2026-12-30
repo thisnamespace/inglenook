@@ -119,7 +119,7 @@ extension AppModel {
         case .cannotJudge(let draft, let urgent):
             let words = urgent ? FirstsWords.cannotJudgeUrgent : FirstsWords.cannotJudge
             guard let draft, !handedOver else { return finish(words, .waiting(nil)) }
-            _ = finish(words + FirstsWords.offersToAdd, .waiting(draft))
+            _ = finish(staysNote + words + FirstsWords.offersToAdd, .waiting(draft))
             // Inglenook's own data, and it can be taken back, so a yes in words is enough (rule 4).
             offer(SpokenOffer(.addQuestion), after: id, wasAsked: true) { _ in "OK, I've left it." } accept: { model, _, _ in
                 .say(model.changeFirsts { try $0.ask(draft.text, to: draft.to, about: draft.childID, now: Date()) } ?? "Added to your questions.")

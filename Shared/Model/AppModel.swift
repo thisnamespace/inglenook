@@ -152,6 +152,10 @@ final class AppModel {
     private(set) var exchanges: [Exchange] = []
     /// What is being done about the last question, shown while it waits.
     private(set) var askStep: AskStep?
+    /// The private chat that is open in the ordinary conversation's place, and how the last one ended until that has
+    /// been read (`AppModel+PrivateChat.swift`). In memory only, and never written anywhere (`PrivateChat`).
+    var privateChat: PrivateChat?
+    var privateEnded: PrivateChat.Ended?
     /// When the last turn of the thread was answered, which is what its time in the vault runs from.
     @ObservationIgnored private(set) var threadTouchedAt: Date?
     /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
@@ -667,6 +671,9 @@ final class AppModel {
         undone = []
         skillResults = []
         splitDone = nil
+        // Nothing of a private chat went into the vault above, and it goes from memory with the rest.
+        privateEnded = privateChat == nil ? nil : .byLock
+        forgetPrivateChat()
         clearThread()
         shieldReads.clear()
         movement.clear()
@@ -717,6 +724,8 @@ final class AppModel {
         }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
+        // This device has become a child's: a private chat that was open ends.
+        if privateChat != nil, !vault.offersPrivateChats { endPrivateChat() }
         persist()
         // The calendars hidden in Inglenook are copied outside the lock as identifiers, so the
         // widget, Siri and nudges leave them out too: written as soon as the choice changes (rule 10).
@@ -960,6 +969,8 @@ final class AppModel {
         undone = []
         unloggedSends = UnloggedSends()
         costs.forget()
+        privateEnded = nil
+        forgetPrivateChat()
         clearThread()
         movement.clear()
         collectionJob.clear()
@@ -1898,13 +1909,16 @@ final class AppModel {
     ///   - handedOver: the words came from Siri or a Shortcut, not from typing or speaking in Ask.
     ///     A Shortcut can pass any text, so every change that turn proposes waits for a tap,
     ///     whatever the approval choices say (rules 4 and 10).
+    ///   - keeping: said in a private chat, and the person has said yes to keeping what it asks to be kept.
     func say(_ question: String, from way: ThreadWay = .sameConversation, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
-             spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true) async {
+             spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true, keeping: Bool = false) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         var settings = brain ?? self.brain(for: feature)
         // "Hey Mary, what's on?" is a question for the assistant, not about someone called Mary.
         let asked = AssistantName.removingAddress(from: text, name: vault.app.assistantName)
+        // "Private chat", "Don't save this" and "End the private chat".
+        if feature == .ask, brain == nil, await answerPrivateChat(asked, shown: text, spoken: spoken, handedOver: handedOver) { return }
         // "Yes, carry on", to a question waiting at a spending limit.
         if feature == .ask, brain == nil, !handedOver, await answersCost(asked, spoken: spoken) { return }
         // "Think harder about that": the same question, to the next model up.
@@ -1914,7 +1928,7 @@ final class AppModel {
         startThread(from: way, question: text, feature: feature, handedOver: handedOver)
         // A question about something talked about before offers to carry on from there. Not one from Siri or a
         // Shortcut, which could be anyone's words.
-        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty, leftBehind == nil { pickUpThread(for: asked) }
+        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty, leftBehind == nil, privateChat == nil { pickUpThread(for: asked) }
         // An instruction Inglenook wrote around a few words shows as those words. The brain gets all of it.
         let shown = ShownAsk.short(text)
         let exchange = Exchange(question: shown, feature: feature, handedOver: handedOver, brain: settings, instruction: shown == text ? nil : text)
@@ -1926,11 +1940,13 @@ final class AppModel {
             slow?.cancel()
             // A question asked after this one says its own.
             if exchanges.last.map({ $0.result != nil || $0.error != nil }) ?? true { doing(nil) }
-            if feature == .ask, brain == nil, !handedOver { offerToAdd(after: exchange.id, asked: asked, spoken: spoken) }
+            if feature == .ask, brain == nil, !handedOver, privateChat == nil { offerToAdd(after: exchange.id, asked: asked, spoken: spoken) }
         }
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        // In a private chat, what would be kept for good is asked about first.
+        if feature == .ask, brain == nil, !handedOver, !keeping, asksBeforeKeeping(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Add to Ella's story", "What did Gran say about the beach?": plain code, before any brain could be shown it.
         if feature == .ask, brain == nil, answerStories(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
@@ -2226,8 +2242,14 @@ final class AppModel {
     /// Starts Ask afresh: the thread goes on the list of past conversations, for as long as Settings
     /// says, or with "Until Inglenook locks" is dropped (Michael's decision, 26 Dec 2026). Changes still
     /// waiting for a tap stay, and stay kept. Returns the past conversation it became, if it is kept.
+    /// In a private chat it is another private one: only its person or a lock ends that.
     @discardableResult
     func newConversation(now: Date = Date()) -> PastConversation.ID? {
+        if let chat = privateChat {
+            dropPrivateThread()
+            privateChat = PrivateChat(before: chat.before, waitingSince: chat.waitingSince)
+            return nil
+        }
         let thread = exchanges.isEmpty ? nil : packKeptThread(now: now)
         clearThread()
         guard state == .unlocked, thread != nil || vault.keptThread != nil || vault.conversations.openID != nil else { return nil }
@@ -2245,6 +2267,7 @@ final class AppModel {
 
     /// Opens one again in Ask, where it carries on. What was in Ask goes on the list.
     func openConversation(_ id: PastConversation.ID, now: Date = Date()) {
+        endPrivateChat()
         newConversation(now: now)
         var opened: KeptThread?
         update { opened = $0.conversations.open(id, now: now) }
@@ -2336,13 +2359,90 @@ final class AppModel {
         costs.conversationAgreed = 0
     }
 
+    // MARK: A private chat (`AppModel+PrivateChat.swift`)
+
+    /// The conversation a private chat took the place of, where conversations last only until a lock and there is no
+    /// list for it to go on. In memory only.
+    private struct SetAside {
+        let exchanges: [Exchange]
+        let conversation: Conversation
+        let sawOthers: Bool
+        let touchedAt: Date?
+        let lastSearch: CleanSearch?
+        let handedOverLabels: [String: String]
+    }
+    @ObservationIgnored private var setAside: SetAside?
+
+    /// Makes way for a private chat, leaving the conversation that is open as it was. Says where it is now.
+    func makeWayForPrivateChat(now: Date) -> PrivateChat.Before {
+        guard vault.app.keepConversations == .untilLock, !exchanges.isEmpty else { return newConversation(now: now) == nil ? .nothing : .listed }
+        setAside = SetAside(exchanges: exchanges.filter { $0.result != nil || $0.error != nil }, conversation: conversation, sawOthers: threadSawOthers,
+                            touchedAt: threadTouchedAt, lastSearch: lastCleanSearch, handedOverLabels: handedOverLabels)
+        clearThread()
+        return .setAside
+    }
+
+    /// The changes a private chat proposed, wherever they show.
+    var privateChanges: Set<PendingAction.ID> {
+        guard let privateChat else { return [] }
+        return privateChat.changes.union(exchanges.flatMap { $0.result?.proposed ?? [] })
+    }
+
+    /// Takes a private chat's words out of memory, with the changes nobody confirmed. Returns how many those were.
+    @discardableResult
+    func dropPrivateThread() -> Int {
+        let its = privateChanges, waiting = pending.count
+        pending.removeAll { its.contains($0.id) }
+        forgetPrivateDesks(turns: Set(exchanges.map(\.id)))
+        clearThread()
+        shieldReads.clear()
+        askDraft = ""
+        askDraftPasted = false
+        return waiting - pending.count
+    }
+
+    /// After a private chat: the conversation that was set aside for it, as it was, and the ordinary changes still
+    /// waiting timed from when they were first kept.
+    func bringBack(waitingSince: Date?) {
+        guard let setAside else {
+            if !pending.isEmpty { threadTouchedAt = waitingSince }
+            return
+        }
+        self.setAside = nil
+        exchanges = setAside.exchanges
+        conversation = setAside.conversation
+        threadSawOthers = setAside.sawOthers
+        threadTouchedAt = setAside.touchedAt
+        lastCleanSearch = setAside.lastSearch
+        handedOverLabels = setAside.handedOverLabels
+    }
+
+    /// As Inglenook locks or is erased: nothing of one is left, nor of what was set aside for it.
+    private func forgetPrivateChat() {
+        privateChat = nil
+        setAside = nil
+    }
+
+    /// Takes a turn out, as its question is about to be asked again.
+    func takeOut(_ id: Exchange.ID) { exchanges.removeAll { $0.id == id } }
+
     // MARK: Keeping the thread across a lock (Michael's decision, 24 Dec 2026). See `KeptThread`.
 
     /// The thread in Ask and the changes waiting for a tap, to go into the vault. Nil with "Until
     /// Inglenook locks", or when there is nothing to keep. Only answered turns are kept: one still
-    /// waiting for its answer, or that failed, is not.
+    /// waiting for its answer, or that failed, is not. While a private chat is open, only the ordinary changes that
+    /// were waiting already: nothing said in it, and nothing it proposed (`PrivateChat.kept`).
     func packKeptThread(now: Date = Date()) -> KeptThread? {
         guard vault.app.keepConversations != .untilLock else { return nil }
+        let waiting = pending.map {
+            KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
+        }
+        if let privateChat {
+            let kept = privateChat.kept(of: waiting, shown: privateChanges, now: now).labelled(with: vault.nameMask)
+            guard !kept.isEmpty else { return nil }
+            self.privateChat?.waitingSince = kept.touchedAt
+            return kept
+        }
         let answered = exchanges.compactMap { exchange -> KeptExchange? in
             // One waiting at a spending limit isn't answered: its question goes where an unanswered one does.
             guard let result = exchange.result, exchange.cost == nil else { return nil }
@@ -2355,9 +2455,6 @@ final class AppModel {
                                 sawHealth: result.sawHealth || result.sawMail || result.staysHere, at: exchange.at)
             kept.spent = result.spent
             return kept
-        }
-        let waiting = pending.map {
-            KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
         }
         // Kept with labels such as "Child B" in place of names, and the names put back on restore.
         var thread = KeptThread(touchedAt: threadTouchedAt ?? now, conversation: conversation, exchanges: answered,
@@ -2410,7 +2507,7 @@ final class AppModel {
     /// Back in front without a lock, on the Mac or within the grace: a conversation whose time ran
     /// out meanwhile goes. Changes waiting for a tap stay: only a lock longer than the time drops them.
     private func dropThreadIfExpired(now: Date = Date()) {
-        guard !exchanges.isEmpty, let touched = threadTouchedAt,
+        guard privateChat == nil, !exchanges.isEmpty, let touched = threadTouchedAt,
               vault.app.keepConversations.expired(touchedAt: touched, now: now) else { return }
         newConversation()
     }
@@ -2504,8 +2601,13 @@ final class AppModel {
         let kind = settings.kind
         try checkReady(settings)
         let mark = openMark
+        // A turn of the conversation belongs to the one it was asked in: ended or begun meanwhile, a private chat
+        // neither sends more nor leaves an answer or a change behind.
+        let isTurn = skill == nil && ownThreadSawOthers == nil
+        let chat = isTurn ? privateChat?.id : nil
+        func isSameChat() -> Bool { !isTurn || privateChat?.id == chat }
         try await requireConsent(from: origin, settings: settings)
-        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         // A goal goes only with Ask for meal ideas, which is never part of Ask's conversation, and only to a
         // brain that was agreed to (`MealGoalNote`).
         let goalNote = withMealGoal && feature == .mealIdeas && skill == nil ? await mealGoalNote(for: settings) : nil
@@ -2539,7 +2641,7 @@ final class AppModel {
         if kind == .privateCloud {
             visible = ContextShare.fit(visible, limit: await PrivateCloudBrain.contextItemLimit(), keeping: namedIDs)
         }
-        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         // For a brain off the device, the shield takes out what slipped past the levels: contact
         // details, names, named places and the like, for labels that are put back below. If a step
         // fails it throws, and nothing is sent (`CloudShield`).
@@ -2548,7 +2650,7 @@ final class AppModel {
             if ownThreadSawOthers == nil, skill == nil { doing(.checkingWords) }
             shielded = try await shield.clean(CloudWords(question: question, items: visible, history: history,
                                                          questionTyped: typed && skill == nil), model: shieldStep)
-            guard stillOpen(mark) else { throw LockedMeanwhile() }
+            guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         }
         if ownThreadSawOthers == nil, skill == nil { doing(.asking(kind.name)) }
         let words = shielded?.words ?? CloudWords(question: question, items: visible, history: history)
@@ -2565,7 +2667,7 @@ final class AppModel {
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
                                      visitors: vault.visitors.people.map(\.name))
         let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil,
-                      showsBooks ? BookBrief.manner : nil, handsUp ? HandUp.note : nil]
+                      showsBooks ? BookBrief.manner : nil, chat == nil ? nil : PrivateChatWords.manner, handsUp ? HandUp.note : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
         // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
         let user = [mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
@@ -2673,7 +2775,7 @@ final class AppModel {
         }
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
-        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         // Nothing was written, so there is nothing to show, propose or remember.
         if result.needsBigger { return result }
         reply = reply.unmasking(labels)
@@ -2690,6 +2792,9 @@ final class AppModel {
             reply = reply.wordsOnly
         }
         if goalNote != nil { reply.reply = MealGoalCheck.reply(reply.reply) }
+        // In a private chat nothing is remembered, and no skill is kept to look at, that nobody asked for.
+        var wasNotRemembered = false
+        if chat != nil { (reply, wasNotRemembered) = PrivateChatKeeps.trimmed(reply, for: question) }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let said = reply.readable(shown: visible)
@@ -2698,6 +2803,7 @@ final class AppModel {
             ? vault.profiles.labels.restoringNames(in: said, people: vault.profiles.people)
             : said
         if cutOff { result.reply = CutOffReply.words(result.reply) }
+        if wasNotRemembered { result.reply += "\n\n" + PrivateChatWords.notRemembered }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
         result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && $0.source != .myBooks && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
@@ -2749,11 +2855,11 @@ final class AppModel {
         // The cards under the answer in date order, oldest first.
         for action in ProposedDate.sorted(actions) {
             // Each action may wait on the one before it.
-            guard stillOpen(mark) else { throw LockedMeanwhile() }
+            guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
             case .run where skill == nil:
                 do { result.done.append(try await perform(action, from: proposer, by: kind.name).message) } catch { result.refused.append(error.localizedDescription) }
-            case .runAndTell:
+            case .runAndTell where chat == nil:
                 do {
                     let outcome = try await performMarked(action, from: proposer, by: kind.name)
                     if let old = replacing[action.id] { pending.removeAll { $0.id == old } }
@@ -2763,7 +2869,8 @@ final class AppModel {
                 } catch {
                     result.refused.append(error.localizedDescription)
                 }
-            case .run, .needsConfirmation:
+            // Every change a private chat proposes waits for a tap, since it stays when the chat has gone.
+            case .run, .runAndTell, .needsConfirmation:
                 switch summary(for: action, askedBy: skill == nil ? "The brain" : "The skill") {
                 case .success(let summary):
                     let waiting = PendingAction(action: action, summary: summary,
@@ -2771,6 +2878,7 @@ final class AppModel {
                                                 by: kind.name)
                     if let old = replacing[action.id] { pending.removeAll { $0.id == old } }
                     pending.append(waiting)
+                    if chat != nil { privateChat?.proposed(waiting.id) }
                     result.proposed.append(waiting.id)
                 case .failure(let refusal):
                     result.refused.append(refusal.reason)

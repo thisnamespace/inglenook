@@ -119,7 +119,10 @@ extension AppModel {
             let query = SearchArea.withoutArea(last)
             tell(WebSearchIntent.askAgain(for: query), to: id, web: WebTurn(query: query, stage: .shallI, ownWords: !handedOver), spoken: spoken)
         case .whatWasSent:
-            tell(WebSearch.sentReadBack(vault.lastWebSearch()), to: id, web: nil, spoken: spoken)
+            // In a private chat, only what it sent itself.
+            let words = privateChat == nil ? WebSearch.sentReadBack(vault.lastWebSearch())
+                : privateChat?.lastSearch.map { WebSearch.sentReadBack($0) } ?? PrivateChatWords.nothingSearched
+            tell(words, to: id, web: nil, spoken: spoken)
         case .maybe(let query):
             tell(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI, ownWords: !handedOver), spoken: spoken)
         case .search(let query):
@@ -210,6 +213,8 @@ extension AppModel {
         let kind = offered ?? ask.kind
         let settings = vault.searchLimits
         let hasKey = vault.brainKey(for: kind) != nil
+        // In a private chat the Sent log lists the search without its words, and no word of it is remembered as a place.
+        let isPrivate = privateChat != nil
         if let problem = WebSearch.problem(settings, brain: kind, on: vault.webSearchOn, hasKey: hasKey) {
             // Ask's brain can't search: offer one that can, never switched without asking.
             if offered == nil, !WebSearch.supports(kind),
@@ -240,7 +245,7 @@ extension AppModel {
                 search = ready
             case .blocked(let block):
                 let stage: WebTurn.Stage = block.fallback.map { .blocked(fallback: $0) } ?? .heldBack
-                let held = vault.heldWords(block)
+                let held = isPrivate ? [] : vault.heldWords(block)
                 tell([block.spoken, PlaceWords.offer(held)].compactMap { $0 }.joined(separator: " "), to: id,
                      web: WebTurn(query: query, stage: stage, ownWords: ownWords, held: held), spoken: spoken)
                 return
@@ -257,7 +262,8 @@ extension AppModel {
                  to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
             return
         }
-        guard stillOpen(mark) else { return }
+        // Locked, or the conversation was ended meanwhile: nothing goes.
+        guard stillOpen(mark), exchanges.contains(where: { $0.id == id }) else { return }
 
         let brainSettings = searcher
         let name = WebSearch.searcher(kind) ?? kind.name
@@ -298,7 +304,8 @@ extension AppModel {
                 let line = EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch],
                                         bytesSent: request.httpBody?.count ?? 0, sentText: search.text, removed: search.removed)
                 started = true
-                let sent = try await logged(line) {
+                if isPrivate { privateChat?.lastSearch = line }
+                let sent = try await logged(isPrivate ? line.withoutSearchWords : line) {
                     try await counted(request, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .webSearch)
                 }
                 spent.add(sent.cost)
@@ -338,10 +345,15 @@ extension AppModel {
                         bytes: Int?, in id: Exchange.ID, query: String, spoken: Bool, spent: CostSum) {
         if let bytes {
             // The UI-test stand-in logs the line a real search would, in its throwaway vault.
-            update { $0.record(EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch], bytesSent: bytes,
-                                             sentText: search.text, removed: search.removed)) }
+            let line = EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch], bytesSent: bytes,
+                                    sentText: search.text, removed: search.removed)
+            let isPrivate = privateChat != nil
+            if isPrivate { privateChat?.lastSearch = line }
+            update { $0.record(isPrivate ? line.withoutSearchWords : line) }
         }
         countSearches(searches)
+        // The next conversation never builds on the last one's search.
+        guard exchanges.contains(where: { $0.id == id }) else { return }
         lastCleanSearch = search
         tell(WebSearch.reply(results, answer: answer, search: search.text), to: id,
              web: WebTurn(query: query, stage: .found(results), sent: search, searcher: kind, answer: answer), spoken: spoken, sentTo: host,

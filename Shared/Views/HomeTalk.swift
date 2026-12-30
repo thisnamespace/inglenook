@@ -188,7 +188,7 @@ struct HomeTalkBar: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 5))
         return Button(action: openConversation) {
             layout {
-                Image(systemName: "bubble.left.and.text.bubble.right").font(.title3)
+                Image(systemName: model.privateChat == nil ? "bubble.left.and.text.bubble.right" : "eye.slash").font(.title3)
                 // The changes waiting for a tap, which only the conversation or home can take.
                 if waiting > 0 { Text("\(waiting)").font(.headline).monospacedDigit() }
             }
@@ -200,7 +200,7 @@ struct HomeTalkBar: View {
             .contentShape(.rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(ConversationButton.label(started: !model.exchanges.isEmpty, waiting: waiting, assistant: name))
+        .accessibilityLabel(ConversationButton.label(started: !model.exchanges.isEmpty, waiting: waiting, assistant: name, isPrivate: model.privateChat != nil))
         .accessibilityIdentifier("home-conversation")
     }
 

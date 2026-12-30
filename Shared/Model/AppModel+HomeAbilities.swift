@@ -325,9 +325,9 @@ extension AppModel {
     // MARK: Learning
 
     /// Whether anything in the answer is worth offering to keep, and whether it is asked for at the same time each week.
-    /// Never on a child's phone.
+    /// Never on a child's phone, or from a private chat.
     private func notice(_ ability: HomeAbility, _ answer: HomeAnswer, in turn: inout HomeTurn) {
-        guard vault.homeAbilityPhone == .adult else { return }
+        guard vault.homeAbilityPhone == .adult, privateChat == nil else { return }
         let now = Date(), calendar = Calendar.current
         turn.fact = HomeTastes.offer(from: answer, sort: ability.sort, book: vault.homeAbilities, profiles: vault.profiles, now: now)
         var book = vault.homeAbilities

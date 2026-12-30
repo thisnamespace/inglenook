@@ -178,6 +178,8 @@ extension AppModel {
         func stopped(_ why: String) -> Result<DayOutPrices, PricesStopped> { .failure(PricesStopped(why: why)) }
         let ask = brain(for: .ask), kind = ask.kind, mark = openMark
         let name = WebSearch.searcher(kind) ?? kind.name, now = Date()
+        // A day planned in a private chat: the Sent log lists the search without its words.
+        let isPrivate = privateChat != nil && exchanges.contains { $0.id == dayOuts.turn }
         let words = DayOutPrices.words(for: day.place.name, on: day.times.arrive, calendar: .current)
         // `ownWords` false: the name is Apple's words, so any amount in it comes out.
         let search: CleanSearch
@@ -196,7 +198,7 @@ extension AppModel {
         if isUITest {
             // No network in UI tests: invented prices.
             update { $0.record(EgressRecord(host: WebSearch.host(kind) ?? name, purpose: DayOutPrices.purpose, sources: [.webSearch], bytesSent: words.utf8.count,
-                                            sentText: search.text, removed: search.removed)) }
+                                            sentText: isPrivate ? nil : search.text, removed: search.removed)) }
             return .success(Self.inventedPrices(day.site, now: now))
         }
         var searches = 0
@@ -213,7 +215,7 @@ extension AppModel {
                                                     searches: max(vault.searchLimits.allowance(on: Date()) - searches, 0), paused: paused,
                                                     instructions: DayOutPrices.instructions, maxTokens: DayOutPrices.tokens)
                 let line = EgressRecord(host: request.url?.host ?? name, purpose: DayOutPrices.purpose, sources: [.webSearch],
-                                        bytesSent: request.httpBody?.count ?? 0, sentText: search.text, removed: search.removed)
+                                        bytesSent: request.httpBody?.count ?? 0, sentText: isPrivate ? nil : search.text, removed: search.removed)
                 let sent = try await logged(line) {
                     try await counted(request, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .webSearch)
                 }

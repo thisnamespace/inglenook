@@ -33,14 +33,15 @@ public struct WhatWasSent: Sendable, Equatable {
     }
 
     /// A web search with the brain that ran it.
-    public static func webSearch(_ search: CleanSearch, with kind: BrainKind) -> WhatWasSent {
+    /// - Parameter isPrivate: it was in a private chat, whose words the Sent log doesn't keep.
+    public static func webSearch(_ search: CleanSearch, with kind: BrainKind, isPrivate: Bool = false) -> WhatWasSent {
         let name = WebSearch.searcher(kind) ?? kind.name, company = WebSearch.provider(kind) ?? kind.name
         var lines = ["\(name) searched the web for the words above. Only they went to \(company), and that you are in the UK. "
                         + "Nothing went from your calendar, reminders or the rest of this conversation."]
         if let removed = ShieldDetail.sentence(search.removed) { lines.append("Taken out before it went: \(removed).") }
         if let area = search.area { lines.append("\u{201C}\(area)\u{201D} was put in for \u{201C}near me\u{201D}, as you chose in Settings.") }
         if let keeps = ConsentBook.keepsInBrief(kind) { lines.append(keeps) }
-        lines.append("The Sent log keeps the exact words for 30 days.")
+        lines.append(isPrivate ? "The Sent log lists the search without its words, as this is a private chat." : "The Sent log keeps the exact words for 30 days.")
         return WhatWasSent(lines: lines, searched: search.text, listedInSentLog: true)
     }
 

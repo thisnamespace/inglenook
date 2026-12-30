@@ -49,6 +49,8 @@ struct AskPage: View {
             }
         }
         .navigationTitle(title)
+        // Over a private chat, whatever is under it: that it is one, who answers and the way out.
+        .modifier(PrivateChatMark())
         // Not in the sheet over another screen, which has its own buttons on the leading side.
         .settingsWithinReach(!overAnotherScreen)
         .toolbar {
@@ -56,18 +58,19 @@ struct AskPage: View {
             ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {
                 // At the largest text sizes the name has no room in the box, so it is a symbol here.
                 if typeSize.isAccessibilitySize { AskBrainMenu(symbolOnly: true) }
-                if model.vault.app.keepConversations != .untilLock {
+                if model.vault.app.keepConversations != .untilLock, model.privateChat == nil {
                     NavigationLink { PastConversationsView() } label: {
                         Label("Past conversations", systemImage: "clock.arrow.circlepath")
                     }
                 }
-                if !model.exchanges.isEmpty {
+                if !model.exchanges.isEmpty, model.privateChat == nil {
                     Button {
                         model.newConversation()
                     } label: {
                         Label("New conversation", systemImage: "square.and.pencil")
                     }
                 }
+                ConversationMenu()
             }
         }
         .sheet(item: $editor) { seed in
@@ -185,9 +188,10 @@ struct ConversationThread: View {
     /// Ask's brain is one that leaves the device, so the family has already chosen to share with a
     /// cloud brain: not when Apple's on-device brain is Ask's brain or gave the last answer. Not with
     /// Claude, ChatGPT or Gemini on your own key, which is already a strong brain. And not while a
-    /// change waits for a tap, when Confirm and Skip are what the screen is asking for.
+    /// change waits for a tap, when Confirm and Skip are what the screen is asking for. Nor in a private
+    /// chat, which the Claude app would keep.
     private var offersClaudeApp: Bool {
-        guard let last = model.exchanges.last, model.pending.isEmpty else { return false }
+        guard let last = model.exchanges.last, model.pending.isEmpty, model.privateChat == nil else { return false }
         guard model.brain(for: .ask).kind.leavesDevice, !model.hasBrainOnYourKey else { return false }
         return last.brain?.kind != .onDevice && last.result?.staysHere != true
     }
@@ -197,7 +201,10 @@ struct ConversationThread: View {
         let footer = AskFooter.words(model)
         ScrollViewReader { proxy in
             List {
-                if model.exchanges.isEmpty {
+                if model.privateChat != nil {
+                    PrivateChatIntro()
+                } else if model.exchanges.isEmpty {
+                    PrivateEndedRow()
                     // Calendars or reminders that are off, said by Inglenook under the empty state
                     // with the switch in place (`SwitchOnInPlace.swift`). The footer goes last.
                     let off = Self.diarySources.filter { model.vault.whyOff($0) != nil }
@@ -284,6 +291,8 @@ struct ConversationThread: View {
                     }
                     .lookRows()
                 }
+
+                if !model.exchanges.isEmpty { PrivateEndedRow() }
 
                 if !model.pickedUp.isEmpty, !thinking { PickedUpRows(found: model.pickedUp) }
 
@@ -525,6 +534,7 @@ struct ConversationThread: View {
 
     /// True when a turn has rows to show under its bubbles.
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
+        if model.keepOffer == exchange.id { return true }
         if !exchange.pasted, exchange.calendarCheck == nil, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
         if !exchange.pasted, FreeTimeRow.offered(in: exchange, model: model) || FreeTimeRow.time(of: exchange, model: model) != nil { return true }
@@ -560,6 +570,7 @@ struct ConversationThread: View {
     }
 
     @ViewBuilder private func answerRows(under exchange: AppModel.Exchange) -> some View {
+        if model.keepOffer == exchange.id { PrivateKeepRows(turn: exchange.id, disabled: thinking) }
         if !exchange.pasted {
             // A screen of Inglenook's own that does this, if the question asks for one. A look through the
             // calendar offers Tidy itself, and only when it has something to do there.

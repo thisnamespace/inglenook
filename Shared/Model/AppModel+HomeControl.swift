@@ -352,6 +352,7 @@ extension AppModel {
             action.fromOthers = handedOver
             let waiting = PendingAction(action: action, summary: card, from: handedOver ? "Siri or a Shortcut" : nil)
             pending.append(waiting)
+            privateChat?.proposed(waiting.id)
             finishHome("It's on a card below.", exchange: id, spoken: spoken, proposed: [waiting.id])
         }
         return true

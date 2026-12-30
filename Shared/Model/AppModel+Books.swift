@@ -61,7 +61,7 @@ extension AppModel {
             // A Shortcut can pass anyone's words, so those wait for a tap (rule 4).
             if handedOver { return finish(BookAnswers.handedOver(book), .maybe(book)) }
             guard sure else {
-                _ = finish(BookAnswers.isItABook(book), .maybe(book))
+                _ = finish(staysNote + BookAnswers.isItABook(book), .maybe(book))
                 // Inglenook's own data, and it can be taken back, so a yes in words is enough (rule 4).
                 offer(SpokenOffer(.addBook), after: id, wasAsked: true) { _ in BookAnswers.leftOut } accept: { model, _, _ in
                     guard let logged = model.logBook(book) else { return .say(BookAnswers.couldNotKeep) }

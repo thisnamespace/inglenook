@@ -34,9 +34,12 @@ public enum ThreadStart: Sendable, Equatable {
     /// A reply in the conversation this soon after follows on, whatever day it is, so midnight ends nothing.
     public static let aWhile: TimeInterval = 3 * 60 * 60
 
-    /// - Parameter last: when the last message in the open conversation was, asked or answered. Nil when it is empty.
-    public static func decide(_ way: ThreadWay, last: Date?, now: Date, calendar: Calendar) -> ThreadStart {
-        guard let last else { return .carryOn }
+    /// - Parameters:
+    ///   - last: when the last message in the open conversation was, asked or answered. Nil when it is empty.
+    ///   - isPrivate: a private chat is open, which only its person or a lock ends: what is said next is never put
+    ///     in an ordinary conversation because some time has passed.
+    public static func decide(_ way: ThreadWay, last: Date?, now: Date, calendar: Calendar, isPrivate: Bool = false) -> ThreadStart {
+        guard let last, !isPrivate else { return .carryOn }
         let age = now.timeIntervalSince(last)
         switch way {
         case .sameConversation:
