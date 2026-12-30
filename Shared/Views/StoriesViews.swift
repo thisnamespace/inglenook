@@ -920,7 +920,7 @@ struct JustMeAsideKnownSection: View {
             } header: {
                 SectionHeader("Just me")
             } footer: {
-                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People. The person who wrote them sees them again once this device is theirs. Putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
+                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People. They show again once \u{201C}You are\u{201D} is the person who wrote them. That, putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
         }

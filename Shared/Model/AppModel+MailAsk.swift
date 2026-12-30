@@ -34,7 +34,7 @@ extension AppModel {
             if [MailProblem.off, .signedOutByGoogle].contains(problem) { asked = nil }
             words = "I couldn't look in your email. " + problem.message
         }
-        guard stillOpen(mark) else { return true }
+        guard stillOpen(mark), isHere(id) else { return true }
         answer(id, reply: words, web: nil, sentTo: asked, plainly: true, fromMail: true)
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
         return true

@@ -106,6 +106,9 @@ extension AppModel {
         case .ask:
             if case .helped(let last)? = nextWeekAsking() { return finish(NextWeekWords.helped(last), NextWeekTurn(asked: .helped(last))) }
             return finish(NextWeekBook.question, NextWeekTurn(asked: .question))
+        // In a private chat neither of these is noted.
+        case .helped where privateChat != nil, .skip where privateChat != nil:
+            return finish("OK.", NextWeekTurn())
         case .helped:
             setNextWeek { $0.forgetAnswer() }
             guard nextWeekAsking() == .question else { return finish("OK.", NextWeekTurn()) }

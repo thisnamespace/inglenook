@@ -61,7 +61,7 @@ extension AppModel {
         // So that "move it to Sunday" is understood next. Only by Apple's on-device brain: what a cloud
         // brain may see of the calendar is less than this says (rule 8).
         let brain = self.brain(for: .ask).kind
-        if brain == .onDevice { remember(question: text, reply: words, for: brain) }
+        if brain == .onDevice { remember(id, question: text, reply: words, for: brain) }
         if aloud { AnswerSpeaker.shared.speak(said ?? words, voice: vault.voice) }
     }
 }

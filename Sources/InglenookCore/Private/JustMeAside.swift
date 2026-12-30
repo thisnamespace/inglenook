@@ -191,6 +191,22 @@ extension Vault {
         stories.putAside(for: writer)
     }
 
+    /// After a change to People: with your own profile deleted nobody is you, and what you marked Just me is kept aside.
+    public mutating func settleDeletedOwner() {
+        guard let owner = profiles.owner, profiles.profile(owner) == nil else { return }
+        putJustMeAside(for: owner)
+        profiles.owner = nil
+    }
+
+    /// Undo for a deleted profile. If it is yours, what you marked Just me is back with it.
+    public mutating func restoreProfile(_ removed: ProfileBook.Removed) {
+        profiles.restore(removed)
+        if profiles.owner == removed.profile.id { bringBackJustMe(of: removed.profile.id) }
+    }
+
+    /// Whether something this person marked Just me is kept here out of sight, for them.
+    public func keepsAside(for person: FamilyProfile.ID) -> Bool { justMeAside.contains { $0.person == person } }
+
     mutating func bringBackJustMe(of person: FamilyProfile.ID) {
         firsts.bringBack { $0 == person }
         stories.bringBack { $0 == person }

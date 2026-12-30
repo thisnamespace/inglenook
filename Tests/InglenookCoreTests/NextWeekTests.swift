@@ -198,7 +198,7 @@ struct NextWeekTests {
         let here = try #require(say.range(of: "answerNextWeek(asked")), asked = try #require(say.range(of: "try await ask(asked"))
         #expect(here.lowerBound < asked.lowerBound)
         let model = try OutsideClearingSourceTests.source("Shared/Model/AppModel+NextWeek.swift")
-        for word in ["InlineAsk", "GuardedHTTP", "ask(prompt", "remember(question"] { #expect(!model.contains(word), "\(word)") }
+        for word in ["InlineAsk", "GuardedHTTP", "ask(prompt", "remember(id"] { #expect(!model.contains(word), "\(word)") }
         #expect(model.contains("keepHere(id, nextWeek: turn)") && model.contains("state == .unlocked && isGrownUpsDevice"))
         let views = try OutsideClearingSourceTests.source("Shared/Views/NextWeekViews.swift")
         #expect(views.components(separatedBy: "ask.start(").count == 2 && views.contains("Button(\"Ask for ideas\""))

@@ -17,6 +17,20 @@ extension AppModel {
         await goesAhead(vault.ownerChange(deleting: id), OwnerChange.deleteProfileReason)
     }
 
+    /// Why a profile wasn't deleted.
+    func deleteRefusal(_ id: FamilyProfile.ID) -> String { whyProfileStays(id) ?? OwnerChange.refused }
+
+    /// Why this profile can't be deleted now, or nil when it can.
+    func whyProfileStays(_ id: FamilyProfile.ID) -> String? {
+        guard vault.ownerChange(deleting: id) == .keptAside, let name = vault.profiles.profile(id)?.name else { return nil }
+        return OwnerChange.staysWords(name)
+    }
+
+    /// Asked before a copy is taken in, when it would change who you are here or put away what is marked Just me.
+    func mayRestore(_ copy: Vault) async -> Bool {
+        await goesAhead(vault.ownerChange(restoring: copy), OwnerChange.restoreReason)
+    }
+
     /// For the question before a profile is deleted: that it asks for the phone's owner, or nothing.
     func asksFirst(deleting id: FamilyProfile.ID) -> String {
         vault.ownerChange(deleting: id) == .asksOwner ? OwnerChange.asksFirst : ""
@@ -40,6 +54,7 @@ extension AppModel {
     private func goesAhead(_ change: OwnerChange, _ reason: String) async -> Bool {
         switch change {
         case .nothing, .free: true
+        case .keptAside: false
         case .asksOwner: await ownerAgreesWhileOpen(to: reason)
         }
     }

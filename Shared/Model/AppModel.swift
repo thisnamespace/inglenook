@@ -735,7 +735,8 @@ final class AppModel {
             vault.daysThatMatter.sitter.forget(person: gone)
         }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
-        if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
+        // What was marked Just me goes out of sight with it.
+        vault.settleDeletedOwner()
         // This device has become a child's: a private chat that was open ends.
         if privateChat != nil, !vault.offersPrivateChats { endPrivateChat() }
         persist()
@@ -1560,7 +1561,7 @@ final class AppModel {
         deletedProfile = nil
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return }
         update {
-            $0.profiles.restore(deleted.removed)
+            $0.restoreProfile(deleted.removed)
             $0.outings = deleted.outings
             $0.wishes = deleted.wishes
             $0.house.changeClothes { $0 = deleted.clothes }
@@ -2189,10 +2190,15 @@ final class AppModel {
     /// Takes a waiting question out of the thread, as it is about to be asked again.
     func drop(_ id: Exchange.ID) { exchanges.removeAll { $0.id == id && $0.cost != nil } }
 
-    /// A turn plain code answered, put with those the brain is told of when the next question goes to it.
-    func remember(question: String, reply: String, for brain: BrainKind, sawHealth: Bool = false) {
+    /// A turn plain code answered, put with those the brain is told of when the next question goes to it. Only while the
+    /// turn is still in the conversation: one that has ended since is told of nothing.
+    func remember(_ id: Exchange.ID, question: String, reply: String, for brain: BrainKind, sawHealth: Bool = false) {
+        guard isHere(id) else { return }
         conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy, sawHealth: sawHealth)
     }
+
+    /// Whether this turn is still in the conversation that is open.
+    func isHere(_ id: Exchange.ID) -> Bool { exchanges.contains { $0.id == id } }
 
     /// The words so far of an answer still being written.
     private func write(_ words: String, for id: Exchange.ID, spoken: Bool) {
@@ -3303,7 +3309,7 @@ final class AppModel {
             case .restoreProfile(let id, let before):
                 // Taking back your own profile, or whether it is an adult's, changes who you are.
                 let mayGo = if let before { await mayMake(id, before.stage) } else { await mayDeleteProfile(id) }
-                guard mayGo else { return OwnerChange.refused }
+                guard mayGo else { return before == nil ? deleteRefusal(id) : OwnerChange.refused }
                 update { vault in
                     if let before {
                         if let index = vault.profiles.people.firstIndex(where: { $0.id == id }) { vault.profiles.people[index] = before }

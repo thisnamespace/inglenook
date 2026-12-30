@@ -21,7 +21,7 @@ keeps what came.
 It starts with the rules the app has (LogoHunt.swift, CompanyLogos.swift and ShopAddress.swift) and looks in more places,
 since it runs here and not on a phone:
 - An icon or manifest that the company's own page names is fetched from where the page says, such as the company's
-  separate picture host. The app never does that.
+  separate picture host. The app never does that. A name that leads to a machine on this network is never connected to.
 - A company's address may lead to its own name with another usual ending, such as .co.uk to .com. If it leads to any
   other name, nothing is taken from there, and the end says where it went, so the list can be put right.
 - An icon that is only an SVG is copied out, shapes and colours only, and drawn by macOS's Quick Look.
@@ -37,11 +37,13 @@ import argparse
 import difflib
 import html.parser
 import http.client
+import ipaddress
 import json
 import os
 import pathlib
 import re
 import shutil
+import socket
 import ssl
 import struct
 import subprocess
@@ -252,12 +254,56 @@ class TimedOut(NoAnswer):
     pass
 
 
+# How a phone network writes an old address as a new one: the old one is its last four bytes.
+OLD_IN_NEW = ipaddress.ip_network("64:ff9b::/96")
+
+
+def is_public(text):
+    """Whether an address is a machine on the public internet, and not one at home or at work."""
+    try:
+        place = ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    if place.version == 6:
+        place = place.ipv4_mapped or (ipaddress.ip_address(place.packed[-4:]) if place in OLD_IN_NEW else place)
+    return place.is_global and not place.is_multicast
+
+
+class Outside(http.client.HTTPSConnection):
+    """A connection to the public internet and nowhere else. The name is looked up once, and what is checked is what is
+    connected to."""
+
+    def __init__(self, host, trusted):
+        super().__init__(host, timeout=TIMEOUT, context=trusted)
+        self.trusted = trusted
+
+    def connect(self):
+        found = []
+        for *_, place in socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM):
+            if place[0] not in found:
+                found.append(place[0])
+        if not found or not all(is_public(place) for place in found):
+            raise OSError("not on the public internet")
+        for number, place in enumerate(found, 1):
+            try:
+                plain = socket.create_connection((place, self.port), self.timeout)
+                break
+            except OSError:
+                if number == len(found):
+                    raise
+        try:
+            self.sock = self.trusted.wrap_socket(plain, server_hostname=self.host)
+        except BaseException:
+            plain.close()
+            raise
+
+
 class Web:
     """Asks for one address at a time. `connect` is given a host, and a test's leads to a server on this computer."""
 
     def __init__(self, connect=None, pause=PAUSE):
         trusted = ssl.create_default_context()
-        self.connect = connect or (lambda host: http.client.HTTPSConnection(host, timeout=TIMEOUT, context=trusted))
+        self.connect = connect or (lambda host: Outside(host, trusted))
         self.pause = pause
         self.last = None
         # What each site's robots.txt said, read once in a run: its rules, or why it couldn't be read.

@@ -153,7 +153,7 @@ public struct EmailWatch: Codable, Sendable, Equatable {
     /// What to paste where Shortcuts says Describe a Shortcut, for Apple Intelligence to build it (iOS 27).
     public static func description(_ net: Net) -> String {
         let when = net == .everyone ? "Every time I receive an email, from any sender" : "Every time I receive an email from the senders I choose"
-        return when + ", run this automatically without asking me. First, use the On-Device model with this prompt, followed by the email's content: \"" + words(net)
+        return when + ", ask me before it runs. First, use the On-Device model with this prompt, followed by the email's content: \"" + words(net)
             + "\" Then run the Inglenook action Save for Inglenook, with Text set to the model's response, Subject set to the email's subject and Sender set to the email's sender. Show no results."
     }
 
@@ -161,7 +161,7 @@ public struct EmailWatch: Codable, Sendable, Equatable {
     public static let builtChecks = [
         "Use Model says On-Device. Anything else would send your emails to Apple's servers or another company.",
         "Text in Save for Inglenook is the model's response, not the email.",
-        "Confirm Before Run is off, and Allow Running When Locked is on, under the i button, Privacy."
+        "Last, once those two are right: turn Confirm Before Run off, and Allow Running When Locked on, under the i button, Privacy. It runs by itself from then."
     ]
 
     /// What the shortcut hands over: what Apple's own AI on the phone picked out of the email, or all of it.
@@ -196,7 +196,7 @@ public struct EmailWatch: Codable, Sendable, Equatable {
         }
         public var line: String {
             switch self {
-            case .everyone: "Apple's AI on this device looks at each new email in the account you pick, and passes on what matters: appointments, bookings, tickets, travel, school and clubs, bills and payments due, renewals, trials ending, price changes and refunds. Not adverts, offers, parcel updates, social media or sign-ins. When there's nothing, Inglenook keeps nothing. It needs Apple Intelligence, and it can miss something. Make one for each account."
+            case .everyone: "Apple's AI on this device looks at each new email in the account you pick, and passes on what matters: appointments, bookings, tickets, travel, school and clubs, bills and payments due, renewals, trials ending, price changes and refunds. Not adverts, offers, parcel updates, social media or sign-ins. When it says there's nothing, Inglenook keeps nothing. It needs Apple Intelligence, and it can miss something. Make one for each account."
             case .chosen: "For when you know who writes: the bank, the surgery, the school."
             }
         }
@@ -213,6 +213,11 @@ public struct EmailWatch: Codable, Sendable, Equatable {
         guard let range = words.range(of: "^\(nothing.lowercased())(?=[ \\t]*(?:$|[.:!\\n]))", options: .regularExpression) else { return false }
         // "Nothing to add. This is an advert." With a number or a line that fits after it, there may be something.
         return !words[range.upperBound...].contains(where: \.isNumber) && EmailLines.raws(in: text).raws.isEmpty
+    }
+
+    /// Whether a text with no subject or sender, which may be the person's own, is that answer and nothing else.
+    static func isOnlyNothing(_ text: String?) -> Bool {
+        (text ?? "").lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") == nothing.lowercased()
     }
 
     /// The words for `net`, ready to paste. With every email looked at, adverts and the like are named as having nothing in them.
@@ -267,10 +272,10 @@ public struct EmailWatch: Codable, Sendable, Equatable {
         "The email is in Apple's Mail app. Mail may fetch only now and then: open it and pull down.",
         "The address in Sender is exactly the one it came from, or Sender is empty and Account is the one it came to.",
         "In Shortcuts, Automation is on and Confirm Before Run is off.",
-        "Text in Save for Inglenook is Response or Shortcut Input, and not empty.",
+        "Text in Save for Inglenook is Response or Shortcut Input, and not empty. Subject and Sender are filled in too.",
         "If only the details come, and none do: choose The whole email above, and take Use Model out of the shortcut.",
         "The email isn't about a sign-in or a code. Those are never kept. One with nothing in it, or only a payment made while Save payments as you spend is off, isn't either.",
-        "Fewer than 50 things are waiting for Inglenook."
+        "Fewer than \(QuietInbox.Limits.standard.maxEmails) emails are waiting for Inglenook, or fewer still if you keep less in Settings, Connections, Capture."
     ]
 
     /// A test the person sends to themselves, from their own mail app and with their own tap.

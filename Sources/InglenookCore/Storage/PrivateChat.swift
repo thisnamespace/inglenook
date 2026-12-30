@@ -356,6 +356,13 @@ public enum PrivateChatKeeps {
             }
         }
         if vault.meals.hasDinners, case .pickOne? = EatQuestion.read(text, afterOffer: before.dinners, now: now, calendar: calendar) { return true }
+        if vault.meals.pantry.isOn, let said = PantryTyped.read(text, now: now, calendar: calendar) {
+            switch said {
+            case .have: return true
+            // Of food that isn't noted, the sentence goes on to the brain.
+            case .gone(let names): if names.allSatisfy({ vault.meals.pantry.holds($0) }) { return true }
+            }
+        }
         return vault.travel.home == nil && HomeWords.town(in: text, asked: before.home) != nil
     }
 
@@ -367,8 +374,8 @@ public enum PrivateChatKeeps {
             case .of, .family, .titled: return draft.when != nil
             case .anotherAdult, .stranger: return false
             }
-        case .reword: return true
-        case .said, .lookBack, .open, .quiet, .takeOut: return false
+        case .reword, .quiet: return true
+        case .said, .lookBack, .open, .takeOut: return false
         }
     }
 

@@ -142,8 +142,10 @@ extension AppModel {
         if question.about == .both, question.span == .week, activityOn, let review = await planReview() {
             words += " " + review.summary(vault.healthPlan, activityOn: true, weightOn: false)
         }
+        // The conversation it was asked in has ended meanwhile.
+        guard isHere(id) else { return true }
         answer(id, reply: words, web: nil, plainly: true, movement: question)
-        if brain(for: .ask).kind == .onDevice { remember(question: text, reply: words, for: .onDevice, sawHealth: true) }
+        if brain(for: .ask).kind == .onDevice { remember(id, question: text, reply: words, for: .onDevice, sawHealth: true) }
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
         return true
     }

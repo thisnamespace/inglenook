@@ -72,8 +72,7 @@ public struct SavedDetails: Codable, Sendable, Hashable, Identifiable {
 
     /// One short line, with no link and nothing hidden in it.
     private static func field(_ text: String?, most: Int) -> String {
-        let line = SavedEmail.oneLine(text ?? "")
-            .replacingOccurrences(of: "(?:https?://|www\\.)\\S*", with: " ", options: [.regularExpression, .caseInsensitive])
+        let line = EmailScrub.withoutLinks(SavedEmail.oneLine(text ?? ""), leaving: " ")
         let tidy = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return String(tidy.prefix(most)).trimmingCharacters(in: CharacterSet(charactersIn: " ,;"))
     }
@@ -233,7 +232,7 @@ public enum AskSiriGuide {
             "Siri reads the details back and waits for your yes. Inglenook gets only what Siri read out, never the email.",
             "Siri is Apple's. How it reads your email to answer you is up to Apple and your Siri settings, not Inglenook.",
             "They wait sealed with the emails, in the same places and for the same days. Home says how many. A tap opens them, Add puts them in the form, and nothing is added until you save it.",
-            "A code or a sign-in message is never kept, and links are left out. No AI in Inglenook is shown them. With Capture off, Siri says so and nothing is kept."
+            "A code or a sign-in message is never kept. Links are left out, though a web name on its own, such as club.example, stays. No AI in Inglenook is shown them. With Capture off, Siri says so and nothing is kept."
         ]
     }
 }

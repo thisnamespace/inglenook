@@ -207,6 +207,23 @@ import Testing
         #expect(Self.keeps("ballet", after: .init(way: true), in: vault) && Self.keeps("Leeds", after: .init(home: true), in: vault))
     }
 
+    /// Food is noted only with Use what we have on, and said to be gone only when it was noted.
+    @Test func foodSaidIsAskedAbout() throws {
+        var vault = try Self.family().vault
+        let have = "We've got half a cabbage and some mince", gone = "We've used up the cabbage"
+        #expect(!Self.keeps(have, in: vault))
+        vault.meals.pantry.switchOn(today: "2027-01-10")
+        #expect(Self.keeps(have, in: vault) && !Self.keeps(gone, in: vault))
+        let said = try #require(PantryTyped.read(have, now: Self.now, calendar: Self.calendar))
+        if case .have(let items) = said { for item in items { vault.meals.pantry.say(item) } }
+        #expect(Self.keeps(gone, in: vault))
+    }
+
+    @Test func aMomentNotToBeBroughtUpAgainIsAskedAbout() throws {
+        let vault = try Self.family().vault
+        #expect(Self.keeps("Don't bring that up again", after: .init(moment: true), in: vault))
+    }
+
     @Test func aQuestionIsAnsweredAsItWouldBe() throws {
         let vault = try Self.family().vault
         for said in ["What did Gran say about the beach?", "What am I reading?", "Ask me about next week", "How are the trains?", "When should I do the washing?",
@@ -276,6 +293,23 @@ import Testing
         #expect(try Self.source("Shared/Model/AppModel+WebSearch.swift").contains("logged(isPrivate ? line.withoutSearchWords : line)"))
         #expect(try Self.source("Shared/Model/AppModel+Sizes.swift").contains("countsSizes: Bool { privateChat == nil"))
         #expect(try Self.source("Shared/Model/AppModel+HomeAbilities.swift").contains("vault.homeAbilityPhone == .adult, privateChat == nil"))
+    }
+
+    /// An answer that comes once its conversation has ended is in no other: `remember` looks for the turn itself, and a day
+    /// out asked for in a private chat goes with it.
+    @Test func anAnswerStaysInTheConversationItWasAskedIn() throws {
+        let model = try Self.source("Shared/Model/AppModel.swift")
+        let remember = try Self.body("remember(_ id: Exchange.ID", in: model)
+        let looks = try #require(remember.range(of: "guard isHere(id) else { return }")), records = try #require(remember.range(of: "conversation.record("))
+        #expect(looks.lowerBound < records.lowerBound)
+        for (file, answers) in [("CalendarCheck", "answerCalendarCheck("), ("Movement", "answerMovement("), ("MailAsk", "answerMail("), ("HealthPlan", "answerPlan("),
+                                ("DayOutAsk", "answerDayOut(")] {
+            let body = try Self.body(answers, in: Self.source("Shared/Model/AppModel+\(file).swift"))
+            #expect(body.contains("isHere(id) else {"), "\(file)")
+        }
+        let desks = try Self.body("forgetPrivateDesks(", in: Self.source("Shared/Model/AppModel+PrivateChat.swift"))
+        #expect(desks.contains("if dayOuts.isPrivate {") && desks.contains("homePins.askedFor = nil"))
+        #expect(try Self.source("Shared/Model/AppModel+NextWeek.swift").contains("case .helped where privateChat != nil, .skip where privateChat != nil:"))
     }
 
     /// Nothing outside the conversation is handed it: not Handoff or Spotlight, the watch, the widget or a notification.

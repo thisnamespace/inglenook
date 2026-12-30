@@ -371,7 +371,7 @@ struct BooksTests {
         #expect(app.contains("let history = aboutBooks ? [] : conversation.history("))
         let books = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Books.swift")
         #expect(books.contains("if handedOver { return finish(BookAnswers.handedOver(book), .maybe(book)) }"), "A Shortcut's words wait for a tap (rule 4)")
-        for word in ["GuardedHTTP", "OnDeviceBrain", "UNUserNotification", "remember(question"] { #expect(!books.contains(word), "\(word)") }
+        for word in ["GuardedHTTP", "OnDeviceBrain", "UNUserNotification", "remember(id"] { #expect(!books.contains(word), "\(word)") }
         // Nothing is shared but from a tap on the share sheet, and no cover is fetched.
         let views = try OutsideClearingSourceTests.source("Shared/Views/BooksViews.swift")
         for word in ["GuardedHTTP", "ItemPicture", "PictureLookUp"] { #expect(!views.contains(word), "\(word)") }
