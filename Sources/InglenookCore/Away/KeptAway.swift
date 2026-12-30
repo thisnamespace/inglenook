@@ -183,7 +183,8 @@ public struct AwayResult: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// What went on while the person was away and hasn't been looked at, in the vault for three days at most. Listed in What
+/// What went on while the person was away and hasn't been looked at, in the vault for three days at most, and a question
+/// for no longer than conversations are kept. Listed in What
 /// Inglenook knows, with Clear (rule 6). It belongs to this device: a copy never carries it.
 public struct KeptAway: Codable, Sendable, Equatable {
     public static let lifetime: TimeInterval = 3 * 24 * 60 * 60
@@ -192,21 +193,24 @@ public struct KeptAway: Codable, Sendable, Equatable {
     public private(set) var results: [AwayResult] = []
     /// The private half of the key that whatever was going on at the last lock seals to.
     public var key: Data?
+    /// What was written at the last lock for whatever was going on, until its pieces take its place.
+    public var carried: AwayCarried?
 
     public static let nothing = KeptAway()
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case results, key }
+    enum CodingKeys: String, CodingKey { case results, key, carried }
 
     /// One this build can't read is dropped and the rest kept.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         results = ((try? c.decodeIfPresent([Lenient<AwayResult>].self, forKey: .results)) ?? []).compactMap(\.value)
         key = try? c.decodeIfPresent(Data.self, forKey: .key)
+        carried = try? c.decodeIfPresent(AwayCarried.self, forKey: .carried)
     }
 
-    public var isEmpty: Bool { results.isEmpty && key == nil }
+    public var isEmpty: Bool { results.isEmpty && key == nil && carried == nil }
 
     /// Puts one in, in place of what there was of it.
     public mutating func put(_ result: AwayResult) {
@@ -235,8 +239,10 @@ public struct KeptAway: Codable, Sendable, Equatable {
 
     /// Those that have had their time go, and so do those whose source has been switched off since. A date well in the
     /// future, which only a wrong clock gives, counts as had.
-    public mutating func tidy(_ policy: AccessPolicy, now: Date = Date()) {
+    /// - Parameter keep: how long a conversation is kept. A question's words never stay longer than that.
+    public mutating func tidy(_ policy: AccessPolicy, keep: ConversationKeep, now: Date = Date()) {
         results.removeAll { result in
+            if result.kind == .question, keep == .untilLock || keep.expired(touchedAt: result.endedAt, now: now) { return true }
             let age = now.timeIntervalSince(result.endedAt)
             return age >= Self.lifetime || age < -60 * 60 || !result.sources.allSatisfy { policy.allows(.read, on: $0) }
         }
@@ -263,7 +269,9 @@ public struct KeptAway: Codable, Sendable, Equatable {
 extension Vault {
     /// After Face ID: what came while Inglenook was locked, into its own places. The Sent log has its lines, today's
     /// searches are counted, and what was found waits to be looked at. Returns the pictures, to be saved as sealed files.
-    public mutating func takeInAway(_ pieces: [AwayPiece], now: Date = Date()) -> [(picture: ItemPicture, jpeg: Data)] {
+    /// - Parameter wasClosed: Inglenook was closed since the lock, and what was sealed went with it.
+    public mutating func takeInAway(_ pieces: [AwayPiece], wasClosed: Bool = false, now: Date = Date()) -> [(picture: ItemPicture, jpeg: Data)] {
+        settleCarried(wasClosed: wasClosed)
         var pictures: [(picture: ItemPicture, jpeg: Data)] = []
         for piece in pieces {
             switch piece {
@@ -284,7 +292,7 @@ extension Vault {
     /// After any change to the vault: what has had its time, or lost its source or its lock, goes.
     public mutating func settleAway(now: Date = Date()) {
         guard !away.results.isEmpty else { return }
-        away.tidy(policy, now: now)
+        away.tidy(policy, keep: app.keepConversations, now: now)
         away.follow(moneyLock)
     }
 

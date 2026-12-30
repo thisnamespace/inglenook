@@ -24,6 +24,8 @@ final class AwayWork {
     /// Set while Inglenook is locked with something going on.
     @ObservationIgnored private var sealTo: Curve25519.KeyAgreement.PublicKey?
     @ObservationIgnored private var sealed: [Data] = []
+    /// The most each may spend on the person's key, from just before it asks.
+    @ObservationIgnored private var spending: [UUID: AwaySpending] = [:]
     /// Going on as Inglenook was erased.
     @ObservationIgnored private var forgotten: Set<UUID> = []
     #if os(iOS)
@@ -65,6 +67,7 @@ final class AwayWork {
     func end(_ id: UUID) -> AwayStop? {
         cancels[id] = nil
         started[id] = nil
+        spending[id] = nil
         turns.removeValue(forKey: id)?.resume(returning: false)
         let next = queue.end(id)
         go(next)
@@ -92,7 +95,18 @@ final class AwayWork {
         turns.removeValue(forKey: id)?.resume(returning: false)
     }
 
+    /// About to ask a brain on the person's key. Nothing to note for something that doesn't go on.
+    func maySpend(_ id: UUID?, _ most: AwaySpending) {
+        if let id, queue.contains(id) { spending[id] = most }
+    }
+
+    /// The most that all of it may still spend.
+    var mostToSpend: [AwaySpending] { queue.jobs.compactMap { spending[$0.id] } }
+
     // MARK: While locked
+
+    /// This is the Inglenook that locked with something going on, so whatever came of it is here.
+    var hasPieces: Bool { sealTo != nil }
 
     /// True for one that goes on although Inglenook is locked.
     func carries(_ id: UUID?) -> Bool { id.map { sealTo != nil && queue.contains($0) && stopped[$0] == nil } ?? false }

@@ -122,6 +122,15 @@ public struct AwayQueue: Sendable, Equatable {
     public func progress(at now: Date = Date()) -> AwayProgress { AwayProgress(self, now: now) }
 }
 
+extension AwayJob {
+    /// Whether what came of something goes straight to the person. Otherwise it goes on Home, to look at first.
+    /// - Parameters:
+    ///   - stillOpen: Inglenook hasn't locked since it began.
+    ///   - screen: whether the screen that shows it, for a tap, is still up. Nil when there is none, and it is used at once.
+    ///   - isAway: Inglenook has been left, and its lock isn't due yet.
+    public static func isWaitedFor(stillOpen: Bool, screen: Bool?, isAway: Bool) -> Bool { stillOpen && (screen ?? !isAway) }
+}
+
 /// All that shows on the Lock Screen and in the Dynamic Island, at every briefing level: that Inglenook is working, and a
 /// count. Never what it is working on, nor anybody's name (rule 10).
 public struct AwayProgress: Sendable, Equatable {

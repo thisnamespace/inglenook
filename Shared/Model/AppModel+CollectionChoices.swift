@@ -124,10 +124,12 @@ extension AppModel {
         job.webSearchNeed = nil
         ids.forEach { job.review?.clearOutcome(for: $0) }
         job.again = ids
-        let run = job.run
+        // With sites newly allowed, what has been searched for already isn't again.
+        let run = job.run, searching = ids.subtracting(job.searched).count
         job.stage = .working(.pages(0, of: ids.count))
         job.work = Task {
             await self.lookAway(collection, run: run) {
+                guard await self.mayLookUp(searching == 0 ? nil : searching, run: run) else { return }
                 await self.findForJob(collection, run: run)
                 guard self.isCurrent(run) else { return }
                 self.endLooking()

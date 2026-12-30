@@ -293,6 +293,7 @@ extension AppModel {
         let away = await beginAway(question: asked, sources: [.webSearch])
         defer { endAway(away, wasSent: started) }
         guard stillOpen(mark) else { return }
+        awayWork.maySpend(away?.row.id, AwaySpending(brainSettings, for: .webSearch, guess: CostEstimate.search(upTo: vault.searchLimits.allowance(on: now)), countsSearches: true))
         do {
             var paused: [[String: Any]]?
             var reply: WebSearch.Reply?

@@ -33,7 +33,7 @@ extension AppModel {
     /// stops with `LockedMeanwhile`, and its row says so.
     /// - Parameters:
     ///   - brain: the brain it asks, which is asked one thing at a time. Nil for plain code.
-    ///   - screen: who waits for it.
+    ///   - screen: who waits for it. With none, what is found once Inglenook has been left is on Home.
     ///   - found: what to keep of it when nobody was waiting any more.
     /// - Returns: what it found, or nil when it finished away and is on Home.
     func keepGoing<Found: Sendable>(_ job: AwayResult, asking brain: BrainKind? = nil, steps: Int = 1, for screen: AwayWatch? = nil,
@@ -41,7 +41,7 @@ extension AppModel {
                                     found: @escaping @MainActor (Found) -> AwayResult) async throws -> Found? {
         let mark = openMark
         // Read when the work ends: whoever asked may have gone by then.
-        func isWaitedFor() -> Bool { stillOpen(mark) && screen?.isHere != false }
+        func isWaitedFor() -> Bool { AwayJob.isWaitedFor(stillOpen: stillOpen(mark), screen: screen?.isHere, isAway: isAway) }
         var running: Task<Found, Error>?
         let began = await awayWork.begin(job, lane: brain?.rawValue, total: steps) { running?.cancel() }
         guard began else {
@@ -88,20 +88,28 @@ extension AppModel {
         var away = vault.away
         away.key = going?.key
         for row in going?.rows ?? [] {
-            // A question iOS won't let go on goes back in the box, as it always has.
-            if row.kind == .question, row.stop == .refused { continue }
+            // A question iOS won't let go on goes back in the box, as it always has. Nothing of one is kept past a lock
+            // where conversations aren't.
+            if row.kind == .question, row.stop == .refused || vault.app.keepConversations == .untilLock { continue }
             away.put(row)
         }
         if let collection = lockCollectionJob() { away.put(collection) }
         packRecipePages(into: &away)
+        // The pieces of what goes on are only in memory. Until they are here, the vault says who may be asked and holds the
+        // most it may cost, in case Inglenook is closed first.
+        guard going != nil else { return away }
+        let ahead = collectionAhead()
+        var spending = awayWork.mostToSpend
+        if let collection = ahead.spending { spending.append(collection) }
+        if !spending.isEmpty || !ahead.asking.isEmpty { update { away.carried = $0.holdForAway(spending, asking: ahead.asking) } }
         return away
     }
 
     /// After Face ID: what came meanwhile is opened, and goes where it belongs.
     func openAway() async {
-        let pieces = awayWork.opening(with: vault.away.key), mark = openMark
+        let wasClosed = !awayWork.hasPieces, pieces = awayWork.opening(with: vault.away.key), mark = openMark
         var pictures: [(picture: ItemPicture, jpeg: Data)] = []
-        if !pieces.isEmpty || !vault.away.isEmpty { update { pictures = $0.takeInAway(pieces) } }
+        if !pieces.isEmpty || !vault.away.isEmpty { update { pictures = $0.takeInAway(pieces, wasClosed: wasClosed) } }
         for one in pictures {
             await saveWaiting(NewPicture(jpeg: one.jpeg, picture: one.picture))
             guard stillOpen(mark) else { return }

@@ -344,6 +344,15 @@ public enum ActionDecision: Sendable, Equatable {
     case runAndTell
     case needsConfirmation
     case denied(String)
+
+    /// The same with the person gone from Inglenook and its lock not yet due. Nobody is there to be told, or to undo
+    /// it, so what would have run waits on a card.
+    public func waiting(ifAway isAway: Bool) -> ActionDecision {
+        switch self {
+        case .run, .runAndTell: isAway ? .needsConfirmation : self
+        case .needsConfirmation, .denied: self
+        }
+    }
 }
 
 public enum ActionValidator {

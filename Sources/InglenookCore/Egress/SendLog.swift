@@ -18,6 +18,11 @@ public enum SendOutcome: String, Codable, Sendable, CaseIterable {
     /// Given to another app, which sends it on itself: the Claude app, or an AI app on the Mac
     /// reading through the connector. No answer comes back to Inglenook.
     case handedOver
+    /// Something went on asking this host while Inglenook was locked. Its own lines take this one's place at the next
+    /// unlock (`AwayCarried`).
+    case carriedOn
+    /// The same, with Inglenook closed before it could say.
+    case carriedOnClosed
 
     /// How a send that threw ended, or nil when nothing left the device: the network guard refused
     /// it before it went.
@@ -68,6 +73,8 @@ public enum SendLog {
         case .failed: return "Failed: no answer came back"
         case .timedOut: return "Timed out: no answer in time"
         case .handedOver: return "Handed over to the app"
+        case .carriedOn: return "Carried on while locked. How many isn't known yet"
+        case .carriedOnClosed: return "Carried on while locked. Inglenook was closed first, so how many isn't known"
         }
     }
 

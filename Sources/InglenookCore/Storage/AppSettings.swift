@@ -33,6 +33,13 @@ public enum LockDelay: String, Codable, Sendable, CaseIterable, Identifiable {
         return seconds >= self.seconds
     }
 
+    /// iOS's own passcode screen can look like leaving. Back within this many seconds of an unlock, nobody had left.
+    public static let passcodeScreen: TimeInterval = 3
+
+    /// How long after it was left Inglenook locks by itself, if nobody has come back.
+    /// - Parameter justUnlocked: it was unlocked as it was left.
+    public func locksItself(justUnlocked: Bool) -> TimeInterval { justUnlocked ? max(seconds, Self.passcodeScreen) : seconds }
+
     /// What Settings says under the choice.
     public var footer: String {
         switch self {

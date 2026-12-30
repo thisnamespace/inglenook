@@ -85,8 +85,10 @@ extension AppModel {
                 return keep(found.prices, asked: queries, at: now)
             }
             let job = AwayResult(kind: .prices, name: "Shop prices", sources: [.meals], again: .prices)
+            let spending = AwaySpending(settings, for: .prices, guess: priceCheckGuess)
             let found = try await keepGoing(job, asking: kind, { [weak self] _ -> FoundPrices in
                 guard let self else { throw LockedMeanwhile() }
+                self.awayWork.maySpend(job.id, spending)
                 return try await self.askForPrices(queries, of: settings, at: now, goesOn: job.id)
             }, found: { found in
                 job.ended(.prices(found.prices, asked: queries), total: queries.count, found: Set(found.prices.map(\.itemKey)).count,

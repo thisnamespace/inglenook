@@ -38,14 +38,15 @@ extension AppModel {
                 guard let self, !Task.isCancelled else { break }
                 do {
                     let statement = try await StatementView.statement(from: file.data, isPDF: file.isPDF)
-                    if self.stillOpen(mark) {
-                        read.statements.append(statement)
-                    } else {
-                        self.fileAway(job.ended(finding([statement]), total: files.count, found: 1, stop: .closed))
-                    }
+                    read.statements.append(statement)
                 } catch {
                     // One that can't be read doesn't stop the others.
                     read.unread.append("\(file.name): \(error.localizedDescription)")
+                }
+                // Locked since: all that has been read is sealed now, and none of it is held until the last file.
+                if !self.stillOpen(mark), !read.statements.isEmpty {
+                    self.fileAway(job.ended(finding(read.statements), total: files.count, found: read.statements.count, stop: .closed))
+                    read.statements = []
                 }
                 step(index + 1)
             }
@@ -93,7 +94,7 @@ extension AppModel {
         let job = letterJob()
         return try await keepGoing(job, for: screen, { [weak self] _ -> [CaptureDraft] in
             guard let self else { throw LockedMeanwhile() }
-            return try await self.askCloud(aboutCapture: words, shown: shown, brain: brain)
+            return try await self.askCloud(aboutCapture: words, shown: shown, brain: brain, goesOn: job.id)
         }, found: { Self.ended(job, $0) })
     }
 
@@ -138,7 +139,8 @@ extension AppModel {
         let session = recipePages, book = session.book, mark = openMark
         let job = AwayResult(kind: .recipes, name: book.isEmpty ? "A cookery book" : book, again: .screen)
         Task {
-            _ = try? await keepGoing(job, steps: taking.count, { [weak self] step -> Int in
+            // Its sheet takes each page as it is read, until a lock.
+            _ = try? await keepGoing(job, steps: taking.count, for: AwayWatch(), { [weak self] step -> Int in
                 var count = 0
                 for (index, photo) in taking.enumerated() {
                     session.isReading(index + 1, of: taking.count, in: turn)

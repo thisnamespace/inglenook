@@ -522,6 +522,10 @@ final class AppModel {
     var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
+    /// Locks once the grace is up, since what goes on when Inglenook is left keeps it running (`AwayWork`).
+    @ObservationIgnored private var locksLater: Task<Void, Never>?
+    /// Inglenook has been left and its lock isn't due yet. Nothing is changed by itself meanwhile.
+    var isAway: Bool { leftForegroundAt != nil }
     /// Money while its own lock is open (`AppModel+Money.swift`). In memory only.
     var moneyOpen: OpenMoney?
     @ObservationIgnored var moneyCloses: Task<Void, Never>?
@@ -639,6 +643,7 @@ final class AppModel {
                 // passcode screen can look like leaving, and Inglenook would ask again and again.
                 unlockedWhileAway = true
                 leftForegroundAt = ContinuousClock.now
+                lockWhenTimeIsUp()
             }
             moveKeysIntoVault()
             // One profile is always you on this device: "Me" until the person renames it or picks
@@ -697,7 +702,9 @@ final class AppModel {
         #endif
         closeMoney()
         companyLogoShelf.clear()
+        locksLater?.cancel()
         leftForegroundAt = nil
+        unlockedWhileAway = false
         deletedEvent = nil
         deletedReminder = nil
         deletedProfile = nil
@@ -885,7 +892,21 @@ final class AppModel {
         AnswerSpeaker.shared.stop()
         // A yes on coming back isn't for what was asked before.
         liveOffer?.isCutShort = true
-        if leftForegroundAt == nil { leftForegroundAt = ContinuousClock.now }
+        if leftForegroundAt == nil {
+            leftForegroundAt = ContinuousClock.now
+            lockWhenTimeIsUp()
+        }
+    }
+
+    /// Locks at the end of the grace if nobody has come back. Asleep by then, coming back locks it (`cameToForeground`).
+    private func lockWhenTimeIsUp() {
+        let grace = vault.app.lockAfter.locksItself(justUnlocked: unlockedWhileAway)
+        locksLater?.cancel()
+        locksLater = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(grace))
+            guard !Task.isCancelled, let self, self.isAway else { return }
+            self.lock()
+        }
     }
 
     /// The app is coming back. Locks if it was away for longer than the grace allows.
@@ -893,12 +914,13 @@ final class AppModel {
         leftWhileUnlocking = false
         guard let left = leftForegroundAt else { return }
         leftForegroundAt = nil
+        locksLater?.cancel()
         guard state == .unlocked else { return }
         let away = (ContinuousClock.now - left) / .seconds(1)
         // Back at once: it was the passcode screen going, not the person.
         if unlockedWhileAway {
             unlockedWhileAway = false
-            if away < 3 { return }
+            if away < LockDelay.passcodeScreen { return }
         }
         if vault.app.lockAfter.mustLock(awayFor: away) {
             lock()
@@ -1453,15 +1475,18 @@ final class AppModel {
     /// Sends what the Ask sheet showed, after your Send tap. It is worked out again first, so a
     /// setting changed while the sheet was open can't send more than you saw. The Sent log gets
     /// the host and the sources, never the text.
-    func askCloud(aboutCapture text: String, shown: CaptureBrain.Share, brain: BrainSettings? = nil) async throws -> [CaptureDraft] {
+    /// - Parameter away: it goes on if the person leaves (`readLetterInCloud`).
+    func askCloud(aboutCapture text: String, shown: CaptureBrain.Share, brain: BrainSettings? = nil, goesOn away: AwayResult.ID? = nil) async throws -> [CaptureDraft] {
         let settings = brain ?? self.brain(for: .capture), people = vault.people
         let share = try captureShare(for: text, brain: settings).get()
         guard share == shown else { throw CaptureBrain.Refusal.changed }
         try checkReady(settings)
         try await requireConsent(from: .capture, settings: settings)
-        try await agreeCost(settings, CostEstimate.short(characters: share.text.count))
+        let guess = CostEstimate.short(characters: share.text.count)
+        try await agreeCost(settings, guess)
         // Read again: a setting may have changed while the sheet was up.
         guard try captureShare(for: text, brain: settings).get() == shown else { throw CaptureBrain.Refusal.changed }
+        awayWork.maySpend(away, AwaySpending(settings, for: .capture, guess: guess))
         let now = Date()
         let reply: String
         if settings.kind == .privateCloud {
@@ -2121,7 +2146,8 @@ final class AppModel {
             // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
             // or a screen's such as Break this down, whose price goes as a label (rule 4).
             let answered = try await askSized(sized, settings, turn: exchange.id, guess: guess) { settings, handsUp in
-                try await ask(asked, feature: feature, using: settings,
+                awayWork.maySpend(away?.row.id, AwaySpending(settings, for: CostFeature(feature), guess: guess))
+                return try await ask(asked, feature: feature, using: settings,
                               history: history,
                               consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
                               aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, away: away, handsUp: handsUp,
@@ -2994,7 +3020,7 @@ final class AppModel {
         for action in ProposedDate.sorted(actions) {
             // Each action may wait on the one before it.
             guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
-            switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
+            switch ActionValidator.decide(action, policy: vault.policy, from: proposer).waiting(ifAway: isAway) {
             case .run where skill == nil:
                 do { result.done.append(try await perform(action, from: proposer, by: kind.name).message) } catch { result.refused.append(error.localizedDescription) }
             case .runAndTell where chat == nil:

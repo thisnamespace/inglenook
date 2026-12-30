@@ -58,7 +58,15 @@ struct CostMark: Sendable {
     let key: String?
     /// The family's key it goes with, or nil for the person's own (`FamilyKeyHere`).
     var familyKey: UUID? = nil
-    let request: Data?
+    /// The whole request, only to work out what it used where the answer doesn't say. Never held once that is done.
+    var request: Data?
+
+    /// For a use that waits for the next unlock: what it is counted by, with no words of what was asked.
+    var wordless: CostMark {
+        var mark = self
+        mark.request = nil
+        return mark
+    }
 }
 
 /// What came back from a send, and what it cost.
@@ -129,7 +137,7 @@ extension AppModel {
     @discardableResult
     func count(_ usage: AnswerUsage, from mark: CostMark, at now: Date = Date()) -> CostSum {
         guard state == .unlocked else {
-            costs.held.append(CostHeld(usage: usage, from: mark, at: now))
+            costs.held.append(CostHeld(usage: usage, from: mark.wordless, at: now))
             return CostSum()
         }
         let use = vault.costs.use(usage, for: mark.what, askedFor: mark.model, kind: mark.kind, at: now, calendar: .current)

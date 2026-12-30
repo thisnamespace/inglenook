@@ -96,7 +96,15 @@ extension AppModel {
         }
         let result = collectionResult(stop: .closed)
         job.given = given
-        job.wordsAreClear = vault.productWordsAreClear()
+        // Worked out now, so that no name or place of the family's is held to do it with.
+        let isClear = vault.productWordsAreClear(), collection = vault.collections.collections.first { $0.id == job.collectionID }
+        let items: [(id: CollectionItem.ID, name: String, code: ProductCode?)]
+        if let rows = job.review?.rows {
+            items = rows.map { ($0.id, $0.name, $0.code) }
+        } else {
+            items = collection?.items.map { ($0.id, $0.name, $0.code) } ?? []
+        }
+        job.clearNames = CollectionSearch.ClearNames(range: collection.flatMap { CollectionSearch.range(of: $0, isClear: isClear) }, items, isClear: isClear)
         job.pictures = job.pictures.mapValues { $0.held(open: false) }
         job.choicePictures = job.choicePictures.mapValues { $0.held(open: false) }
         // Nobody is here to say which sites may be asked, so it goes on with those that may already.
@@ -104,11 +112,45 @@ extension AppModel {
         return result
     }
 
+    /// As Inglenook locks, once `lockCollectionJob` has settled whether it goes on: each host it may still ask, and the most
+    /// it may spend. A send already on its way has its own line.
+    func collectionAhead() -> (asking: [AwayAsking], spending: AwaySpending?) {
+        let job = collectionJob
+        // What it may cost is still being asked, so it has sent nothing and will pause.
+        guard let id = job.away?.id, awayWork.queue.isWorking(id), !job.isAgreeing else { return ([], nil) }
+        let goesOn = job.given != nil, searcher = brain(for: .ask), lacking = lackingRows
+        let unsearched: Int
+        if job.review == nil {
+            unsearched = vault.collections.collections.first { $0.id == job.collectionID }?.items.count ?? 0
+        } else {
+            unsearched = lacking.count { !job.searched.contains($0.id) && !job.held.contains($0.id) }
+        }
+        let maySearch = goesOn && collectionSearchProblem == nil && (job.review == nil || unsearched > 0)
+        var spending: AwaySpending?
+        if maySearch || job.isSearching {
+            let guess = CostEstimate.collection(things: maySearch ? unsearched : 0, upTo: vault.searchLimits.allowance(on: Date()))
+            spending = AwaySpending(searcher, for: .collections, guess: guess, countsSearches: true)
+        }
+        guard goesOn else { return ([], spending) }
+        var asking: [AwayAsking] = []
+        if maySearch, let host = WebSearch.host(searcher.kind) { asking.append(AwayAsking(host: host, purpose: CollectionSearch.purpose, source: .webSearch)) }
+        guard vault.productPicturesOn else { return (asking, spending) }
+        var hosts: [String] = []
+        if !isForPrices, job.review == nil || lacking.contains(where: { $0.before?.pictureCode != nil }) { hosts += [PictureLookUp.host, PictureLookUp.imageHost] }
+        hosts += vault.pictureSites.sites.filter(\.allowed).map(\.name)
+        // Many shops keep their pictures at a host of their own.
+        let leads = job.leads.values.flatMap { $0 }.filter { vault.pictureSites.allows($0.page) }
+        hosts += Set(leads.compactMap { $0.picture.host?.lowercased() }).sorted()
+        var seen = job.refused
+        for host in hosts where seen.insert(host).inserted { asking.append(AwayAsking(host: host, purpose: "Product pages and pictures", source: .productPictures)) }
+        return (asking, spending)
+    }
+
     /// After Face ID: the newest that waits is put up on its collection's page. One still looking has its pictures again.
     func openCollectionJob() async {
         let job = collectionJob
         job.given = nil
-        job.wordsAreClear = nil
+        job.clearNames = nil
         if job.away != nil { return await fillPictures(run: job.run) }
         guard !job.isBusy else { return }
         for result in vault.away.results.reversed() {
