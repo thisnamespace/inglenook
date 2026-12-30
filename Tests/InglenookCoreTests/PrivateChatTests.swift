@@ -56,9 +56,34 @@ import Testing
 
     @Test func whetherItIsPrivateIsAnsweredTruthfully() {
         #expect(Self.ask("Is this private?") == .isItPrivate && Self.ask("Are you saving this?", open: true) == .isItPrivate)
-        #expect(PrivateChatWords.ordinary(.oneDay).contains("kept on this device for 1 day"))
-        #expect(PrivateChatWords.ordinary(.forever).contains("until you delete it"))
-        #expect(PrivateChatWords.ordinary(.untilLock).contains("isn't saved"))
+        #expect(PrivateChatWords.ordinary(.oneDay, offersPrivate: true).contains("kept on this device for 1 day"))
+        #expect(PrivateChatWords.ordinary(.forever, offersPrivate: true).contains("until you delete it"))
+        #expect(PrivateChatWords.ordinary(.untilLock, offersPrivate: true).contains("isn't saved"))
+    }
+
+    // MARK: A child's own device
+
+    /// Decided in one place: whoever "You are" names, and only a child's profile has none.
+    @Test func aChildsOwnDeviceHasNone() throws {
+        let family = try Self.family()
+        var vault = family.vault
+        #expect(vault.offersPrivateChats)
+        vault.profiles.owner = family.ella.id
+        #expect(!vault.offersPrivateChats)
+        vault.profiles.owner = nil
+        #expect(vault.offersPrivateChats && Vault().offersPrivateChats)
+        #expect(PrivateChatWords.notHere(withQuestion: false) == "This device doesn't have private chats, so this is an ordinary conversation.")
+        // A question that wasn't to be saved isn't asked where it would be.
+        #expect(PrivateChatWords.notHere(withQuestion: true).contains("haven't asked or kept"))
+        #expect(!PrivateChatWords.ordinary(.oneDay, offersPrivate: false).contains("private chat"))
+    }
+
+    @Test func theMenuTheWordsAndAChangeOfPersonAllAskIt() throws {
+        let chat = try Self.source("Shared/Model/AppModel+PrivateChat.swift"), model = try Self.source("Shared/Model/AppModel.swift")
+        #expect(try Self.body("startPrivateChat(", in: chat).contains("vault.offersPrivateChats else { return }"))
+        #expect(chat.contains("guard vault.offersPrivateChats else {"))
+        #expect(try Self.body("update(_ change", in: model).contains("if privateChat != nil, !vault.offersPrivateChats { endPrivateChat() }"))
+        #expect(try Self.source("Shared/Views/PrivateChatViews.swift").contains("model.brainAvailable && model.vault.offersPrivateChats"))
     }
 
     // MARK: Nothing of it is written

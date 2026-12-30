@@ -6,7 +6,7 @@ import SwiftUI
 // `AppModel+PrivateChat.swift`.
 
 /// The conversation's own menu: a private chat, or the way out of one. Nothing where no brain can answer, since there is
-/// no conversation to have.
+/// no conversation to have, or on a device that has no private chats (`Vault.offersPrivateChats`).
 struct ConversationMenu: View {
     @Environment(AppModel.self) private var model
 
@@ -15,7 +15,7 @@ struct ConversationMenu: View {
     }
 
     var body: some View {
-        if model.brainAvailable || model.privateChat != nil {
+        if (model.brainAvailable && model.vault.offersPrivateChats) || model.privateChat != nil {
             Menu {
                 if model.privateChat == nil {
                     Button { model.startPrivateChat() } label: {

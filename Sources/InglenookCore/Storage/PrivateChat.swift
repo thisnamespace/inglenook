@@ -45,6 +45,12 @@ public struct PrivateChat: Sendable, Equatable, Identifiable {
     }
 }
 
+extension Vault {
+    /// Whether this device has private chats: not a child's own. The one place that decides it, for the menu, for what
+    /// is said or typed, and for one that is open when the device becomes a child's.
+    public var offersPrivateChats: Bool { profiles.ownerProfile?.stage != .child }
+}
+
 extension KeptPlace {
     /// The place as it is kept while a private chat is open: without the question being typed, or a form, which
     /// could have been opened from the chat with its words in it.
@@ -242,14 +248,21 @@ public enum PrivateChatWords {
         [now, brain(kind), before(was)].compactMap { $0 }.joined(separator: " ")
     }
 
+    /// Asked for on a device that has none (`Vault.offersPrivateChats`).
+    /// - Parameter withQuestion: something to ask came with it. It isn't asked, since it was not to be kept.
+    public static func notHere(withQuestion: Bool) -> String {
+        "This device doesn't have private chats, so this is an ordinary conversation" + (withQuestion ? ", and I haven't asked or kept what you just said." : ".")
+    }
+
     /// "Is this private?", in an ordinary conversation.
-    public static func ordinary(_ keep: ConversationKeep) -> String {
+    /// - Parameter offersPrivate: whether this device has private chats to say so of.
+    public static func ordinary(_ keep: ConversationKeep, offersPrivate: Bool) -> String {
         let kept = switch keep {
         case .untilLock: "This conversation isn't saved, and goes when Inglenook locks, but what you ask me to keep is kept."
         case .forever: "This conversation is kept on this device until you delete it."
         case .oneHour, .oneDay, .oneWeek, .thirtyDays: "This conversation is kept on this device for \(keep.label) after its last message."
         }
-        return kept + " Say private chat for one that is never saved."
+        return offersPrivate ? kept + " Say private chat for one that is never saved." : kept
     }
 }
 

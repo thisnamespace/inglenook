@@ -724,6 +724,8 @@ final class AppModel {
         }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
+        // This device has become a child's: a private chat that was open ends.
+        if privateChat != nil, !vault.offersPrivateChats { endPrivateChat() }
         persist()
         // The calendars hidden in Inglenook are copied outside the lock as identifiers, so the
         // widget, Siri and nudges leave them out too: written as soon as the choice changes (rule 10).

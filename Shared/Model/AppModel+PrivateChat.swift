@@ -17,7 +17,7 @@ extension AppModel {
 
     /// Starts one, from the conversation's menu or in words. The conversation that was open stays as it was.
     func startPrivateChat(now: Date = Date()) {
-        guard state == .unlocked, privateChat == nil else { return }
+        guard state == .unlocked, privateChat == nil, vault.offersPrivateChats else { return }
         let before = makeWayForPrivateChat(now: now)
         // Offers about ordinary conversations wait for one.
         splitOffer = nil
@@ -78,7 +78,7 @@ extension AppModel {
                 endPrivateChat(spoken: spoken)
             }
         case .isItPrivate:
-            tell(privateChat == nil ? PrivateChatWords.ordinary(vault.app.keepConversations) : PrivateChatWords.alreadyOpen, asked: shown, spoken: spoken)
+            tell(privateChat == nil ? PrivateChatWords.ordinary(vault.app.keepConversations, offersPrivate: vault.offersPrivateChats) : PrivateChatWords.alreadyOpen, asked: shown, spoken: spoken)
         }
         return true
     }
@@ -94,6 +94,11 @@ extension AppModel {
             } else {
                 tell(PrivateChatWords.alreadyOpen, asked: shown, spoken: spoken)
             }
+            return
+        }
+        guard vault.offersPrivateChats else {
+            // The words that weren't to be saved aren't put in a conversation that is.
+            tell(PrivateChatWords.notHere(withQuestion: then != nil), asked: then == nil ? shown : "Private chat", spoken: spoken)
             return
         }
         startPrivateChat()
