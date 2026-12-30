@@ -493,6 +493,7 @@ extension AppModel {
         settleFamilySettings()
         update { vault in
             vault.family = nil
+            vault.stepsTogether = .off
             vault.conversations.leftFamily()
         }
     }

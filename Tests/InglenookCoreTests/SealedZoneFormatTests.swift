@@ -130,7 +130,9 @@ import Testing
                                   // Money kept by the month, and what guards it.
                                   "moneyMonths", "statementReminder", "moneyLock",
                                   // How this device's home is arranged.
-                                  "homeLayout"]
+                                  "homeLayout",
+                                  // What another adult shared of their steps today.
+                                  "stepsTogether"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

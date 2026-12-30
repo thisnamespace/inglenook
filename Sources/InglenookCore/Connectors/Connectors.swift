@@ -162,7 +162,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .family, name: "Family",
             reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, their stickers, themes and paths to a reward if you switch that on, family aims and the days they were done if you switch that on, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, the family's settings (Home Assistant's address, shops, staples, stars, rewards and week names), and \"please add this\" requests",
-            writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared, and neither are profiles, allergies, ages, health details, gift ideas, anything from email or anything marked Only me.",
+            writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared, and neither are profiles, allergies, ages, health details, gift ideas, anything from email or anything marked Only me. Steps you share with another adult never go through iCloud: they go straight to their phone nearby, or through your home, sealed for that phone.",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed items go: Apple sees sizes and times, never the contents. No Inglenook server.
             hosts: [], userSuppliedHost: false, status: .planned),
@@ -215,7 +215,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .healthSteps, name: "Apple Health: steps",
-            reads: "On iPhone and iPad: your steps for today and the last 7 days. Read when you look, never kept. Apple's on-device brain sees them when you ask it about them, and no other brain ever does",
+            reads: "On iPhone and iPad: your steps for today and the last 7 days. Read when you look, never kept. Apple's on-device brain sees them when you ask it about them, and no other brain ever does. Another adult sees today's, with your goal, only if you share them in Steps together, which needs Family",
             writes: "Nothing in Health. In the vault, on this device only: the goal you set and when the afternoon nudge comes",
             // On the device, so no host. Capped at Nothing for every brain that leaves it, on the user's
             // own key and in Private Cloud Compute too (Michael, 28 Dec 2026).

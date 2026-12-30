@@ -66,6 +66,7 @@ enum BoardSeed {
         if ProcessInfo.processInfo.arguments.contains("-InglenookSeedHomeEdited") { vault.homeLayout = editedHome }
         if StickerSeed.isOn { vault = StickerSeed.vault(vault, now: now) }
         if AimSeed.isOn { vault = AimSeed.vault(vault, now: now) }
+        if StepsSeed.isOn { vault = StepsSeed.vault(vault, now: now) }
         return vault
     }
 

@@ -519,6 +519,33 @@ final class FlowTests: FlowTestCase {
         snap("The Board with the family's total")
     }
 
+    /// Steps together, with an invented family: Robin's figure is on Family aims against Robin's own goal, sharing yours
+    /// has a switch of its own that goes off again, and Clear in What Inglenook knows deletes what was shared.
+    @MainActor
+    func testStepsSharedByAnotherAdultAreShownAndCleared() throws {
+        let seeded = ["-InglenookSeedBoard", "-InglenookSeedSteps", "-InglenookOpenSettings"]
+        try launch(arguments: seeded + ["aims"])
+        XCTAssertTrue(find(text(containing: "8,250 of 8,000")), "Robin's steps aren't there.")
+        XCTAssertTrue(text(containing: "Goal reached on 3 days this week").exists, "The week's days aren't there.")
+        snap("Steps today, each against their own goal")
+        reach(app.buttons["Share steps"].firstMatch)
+        let mine = app.switches["Share my steps with Robin"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "There is no switch for Robin.")
+        let days = app.switches["Tell Robin how many days I reached my goal this week"].firstMatch
+        XCTAssertTrue(days.exists, "The week's days have no switch of their own.")
+        XCTAssertEqual(days.value as? String, "0", "The week's days are shared without being asked for.")
+        snap("Whom steps are shared with")
+        mine.tap()
+        if mine.value as? String != "0" { mine.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        XCTAssertTrue(days.waitForNonExistence(timeout: 5), "Switching it off left the week's days shared.")
+
+        app.terminate()
+        try launch(arguments: seeded + ["knows"])
+        XCTAssertTrue(find(text(containing: "Robin, 8,250 of 8,000"), swipes: 12), "What Inglenook knows doesn't list it.")
+        reach(app.buttons["steps-clear"].firstMatch)
+        XCTAssertTrue(text(containing: "Robin, 8,250 of 8,000").waitForNonExistence(timeout: 5), "Clear left it there.")
+    }
+
     /// Calendars on, an event added by hand, changed, then deleted with its second tap.
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {

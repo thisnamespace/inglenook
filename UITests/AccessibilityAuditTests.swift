@@ -1828,7 +1828,12 @@ final class AccessibilityAuditTests: XCTestCase {
             ("The Board with aims", seeded + ["-InglenookOpenTab", "Board"], false),
             ("One aim, nothing done yet", quiet + ["-InglenookOpenSettings", "aim"], true),
             ("Home with an aim, a quiet day", quiet + home, false),
-            ("Family aims, none", ["-InglenookOpenSettings", "aims"], true)
+            ("Family aims, none", ["-InglenookOpenSettings", "aims"], true),
+            // Steps together: Robin's figure, whom to share with, home's card and the list of what is kept.
+            ("Family aims with steps", ["-InglenookSeedSteps", "-InglenookOpenSettings", "aims"], true),
+            ("Share steps", ["-InglenookSeedSteps", "-InglenookOpenSettings", "stepstogether"], true),
+            ("Home with steps shared", ["-InglenookSeedSteps"] + home, false),
+            ("Known, with steps shared", ["-InglenookSeedSteps", "-InglenookOpenSettings", "knows"], true)
         ]
         for screen in screens {
             for large in [false, true] {
