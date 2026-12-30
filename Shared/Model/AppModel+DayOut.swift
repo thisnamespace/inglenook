@@ -176,7 +176,7 @@ extension AppModel {
 
     private func searchForPrices(of day: DayOut) async -> Result<DayOutPrices, PricesStopped> {
         func stopped(_ why: String) -> Result<DayOutPrices, PricesStopped> { .failure(PricesStopped(why: why)) }
-        let ask = brain(for: .ask), kind = ask.kind
+        let ask = brain(for: .ask), kind = ask.kind, mark = openMark
         let name = WebSearch.searcher(kind) ?? kind.name, now = Date()
         let words = DayOutPrices.words(for: day.place.name, on: day.times.arrive, calendar: .current)
         // `ownWords` false: the name is Apple's words, so any amount in it comes out.
@@ -205,6 +205,8 @@ extension AppModel {
             try await agreeCost(ask, CostEstimate.search(upTo: vault.searchLimits.allowance(on: Date())))
             var whole: WebSearch.Reply?, paused: [[String: Any]]?
             for _ in 0...PriceCheck.maxContinuations {
+                // A lock ends it, even if Inglenook has been unlocked again since.
+                guard stillOpen(mark) else { return stopped("Inglenook locked, so nothing more was sent.") }
                 // Built afresh each time from the settings as they are now, so switching web search or Days out off stops the next send.
                 guard daysOutOn else { return stopped("Days out is off, so nothing more was sent.") }
                 let request = try WebSearch.request(vault.webSearch, brain: ask, on: vault.webSearchOn, apiKey: vault.brainKey(for: kind), search: search,
@@ -215,7 +217,7 @@ extension AppModel {
                 let sent = try await logged(line) {
                     try await counted(request, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .webSearch)
                 }
-                guard state == .unlocked else { return stopped("Inglenook locked before the answer came.") }
+                guard stillOpen(mark) else { return stopped("Inglenook locked before the answer came.") }
                 let read = try WebSearch.reply(from: sent.data, kind: kind)
                 searches += read.searches
                 paused = read.paused
