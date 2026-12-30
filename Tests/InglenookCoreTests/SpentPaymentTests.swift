@@ -448,13 +448,13 @@ private enum Spent {
         #expect(read("I spent £12") == .noPlace)
         #expect(read("£20 cash at the market") == .cash, "It was counted when it was taken out")
         for reading in [SpentTyped.Reading.noAmount, .noPlace, .cash] { #expect(reading.problem?.isEmpty == false) }
-        guard case let .payment(euros) = read("€8 at Cafe du Port") else { return Issue.record("Euros weren't read") }
+        guard case let .payment(euros) = read("€8 at Cafe du Port") else { Issue.record("Euros weren't read"); return }
         #expect(euros.written == "€8" && euros.pence == 0)
     }
 
     @Test func oneThatIsThereAlreadyIsSaid() throws {
         var store = Spent.store([Spent.paid(30, "Butcher", -1_200, card: "Puffin card")])
-        guard case let .payment(typed) = SpentTyped.read("£12 at the butcher's", now: Spent.at(30), calendar: Spent.calendar) else { return Issue.record("It wasn't read") }
+        guard case let .payment(typed) = SpentTyped.read("£12 at the butcher's", now: Spent.at(30), calendar: Spent.calendar) else { Issue.record("It wasn't read"); return }
         #expect(store.payments?.alreadyThere(typed) == "£12 at Butcher is saved already, for 30 Dec.")
         #expect(store.payments?.alreadyThere(Spent.paid(30, "Bakery", -1_200)) == nil)
         try store.keepAll([Spent.statement([(30, "BUTCHER ON THE GREEN", -1_200)])], as: "Puffin card")

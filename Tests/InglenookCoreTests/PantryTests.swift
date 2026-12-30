@@ -176,7 +176,7 @@ struct PantryTests {
         var book = Self.book([nutty, Self.curry])
         let roast = Self.dish(nutty)
         var curry = Self.dish(Self.curry, [Self.ella])
-        #expect(!MealCheck.warnings(for: curry, in: book, people: [Self.ella]).contains(where: \.isSerious))
+        #expect(!MealCheck.warnings(for: curry, in: book, people: [Self.ella]).contains { $0.isSerious })
         curry.madeFrom = roast.id
         // Not on the plan: what it was made with isn't known, so it isn't taken as checked.
         #expect(MealCheck.warnings(for: curry, in: book, people: [Self.ella]).contains { $0.kind == .notChecked })
@@ -486,7 +486,7 @@ struct PantryTests {
         }
         guard case .have(let items)? = PantryTyped.read("We've got chicken use by Friday and mince bought yesterday in the freezer", now: Self.at(Self.sunday),
                                                         calendar: Self.calendar) else { throw Missing() }
-        #expect(items.map(\.useBy) == [Self.friday, nil] && items.map(\.boughtOn) == [nil, "2027-01-09"] && items.allSatisfy(\.isFrozen))
+        #expect(items.map(\.useBy) == [Self.friday, nil] && items.map(\.boughtOn) == [nil, "2027-01-09"] && items.allSatisfy { $0.isFrozen })
         guard case .have(let using)? = PantryTyped.read("We need to use up the cream", now: Self.at(Self.sunday), calendar: Self.calendar) else { throw Missing() }
         #expect(using.first?.needsUsing == true)
         #expect(PantryTyped.read("We've run out of eggs and milk", now: Self.at(Self.sunday), calendar: Self.calendar) == .gone(["eggs", "milk"]))
