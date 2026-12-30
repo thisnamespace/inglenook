@@ -202,6 +202,10 @@ extension FamilyColour {
 private struct FamilyMemberSections: View {
     @Environment(AppModel.self) private var model
     @Binding var problem: String?
+    #if !os(macOS)
+    @State private var gettingInvite = false
+    @State private var ready: FamilyInvite?
+    #endif
     @State private var childName = ""
     @State private var childColour: FamilyColour = .pink
     @State private var removing: FamilyMember?
@@ -346,6 +350,9 @@ private struct FamilyMemberSections: View {
 
     // MARK: Invite
 
+    private static let inviteFooter = "Add the other adult by the email or number their Apple Account uses, then send it by Messages or Mail, or copy the link. The link lets no one else in. You both compare a code before anything is shared."
+
+    #if os(macOS)
     @ViewBuilder private var invite: some View {
         if let invite = model.familyInvite {
             Section {
@@ -353,11 +360,39 @@ private struct FamilyMemberSections: View {
                     Label("Invite an adult", systemImage: "person.badge.plus")
                 }
             } footer: {
-                FooterText("Send it by Messages or Mail to the other adult. To copy the link instead, tap Add Access first and add the address their Apple Account uses: the link lets no one in by itself. You both compare a code before anything is shared.")
+                FooterText(Self.inviteFooter)
             }
             .lookRows()
         }
     }
+    #else
+    @ViewBuilder private var invite: some View {
+        if model.mayInviteToFamily {
+            Section {
+                Button("Invite an adult", systemImage: "person.badge.plus") { Task { await getInvite() } }
+                    .disabled(gettingInvite)
+                    .accessibilityIdentifier("family-invite")
+                if gettingInvite { ProgressView("Getting the invite ready") }
+            } footer: {
+                FooterText(Self.inviteFooter)
+            }
+            .lookRows()
+            .sheet(item: $ready) { invite in
+                FamilyShareSheet(invite: invite) { problem = $0 }.ignoresSafeArea()
+            }
+        }
+    }
+
+    private func getInvite() async {
+        gettingInvite = true
+        problem = nil
+        switch await model.prepareFamilyInvite() {
+        case .success(let invite): ready = invite
+        case .failure(let why): problem = why.words
+        }
+        gettingInvite = false
+    }
+    #endif
 
     // MARK: Sync
 

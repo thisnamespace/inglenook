@@ -39,4 +39,16 @@ struct FamilyInviteLinkTests {
         let asked = try #require(lookUp.range(of: "MultiDevice.allows(.family")), made = try #require(lookUp.range(of: "CKContainer("))
         #expect(asked.lowerBound < made.lowerBound)
     }
+
+    /// Michael's first try, 29 Dec 2026: "A link couldn't be created for you to share." The zone was saved again
+    /// after it had been shared, and the share was made while iOS's sheet waited for it.
+    @Test func theShareIsLookedForBeforeAnythingIsSaved() throws {
+        let transport = try OutsideClearingSourceTests.source("Shared/Sources/FamilyCloudKit.swift")
+        let prepare = try #require(OutsideClearingSourceTests.body(of: "func prepareShare()", in: transport))
+        let looked = try #require(prepare.range(of: "database.record(for: shareID)")), zone = try #require(prepare.range(of: "zone.makeZone()"))
+        #expect(looked.lowerBound < zone.lowerBound && !prepare.contains("modifyRecordZones"))
+        #expect(prepare.contains("share.publicPermission = .none"))
+        let sheet = try OutsideClearingSourceTests.source("Shared/Views/FamilyShareSheet.swift")
+        #expect(sheet.contains("[.allowPrivate, .allowReadWrite]") && !sheet.contains("allowPublic"))
+    }
 }

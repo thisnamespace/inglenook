@@ -76,9 +76,18 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
     /// invited are added.
     func prepareShare() async throws -> CKShare {
         guard isOrganiser else { throw FamilyTransportError.familyEnded }
-        _ = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])
         let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-        if let existing = try? await database.record(for: shareID) as? CKShare { return existing }
+        // Looked for first, and the zone saved only when it isn't there: saving a zone again once it is shared
+        // is refused ("Zone PCS oplock failed"), and iOS then has no link to give (29 Dec 2026).
+        do {
+            if let existing = try await database.record(for: shareID) as? CKShare { return existing }
+        } catch let error as CKError where error.code == .unknownItem {
+            // The zone is there and has never been shared.
+        } catch let error as CKError where error.code == .zoneNotFound {
+            try await zone.makeZone()
+        } catch {
+            throw zone.mapped(error)
+        }
         let share = CKShare(recordZoneID: zoneID)
         share.publicPermission = .none
         share[CKShare.SystemFieldKey.title] = "Inglenook family" as CKRecordValue
@@ -198,6 +207,7 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
 
 /// What the Invite button hands to the share sheet: iOS and macOS make the share when the organiser
 /// picks how to send it, by Messages or Mail. Only the people they send it to can join.
+#if os(macOS)
 struct FamilyInvite: Transferable, Sendable {
     let transport: FamilyCloudKitTransport
 
@@ -211,4 +221,13 @@ struct FamilyInvite: Transferable, Sendable {
         }
     }
 }
+#else
+/// The invite on an iPhone or iPad: the share, ready, for iOS's own sheet to add people to (`FamilyShareSheet`).
+/// It is made before the sheet opens. A `ShareLink` that made it as it opened said "A link couldn't be created".
+struct FamilyInvite: Identifiable {
+    let share: CKShare
+    let container: CKContainer
+    var id: String { share.recordID.recordName }
+}
+#endif
 #endif

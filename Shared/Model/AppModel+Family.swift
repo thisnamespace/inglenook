@@ -147,12 +147,34 @@ extension AppModel {
     }
 
     /// What the Invite button hands to the share sheet, on the organiser's phone only.
-    var familyInvite: FamilyInvite? {
+    private var inviting: FamilyCloudKitTransport? {
         // Inviting makes the zone if it isn't there, so not while the family's own has gone.
-        guard let family = vault.family, family.isOrganiser, family.phase == .member, family.spaceGoneNotice == nil,
-              let transport = FamilyCloudKitTransport.make(policy: vault.policy, for: family) else { return nil }
-        return FamilyInvite(transport: transport)
+        guard let family = vault.family, family.isOrganiser, family.phase == .member, family.spaceGoneNotice == nil else { return nil }
+        return FamilyCloudKitTransport.make(policy: vault.policy, for: family)
     }
+
+    #if os(macOS)
+    var familyInvite: FamilyInvite? { inviting.map { FamilyInvite(transport: $0) } }
+    #else
+    var mayInviteToFamily: Bool { inviting != nil }
+
+    /// The share, made or found, for iOS's sheet to add people to. Nobody is invited by this alone.
+    func prepareFamilyInvite() async -> Result<FamilyInvite, FamilyInviteProblem> {
+        guard state == .unlocked, let transport = inviting else { return .failure(FamilyInviteProblem(words: FamilyWords.off)) }
+        let mark = openMark
+        do {
+            let share = try await transport.prepareShare()
+            logInvite("an invite made ready", bytes: 0, worked: true)
+            guard stillOpen(mark) else { return .failure(FamilyInviteProblem(words: FamilyWords.offline)) }
+            return .success(FamilyInvite(share: share, container: transport.container))
+        } catch {
+            logInvite("an invite made ready", bytes: 0, worked: false)
+            return .failure(FamilyInviteProblem(words: FamilyWords.words(for: error)))
+        }
+    }
+
+    struct FamilyInviteProblem: Error { let words: String }
+    #endif
 
     // MARK: Accepting and joining
 
