@@ -378,6 +378,7 @@ struct HomeDayView: View {
                     .accessibilityHint("Lists each part, with what it is for")
                 }
             }
+            if tiles.contains(.meals), model.offersDinnerTonight { WhatToEatButton { door.sheet = .whatToEat }.padding(.bottom, 12) }
             HomeTileLayout(oneToARow: isLarge) {
                 ForEach(tiles) { part in
                     if let feature = part.feature {

@@ -198,6 +198,7 @@ struct MealWeekView: View {
             .lookRows()
 
             FamilyHeldMealsSection()
+            if offset >= 0 { WhatToEatSection() }
             WhatWeHaveWeekSection(days: shownDays.filter { $0 >= today }, rooms: rooms)
 
             // This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`): the days gone
@@ -279,6 +280,7 @@ struct MealWeekView: View {
             }
 
             Section {
+                if days.contains(where: { $0 >= today }) { NavigationLink("Put the week's shopping together") { WeekShopView(days: days.filter { $0 >= today }) } }
                 NavigationLink("Add what these meals need to the list") { GroceryBuildView() }
                 // Only once someone has switched tracking on, and only for the people this device shows.
                 if !model.trackedPeople.isEmpty {

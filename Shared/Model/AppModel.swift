@@ -190,6 +190,8 @@ final class AppModel {
     let collectionJob = CollectionJob()
     /// Photos of the fridge and the foods found in them, gone at a lock (`AppModel+FridgePhotos.swift`). In memory only.
     let fridgePhoto = FridgePhotoSession()
+    /// The words of a cookery book's pages, being checked, gone at a lock (`RecipePageSession`). In memory only.
+    let recipePages = RecipePageSession()
     /// What waits for an answer about cost, and uses still to be counted (`AppModel+Costs.swift`). In memory only.
     let costs = CostDesk()
     var priceNote: String?
@@ -222,6 +224,8 @@ final class AppModel {
         var web: WebTurn?
         /// A question Apple Weather answered, or would with Weather on. In memory only.
         var weather: WeatherTurn?
+        /// Dinners offered, or just chosen (`AppModel+WhatToEat.swift`). In memory only.
+        var eat: EatTurn?
         /// A question about what's on or what's left to do that plain code answered, so "And Sunday?"
         /// can follow it. In memory only.
         var diary: DiaryQuestion?
@@ -372,6 +376,8 @@ final class AppModel {
             // "-InglenookSeedSpent" is money locked, open, with payments saved as they were spent (`SpentSeed`).
             if SpentSeed.isOn { seedSpent() }
             if PantrySeed.isOn { vault = PantrySeed.vault(vault) }
+            // "-InglenookSeedFavourites" is a list of favourites with a few months of dinners behind them (`EatSeed`).
+            if EatSeed.isOn { vault = EatSeed.vault(vault) }
             // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
             if CostSeed.isOn { vault = CostSeed.vault(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
@@ -618,6 +624,7 @@ final class AppModel {
         homeLinkActivity.clear()
         homeControl.clear()
         fridgePhoto.clear()
+        recipePages.clear()
         collectionJob.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
@@ -899,6 +906,7 @@ final class AppModel {
         foodPhoto.clear()
         mail.clear()
         fridgePhoto.clear()
+        recipePages.clear()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
@@ -1851,6 +1859,8 @@ final class AppModel {
         let aboutHealth = feature == .ask && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
         // Whether someone has emailed, looked up in Gmail by plain code: no brain, on this device or off it.
         if feature == .ask, brain == nil, !handedOver, await answerMail(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "What shall we eat?", from the family's own recipes and favourites: no brain.
+        if feature == .ask, brain == nil, !handedOver, answerWhatToEat(asked, exchange: exchange.id, spoken: spoken) { return }
         // What's on and what's left to do, read here by plain code: no brain, and no wait.
         if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
         // The weather, from Apple Weather: no brain, and no web search.
@@ -1940,6 +1950,12 @@ final class AppModel {
         exchanges[index].calendarCheck = calendarCheck
         doing(nil)
         threadTouchedAt = Date()
+    }
+
+    /// The dinners under a turn, as they are offered, chosen and taken back.
+    func setEat(_ turn: EatTurn, for id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].eat = turn
     }
 
     /// A question that waits at a spending limit: what it means, with the ways on under it.

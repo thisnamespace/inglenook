@@ -115,9 +115,11 @@ public struct KeptRecipe: Codable, Sendable, Equatable {
     public var ingredients: String
     public var steps: String
     public var tags: String
+    /// The cookery book and page it was read from. Nil for one typed, and in a form kept before there were any.
+    public var book: String?
 
     public init(recipeID: UUID?, title: String, serves: Int, minutes: String, ingredients: String, steps: String,
-                tags: String) {
+                tags: String, book: String? = nil) {
         self.recipeID = recipeID
         self.title = title
         self.serves = serves
@@ -125,6 +127,7 @@ public struct KeptRecipe: Codable, Sendable, Equatable {
         self.ingredients = ingredients
         self.steps = steps
         self.tags = tags
+        self.book = book
     }
 }
 
