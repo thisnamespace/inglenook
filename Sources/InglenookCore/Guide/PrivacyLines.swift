@@ -174,4 +174,9 @@ public enum PrivacyLines {
         + "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes. "
         + "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks. "
         + "A person AI drafts for People waits too, since a wrong allergy matters, and so does a visit AI puts down."
+
+    /// The same for controlling the home, said on its own screen only (Michael's decision, 30 Dec 2026).
+    public static let homeAlwaysWaits =
+        "Locks, garage doors and the alarm always need your tap and Face ID, every time and both ways, whoever asked. "
+        + "An automation always waits for your tap. A suggestion from a brain off this device always waits too."
 }

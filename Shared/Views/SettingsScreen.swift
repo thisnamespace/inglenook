@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, homeLinkNext
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, homeLinkNext, homeControl, homeAutomations
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
@@ -82,6 +82,8 @@ enum SettingsScreen: Hashable {
         case "healthplan": self = .healthPlan
         // With "-InglenookHomeLink YES" (`HomeLinkSeed`). `homelink` is the source of that name.
         case "homelinknext": self = .homeLinkNext
+        case "homecontrol": self = .homeControl
+        case "homeautomations": self = .homeAutomations
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -159,6 +161,8 @@ enum SettingsScreen: Hashable {
         case .family: FamilyView()
         case .healthPlan: HealthPlanView()
         case .homeLinkNext: HomeLinkNextView()
+        case .homeControl: HomeControlView()
+        case .homeAutomations: HomeAutomationsView()
         }
     }
 }

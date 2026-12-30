@@ -237,6 +237,12 @@ struct PrivacyLinesTests {
             else if tool.connector == .checkIns { words = "when a check-in asks" }
             else if tool.id == BuildTools.person { words = "A person AI drafts for People" }
             else if tool.id == VisitBuild.tool { words = "a visit AI puts down" }
+            else if tool.id == HomeTools.automate { words = "later by itself" }
+            else if tool.id == HomeTools.secure {
+                // Said on the home's own screens, since a normal build has no locks to change.
+                #expect(PrivacyLines.homeAlwaysWaits.contains("Locks, garage doors and the alarm always need your tap and Face ID"))
+                continue
+            }
             else { Issue.record("\(tool.id) always waits, and the line has no words for it"); continue }
             #expect(line.contains(words), "\(tool.id)")
             // And it does wait, whatever is chosen (rule 4).

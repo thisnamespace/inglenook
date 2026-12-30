@@ -1820,7 +1820,10 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for (screen, seed, name) in [("homelink", [], "Link this phone"), ("homelink", ["-InglenookSeedHomeOffer"], "Is this your home?"),
                                      ("homelink", ["-InglenookSeedHomeLink"], "Your home, linked"), ("homelinknext", ["-InglenookSeedHomeLink"], "Exactly what goes"),
-                                     ("homelinknext", ["-InglenookSeedHomeLink", "-InglenookSeedQuiet"], "Exactly what goes, a quiet week")] as [(String, [String], String)] {
+                                     ("homelinknext", ["-InglenookSeedHomeLink", "-InglenookSeedQuiet"], "Exactly what goes, a quiet week"),
+                                     ("homelink", ["-InglenookSeedHomeLink", "-InglenookSeedHomeControl"], "Your home, with control on"),
+                                     ("homecontrol", ["-InglenookSeedHomeLink", "-InglenookSeedHomeControl"], "Rooms"), ("homecontrol", ["-InglenookSeedHomeLink"], "Rooms, off"),
+                                     ("homeautomations", ["-InglenookSeedHomeLink", "-InglenookSeedHomeControl"], "Automations")] as [(String, [String], String)] {
             for large in [false, true] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookOpenSettings", screen] + seed

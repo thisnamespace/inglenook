@@ -48,7 +48,7 @@ struct ConnectionsView: View {
         Form {
             ForEach(Kind.allCases, id: \.self) { group in
                 // The link with the home isn't named at all while this build hides it.
-                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && ($0.id != .homeLink || HomeLink.isShown) }
+                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && (![.homeLink, .homeControl].contains($0.id) || HomeLink.isShown) }
                 if !sources.isEmpty {
                     Section {
                         ForEach(sources) { manifest in
@@ -83,7 +83,7 @@ struct ConnectionsView: View {
 
     private static func group(of manifest: ConnectorManifest) -> Kind {
         // Listed only where it can be linked, so never as coming later.
-        if manifest.id == .homeLink { return .beyond }
+        if manifest.id == .homeLink || manifest.id == .homeControl { return .beyond }
         if manifest.status == .planned { return .later }
         // A source with a host, or that reaches the user's own network, goes off the device.
         if !manifest.hosts.isEmpty || manifest.userSuppliedHost { return .beyond }
@@ -126,6 +126,7 @@ struct ConnectionsView: View {
         case .newStickers: "paintbrush"
         case .placeSorting: "tag"
         case .homeLink: "house.and.flag"
+        case .homeControl: "lightbulb"
         }
     }
 }
@@ -906,7 +907,7 @@ struct ConnectorView: View {
             NewStickersView()
         } else if manifest.id == .placeSorting {
             PlaceSortingView(places: [], payments: []) { _ in }
-        } else if manifest.id == .homeLink {
+        } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
         } else {
             standard

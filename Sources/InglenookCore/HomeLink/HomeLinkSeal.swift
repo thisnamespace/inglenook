@@ -22,6 +22,9 @@ import Crypto
 /// What a message is for. Each has its own address at the home.
 public enum HomeLinkKind: String, Codable, Sendable, CaseIterable {
     case link, fridge, changes, leave
+    /// Controlling the home (30 Dec 2026): what may be controlled, a change that goes straight away, a pass for a
+    /// lock, a garage door or the alarm, that change itself, and the automations made here.
+    case things, control, ready, secure, automations
 
     public var path: String { "/api/inglenook/phone/\(rawValue)" }
 }

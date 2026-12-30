@@ -116,6 +116,15 @@ struct HomeLinkTests {
         #expect(try HomeLinkSeal.open(fridge, .toHome, from: phonePublic, with: home) == Data(V.fridgePlain.utf8))
         #expect(try HomeLinkSeal.open(changes, .toPhone, from: homePublic, with: phone) == Data(V.changesPlain.utf8))
 
+        let control = try envelope(V.controlEnvelope), secure = try envelope(V.secureEnvelope)
+        #expect(HomeLinkSeal.header(.toHome, kind: .secure, phone: secure.phone, n: secure.n, t: secure.t) == Data(V.secureHeader.utf8))
+        #expect(try HomeLinkSeal.open(control, .toHome, from: phonePublic, with: home) == Data(V.controlPlain.utf8))
+        #expect(try HomeLinkSeal.open(secure, .toHome, from: phonePublic, with: home) == Data(V.securePlain.utf8))
+        let change = try JSONDecoder().decode(HomeControlAsk.Control.self, from: Data(V.controlPlain.utf8))
+        #expect(change.do.map(\.act) == ["off", "temperature"] && change.do.last?.to == "20.5")
+        let unlock = try JSONDecoder().decode(HomeControlAsk.Secure.self, from: Data(V.securePlain.utf8))
+        #expect(unlock.act == .unlock && unlock.checked == "biometric" && unlock.checkedAt == "2026-12-30T18:05:02Z")
+
         // What each holds reads as this version writes it.
         let offer = try HomeLinkOffer.read(V.code, now: Date(timeIntervalSince1970: 1_798_617_600))
         #expect(offer.name == "Seaview" && offer.address == "http://homeassistant.local:8123" && offer.home == homePublic)
@@ -636,6 +645,7 @@ struct HomeLinkTests {
     /// No AI, on this device or off it, is told a word of it.
     @Test func noBrainSeesTheHome() throws {
         #expect(!ToolDescriptor.all.contains { $0.connector == .homeLink })
+        // What can be controlled is never in what a brain is told (`HomeControlTests`).
         let files = try RepositoryRulesTests.swiftFiles(in: ["Sources/InglenookCore/Brain", "Sources/InglenookCore/Skills", "Sources/InglenookCore/Tools",
                                                              "Sources/InglenookCore/Connector", "Shared/Brain", "Widget", "Shared/Briefing", "Shared/Intents"])
         #expect(!files.isEmpty)

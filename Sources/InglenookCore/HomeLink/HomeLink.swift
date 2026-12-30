@@ -7,14 +7,16 @@ import FoundationNetworking
 // family's week on a screen; this phone sends it the calendars, meals, chores and shopping its owner
 // chose, and hears back what was ticked off there. Everything goes straight to the one address the
 // person linked, on the home network or over their own Tailscale, sealed to the home's key and signed
-// with this phone's (`HomeLinkSeal`). It needs no Home Assistant sign-in, and it can't control the home.
+// with this phone's (`HomeLinkSeal`). It needs no Home Assistant sign-in. An adult's phone may also control what
+// the home lets it (`HomeThings`), which has a switch of its own.
 //
 // Plain code. No brain sees any of it, on the device or off it.
 
 public enum HomeLink {
     /// False until the home's half is built and both agree the messages. Hidden while it is: no row in
     /// Settings or Connections, and nothing sent. Before it is true, the camera's reason in `project.yml`
-    /// must say that the home's code is scanned, and the source's row in README.md must lose "planned".
+    /// must say that the home's code is scanned, the Face ID reason that it is asked for a lock, a garage door or
+    /// the alarm, and the two sources' rows in README.md must lose "planned".
     public static let inThisBuild = false
 
     /// Set only in a Debug build, from the launch argument `-InglenookHomeLink YES`, for the tests and
@@ -149,6 +151,8 @@ public struct HomeLinkRefusal: Error, Equatable, Sendable {
         case badMessage = "bad_message"
         case slowDown = "slow_down"
         case outside
+        /// It isn't something this phone may control.
+        case notAllowed = "not_allowed"
     }
 
     public var code: Code
@@ -182,6 +186,7 @@ public struct HomeLinkRefusal: Error, Equatable, Sendable {
         case .clock: "The time on this phone and the time on your home don't agree. Set both to update by themselves."
         case .version: "Your home needs a different version of Inglenook. Update Inglenook here and in Home Assistant."
         case .outside: "Your home only answers phones on your own network or your Tailscale."
+        case .notAllowed: "Your home doesn't let this phone do that."
         case .counter, .tooBig, .badMessage, .slowDown: "Your home couldn't use the last message. Inglenook tries again by itself."
         }
     }

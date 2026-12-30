@@ -40,6 +40,6 @@ extension ConnectorManifest {
     /// build that lets families sync: only the two-simulator test's `-InglenookMultiDevice YES` today
     /// (29 Dec 2026). Without it, Family's screen said "switched off" with nothing to switch on.
     public var isSwitchable: Bool {
-        status == .ready || (id == .family && MultiDevice.allows(.family, switchedOn: true)) || (id == .homeLink && HomeLink.isShown)
+        status == .ready || (id == .family && MultiDevice.allows(.family, switchedOn: true)) || ([.homeLink, .homeControl].contains(id) && HomeLink.isShown)
     }
 }

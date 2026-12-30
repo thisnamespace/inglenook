@@ -45,7 +45,7 @@ struct GuidedReply {
 @available(iOS 26.0, macOS 26.0, *)
 @Generable
 struct GuidedAction {
-    @Guide(description: "An action id from the list in the instructions", .anyOf(ToolDescriptor.all.map(\.id)))
+    @Guide(description: "An action id from the list in the instructions", .anyOf(ToolDescriptor.offered.map(\.id)))
     var tool: String
     @Guide(description: "Fill only the arguments this action lists in the instructions; leave the rest empty.")
     var title: String?
