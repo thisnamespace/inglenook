@@ -72,10 +72,11 @@ struct EventDayRows: View {
 
     var body: some View {
         let needs = EventNeeds.needs(on: event.start, events: [event], facts: model.vault.memory, people: model.vault.people, calendar: .current)
-        let by = event.beThereBy()
-        if !needs.isEmpty || by != nil {
+        let by = event.beThereBy(), source = EventLines.source(in: event.notes)
+        if !needs.isEmpty || by != nil || source != nil {
             Section {
                 if let by { Label("Be there by \(by.formatted(.dateTime.hour().minute()))", systemImage: "clock") }
+                if let source { NoticeRow("The time is from \(source).") }
                 if let need = needs.first {
                     Label {
                         Text(need.items.joined(separator: ", ")).fixedSize(horizontal: false, vertical: true)
@@ -85,7 +86,7 @@ struct EventDayRows: View {
                     .accessibilityLabel("To get ready: \(need.items.joined(separator: ", "))")
                 }
             } header: {
-                SectionHeader("To get ready")
+                SectionHeader(needs.isEmpty ? "The time" : "To get ready")
             }
             .lookRows()
         }

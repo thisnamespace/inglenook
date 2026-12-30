@@ -244,6 +244,8 @@ public enum BriefingBuilder {
         if let meal = mealLine(meals, day: start, level: level, calendar: calendar) { extras.append(meal) }
         // First, since it can't wait: what today's events ask for, from the lines in their notes (`EventLines`).
         if let ready = DayLines.ready(todays, level: level, calendar: calendar) { extras.insert(ready, at: 0) }
+        // Last: a visit booked for tomorrow, with its time and where that came from.
+        if let visit = BookedVisits.outside(events, tomorrow: end, level: level, calendar: calendar) { extras.append(visit) }
         // Read long before it is shown: say when, so an old list isn't taken for today's.
         let oldRead = isOld(readAt: readAt, shownAt: shownAt) ? readAt : nil
         let after = extras + (oldRead.map { [asOfLine($0, calendar: calendar)] } ?? [])

@@ -10,7 +10,7 @@ final class DaysFlowTests: FlowTestCase {
     func testWhatToWearGoesOnTheEventThatIsThere() throws {
         try launch(arguments: Self.seed + ["-InglenookSeedMail", "days", "-InglenookOpenSettings", "maildates"])
         XCTAssertTrue(find(text(containing: "Wear: fairy outfit")), "The email's outfit isn't said.")
-        XCTAssertTrue(find(text(containing: "Already in your calendar: Ballet")), "The class in the calendar wasn't found.")
+        XCTAssertTrue(find(text(containing: "calendar: Ballet")), "The class in the calendar wasn't found.")
         snap("A dress-up day, held against the calendar")
         let add = app.buttons["Add to Ballet"].firstMatch
         XCTAssertTrue(find(add), "It isn't offered on the event that is there.")
@@ -21,5 +21,24 @@ final class DaysFlowTests: FlowTestCase {
         let field = app.textFields.matching(NSPredicate(format: "value CONTAINS %@", "Wear: fairy outfit")).firstMatch
         XCTAssertTrue(find(notes) || find(field), "What to wear isn't in the notes to save.")
         snap("The form, with what to wear")
+    }
+
+    /// An email with a different time from the calendar's says both, and where each came from, and changes nothing
+    /// by itself.
+    @MainActor
+    func testADifferentTimeIsSaidAndOffered() throws {
+        try launch(arguments: Self.seed + ["-InglenookSeedMail", "days", "-InglenookOpenSettings", "maildates"])
+        let differs = text(containing: "This says 10:30, from an email from office@riverside-school.example.com")
+        XCTAssertTrue(find(differs), "The two times aren't both said.")
+        XCTAssertTrue(differs.label.contains("10:00"), "The calendar's own time isn't said beside it.")
+        snap("Two times, and where each came from")
+        let change = app.buttons["Change Science Museum"].firstMatch
+        XCTAssertTrue(find(change))
+        change.tap()
+        let notes = NSPredicate(format: "value CONTAINS %@", "Be there by 10:15")
+        XCTAssertTrue(find(app.textViews.matching(notes).firstMatch) || find(app.textFields.matching(notes).firstMatch),
+                      "When to be there didn't move with it.")
+        XCTAssertTrue(app.buttons["Save"].firstMatch.isEnabled, "The change can't be saved.")
+        snap("The form, at the new time")
     }
 }

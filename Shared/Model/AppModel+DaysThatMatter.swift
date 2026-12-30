@@ -13,4 +13,11 @@ extension AppModel {
         return EventMatcher.match(found, in: events(from: from, to: to), people: vault.people,
                                   repeats: { self.eventRepeats(id: $0.id) }, calendar: calendar)
     }
+
+    /// Tomorrow's booked visits, for the line on Home the day before.
+    var visitsTomorrow: [FamilyEvent] {
+        guard vault.policy.allows(.read, on: .calendar),
+              let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) else { return [] }
+        return BookedVisits.on(tomorrow, in: events, calendar: .current)
+    }
 }

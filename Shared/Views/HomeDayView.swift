@@ -147,6 +147,7 @@ struct HomeDayView: View {
             if !layout.isShown(.visitors) { VisitCardSection(warningsOnly: true) }
             SkillResultsSection()
             MailFoundSection()
+            DaysThatMatterSection()
         }
     }
 
