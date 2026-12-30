@@ -81,7 +81,7 @@ import Testing
         }
     }
 
-    @Test(arguments: ["yes", "Yes please", "go on", "Add it", "yes, add it", "OK", "do it", "Yes, that's right", "please do"])
+    @Test(arguments: ["yes", "Yes please", "go on", "Add it", "yes, add it", "OK", "do it", "Yes, that's right"])
     func theseAddIt(said: String) {
         #expect(OfferAnswer.read(said, to: SpokenOffer(.addAsked), isOwnWords: true) == .yes([]), "\(said)")
     }
@@ -92,7 +92,7 @@ import Testing
     }
 
     /// Anything more is a new thing said, for plain code or a brain to put right, and adds nothing.
-    @Test(arguments: ["make it ten", "no, make it ten", "yes but on Thursday", "yes and invite Gran", "change it to ten", "what's on Friday?", "right", "mm"])
+    @Test(arguments: ["make it ten", "no, make it ten", "yes but on Thursday", "yes and invite Gran", "change it to ten", "what's on Friday?", "right", "mm", "do"])
     func theseAreNoYes(said: String) {
         #expect(OfferAnswer.read(said, to: SpokenOffer(.addAsked), isOwnWords: true) == nil, "\(said)")
         #expect(OfferAnswer.read(said, to: SpokenOffer(.changeAsked), isOwnWords: true) == nil, "\(said)")

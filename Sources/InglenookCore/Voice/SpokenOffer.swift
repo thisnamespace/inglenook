@@ -90,8 +90,8 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .addToHome: ["add it", "add them", "add that", "add it to home", "add them to home", "put it on", "put it on home", "put them on"]
         case .keepFromPrivate: ["keep it", "keep that"]
         case .addAsked: ["add it", "add that", "add them", "add those", "add both", "add them all", "add them both", "add all of them", "put it in", "put it on", "put that in",
-                         "put them in", "put them on", "do", "that is right", "that is it", "correct", "perfect", "lovely", "confirm", "confirm it"]
-        case .changeAsked: ["change it", "change that", "change them", "move it", "move that", "do", "that is right", "that is it", "correct", "perfect", "lovely",
+                         "put them in", "put them on", "that is right", "that is it", "correct", "perfect", "lovely", "confirm", "confirm it"]
+        case .changeAsked: ["change it", "change that", "change them", "move it", "move that", "that is right", "that is it", "correct", "perfect", "lovely",
                             "confirm", "confirm it"]
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: ["confirm", "confirm it", "add it", "delete it", "send it", "lock it", "unlock it"]
         }
