@@ -436,6 +436,8 @@ public enum FamilyItemKind: String, Codable, Sendable, CaseIterable {
     case stories
     // Agreed by Michael, 26 and 30 Dec 2026: an AI key made for the family, and what each phone has spent on it.
     case aiKey
+    // Asked for by Michael, 26 and 30 Dec 2026: a chat both adults write in (`SharedChat`).
+    case chat
 }
 
 /// One shared item. Each is stored as its own record, so two phones editing different
@@ -461,6 +463,7 @@ public enum FamilyItem: Sendable, Hashable {
     case firsts(SharedFirsts)
     case stories(SharedStories)
     case aiKey(SharedAIKeyItem)
+    case chat(SharedChat)
 
     public var kind: FamilyItemKind {
         switch self {
@@ -484,6 +487,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .firsts: .firsts
         case .stories: .stories
         case .aiKey: .aiKey
+        case .chat: .chat
         }
     }
 
@@ -518,6 +522,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .firsts(let shared): shared.recordName
         case .stories(let shared): shared.recordName
         case .aiKey(let shared): shared.recordName
+        case .chat(let shared): shared.recordName
         }
     }
 
@@ -549,6 +554,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .firsts(let shared): try shared.validate()
         case .stories(let shared): try shared.validate()
         case .aiKey(let shared): try shared.validate()
+        case .chat(let shared): try shared.validate()
         }
     }
 }
@@ -644,7 +650,7 @@ public struct FamilyRecord: Sendable, Hashable {
         do { record = try decoder.decode(Wire.self, from: data).record(kind: kind) } catch {
             // A setting, a sticker or an aim's record this build doesn't have, or one in a newer form: from a newer version, so it is
             // held as it came, and never lost.
-            if kind == .familySetting || kind == .stickers || kind == .aims || kind == .firsts || kind == .stories || kind == .aiKey { throw FamilyModelError.unknownKind(header.kind) }
+            if kind == .familySetting || kind == .stickers || kind == .aims || kind == .firsts || kind == .stories || kind == .aiKey || kind == .chat { throw FamilyModelError.unknownKind(header.kind) }
             throw FamilyModelError.invalid("A \(kind.rawValue) record is malformed")
         }
         guard record.counter <= maxCounter, record.revivedFrom.map({ $0 < record.counter }) ?? true else {
@@ -718,6 +724,7 @@ public struct FamilyRecord: Sendable, Hashable {
         let firsts: SharedFirsts?
         let stories: SharedStories?
         let aiKey: SharedAIKeyItem?
+        let chat: SharedChat?
         let author: UUID?
         let at: Date?
         let revivedFrom: UInt64?
@@ -751,6 +758,7 @@ public struct FamilyRecord: Sendable, Hashable {
             if case .firsts(let value) = item { firsts = value } else { firsts = nil }
             if case .stories(let value) = item { stories = value } else { stories = nil }
             if case .aiKey(let value) = item { aiKey = value } else { aiKey = nil }
+            if case .chat(let value) = item { chat = value } else { chat = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {
@@ -775,6 +783,7 @@ public struct FamilyRecord: Sendable, Hashable {
             case .firsts: firsts.map(FamilyItem.firsts)
             case .stories: stories.map(FamilyItem.stories)
             case .aiKey: aiKey.map(FamilyItem.aiKey)
+            case .chat: chat.map(FamilyItem.chat)
             }
             guard let item else { throw FamilyModelError.invalid("No \(kind.rawValue) in the record") }
             return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted,

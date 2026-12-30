@@ -42,17 +42,21 @@ public struct FamilySharingChoices: Codable, Sendable, Hashable {
     /// Stories. Off to start with.
     public var stories: Bool
 
+    /// The family's chat. Off to start with.
+    public var chat: Bool
+
     public init(collections: Set<UUID> = [], meals: Bool = false, stickers: Bool = false, aims: Bool = false, firsts: Bool = false,
-                stories: Bool = false) {
+                stories: Bool = false, chat: Bool = false) {
         self.collections = collections
         self.meals = meals
         self.stickers = stickers
         self.aims = aims
         self.firsts = firsts
         self.stories = stories
+        self.chat = chat
     }
 
-    enum CodingKeys: String, CodingKey { case collections, meals, stickers, aims, firsts, stories }
+    enum CodingKeys: String, CodingKey { case collections, meals, stickers, aims, firsts, stories, chat }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -62,6 +66,7 @@ public struct FamilySharingChoices: Codable, Sendable, Hashable {
         aims = try c.decodeIfPresent(Bool.self, forKey: .aims) ?? false
         firsts = try c.decodeIfPresent(Bool.self, forKey: .firsts) ?? false
         stories = try c.decodeIfPresent(Bool.self, forKey: .stories) ?? false
+        chat = try c.decodeIfPresent(Bool.self, forKey: .chat) ?? false
     }
 
     public static let none = FamilySharingChoices()
@@ -178,6 +183,14 @@ public enum FamilyShareGate {
             return aboutSomeonesHealth(shared.texts, members: members)
         case .aiKey(let shared):
             return check(shared, me: me, members: members)
+        case .chat(let shared):
+            guard choices.chat else { return .refused(FamilyChatWords.off) }
+            guard byID[me]?.role == .adult else { return .refused(FamilyChatWords.adultsOnly) }
+            // Each adult's words are their own. The chat itself has no writer: either may change how long it is kept.
+            if let by = shared.by, by != me { return .refused(FamilyChatWords.notYours) }
+            if case .room(let room) = shared, !room.people.contains(me) { return .refused(FamilyChatWords.gone) }
+            if shared.texts.contains(where: { SecurityCodes.screen($0).leftOut > 0 }) { return .refused(FamilyChatWords.securityCode) }
+            return aboutSomeonesHealth(shared.texts, members: members)
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.
             if fact.text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil {

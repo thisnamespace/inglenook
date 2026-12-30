@@ -228,6 +228,7 @@ private struct FamilyMemberSections: View {
         FamilyAimsChoiceSection()
         FamilyFirstsChoiceSection()
         FamilyStoriesChoiceSection()
+        FamilyChatChoiceSection()
         FamilySettingsLinkSection()
         FamilyAIKeyLinkSection()
         invite

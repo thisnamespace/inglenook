@@ -385,11 +385,12 @@ public enum PromptBuilder {
     /// - Parameter guided: Apple's models fill `BrainReply`'s shape through guided generation, so
     ///   they are told what to put in each part rather than to write JSON.
     /// - Parameter assistant: what the family calls the assistant, if not Inglenook.
+    /// - Parameter only: the actions it is told of, by id. Nil for every one the grants allow (`FamilyChatRules`).
     /// - Parameter seen: the days whose calendar events are in the context, read live for this
     ///   question (`AskDates`). Empty when the calendar isn't read.
     public static func system(policy: AccessPolicy, people: [String], now: Date, timeZone: TimeZone,
-                              guided: Bool = false, seen: [DateInterval] = [], assistant: String? = nil, lessons: [AILesson] = []) -> String {
-        let tools = ToolDescriptor.all.filter { policy.allows($0.effect, on: $0.connector) }
+                              guided: Bool = false, seen: [DateInterval] = [], assistant: String? = nil, lessons: [AILesson] = [], only: Set<String>? = nil) -> String {
+        let tools = ToolDescriptor.all.filter { policy.allows($0.effect, on: $0.connector) && only?.contains($0.id) != false }
         let toolLines = tools.isEmpty
             ? "You may not take any actions. Answer in words only."
             : tools.map { tool in

@@ -63,6 +63,7 @@ struct AskPage: View {
                         Label("Past conversations", systemImage: "clock.arrow.circlepath")
                     }
                 }
+                if model.privateChat == nil { AskTheOthersButton() }
                 if !model.exchanges.isEmpty, model.privateChat == nil {
                     Button {
                         model.newConversation()

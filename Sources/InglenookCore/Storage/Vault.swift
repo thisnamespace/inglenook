@@ -536,6 +536,7 @@ public struct Vault: Codable, Sendable, Equatable {
             eventOwners: eventOwners.lockScreenNames(profiles: profiles),
             privateCalendars: onlyMe.calendars)
         if outside.level != .off, daysThatMatter.evening != .standard { outside.evening = daysThatMatter.evening }
+        if outside.level != .off, family?.wantsChatNotice == true, policy.allows(.read, on: .family) { outside.familyChat = true }
         return outside
     }
 

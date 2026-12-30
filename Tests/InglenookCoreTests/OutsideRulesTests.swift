@@ -69,7 +69,9 @@ struct OutsideRulesTests {
                                     // Only while the Board is up on an iPad: times and switches (`DockedBoardTests`).
                                     "docked",
                                     // Only while Apple Watch is on: two switches and counts (`WatchTests`).
-                                    "watch"]
+                                    "watch",
+                                    // Only while the family's chat and its notice are on: a switch (`FamilyChatNoticeTests`).
+                                    "familyChat"]
         #expect(Set(keys).isSubset(of: allowed))
         // A bill outside the lock is a day and a title: never an amount.
         let bill = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(outside.bills![0])) as? [String: Any])
@@ -77,7 +79,7 @@ struct OutsideRulesTests {
     }
 
     @Test func everyKindHasALabel() {
-        #expect(NeverOutside.Kind.allCases.count == 9)
+        #expect(NeverOutside.Kind.allCases.count == 10)
         #expect(NeverOutside.Kind.allCases.allSatisfy { !$0.label.isEmpty })
     }
 

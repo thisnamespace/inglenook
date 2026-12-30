@@ -236,6 +236,31 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         }
     }
 
+    /// The family's chat, in this account's own subscriptions.
+    static let chatNoticeID = "inglenook.family.chat"
+
+    /// Asks iCloud to wake this account's phones when a phone in the family rings the chat's bell (`FamilyReplica.chatBell`),
+    /// or to stop. The push has no words in it at all: this phone puts up fixed ones itself, and only when its briefing
+    /// level and quiet hours let it (`FamilyChatNotifier`), which iCloud can't know. iCloud learns that this account wants
+    /// to be told, and nothing about the chat.
+    func setChatNotice(_ on: Bool) async throws {
+        do {
+            guard on else {
+                _ = try await database.modifySubscriptions(saving: [], deleting: [Self.chatNoticeID])
+                return
+            }
+            let subscription = CKDatabaseSubscription(subscriptionID: Self.chatNoticeID)
+            subscription.recordType = FamilyCloudRecord.RecordType.chatBell.rawValue
+            let info = CKSubscription.NotificationInfo()
+            info.shouldSendContentAvailable = true
+            subscription.notificationInfo = info
+            let results = try await database.modifySubscriptions(saving: [subscription], deleting: [])
+            if case .failure(let error)? = results.saveResults[Self.chatNoticeID] { throw error }
+        } catch {
+            throw zone.mapped(error)
+        }
+    }
+
     /// A participant deleting the shared zone takes them off the share.
     func leave() async throws {
         do { _ = try await database.modifyRecordZones(saving: [], deleting: [zoneID]) } catch { throw zone.mapped(error) }

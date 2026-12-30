@@ -76,6 +76,7 @@ enum BoardSeed {
         if BooksSeed.isOn { vault = BooksSeed.vault(vault, now: now) }
         if StorySeed.isOn { vault = StorySeed.vault(vault, now: now) }
         if JustMeSeed.isOn { vault = JustMeSeed.vault(vault) }
+        if FamilyChatSeed.isOn { vault = FamilyChatSeed.vault(vault, now: now) }
         if WaysSeed.isOn { vault = WaysSeed.vault(vault) }
         if NextWeekSeed.isOn { vault = NextWeekSeed.vault(vault, now: now) }
         return vault
