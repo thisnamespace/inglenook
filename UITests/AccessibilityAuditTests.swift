@@ -3266,8 +3266,8 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Settings, Apple Watch, at each level the briefing may be at, and at the largest text. An iPhone only.
-    func testAppleWatchSettingsPassTheAudit() throws {
     @MainActor
+    func testAppleWatchSettingsPassTheAudit() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Only an iPhone has a watch")
         var findings: [String] = []
         for level in ["off", "summary", "details"] {

@@ -655,7 +655,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.foodLog = .empty
         copy.healthPlan = .off
         copy.aims = aims.forAnotherDevice
-        copy.firsts = firsts.forAnotherDevice
+        copy.firsts = copy.firsts.forAnotherDevice
         copy.nextWeek = .off
         copy.ways = ways.forAnotherDevice
         copy.stepsTogether = .off
