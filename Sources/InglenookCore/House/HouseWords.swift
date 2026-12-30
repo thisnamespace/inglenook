@@ -76,9 +76,10 @@ public enum HouseWords: Hashable, Sendable {
 
     // MARK: Reading
 
-    private static func plain(_ text: String) -> String {
+    static func plain(_ text: String) -> String {
         var line = " " + MealText.folded(text).replacingOccurrences(of: "\u{2019}", with: "'")
-            .replacingOccurrences(of: ",", with: " , ").filter { !".!?;:".contains($0) } + " "
+            .replacingOccurrences(of: ",", with: " , ").replacingOccurrences(of: "\\.(?![0-9])", with: "", options: .regularExpression)
+            .filter { !"!?;:".contains($0) } + " "
         for (short, long) in [("we're", "we are"), ("i'm", "i am"), ("we've", "we have"), ("i've", "i have"), ("what's", "what is"), ("when's", "when is"),
                               ("please", ""), ("just now", "today"), ("this morning", "today")] {
             line = line.replacingOccurrences(of: " \(short) ", with: long.isEmpty ? " " : " \(long) ")

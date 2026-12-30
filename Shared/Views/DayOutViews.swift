@@ -116,10 +116,6 @@ struct DayOutRows: View {
     }
 }
 
-private extension String {
-    var capitalisedFirst: String { prefix(1).uppercased() + dropFirst() }
-}
-
 /// Something small, with the same shape.
 struct SmallDayRows: View {
     @Environment(AppModel.self) private var model

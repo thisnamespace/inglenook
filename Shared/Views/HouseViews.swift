@@ -45,6 +45,7 @@ struct HouseView: View {
                 TipText("Say when you wash and where it dries, and Home says when a guest needs the room.")
             }
             .lookRows()
+            ClothesSection()
             jobsSection
         }
         .pushedTitle("The house")
@@ -648,6 +649,7 @@ struct HouseCard: View {
                         .accessibilityLabel("OK, the washing")
                         .accessibilityHint("Puts this away")
                 }
+                if let line = house.clothes { ClothesCardRows(line: line) }
                 if let offer = house.offer { GapOfferRows(offer: offer).buttonStyle(.bordered) }
             }
             .homeCard(padding: 14)
@@ -730,6 +732,7 @@ struct HouseKnownSection: View {
                         .padding(.vertical, 2)
                     }
                 }
+                ForEach(Array(house.clothes.listings(profiles: model.vault.profiles).enumerated()), id: \.offset) { Text($0.element) }
                 NavigationLink("Change") { HouseView() }
                 Button("Delete all of it", role: .destructive) { confirmingDelete = true }
                     .confirmationDialog("Delete what is kept about the house?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -738,12 +741,12 @@ struct HouseKnownSection: View {
                             Task { await model.refreshReminders() }
                         }
                     } message: {
-                        Text("What runs out, what needs replacing, the washing and who takes turns all go. Your shopping list and your chores stay.")
+                        Text("What runs out, what needs replacing, the washing, clothes and who takes turns all go. Your shopping list and your chores stay.")
                     }
             } header: {
                 SectionHeader("The house")
             } footer: {
-                FooterText("What you typed or said, the last few days you bought each thing, and who takes turns at which chore. On this device only. No AI sees these.")
+                FooterText("What you typed or said, the last few days you bought each thing, the children's sizes, what they need and what is put away, and who takes turns at which chore. On this device only. No AI sees these.")
             }
             .lookRows()
         }

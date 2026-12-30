@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`). Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`), `clothes`, `stillfits`, `storedclothes`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
@@ -35,7 +35,7 @@ enum SettingsScreen: Hashable {
     /// With "-InglenookSeedAims" (`AimSeed`).
     case aims, aim, newAim
     /// With "-InglenookSeedHouse" (`HouseSeed`).
-    case house, laundry, replace, bins, takeTurns
+    case house, laundry, replace, bins, takeTurns, clothes, stillFits, storedClothes
     /// With "-InglenookSeedSteps" (`StepsSeed`).
     case stepsTogether
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
@@ -117,6 +117,9 @@ enum SettingsScreen: Hashable {
         case "replace": self = .replace
         case "bins": self = .bins
         case "taketurns": self = .takeTurns
+        case "clothes": self = .clothes
+        case "stillfits": self = .stillFits
+        case "storedclothes": self = .storedClothes
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
@@ -242,6 +245,9 @@ enum SettingsScreen: Hashable {
         case .stepsTogether: StepsTogetherView()
         case .house: HouseView()
         case .laundry: LaundryView()
+        case .clothes: FirstClothesScreen()
+        case .stillFits: FirstClothesScreen(look: true)
+        case .storedClothes: StoredClothesView()
         case .replace, .bins, .takeTurns:
             #if DEBUG
             HouseFormScreen(form: self == .replace ? .replace : self == .bins ? .bins : .turns)

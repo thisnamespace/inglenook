@@ -6,7 +6,7 @@ import Foundation
 
 /// Why something can't be kept.
 public enum HouseProblem: Error, Equatable, Sendable, LocalizedError {
-    case noName, already(String), full, noDate, noPlace
+    case noName, already(String), full, noDate, noSize
 
     public var errorDescription: String? {
         switch self {
@@ -14,7 +14,7 @@ public enum HouseProblem: Error, Equatable, Sendable, LocalizedError {
         case .already(let name): "\(name) is already here."
         case .full: "Inglenook keeps up to \(HouseBook.most) of these. Delete one first."
         case .noDate: "Choose how often, or a day."
-        case .noPlace: "Say where it is first."
+        case .noSize: "Say what size it is first."
         }
     }
 }
@@ -199,6 +199,8 @@ public struct HouseBook: Codable, Sendable, Equatable {
     public internal(set) var laundry: LaundryPlan
     /// Whose turn each shared chore is, by its reminder's note key (`FamilyReminder.noteKey`), never its title.
     public internal(set) var turns: [String: ChoreTurns]
+    /// The children's sizes, what they need and what is put away for later.
+    public internal(set) var clothes: ClothesBook
     /// Lines about the washing put away with OK, by a random id and a day, so none is said twice.
     var putAway: [String]
 
@@ -207,12 +209,13 @@ public struct HouseBook: Codable, Sendable, Equatable {
         replacing = []
         laundry = LaundryPlan.none
         turns = [:]
+        clothes = ClothesBook.empty
         putAway = []
     }
 
     public static let empty = HouseBook()
 
-    enum CodingKeys: String, CodingKey { case running, replacing, laundry, turns, putAway }
+    enum CodingKeys: String, CodingKey { case running, replacing, laundry, turns, clothes, putAway }
 
     /// One this version can't read is left out, and the rest are kept.
     public init(from decoder: Decoder) throws {
@@ -221,6 +224,7 @@ public struct HouseBook: Codable, Sendable, Equatable {
         replacing = ((try? c.decodeIfPresent([Lenient<ReplaceItem>].self, forKey: .replacing)) ?? []).compactMap(\.value)
         laundry = (try? c.decodeIfPresent(LaundryPlan.self, forKey: .laundry)) ?? LaundryPlan.none
         turns = ((try? c.decodeIfPresent([String: Lenient<ChoreTurns>].self, forKey: .turns)) ?? [:]).compactMapValues(\.value)
+        clothes = (try? c.decodeIfPresent(ClothesBook.self, forKey: .clothes)) ?? ClothesBook.empty
         putAway = (try? c.decodeIfPresent([String].self, forKey: .putAway)) ?? []
     }
 
@@ -268,10 +272,12 @@ public struct HouseBook: Codable, Sendable, Equatable {
 
     /// Takes in what was ticked, or put back, on the shopping list, so it needn't be said twice.
     public mutating func notice(from old: GroceryList, to new: GroceryList, counting: Bool = true, now: Date, calendar: Calendar) {
-        guard !running.isEmpty, old != new else { return }
+        guard old != new else { return }
         let before = Dictionary(old.items.map { ($0.id, $0.ticked) }, uniquingKeysWith: { first, _ in first })
         for item in new.items {
-            guard let was = before[item.id], was != item.ticked, let index = running.firstIndex(where: { $0.key == item.key }) else { continue }
+            guard let was = before[item.id], was != item.ticked else { continue }
+            if item.ticked { clothes.gotFromList(item.key) }
+            guard let index = running.firstIndex(where: { $0.key == item.key }) else { continue }
             if item.ticked {
                 bought(running[index].id, counting: counting, now: now, calendar: calendar)
             } else if running[index].bought.last == MealDay.stamp(now, calendar: calendar) {
@@ -397,6 +403,10 @@ public struct HouseBook: Codable, Sendable, Equatable {
         putAway = Array((putAway + [tip.key]).suffix(Self.most))
     }
 
+    // MARK: Clothes
+
+    public mutating func changeClothes(_ change: (inout ClothesBook) throws -> Void) rethrows { try change(&clothes) }
+
     // MARK: Taking turns
 
     /// Shares a chore out by the week, or stops with nil or fewer than two people.
@@ -438,12 +448,15 @@ public struct HouseBook: Codable, Sendable, Equatable {
 
     /// What home has to say, at most a line for each kind.
     /// - Parameter weather: the days Apple Weather gave, or none with Weather off.
-    public func now(list: GroceryList, visitors: VisitorBook, weather: [WeatherDay], learning: LearningSettings, now: Date, calendar: Calendar) -> HouseNow {
+    /// - Parameter profiles: for the children's clothes, which share the card: one line, on a day with no other.
+    public func now(list: GroceryList, visitors: VisitorBook, weather: [WeatherDay], learning: LearningSettings, profiles: ProfileBook = .empty,
+                    now: Date, calendar: Calendar) -> HouseNow {
         let low = lowNow(list: list, now: now, calendar: calendar), due = dueNow(now: now, calendar: calendar)
         let tip = LaundryAdvice.tip(self, visitors: visitors, weather: weather, now: now, calendar: calendar)
-        // An offer can wait for a day with nothing else to say.
+        // Clothes and an offer can wait for a day with nothing else to say.
         let isQuiet = low.isEmpty && due.isEmpty && tip == nil
-        return HouseNow(low: low, due: due, tip: tip, offer: isQuiet ? gapOffers(learning: learning, calendar: calendar).first : nil)
+        let wear = isQuiet ? clothes.line(profiles: profiles, now: now, calendar: calendar) : nil
+        return HouseNow(low: low, due: due, tip: tip, clothes: wear, offer: isQuiet && wear == nil ? gapOffers(learning: learning, calendar: calendar).first : nil)
     }
 
     // MARK: Helpers
@@ -464,9 +477,10 @@ public struct HouseNow: Sendable, Equatable {
     /// The soonest is named, and the rest are a number.
     public let due: [ReplaceItem]
     public let tip: LaundryTip?
+    public let clothes: ClothesLine?
     public let offer: GapOffer?
 
-    public var isEmpty: Bool { low.isEmpty && due.isEmpty && tip == nil && offer == nil }
+    public var isEmpty: Bool { low.isEmpty && due.isEmpty && tip == nil && clothes == nil && offer == nil }
 }
 
 extension Vault {

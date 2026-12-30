@@ -19,7 +19,7 @@ extension AppModel {
     /// What the house card on home says now.
     func houseNow(now: Date = Date()) -> HouseNow {
         vault.house.now(list: vault.meals.list, visitors: vault.visitors, weather: houseWeather, learning: vault.policy.learning,
-                        now: now, calendar: .current)
+                        profiles: vault.profiles, now: now, calendar: .current)
     }
 
     /// The forecast already here, or none with Weather off. Nothing new is asked for.
@@ -64,7 +64,9 @@ extension AppModel {
         // A UI test's scripted brain is there to be asked.
         if isUITest, UITestBrain.mode == .scripted { return false }
         #endif
-        guard let said = HouseWords.read(text, book: vault.house, list: vault.meals.list) else { return false }
+        guard let said = HouseWords.read(text, book: vault.house, list: vault.meals.list) else {
+            return answerClothes(text, exchange: id, spoken: spoken)
+        }
         let now = Date(), calendar = Calendar.current
         let words: String
         switch said {
@@ -173,11 +175,29 @@ enum HouseSeed {
         _ = try? house.keep(name: ReplaceIdea.toothbrushes.name, every: ReplaceIdea.toothbrushes.every, by: nil, lastDone: stamp(-20), now: now, calendar: calendar)
         house.setLaundry(LaundryPlan(weekdays: Set(1...7), places: [DryingPlace(name: "Spare room", loads: 2, guestsUse: true), DryingPlace(name: "Bathroom")]))
         house.setTurns(ChoreTurns(people: ["Sam", "Ella"], now: now, calendar: calendar), for: "seed-bins")
+        seedClothes(&house, in: &vault, now: day(-30), calendar: calendar)
         vault.house = house
         if let gran = try? vault.visitors.add(named: "Gran", kind: .grandparent, family: vault.familyNames) {
             _ = try? vault.visitors.coming(gran.id, on: stamp(4), until: stamp(6), now: now, calendar: calendar)
         }
         return vault
+    }
+
+    /// Juno, and Robin who is younger: sizes, something needed, a box for Robin, and what Juno has moved on from.
+    private static func seedClothes(_ house: inout HouseBook, in vault: inout Vault, now: Date, calendar: Calendar) {
+        let year = calendar.component(.year, from: now)
+        let juno = FamilyProfile(name: "Juno", stage: .child, birthMonth: 3, birthYear: year - 7)
+        let robin = FamilyProfile(name: "Robin", stage: .child, birthMonth: 5, birthYear: year - 4)
+        vault.profiles.people += [juno, robin]
+        house.changeClothes { book in
+            book.note("age 5 to 6", what: WornSize.clothes, for: juno.id, now: now, calendar: calendar)
+            book.note("age 6 to 7", what: WornSize.clothes, for: juno.id, now: now, calendar: calendar)
+            book.note("11", what: WornSize.shoes, for: juno.id, now: now, calendar: calendar)
+            book.need("Pyjamas", sizeUp: true, for: juno.id)
+            book.mark(.tops, .fine, for: juno.id, now: now, calendar: calendar)
+            book.note("age 3 to 4", what: WornSize.clothes, for: robin.id, now: now, calendar: calendar)
+            _ = try? book.keep(what: "", size: "4-5", isShoes: false, forWhom: robin.id, place: "Box in the loft")
+        }
     }
 }
 #endif
