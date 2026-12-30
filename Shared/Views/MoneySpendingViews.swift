@@ -11,6 +11,8 @@ struct SpendingSections: View {
     let book: PaymentBook
     let kept: MoneyMonths
     let bills: [DueItem]
+    /// Whether this month and the one before have the same accounts and days in, so more or less means something.
+    var compares = true
     @State private var worked: Worked?
 
     struct Worked {
@@ -69,7 +71,7 @@ struct SpendingSections: View {
         Section {
             ForEach(worked.spending.groups) { group in
                 NavigationLink { SpendingGroupView(month: month, groupID: group.id) } label: {
-                    SpendingRow(name: group.group.label, pence: group.pence, before: group.before, split: group.split)
+                    SpendingRow(name: group.group.label, pence: group.pence, before: compares ? group.before : nil, split: group.split)
                 }
                 .accessibilityIdentifier("spending-\(group.id)")
             }
@@ -165,6 +167,7 @@ extension AppModel {
 }
 
 struct SpendingGroupView: View {
+    @Environment(AppModel.self) private var model
     let month: MoneyMonth
     let groupID: SpendingMonth.Group.ID
     @State private var worked: SpendingSections.Worked?
@@ -183,9 +186,15 @@ struct SpendingGroupView: View {
         }
     }
 
+    /// As on the month's page: "less than the month before" only when the two have the same accounts and days in.
+    private var compares: Bool {
+        guard let kept = model.moneyMonths else { return false }
+        return MoneyMonthPage(kept, month: month, today: StatementDay(Date(), calendar: .current)).isLikeForLike
+    }
+
     private func list(_ group: SpendingMonth.Group, _ worked: SpendingSections.Worked) -> some View {
         List {
-            Section { SpendingRow(name: worked.spending.month.label, pence: group.pence, before: group.before, split: group.split) }
+            Section { SpendingRow(name: worked.spending.month.label, pence: group.pence, before: compares ? group.before : nil, split: group.split) }
                 .lookRows()
             ForEach(group.kinds) { kind in
                 Section {
@@ -193,7 +202,9 @@ struct SpendingGroupView: View {
                         NavigationLink { SpendingPlaceView(month: month, start: place) } label: { ValueRow(place.payee, value: place.text) }
                     }
                 } header: {
-                    SectionHeader("\(kind.category.label), \(MoneyText.pounds(kind.pence))")
+                    // With a budget, what was set beside what went (30 Dec 2026: the £400 showed nowhere here).
+                    SectionHeader("\(kind.category.label), \(MoneyText.pounds(kind.pence))"
+                        + (model.moneyMonths?.budget(kind.category).map { " of \(MoneyText.pounds($0))" } ?? ""))
                 }
                 .lookRows()
             }

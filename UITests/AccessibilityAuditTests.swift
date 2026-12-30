@@ -2015,6 +2015,8 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Months and budgets, empty", "Set a budget", .textClipped),
         ("The end of Edit home", "Gift ideas", .textClipped),
         ("An arranged home on a quiet day", "Shopping list", .contrast),
+        ("Where you could save", "Film service costs £12 a year more than it did.", .textClipped),
+        ("Months and budgets", "Month", .textClipped),
     ]
 
     /// One audit of the screen as it is now, with the findings Inglenook can't act on left out.
@@ -2408,3 +2410,4 @@ final class AccessibilityAuditTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
     }
 }
+

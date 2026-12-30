@@ -192,7 +192,7 @@ private struct MoneyUnlockSheet: View {
                         } footer: {
                             // Counts down by the minute, so Unlock comes back by itself.
                             TimelineView(.periodic(from: .now, by: 15)) { _ in
-                                FooterText(model.moneyWait ?? "This is the \(kind == .pin ? "PIN" : "password") you chose for money, not your phone's passcode.")
+                                FooterText(model.moneyWait ?? "This is the \(kind == .pin ? "PIN" : "password") you chose for money, not this device's passcode.")
                             }
                         }
                         .lookRows()
@@ -278,6 +278,9 @@ private struct MoneySecretSheet: View {
     @State private var problem: String?
     @State private var code: RecoveryCode?
 
+    /// As long as the footer says: 6 digits for a PIN, 10 characters for a password.
+    private var longEnough: Bool { kind == .pin ? secret.count >= 6 : secret.count >= 10 }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -310,7 +313,7 @@ private struct MoneySecretSheet: View {
                 if let problem { NoticeRow(problem, kind: .problem) }
             } footer: {
                 FooterText(kind == .pin
-                    ? "6 to 12 digits. Don't use your phone's passcode, a birthday or a pattern."
+                    ? "6 to 12 digits. Don't use this device's passcode, a birthday or a pattern."
                     : "At least 10 characters. Three or four unrelated words are easy to remember and hard to guess.")
             }
             .lookRows()
@@ -333,7 +336,9 @@ private struct MoneySecretSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(working) }
             ToolbarItem(placement: .confirmationAction) {
-                Button(working ? "Saving" : "Next", action: save).disabled(working || secret.isEmpty || again.isEmpty)
+                // Off until the PIN or password is long enough: Next with four digits, then "Use 6 to 12 digits",
+                // read as a fault (30 Dec 2026).
+                Button(working ? "Saving" : "Next", action: save).disabled(working || !longEnough || again.isEmpty)
             }
         }
     }
@@ -395,7 +400,7 @@ private struct RecoveryCodeView: View {
             Section {
                 Toggle("I've kept it somewhere safe", isOn: $kept)
             } footer: {
-                FooterText("Not in a photo or a note on this phone: anyone who can open the phone could read it.")
+                FooterText("Not in a photo or a note on this device: anyone who can open it could read it.")
             }
             .lookRows()
         }

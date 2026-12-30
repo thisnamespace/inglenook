@@ -132,7 +132,7 @@ struct MoneyMonthsView: View {
                 let page = MoneyMonthPage(kept, month: month, today: today)
                 summary(page, months: months)
                 if let book = model.keptPayments, book.months.contains(month) {
-                    SpendingSections(month: month, book: book, kept: kept, bills: bills)
+                    SpendingSections(month: month, book: book, kept: kept, bills: bills, compares: page.isLikeForLike)
                 } else {
                     if !page.rows.isEmpty { categories(page) }
                     if !page.isEmpty { SpendingOffer() }
@@ -162,6 +162,10 @@ struct MoneyMonthsView: View {
                     ForEach(months) { Text($0.label).tag($0) }
                 }
                 .accessibilityIdentifier("money-month")
+                #if os(iOS)
+                // A menu's value beside its label was cut to "Dece…2026" at the largest text (30 Dec 2026).
+                .modifier(MonthPickerStyle())
+                #endif
             }
             if page.isEmpty {
                 EmptyState(title: "No statement in for \(page.month.label)", systemImage: "chart.bar.doc.horizontal",
@@ -483,3 +487,14 @@ struct MoneyMonthsKnownSection: View {
         }
     }
 }
+
+#if os(iOS)
+/// The month picker as its own page at the accessibility sizes, where the value has a line to itself.
+private struct MonthPickerStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        if size.isAccessibilitySize { content.pickerStyle(.navigationLink) } else { content }
+    }
+}
+#endif
