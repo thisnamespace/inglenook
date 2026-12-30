@@ -204,6 +204,20 @@ public struct Book: Codable, Sendable, Hashable, Identifiable {
         opinion = Self.words([opinion, words].compactMap { $0 }.joined(separator: "\n\n"))
     }
 
+    /// Everything about it but the title, the author, the days, the stars and the opinion, as a form leaves it, tidied.
+    public mutating func takeRest(of form: Book) {
+        format = form.format
+        lentBy = Self.line(form.lentBy, 60)
+        recommendedBy = Self.line(form.recommendedBy, 60)
+        quotes = Array(form.quotes.map { BookQuote(id: $0.id, text: $0.text) }.filter { !$0.text.isEmpty }.prefix(Self.maxQuotes))
+        isbn = form.isbn
+        year = form.year
+        pages = form.pages
+        series = Self.line(form.series, 120)
+        addedAt = form.addedAt
+        onlyMe = form.onlyMe
+    }
+
     /// The details a look-up gave, only where there are none. What they wrote is never changed.
     public mutating func take(_ found: BookLookUp.Found) {
         if title.isEmpty { title = Self.line(found.title, Self.maxTitle) ?? "" }
@@ -431,12 +445,17 @@ public struct MyBooks: Codable, Sendable, Equatable {
     // MARK: Changing
 
     /// Adds a book, or puts what was said with the one already here. Nil when there is no title, or no room.
+    /// - Parameter day: for a book that says no day of its own. Nil leaves it with none.
     @discardableResult
-    public mutating func log(_ said: Book, on day: String) -> BookLogged? {
+    public mutating func log(_ said: Book, on day: String?) -> BookLogged? {
         guard !said.title.isEmpty else { return nil }
         if let index = books.firstIndex(where: { BookWords.same($0, said) }) {
             let before = books[index]
-            let when = said.finishedOn ?? said.startedOn ?? day
+            guard let when = (said.state == .reading ? said.startedOn : said.finishedOn) ?? day else {
+                if before.state != said.state, said.state != .wantToRead { books[index].state = said.state }
+                books[index].fill(from: said)
+                return BookLogged(id: before.id, before: before)
+            }
             if Self.isSameReading(before, as: said.state, on: when) {
                 // Said again, or put right: never a second reading.
                 if let given = said.finishedOn { books[index].finishedOn = given }

@@ -533,7 +533,7 @@ struct ConversationThread: View {
         }
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
-        if exchange.collection != nil || (exchange.firsts ?? .plain) != .plain || exchange.nextWeek?.hasRows == true { return true }
+        if exchange.collection != nil || (exchange.firsts ?? .plain) != .plain || exchange.nextWeek?.hasRows == true || (exchange.books ?? .plain) != .plain { return true }
         if let eat = exchange.eat { return exchange.id == model.exchanges.last?.id && (eat.isOpen || eat.chosen != nil) }
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
@@ -566,6 +566,7 @@ struct ConversationThread: View {
         }
         if let firsts = exchange.firsts { FirstsTurnRows(turn: firsts) }
         if let nextWeek = exchange.nextWeek { NextWeekTurnRows(turn: nextWeek) }
+        if let books = exchange.books { BooksTurnRows(turn: books) }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
         if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
         if let eat = exchange.eat { EatTurnRows(exchange: exchange, turn: eat, disabled: thinking) }

@@ -15,7 +15,7 @@ import Crypto
 // it can be cleared.
 //
 // What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
-// in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe); Capture's
+// in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe, one of your own books); Capture's
 // drafts not yet added or skipped (`KeptCapture`), never the picture or the text; and the meal week
 // being planned, with the dish or swap open; and the set-up question on screen, with a name typed
 // and not yet added; and what Fix or Find pictures had found for a collection (`KeptCollectionJob`), whose

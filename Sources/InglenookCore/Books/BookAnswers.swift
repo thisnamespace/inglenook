@@ -102,6 +102,8 @@ public enum BookAnswers {
 
     public static let notStarted = "My books is where you can keep what you read and what you thought of it. It's yours alone. Tap to start."
     public static let here = "Here they are."
+    public static let couldNotKeep = "That couldn't be kept. Nothing has changed."
+    public static let handedOverWords = "Those words came from Siri or a Shortcut, so I haven't kept them. If they're yours, open the book and add them."
     /// The vault holds another person's, from a copy.
     public static let notYours = "The books on this device belong to someone else, so I haven't added anything."
 }

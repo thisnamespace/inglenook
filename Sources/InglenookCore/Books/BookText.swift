@@ -39,6 +39,17 @@ public enum BookText {
         return parts.joined(separator: ", ")
     }
 
+    /// Which of a few colours a drawn cover has: the same each time for one title. No picture is ever fetched.
+    public static func cover(_ title: String, of colours: Int) -> Int {
+        guard colours > 0 else { return 0 }
+        return ProfileText.folded(title).unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % colours
+    }
+
+    /// "QH" for "The Quiet Harbour".
+    public static func initials(_ title: String) -> String {
+        BookWords.key(title).split(separator: " ").prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
+    }
+
     public static func count(_ books: Int) -> String { books == 1 ? "1 book" : "\(books) books" }
 
     /// "a, b and c".

@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Apple Maps, well-known companies' own sites for their logos, or the AI you chose."
+            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Open Library, Apple Maps, well-known companies' own sites for their logos, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -129,6 +129,8 @@ struct ConnectionsView: View {
         case .healthActivity: "figure.run"
         case .healthWeight: "scalemass"
         case .foodLabels: "barcode"
+        case .myBooks: "books.vertical"
+        case .bookDetails: "text.book.closed"
         case .foodPhotos: "camera"
         case .fridgePhotos: "refrigerator"
         case .productPictures: "photo.badge.magnifyingglass"
@@ -1081,6 +1083,16 @@ struct ConnectorView: View {
                 HealthPlanSourceSection()
             }
 
+            if manifest.id == .myBooks || manifest.id == .bookDetails {
+                Section {
+                    NavigationLink("My books") { BooksView() }
+                } footer: {
+                    FooterText(manifest.id == .myBooks ? "Every book is Only me to start with, and one that is never goes to a brain off this device, whatever is chosen here. A question about your books shows the AI some of them, at the level you chose, and the answer isn't kept with the conversation."
+                               : "One book at a time, when you tap Look up its details. Every look-up is in the Sent log, without the title.")
+                }
+                .lookRows()
+            }
+
             if manifest.id == .travel {
                 Section {
                     NavigationLink("Travel settings") { TravelSettingsView() }
@@ -1372,6 +1384,9 @@ struct PeopleView: View {
                     ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
                 }
                 WishListsLink()
+                NavigationLink { BooksView() } label: {
+                    ValueRow("My books", value: !model.vault.booksAreYours || !model.booksOpen ? "Off" : "\(model.vault.books.books.count)")
+                }
                 NavigationLink {
                     StarsSettingsView()
                 } label: {
@@ -1626,6 +1641,7 @@ struct KnowsView: View {
             StepsKnownSection()
             FirstsKnownSection()
             NextWeekKnownSection()
+            BooksKnownSection()
             LeftBehindWishesSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
@@ -1727,7 +1743,7 @@ struct KnowsView: View {
 
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
-                ForEach(LearningSource.allCases.filter { $0 != .checkIns || model.extraSupport.has(.learning) }, id: \.self) { source in
+                ForEach(LearningSource.allCases.filter { ($0 != .checkIns || model.extraSupport.has(.learning)) && ($0 != .books || model.booksOpen) }, id: \.self) { source in
                     Picker(source.name, selection: Binding(
                         get: { model.vault.policy.learning.mode(for: source) },
                         set: { mode in model.update { $0.policy.learning.set(mode, for: source) } }

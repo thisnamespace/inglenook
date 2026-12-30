@@ -57,7 +57,7 @@ extension AppModel {
     /// Whether plain code answers this and keeps it here, so nothing offers to ask it again somewhere else.
     func staysHere(_ question: String) -> Bool {
         FirstsAsk.read(question, people: vault.profiles.people, follows: true, now: Date(), calendar: .current) != nil
-            || (nextWeekOn && NextWeekAsk.read(question, after: nil) != nil)
+            || (nextWeekOn && NextWeekAsk.read(question, after: nil) != nil) || isAboutBooks(question)
     }
 
     /// "Ottilie took her first steps today", "Read me my questions" and "Is this normal?", with no brain. False for

@@ -44,6 +44,8 @@ private struct ReopensKeptForm: ViewModifier {
                         EventEditorView(kept: event)
                     case .reminder(let reminder):
                         ReminderEditorView(kept: reminder)
+                    case .book(let book):
+                        BookForm(kept: book)
                     case .recipe:
                         // Reopened as a screen on its tab instead.
                         EmptyView()

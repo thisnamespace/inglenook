@@ -111,7 +111,7 @@ public enum PrivacyLines {
 
     /// Sources Inglenook keeps itself, in the vault. Off on one of these only hides it from every
     /// brain and stops a brain adding to it: the family still sees and uses it in Inglenook.
-    public static let offOnlyHidesFromBrains: [ConnectorID] = [.memory, .meals, .profiles, .checkIns]
+    public static let offOnlyHidesFromBrains: [ConnectorID] = [.memory, .meals, .profiles, .checkIns, .myBooks]
 
     /// Under "Inglenook may" on a source's screen: what Off does there. True whatever is chosen,
     /// because it says what Off means rather than what is set.
@@ -129,6 +129,8 @@ public enum PrivacyLines {
             return "Off hides the profiles from every brain, Apple's on-device brain too, and no brain can add to them. Inglenook still keeps them, and you can see, change and delete them in Settings, People."
         case .checkIns:
             return "Off hides your check-ins from every brain, Apple's on-device brain too, and no brain can propose a change to them. Your check-ins still ask, and their history is still kept."
+        case .myBooks:
+            return "Off hides your books from every brain, Apple's on-device brain too. My books still works, and is still kept."
         default:
             return "Off means Inglenook doesn't read it at all."
         }

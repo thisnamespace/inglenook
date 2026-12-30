@@ -72,6 +72,7 @@ enum BoardSeed {
         if CollectionJobSeed.isOn { vault = CollectionJobSeed.vault(vault, now: now) }
         if StepsSeed.isOn { vault = StepsSeed.vault(vault, now: now) }
         if FirstsSeed.isOn { vault = FirstsSeed.vault(vault, now: now) }
+        if BooksSeed.isOn { vault = BooksSeed.vault(vault, now: now) }
         if NextWeekSeed.isOn { vault = NextWeekSeed.vault(vault, now: now) }
         return vault
     }

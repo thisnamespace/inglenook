@@ -254,6 +254,8 @@ final class AppModel {
         var firsts: FirstsTurn?
         /// The one question about next week, or its answer (`AppModel+NextWeek.swift`). In memory only.
         var nextWeek: NextWeekTurn?
+        /// Something about this person's own books (`AppModel+Books.swift`). In memory only.
+        var books: BooksTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
         /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
@@ -1876,6 +1878,8 @@ final class AppModel {
         if handedOver { threadSawOthers = true }
         // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
         if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // This person's own books: logged and answered by plain code, before any brain could be told what they read.
+        if feature == .ask, brain == nil, answerBooks(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // The one question about next week, and what this person says to it.
         if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Something to make at home, "next" while making it, and "We've run out of glue": plain code, nothing sent.
@@ -1904,6 +1908,8 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, await answerMovement(asked, exchange: exchange.id, spoken: spoken) { return }
         // One plain code can't answer goes to Apple's on-device brain with the figures, and to no other.
         let aboutHealth = feature == .ask && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
+        // One about their books that plain code can't answer goes to the brain asked, if they allowed it to see them.
+        let aboutBooks = feature == .ask && !handedOver && BookBrief.isAbout(asked) && vault.booksMayGo(to: settings.kind)
         // Whether someone has emailed, looked up in Gmail by plain code: no brain, on this device or off it.
         if feature == .ask, brain == nil, !handedOver, await answerMail(asked, exchange: exchange.id, spoken: spoken) { return }
         // "We're low on nappies", "When should I do the washing?": the house, by plain code, and shown to no brain.
@@ -1916,10 +1922,10 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
-        if feature == .ask, brain == nil, !aboutHealth,
+        if feature == .ask, brain == nil, !aboutHealth, !aboutBooks,
            await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A spending limit, looked at before anything goes. The question waits in the thread with the ways on.
-        let history = conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
+        let history = aboutBooks ? [] : conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
         let guess = CostEstimate.question(characters: asked.count + history.reduce(0) { $0 + $1.text.count })
         if holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: brain, handedOver: handedOver),
                         spoken: spoken) { return }
@@ -1931,7 +1937,7 @@ final class AppModel {
             var result = try await ask(asked, feature: feature, using: settings,
                                        history: history,
                                        consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
-                                       aboutHealth: aboutHealth, sendMark: mark,
+                                       aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark,
                                        progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
@@ -1942,7 +1948,8 @@ final class AppModel {
             exchanges[index].result = result
             exchanges[index].partial = nil
             exchanges[index].costNote = result.spent.uses > 0 ? quietCostLine(settings.kind) : nil
-            conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth)
+            // One about their books is told to no brain again, not even as history.
+            if !result.staysHere { conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth) }
             threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
@@ -2010,11 +2017,12 @@ final class AppModel {
     }
 
     /// Marks an answered turn as staying on this device, with what goes under it.
-    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil) {
+    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil, books: BooksTurn? = nil) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].result?.staysHere = true
         exchanges[index].firsts = firsts
         exchanges[index].nextWeek = nextWeek
+        exchanges[index].books = books
     }
 
     /// A question that waits at a spending limit: what it means, with the ways on under it.
@@ -2369,6 +2377,8 @@ final class AppModel {
     ///   in the context, the earlier turns or words someone else wrote, is still taken out.
     /// - Parameter aboutHealth: the question is about steps or standing, from Ask, for Apple's on-device
     ///   brain. It is shown the figures, and its answer is words only: it can propose nothing.
+    /// - Parameter aboutBooks: the question is about this person's own books. A brain they allowed for it is shown those
+    ///   and nothing else, and its answer is words only (`BookBrief`).
     /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
     /// - Parameter what: what its cost is counted under, when that isn't the feature's own name. The caller looks
     ///   at the limits first (`agreeCost`, `holdsForCost`): this only counts.
@@ -2377,7 +2387,7 @@ final class AppModel {
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
              costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
@@ -2394,7 +2404,13 @@ final class AppModel {
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // Asked again here of the brain that answers, whatever the caller said.
         let showsHealth = aboutHealth && kind == .onDevice
-        let all = showsHealth ? await movementContext() + read : read
+        let showsBooks = aboutBooks && vault.booksMayGo(to: kind)
+        let all: [ContextItem]
+        if showsBooks {
+            all = BookBrief.items(vault.books, for: question, onDevice: kind == .onDevice, now: Date(), calendar: .current)
+        } else {
+            all = showsHealth ? await movementContext() + read : read
+        }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
         // brain actually used, never Standard (rule 8).
@@ -2406,7 +2422,7 @@ final class AppModel {
         // Apple's models take a set number of items: how many depends on the phone (OnDeviceBudget).
         // They are shared fairly between sources, the nearest of each first, every allergy always
         // goes, and long notes are cut (`ContextShare`).
-        let namedIDs = Set(named.map(\.id)).union(visible.filter { MovementBrief.sources.contains($0.source) }.map(\.id))
+        let namedIDs = Set(named.map(\.id)).union(visible.filter { MovementBrief.sources.contains($0.source) || $0.source == .myBooks }.map(\.id))
         if kind == .onDevice {
             visible = ContextShare.fit(visible, limit: OnDeviceBrain.contextItemLimit, keeping: namedIDs)
         }
@@ -2438,7 +2454,7 @@ final class AppModel {
         // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
                                      visitors: vault.visitors.people.map(\.name))
-        let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil]
+        let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil, showsBooks ? BookBrief.manner : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
         // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
         let user = [mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
@@ -2548,6 +2564,12 @@ final class AppModel {
             if reply.proposesSomething { result.refused.append(MovementBrief.noChanges) }
             reply = reply.wordsOnly
         }
+        if showsBooks {
+            // Not kept with the conversation, told to a brain again or handed on, and it changes nothing.
+            result.staysHere = true
+            if reply.proposesSomething { result.refused.append(BookBrief.noChanges) }
+            reply = reply.wordsOnly
+        }
         if goalNote != nil { reply.reply = MealGoalCheck.reply(reply.reply) }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
@@ -2559,7 +2581,7 @@ final class AppModel {
         if cutOff { result.reply = CutOffReply.words(result.reply) }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
-        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
+        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && $0.source != .myBooks && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)
