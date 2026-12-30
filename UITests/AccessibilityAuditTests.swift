@@ -3060,6 +3060,28 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Settings, Apple Watch, at each level the briefing may be at, and at the largest text. An iPhone only.
+    func testAppleWatchSettingsPassTheAudit() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Only an iPhone has a watch")
+        var findings: [String] = []
+        for level in ["off", "summary", "details"] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedWatch", "-InglenookWatchLevel", level,
+                                       "-InglenookOpenSettings", "applewatch"]
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                settle(app)
+                XCTAssertTrue(app.switches["Show Inglenook on my watch"].waitForExistence(timeout: 8), "The page doesn't open, \(level).")
+                try auditAtLargeText(app, "Apple Watch, \(level)" + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The Board as a screen of its own (30 Dec 2026): each level, a quiet day, the evening's dark one, and the
     /// screen in Settings that puts it up, at both sizes.
     @MainActor

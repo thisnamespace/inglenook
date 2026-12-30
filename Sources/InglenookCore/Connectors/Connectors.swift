@@ -61,6 +61,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case homeLink
     /// Controlling that home from an adult's own phone (30 Dec 2026). Planned, and hidden as the link is.
     case homeControl
+    /// The person's own Apple Watch, shown what the briefing's level allows outside the lock (30 Dec 2026).
+    case watch = "appleWatch"
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -361,7 +363,14 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "Changes you ask for: lights, music, heating, blinds and scenes straight away, and locks, garage doors and the alarm only with your tap and Face ID each time. Automations you confirm one at a time. Stickers, chores and presents on a child's frame, a sticker drawn for you once you've looked at it, and a room kept warm for a stay, each at your tap",
             // The linked home's address, with a guard of its own (`Vault.homeControlGuard`). No brain is shown the
             // list or how anything is: a brain can only suggest words, which plain code reads (`HomeSpeech`).
-            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none)
+            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none),
+        ConnectorManifest(
+            id: .watch, name: "Apple Watch",
+            reads: "Nothing new. What the widget may show, at the level chosen in Settings, Briefing: today's and tomorrow's events, leave-by times and the check-ins waiting. The shopping list too, if you switch that on. A question or a note you say to the watch goes to this phone",
+            writes: "Done on a check-in, and things ticked off the shopping list. A note is sealed for Capture. Anything else you ask for waits on this phone for your tap",
+            // Device to device, by Apple's WatchConnectivity, which iOS runs itself, so no host for NetworkGuard (rule 1).
+            // Each day's sends are a line in the Sent log. What may go is decided in `WatchRules`. No brain is shown it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
 
     /// Where a weather look-up goes, as the Sent log names it.

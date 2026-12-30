@@ -76,6 +76,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var collectionLayout: CollectionLayout = .pictures
     /// How the Board behaves as a screen of its own on this iPad. Times of day and switches.
     public var dockedScreen: DockedScreen = .standard
+    /// What this phone's Apple Watch may show and say, once it is on. Two switches.
+    public var watch: WatchChoices = .standard
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -89,7 +91,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen }
+    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen, watch }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -113,6 +115,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         appearance = (try? c.decodeIfPresent(LookAppearance.self, forKey: .appearance)) ?? .automatic
         collectionLayout = (try? c.decodeIfPresent(CollectionLayout.self, forKey: .collectionLayout)) ?? .pictures
         dockedScreen = (try? c.decodeIfPresent(DockedScreen.self, forKey: .dockedScreen)) ?? .standard
+        watch = (try? c.decodeIfPresent(WatchChoices.self, forKey: .watch)) ?? .standard
         // Checked again: a name from elsewhere is read into every brain's instructions.
         assistantName = (try? c.decodeIfPresent(String.self, forKey: .assistantName)).flatMap { $0 }.flatMap { (try? AssistantName.checked($0, family: [])) ?? nil }
     }

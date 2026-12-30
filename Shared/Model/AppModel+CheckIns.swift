@@ -329,6 +329,8 @@ extension AppModel {
         outside.leaveBy = LeaveByPlanner.lockScreenCopy(events: eventsForOthers, times: leaveByTimes, level: outside.level)
         // The next few days' meals, for the widget. Only at Titles, times and names (rule 10).
         outside.meals = vault.meals.lockScreenMeals(people: mealPeople, level: outside.level, now: Date(), calendar: .current)
+        // While Apple Watch is on, its two switches, so the watch is kept up to date while Inglenook is locked.
+        outside.watch = Self.offersWatch ? vault.lockScreenWatch : nil
         // What is due next, for the bills widget: days, and titles at Titles, times and names. Never an amount.
         outside.bills = remindersOn ? BillsBoard.outside(dueItemsForOthers, level: outside.level, now: Date(), calendar: .current) : nil
         return outside

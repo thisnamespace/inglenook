@@ -85,6 +85,9 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// on the forecast, the area it is for as roughly as the user chose, and the requests made for it, for that
     /// screen alone (Michael's decisions, 30 Dec 2026). No words of the family's. The widget, notifications and Siri don't read it. The app's own copy never has it, so the first write after unlocking takes it out.
     public var docked: LockScreenDocked?
+    /// Set only while Apple Watch is on: its two switches, and counts of what went while locked, for the Sent log
+    /// (`WatchRules`). No words of the family's. Nil while it is off.
+    public var watch: LockScreenWatch?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
@@ -127,6 +130,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         privateCalendars = try? c.decodeIfPresent([String].self, forKey: .privateCalendars)
         evening = try? c.decodeIfPresent(EveningSettings.self, forKey: .evening)
         docked = try? c.decodeIfPresent(LockScreenDocked.self, forKey: .docked)
+        watch = try? c.decodeIfPresent(LockScreenWatch.self, forKey: .watch)
     }
 
     public static let off = LockScreenSettings()

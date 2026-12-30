@@ -631,6 +631,9 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.moneyLock = nil
         copy.pictureKey = nil
         copy.companyLogos = nil
+        // The watch belongs to this phone. Another one asks for its own.
+        if copy.watchOn { copy.policy.set(.off, for: .watch) }
+        copy.app.watch = .standard
         copy.unusedPictures = [:]
         copy.pictureSites = .none
         copy.unreadSections = []
@@ -685,6 +688,8 @@ public struct Vault: Codable, Sendable, Equatable {
         // The switch stays with the logos and the key that are here.
         next.companyLogos = companyLogos
         next.policy.set(policy.grant(for: .companyLogos), for: .companyLogos)
+        if watchOn { next.policy.set(policy.grant(for: .watch), for: .watch) }
+        next.app.watch = app.watch
         next.unusedPictures = unusedPictures
         next.pictureSites = pictureSites
         next.unreadSections = unreadSections

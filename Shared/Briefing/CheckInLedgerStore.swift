@@ -99,6 +99,9 @@ enum CheckInTick {
     /// Cancels a check-in's alarm for a day, by its id. The app sets this at launch.
     nonisolated(unsafe) static var cancelAlarm: (@Sendable (_ checkInID: String, _ day: String) async -> Void)?
 
+    /// Tells the watch, once a line is written. The app sets this at launch.
+    nonisolated(unsafe) static var recorded: (@Sendable () async -> Void)?
+
     /// Adds the line to the ledger, then clears that check-in's asks for the day, showing and still
     /// to come, by the id and day they carry, and its alarm. False when the line couldn't be
     /// written, and then the asks and the alarm are left alone to keep asking.
@@ -116,6 +119,7 @@ enum CheckInTick {
         #if os(iOS)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
+        await recorded?()
         return true
     }
 

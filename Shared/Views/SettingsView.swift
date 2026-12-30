@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Apple Maps, well-known companies' own sites for their logos, or the AI you chose."
+            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Apple Maps, well-known companies' own sites for their logos, your own Apple Watch, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -51,6 +51,8 @@ struct ConnectionsView: View {
                 // Nor is Company logos where the app came with them, unless it was switched on before.
                 let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && (![.homeLink, .homeControl].contains($0.id) || HomeLink.isShown) }
                     .filter { $0.id != .companyLogos || model.offersLogoDownload || model.vault.companyLogosOn }
+                    // Only an iPhone has a watch.
+                    .filter { $0.id != .watch || AppModel.offersWatch }
                     // A child is never offered it.
                     .filter { $0.id != .placeLogos || model.offersPlaceLogos }
                 if !sources.isEmpty {
@@ -85,6 +87,7 @@ struct ConnectionsView: View {
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
         if manifest.id == .companyLogos { return model.vault.companyLogosOn ? "On" : "Off" }
         if manifest.id == .placeLogos { return model.vault.placeLogosOn ? "On" : "Off" }
+        if manifest.id == .watch { return model.vault.watchOn ? "On" : "Off" }
         // Not set up in this build, or signed out by Google.
         if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
@@ -100,6 +103,8 @@ struct ConnectionsView: View {
         case .calendar, .reminders, .photos, .health, .healthSteps, .healthStanding, .healthActivity, .healthWeight, .messages, .mail, .invites, .shortcuts: return .apple
         // Apple Maps gets the start and end of each journey.
         case .travel, .weather, .daysOut: return .beyond
+        // Another device, though it is yours.
+        case .watch: return .beyond
         default: return .own
         }
     }
@@ -140,6 +145,7 @@ struct ConnectionsView: View {
         case .placeLogos: "storefront"
         case .homeLink: "house.and.flag"
         case .homeControl: "lightbulb"
+        case .watch: "applewatch"
         }
     }
 }
@@ -381,6 +387,7 @@ struct SettingsView: View {
                     }
                     #endif
                     DockedBoardSettingsRow()
+                    WatchSettingsRow()
                     // Stage 3, switched off in this build: shown only when `MultiDevice` allows it,
                     // which a Release build never does until Michael says yes.
                     if model.ownDevicesAvailable {
@@ -946,6 +953,8 @@ struct ConnectorView: View {
             CompanyLogosView()
         } else if manifest.id == .placeLogos {
             PlaceLogosView(places: [], payments: [])
+        } else if manifest.id == .watch {
+            WatchSettingsView()
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
         } else {

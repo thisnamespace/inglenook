@@ -125,6 +125,7 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         #if os(iOS)
         // Here because `CheckInTick` is compiled into the widget too, which sets no alarms.
         CheckInTick.cancelAlarm = { id, day in await CheckInAlarmScheduler.cancel(checkInID: id, day: day) }
+        CheckInTick.recorded = { await WatchLink.shared.changed() }
         #endif
         CheckInScheduler.registerCategory()
     }
