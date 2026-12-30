@@ -31,6 +31,9 @@ final class AwayWork {
     @ObservationIgnored private var ticking: Task<Void, Never>?
     #endif
 
+    /// An answer is being put in the conversation (`AppModel.placeAwayAnswers`).
+    @ObservationIgnored var isPlacing = false
+
     // MARK: Beginning and ending
 
     /// Begins one, and waits for its turn if the same brain is busy. iOS is asked for the time now, from the tap that

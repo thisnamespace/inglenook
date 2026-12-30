@@ -270,11 +270,13 @@ extension AppModel {
     /// Puts each answer that came while Inglenook was locked into the conversation, once the calendar has been read
     /// again. Not into a private chat: it waits until that has ended.
     func placeAwayAnswers() async {
-        for result in vault.away.results {
-            guard case .question(let answer)? = result.finding else { continue }
-            guard state == .unlocked, privateChat == nil, let exchange = await read(answer) else { return }
-            // Two may be at it at once: only the first puts it there.
-            guard case .question? = vault.away.results.first(where: { $0.id == result.id })?.finding else { continue }
+        // One at a time, or an answer's changes would be put up twice. It looks again after each, for any that came since.
+        guard !awayWork.isPlacing else { return }
+        awayWork.isPlacing = true
+        defer { awayWork.isPlacing = false }
+        while state == .unlocked, privateChat == nil {
+            let next = vault.away.results.first { if case .question? = $0.finding { true } else { false } }
+            guard let result = next, case .question(let answer)? = result.finding, let exchange = await read(answer) else { return }
             place(exchange)
             if exchange.web == nil, let reply = exchange.result?.reply { remember(exchange.id, question: answer.question, reply: reply, for: answer.brain.kind) }
             update { $0.away.empty(result.id) }
