@@ -65,6 +65,10 @@ struct OwnDeviceCombine {
             let isChoice = mine.count == 1 && theirs.count == 1 && mine.keys.first != theirs.keys.first
             if isEntry || isChoice { return mineWins ? mine : theirs }
         }
+        // A price seen is one thing: the amount from one device is never put with the other's day.
+        if Self.shopSeen(mine) != nil, let here = mine["seenAt"]?.number, let there = theirs["seenAt"]?.number {
+            return here == there ? (mineWins ? mine : theirs) : here > there ? mine : theirs
+        }
         var out: [String: JSONValue] = [:]
         for key in Set(mine.keys).union(theirs.keys) {
             // The people's totals sit one level down, each under a name.
@@ -172,9 +176,17 @@ struct OwnDeviceCombine {
         ["person", "target"]
     ]
 
+    /// The shop of a price kept on a wish (`WishPrice`), which holds the last from each shop. Nil for
+    /// anything else, a price for the shopping list among them.
+    private static func shopSeen(_ fields: [String: JSONValue]) -> String? {
+        guard fields["itemKey"] == nil, fields["pence"] != nil, fields["seenAt"] != nil, case .string(let shop)? = fields["shop"] else { return nil }
+        return ProfileText.folded(shop)
+    }
+
     static func identity(_ item: JSONValue) -> JSONValue {
         guard let fields = item.fields else { return item }
         if let id = fields["id"] { return .array([.string("id"), id]) }
+        if let shop = shopSeen(fields) { return .array([.string("shopSeen"), .string(shop)]) }
         for keys in naturalKeys where keys.allSatisfy({ fields[$0] != nil }) {
             // A goal is one for each person, whatever its number is now.
             let naming = keys == ["person", "target"] ? ["person"] : keys

@@ -59,10 +59,14 @@ public struct Wish: Codable, Sendable, Hashable, Identifiable {
         guard price.pence > 0 else { return }
         seen.removeAll { ProfileText.folded($0.shop) == ProfileText.folded(price.shop) }
         seen.append(price)
+        // Two devices may each have added some, in any order.
+        seen.sort { $0.seenAt < $1.seenAt }
         if seen.count > Self.maxPrices { seen.removeFirst(seen.count - Self.maxPrices) }
     }
 
     public mutating func forget(_ price: WishPrice) { seen.removeAll { $0 == price } }
+
+    public var pricesNewestFirst: [WishPrice] { seen.sorted { $0.seenAt > $1.seenAt } }
 
     /// The lowest of the prices seen, and of two the same the newer.
     public var lowest: WishPrice? { seen.min { $0.pence != $1.pence ? $0.pence < $1.pence : $0.seenAt > $1.seenAt } }
@@ -114,6 +118,13 @@ public struct WishBook: Codable, Sendable, Equatable {
 
     /// Still wanted, in the order they were added.
     public func open(for person: FamilyProfile.ID) -> [Wish] { wishes.filter { $0.person == person && $0.gotAt == nil } }
+
+    /// Those for someone no longer in People: one device deleted them as another added a wish. Shown, so each
+    /// can still be read and deleted (rule 6).
+    public func leftBehind(by people: [FamilyProfile]) -> [Wish] {
+        let known = Set(people.map(\.id))
+        return wishes.filter { !known.contains($0.person) }
+    }
 
     /// What they have now, the newest first.
     public func got(by person: FamilyProfile.ID) -> [Wish] {

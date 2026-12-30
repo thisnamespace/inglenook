@@ -19,7 +19,7 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
     case memory, skills, personTags, sharedWithOthers, profiles
     case eventOwners, onlyMe
     case checkIns, checkInLog, checkInHistory, extraSupport, sitSessions
-    case stars, stickers, outings, due, meals, gifts, collections
+    case stars, stickers, outings, due, meals, gifts, wishes, collections
     case voice, readAnswersAloud, shield, app, travel, weekCycle, removeLocationWhenSharing
 
     /// The record's name in the zone.

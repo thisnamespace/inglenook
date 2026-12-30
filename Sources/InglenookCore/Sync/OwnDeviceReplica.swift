@@ -338,6 +338,14 @@ extension OwnDeviceState {
         openKeys()
     }
 
+    /// After an update, opens the parts this version now knows that an older one could only hold.
+    /// One that is still too new is held again.
+    mutating func openHeldSections() {
+        guard phase == .member else { return }
+        let known = held.values.filter { newerVersion.contains($0.name) && OwnDeviceSection(recordName: $0.name) != nil }
+        for record in known.sorted(by: { $0.name < $1.name }) { ingestItem(record) }
+    }
+
     // MARK: Noting what changed here
 
     /// Notes each part of the vault that changed here since it was last noted or taken in, with a

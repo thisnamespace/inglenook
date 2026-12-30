@@ -16,7 +16,8 @@ struct WishTests {
 
     @Test func eachPersonHasTheirOwnAndNothingTwice() throws {
         var book = WishBook.empty
-        let telescope = try #require(book.add(" Telescope ", for: Self.pip.id, targetPence: 2_000, at: Self.now))
+        let added = book.add(" Telescope ", for: Self.pip.id, targetPence: 2_000, at: Self.now)
+        let telescope = try #require(added)
         let again = book.add("telescope", for: Self.pip.id), nothing = book.add("  ", for: Self.pip.id)
         #expect(again == nil && nothing == nil)
         book.add("Telescope", for: Self.sam.id)
@@ -57,10 +58,12 @@ struct WishTests {
     @Test func aSharedListHoldsNoGiftIdeas() throws {
         var vault = Vault()
         vault.profiles.people = [Self.pip]
-        let telescope = try #require(vault.wishes.add("Telescope", for: Self.pip.id, targetPence: 2_000, at: Self.now))
+        let added = vault.wishes.add("Telescope", for: Self.pip.id, targetPence: 2_000, at: Self.now)
+        let telescope = try #require(added)
         vault.wishes.change(telescope.id) { $0.see(Self.price(2_499, "Meadow Toys")) }
         vault.wishes.add("Roller skates", for: Self.pip.id, at: Self.now)
-        let person = try #require(vault.gifts.addPerson(named: "Pip", profiles: vault.profiles))
+        let known = vault.gifts.addPerson(named: "Pip", profiles: vault.profiles)
+        let person = try #require(known)
         vault.gifts.ideas = [GiftIdea(personID: person.id, what: "CANARY kite", status: .bought(on: Self.now, for: .birthday))]
         vault.collections = CollectionBook(collections: [ItemCollection(name: "Trains", owner: "Pip", items: [
             CollectionItem(name: "CANARY engine", bought: BoughtMark(on: Self.now))])])
@@ -89,7 +92,5 @@ struct WishTests {
         object["wishes"] = nil
         #expect(try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: object)).wishes == .empty)
         #expect(VaultLoss.sections["wishes"] != nil)
-        // Each device keeps its own: it isn't one of the parts kept in step.
-        #expect(!OwnDeviceSection.allCases.map(\.rawValue).contains("wishes"))
     }
 }

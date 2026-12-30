@@ -1545,6 +1545,7 @@ struct KnowsView: View {
             HealthPlanKnownSection()
             StickersKnownSection()
             WishesKnownSection()
+            LeftBehindWishesSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {
