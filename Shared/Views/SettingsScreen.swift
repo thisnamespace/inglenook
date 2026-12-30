@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe). Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), and `braindump` and `breakdown`, each a sheet with something typed. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
@@ -78,6 +78,8 @@ enum SettingsScreen: Hashable {
         case "usualbuys": self = .usualBuys
         case "recipe": self = .recipe
         case "dish": self = .dish
+        case "braindump": self = .brainDump
+        case "breakdown": self = .breakDown
         case "edithome": self = .editHome
         // Stage 3's screens, for looking at them in a Debug build with -InglenookMultiDevice YES.
         case "devices": self = .devices
@@ -158,6 +160,8 @@ enum SettingsScreen: Hashable {
         case .usualBuys: UsualBuysView()
         case .recipe: FirstRecipeScreen()
         case .dish: FirstDishScreen()
+        case .brainDump: BreakDownShot(dump: true)
+        case .breakDown: BreakDownShot(dump: false)
         case .editHome: EditHomeView()
         case .devices: OwnDevicesView()
         case .family: FamilyView()

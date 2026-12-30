@@ -110,6 +110,14 @@ struct DistressSourceTests {
         #expect(gate.contains("talk.distressCard = card"))
     }
 
+    /// What's on my mind asks a brain only through the card, and shows it over tasks sorted on the device too.
+    @Test func whatIsOnMyMindIsCheckedBeforeTheBrain() throws {
+        let sheet = try Self.source("Shared/Views/BreakDownViews.swift")
+        let ask = try #require(OutsideClearingSourceTests.body(of: "private func askToSort(", in: sheet))
+        #expect(ask.contains("DistressCardRequest.holding(words, send: send)"))
+        #expect(sheet.contains("if DistressCheck.spots(words) { talk.distressCard = DistressCardRequest() }"))
+    }
+
     /// Home's Talk button sends what is said itself, so it checks it itself.
     @Test func homeChecksWhatIsSaidBeforeTheBrain() throws {
         let home = try Self.source("Shared/Views/HomeTalk.swift")
