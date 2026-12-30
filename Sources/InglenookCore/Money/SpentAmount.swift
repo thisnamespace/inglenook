@@ -64,7 +64,7 @@ public enum SpentAmount: Sendable, Equatable {
         }
         let marks = Set(before.filter { !$0.isNumber })
         guard marks.count <= 1 else { return nil }
-        let groups = before.split(whereSeparator: { !$0.isNumber }, omittingEmptySubsequences: false)
+        let groups = before.split(omittingEmptySubsequences: false, whereSeparator: { !$0.isNumber })
         guard groups.count == 1 || (1...3).contains(groups[0].count) && groups.dropFirst().allSatisfy({ $0.count == 3 }) else { return nil }
         let digits = groups.joined()
         guard digits.count <= 6 else { return nil }
