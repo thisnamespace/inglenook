@@ -461,6 +461,16 @@ struct ConversationThread: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .bubbleRow()
+            // Once a day, quietly, when most of today's share is used.
+            if let note = exchange.costNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .bubbleRow()
+                    .accessibilityIdentifier("cost-note")
+            }
         } else if let error = exchange.error {
             Bubble(side: .inglenook) {
                 // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
@@ -522,6 +532,7 @@ struct ConversationThread: View {
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
         if exchange.collection != nil { return true }
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
+        if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
             || result.proposedSkills > 0
@@ -529,6 +540,15 @@ struct ConversationThread: View {
     }
 
     @ViewBuilder private func rows(under exchange: AppModel.Exchange) -> some View {
+        // Waiting at a spending limit: only the ways on, and only under the last question.
+        if let cost = exchange.cost {
+            CostTurnRows(exchange: exchange, turn: cost, disabled: thinking)
+        } else {
+            answerRows(under: exchange)
+        }
+    }
+
+    @ViewBuilder private func answerRows(under exchange: AppModel.Exchange) -> some View {
         if !exchange.pasted {
             // A screen of Inglenook's own that does this, if the question asks for one. A look through the
             // calendar offers Tidy itself, and only when it has something to do there.

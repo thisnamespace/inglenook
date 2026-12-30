@@ -16,8 +16,13 @@ public struct BrainStream: Sendable {
     public private(set) var finished = false
     /// It stopped for want of room: see `BrainRequest.wasCutOff`.
     public private(set) var cutOff = false
+    /// What the provider says it has used so far (`CostBook`).
+    public private(set) var usage: UsageMeter
 
-    public init(kind: BrainKind) { self.kind = kind }
+    public init(kind: BrainKind) {
+        self.kind = kind
+        usage = UsageMeter(kind: kind)
+    }
 
     /// Reads one line. True when it added words.
     public mutating func read(_ line: String) throws -> Bool {
@@ -33,6 +38,7 @@ public struct BrainStream: Sendable {
         }
         guard !line.isEmpty, let data = line.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        usage.read(json)
         if let problem = Self.problem(in: json) { throw problem }
         let added: String?
         switch kind {

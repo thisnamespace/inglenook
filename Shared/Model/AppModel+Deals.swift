@@ -37,15 +37,18 @@ extension AppModel {
         var searches = 0
         defer { countSearches(searches) }
         do {
+            try await agreeCost(ask, CostEstimate.search(upTo: vault.searchLimits.allowance(on: Date())))
             var paused: [[String: Any]]?
             var reply: WebSearch.Reply?
             for _ in 0...PriceCheck.maxContinuations {
                 // Built afresh each time from the settings as they are now, so switching web search off stops the next send.
                 let request = try WebSearch.request(vault.webSearch, brain: ask, on: vault.webSearchOn, apiKey: vault.brainKey(for: kind), search: search,
-                                                    searches: max(vault.webSearch.allowance(on: Date()) - searches, 0), paused: paused)
+                                                    searches: max(vault.searchLimits.allowance(on: Date()) - searches, 0), paused: paused)
                 let line = EgressRecord(host: request.url?.host ?? name, purpose: WebSearch.purpose, sources: [.webSearch],
                                         bytesSent: request.httpBody?.count ?? 0, sentText: search.text, removed: search.removed)
-                let sent = try await logged(line) { try await GuardedHTTP.send(request, networkGuard: vault.webSearchGuard(searchingWith: kind)) }
+                let sent = try await logged(line) {
+                    try await counted(request, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .deals)
+                }
                 guard state == .unlocked else { return .stopped("Inglenook locked before the answer came.") }
                 let read = try WebSearch.reply(from: sent.data, kind: kind)
                 searches += read.searches
@@ -54,6 +57,8 @@ extension AppModel {
                 if paused == nil { break }
             }
             return .found(sent: search.text, results: reply.map { WebSearch.results(from: $0, seenAt: now) } ?? [])
+        } catch let stopped as CostNotAgreed {
+            return .stopped(stopped.localizedDescription)
         } catch is WebSearch.Refusal {
             return .stopped(webSearchProblem ?? "Nothing was sent.")
         } catch BrainError.provider(let status, _) {

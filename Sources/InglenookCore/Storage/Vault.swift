@@ -131,6 +131,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Words the user marked as places, so web search's shield doesn't take them for names (`PlaceWords`).
     /// Mark one with `markPlace`. Listed in What Inglenook knows, to delete (rule 6).
     public var placeWords: PlaceWords = .none
+    /// What brains on the user's own keys have cost by day and by what it was for, and the limits on it (`CostBook`).
+    /// Times, tokens and amounts, and never a word of a question. Listed in What Inglenook knows, with Clear (rule 6).
+    public var costs: CostBook = .empty
     /// Bills and renewals: what Inglenook adds to a reminder in its due lists, such as the kind, the
     /// price and the notice, by the reminder's identifier. Never its title or date, which stay in
     /// Reminders. No brain sees it. Listed in What Inglenook knows, and deleted once the reminder
@@ -298,7 +301,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
-        case mail, companyLogos, placeWords
+        case mail, companyLogos, placeWords, costs
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -360,6 +363,7 @@ public struct Vault: Codable, Sendable, Equatable {
         wishes = (try? c.decodeIfPresent(WishBook.self, forKey: .wishes)) ?? .empty
         shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard
         placeWords = (try? c.decodeIfPresent(PlaceWords.self, forKey: .placeWords)) ?? .none
+        costs = (try? c.decodeIfPresent(CostBook.self, forKey: .costs)) ?? .empty
         // A note this build can't read is dropped, not the rest.
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         // Not lenient: with a lock that can't be read, the prices would be lost without a word.
@@ -617,6 +621,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
+        copy.costs = costs.forAnotherDevice
         return copy
     }
 
@@ -640,6 +645,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.taskTimer = taskTimer
         next.movement = movement
         next.homeLayout = homeLayout
+        next.costs = costs.restoring(copy.costs)
         next.foodLog = foodLog
         next.healthPlan = healthPlan
         next.aims = next.aims.keepingChoices(of: aims)

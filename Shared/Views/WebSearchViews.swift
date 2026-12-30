@@ -158,8 +158,6 @@ struct WebResultRow: View {
 /// company, never the plain Off and Read picker: that would skip the screen.
 struct WebSearchSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var perQuestion = 3
-    @State private var perDay = 20
     @State private var areaShown: String?
     @State private var areaProblem: String?
     @State private var findingArea = false
@@ -180,7 +178,7 @@ struct WebSearchSettingsView: View {
                 }
                 .lookRows()
                 nearbySection(settings)
-                capsSection(settings, kind: settings.kind, saved: true)
+                spendingSection(settings, kind: settings.kind)
             } else if !WebSearch.supports(ask) {
                 Section {
                     Text("\(ask.noun.prefix(1).uppercased() + ask.noun.dropFirst()) can't search the web. Claude, ChatGPT and Gemini on your own key can. Choose one for Questions, then come back here.")
@@ -204,10 +202,10 @@ struct WebSearchSettingsView: View {
                     SectionHeader("What is sent, and to whom")
                 }
                 .lookRows()
-                capsSection(settings, kind: ask, saved: false)
+                spendingSection(settings, kind: ask)
                 Section {
                     Button(WebSearch.switchOnTitle(ask)) {
-                        model.agreeToWebSearch(perQuestion: perQuestion, perDay: perDay)
+                        model.agreeToWebSearch()
                     }
                     .disabled(model.vault.brainKey(for: ask) == nil)
                     if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
@@ -220,10 +218,6 @@ struct WebSearchSettingsView: View {
             }
         }
         .navigationTitle("Web search")
-        .onAppear {
-            perQuestion = settings.perQuestion
-            perDay = settings.perDay
-        }
         .lookPage()
     }
 
@@ -275,35 +269,17 @@ struct WebSearchSettingsView: View {
         }
     }
 
-    @ViewBuilder private func capsSection(_ settings: WebSearchSettings, kind: BrainKind, saved: Bool) -> some View {
+    /// What holds searches back. With an amount for the month that is what they cost, set in one place for
+    /// everything that uses the key.
+    private func spendingSection(_ settings: WebSearchSettings, kind: BrainKind) -> some View {
         Section {
-            Picker("Searches a question", selection: Binding(
-                get: { saved ? settings.perQuestion : perQuestion },
-                set: { value in
-                    perQuestion = value
-                    if saved { model.setWebSearchCaps(perQuestion: value) }
-                })) {
-                ForEach(WebSearchSettings.perQuestionChoices, id: \.self) { Text("\($0)").tag($0) }
-            }
-            .tint(Brand.inkMuted)
-            Picker("Searches a day", selection: Binding(
-                get: { saved ? settings.perDay : perDay },
-                set: { value in
-                    perDay = value
-                    if saved { model.setWebSearchCaps(perDay: value) }
-                })) {
-                ForEach(WebSearchSettings.perDayChoices, id: \.self) { Text("\($0)").tag($0) }
-            }
-            .tint(Brand.inkMuted)
-            if saved {
-                Text("\(settings.left(on: Date())) left today")
-            }
+            NavigationLink { SpendingView(kind) } label: { Text("Spending") }
         } header: {
-            SectionHeader("Limits")
+            SectionHeader("What it costs")
         } footer: {
-            let shown = WebSearchSettings(kind: kind, perQuestion: saved ? settings.perQuestion : perQuestion,
-                                          perDay: saved ? settings.perDay : perDay)
-            FooterText(shown.capsText)
+            FooterText(model.vault.costs.limits(for: kind).month == nil
+                       ? settings.capsText(for: kind)
+                       : "Each search is charged to your \(WebSearch.searcher(kind) ?? kind.name) key and counts towards the month's amount.")
         }
         .lookRows()
     }

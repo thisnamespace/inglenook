@@ -46,9 +46,11 @@ extension AppModel {
             question = SitWithMe.stuckQuestion(task: plan.task, minutesLeft: left)
         }
         let shown = said?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "I'm stuck"
-        let settings = brain ?? self.brain(for: .sitWithMe), policy = vault.policy
+        var settings = brain ?? self.brain(for: .sitWithMe)
+        let policy = vault.policy
         guard let id = session.open(shown, said: said, brain: settings) else { return }
         do {
+            settings = try await agreeCost(settings, CostEstimate.question(characters: question.count), onDevice: true)
             // Earlier turns go only to the brain they were said to.
             let result = try await ask(question, feature: .sitWithMe, using: settings,
                                        history: session.conversation.history(brain: settings.kind, policy: policy),

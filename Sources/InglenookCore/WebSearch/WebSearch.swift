@@ -13,12 +13,10 @@ import FoundationNetworking
 // so a web page can never propose a change (rule 4). Prices are shown only if the provider ties
 // them to the page (see `checkedPrice`); Inglenook never buys.
 
-/// How much web search may cost, and when it was agreed to. Whether it is on is its grant in
+/// When web search was agreed to, and how many may run until there is an amount for the month (`CostLimits`),
+/// which takes over from both counts. Whether it is on is its grant in
 /// Settings, Connections (`ConnectorID.webSearch`), read with `Vault.webSearchOn`.
 public struct WebSearchSettings: Codable, Sendable, Hashable {
-    public static let perQuestionChoices = [1, 2, 3, 5]
-    public static let perDayChoices = [5, 10, 20, 50]
-
     /// The brain whose company was named when web search was switched on. A search goes only
     /// while Ask uses this brain; another one has to be agreed to again.
     public var kind: BrainKind
@@ -79,7 +77,7 @@ public struct WebSearchSettings: Codable, Sendable, Hashable {
 
     /// How many searches the next question may run: its own cap, or what is left of today's.
     public func allowance(on date: Date, calendar: Calendar = .current) -> Int {
-        min(perQuestion, left(on: date, calendar: calendar))
+        min(perQuestion, WebSearch.mostInAnAnswer, left(on: date, calendar: calendar))
     }
 
     /// Counts the searches a question ran.
@@ -89,18 +87,28 @@ public struct WebSearchSettings: Codable, Sendable, Hashable {
         searchesToday += max(searches, 0)
     }
 
-    /// "Up to 3 searches a question and 20 a day, each charged to your Claude key."
+    /// What stops searches until there is an amount for the month, and who is charged.
     public var capsText: String { capsText(for: kind) }
 
     /// The caps as they would be for this brain. Gemini can't be told a number of searches, so for
     /// Gemini a question's cap can run over; the day's still stops the next question.
     public func capsText(for kind: BrainKind) -> String {
         let name = WebSearch.searcher(kind) ?? kind.name
-        let searches = perQuestion == 1 ? "search" : "searches"
-        if kind == .gemini {
-            return "Up to \(perDay) searches a day, each charged to your Gemini key. Gemini decides how many searches a question needs, and Inglenook can't limit that, so a question may run more than \(perQuestion)."
-        }
-        return "Up to \(perQuestion) \(searches) a question and \(perDay) a day, each charged to your \(name) key."
+        let stop = "Each search is charged to your \(name) key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at \(perDay) a day"
+        if kind == .gemini { return stop + ". Gemini decides how many a question needs, and Inglenook can't limit that." }
+        return stop + " and \(perQuestion) a question."
+    }
+}
+
+extension Vault {
+    /// Web search's limits as they stand. With an amount set for the month, searches are held by what they cost
+    /// (`CostGate`), and only the hard stop on one answer is left. Until then the count the user had stands in.
+    public var searchLimits: WebSearchSettings {
+        guard costs.limits(for: webSearch.kind).month != nil else { return webSearch }
+        var limits = webSearch
+        limits.perQuestion = WebSearch.mostInAnAnswer
+        limits.perDay = .max
+        return limits
     }
 }
 
@@ -150,6 +158,9 @@ public struct WebAnswer: Sendable, Hashable, Codable {
 }
 
 public enum WebSearch {
+    /// The hard stop: no answer runs more searches than this, whatever is set, so nothing can go round and round
+    /// spending. Not shown as a setting.
+    public static let mostInAnAnswer = 5
     /// Results kept from one search; the best `spokenCount` are read out.
     public static let maxResults = 5
     public static let spokenCount = 3
@@ -208,7 +219,7 @@ public enum WebSearch {
         }
         guard hasKey else { return "Add your \(name) key in Settings, Brain." }
         guard settings.left(on: now, calendar: calendar) > 0 else {
-            return "That's today's \(settings.perDay) web searches used. You can raise the limit in Settings, Connections, Web search."
+            return "That's today's \(settings.perDay) web searches used. Set an amount for the month in Settings, Brain, Spending, and they are held by what they cost instead."
         }
         return nil
     }

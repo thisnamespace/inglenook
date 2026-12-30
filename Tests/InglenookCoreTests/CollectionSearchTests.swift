@@ -429,7 +429,7 @@ struct CollectionReviewTests {
         let source = try OutsideClearingSourceTests.source("Shared/Model/AppModel+CollectionJob.swift")
         func times(_ words: String) -> Int { source.components(separatedBy: words).count - 1 }
         #expect(times("GuardedHTTP.fetch(request, networkGuard: networkGuard") == 2 && times("GuardedHTTP.fetch(") == 2)
-        #expect(times("GuardedHTTP.send(") == 1 && times("networkGuard: vault.webSearchGuard(searchingWith: kind)") == 1)
+        #expect(times("counted(ready, ") == 1 && times("GuardedHTTP.send(") == 0 && times("networkGuard: vault.webSearchGuard(searchingWith: kind)") == 1)
         #expect(times("vault.pictureGuard(forPage: at)") == 1 && times("vault.pictureGuard(forPicture: at, on: lead.page)") == 1)
         #expect(times("addPictures(") == 1 && times("review.apply(") == 1)
         let model = try OutsideClearingSourceTests.source("Shared/Model/AppModel.swift")

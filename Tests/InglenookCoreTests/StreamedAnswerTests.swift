@@ -65,7 +65,10 @@ struct StreamedAnswerTests {
             var body = try fields(streamed)
             #expect(body["stream"] as? Bool == true)
             var other = try fields(plain)
+            // ChatGPT is also asked to say what the answer used.
+            #expect((body["stream_options"] as? [String: Any])?["include_usage"] as? Bool == (kind == .openAI ? true : nil))
             body["stream"] = nil
+            body["stream_options"] = nil
             other["stream"] = nil
             #expect(NSDictionary(dictionary: body) == NSDictionary(dictionary: other))
         }

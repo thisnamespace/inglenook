@@ -181,18 +181,22 @@ extension AppModel {
         #endif
         let mark = openMark
         do {
+            try await agreeCost(BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil),
+                                CostEstimate.short(characters: words.count))
             let request = try StickerArtist.request(words: words, on: vault.newStickersOn, apiKey: vault.brainKey(for: .claude),
                                                     model: vault.brain.kind == .claude ? vault.brain.model : nil)
             let networkGuard = vault.newStickersGuard
             let sent = try await logged(EgressRecord(host: StickerArtist.host, purpose: StickerArtist.purpose, sources: [.newStickers],
                                                      bytesSent: request.httpBody?.count ?? 0)) {
-                try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                try await counted(request, networkGuard: networkGuard, for: .stickers)
             }
             guard stillOpen(mark) else { return .problem("Locked before the drawing came back.") }
             switch try StickerArtist.answer(from: sent.data) {
             case .drawing(let drawing): return .drawing(drawing)
             case .instead(let idea): return .instead(idea)
             }
+        } catch let stopped as CostNotAgreed {
+            return .problem(stopped.localizedDescription)
         } catch let refusal as StickerArtist.Refusal {
             return .problem(refusal.message)
         } catch is StickerDrawing.Refusal {

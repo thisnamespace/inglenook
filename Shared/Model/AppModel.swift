@@ -109,6 +109,8 @@ final class AppModel {
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
         var removed: [ShieldDetail] = []
+        /// What it cost on the user's own key, for its badge and the conversation's limit (`CostBook`).
+        var spent = CostSum()
 
         /// Notes a change `ActionValidator` refused, with the source to change if a grant is why.
         mutating func refuse(_ reason: String, changeIn source: ConnectorID?) {
@@ -188,6 +190,8 @@ final class AppModel {
     let collectionJob = CollectionJob()
     /// Photos of the fridge and the foods found in them, gone at a lock (`AppModel+FridgePhotos.swift`). In memory only.
     let fridgePhoto = FridgePhotoSession()
+    /// What waits for an answer about cost, and uses still to be counted (`AppModel+Costs.swift`). In memory only.
+    let costs = CostDesk()
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -235,6 +239,10 @@ final class AppModel {
         var calendarCheck: CalendarCheckTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
+        /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
+        var cost: CostTurn?
+        /// Said once a day under an answer: how much of today's share is used.
+        var costNote: String?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -364,6 +372,8 @@ final class AppModel {
             // "-InglenookSeedSpent" is money locked, open, with payments saved as they were spent (`SpentSeed`).
             if SpentSeed.isOn { seedSpent() }
             if PantrySeed.isOn { vault = PantrySeed.vault(vault) }
+            // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
+            if CostSeed.isOn { vault = CostSeed.vault(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
@@ -594,6 +604,7 @@ final class AppModel {
         reminders = []
         pending = []
         answerConsent(false)
+        answerCost(.notNow)
         outbound = nil
         finishOutbound()
         undone = []
@@ -881,6 +892,7 @@ final class AppModel {
         finishOutbound()
         undone = []
         unloggedSends = UnloggedSends()
+        costs.forget()
         clearThread()
         movement.clear()
         collectionJob.clear()
@@ -998,7 +1010,7 @@ final class AppModel {
     /// The other brains set up that could answer after `tried` couldn't, one tap each. Empty when
     /// the send was declined or stopped, which no other brain should be offered for.
     func alternatives(after error: Error, tried: BrainSettings) -> [BrainSettings] {
-        if error is ConsentError || error is CancellationError { return [] }
+        if error is ConsentError || error is CancellationError || error is CostNotAgreed { return [] }
         return BrainRouting.alternatives(to: tried, in: vault, available: canRun)
     }
 
@@ -1280,6 +1292,9 @@ final class AppModel {
         guard share == shown else { throw CaptureBrain.Refusal.changed }
         try checkReady(settings)
         try await requireConsent(from: .capture, settings: settings)
+        try await agreeCost(settings, CostEstimate.short(characters: share.text.count))
+        // Read again: a setting may have changed while the sheet was up.
+        guard try captureShare(for: text, brain: settings).get() == shown else { throw CaptureBrain.Refusal.changed }
         let now = Date()
         let reply: String
         if settings.kind == .privateCloud {
@@ -1299,7 +1314,7 @@ final class AppModel {
             let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: BrainFeature.capture.purpose,
                                                      sources: share.sources, bytesSent: request.httpBody?.count ?? 0,
                                                      removed: share.removed)) {
-                try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                try await counted(request, networkGuard: networkGuard, for: .capture)
             }
             reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
         }
@@ -1791,6 +1806,8 @@ final class AppModel {
         let settings = brain ?? self.brain(for: feature)
         // "Hey Mary, what's on?" is a question for the assistant, not about someone called Mary.
         let asked = AssistantName.removingAddress(from: text, name: vault.app.assistantName)
+        // "Yes, carry on", to a question waiting at a spending limit.
+        if feature == .ask, brain == nil, !handedOver, await answersCost(asked, spoken: spoken) { return }
         // "Yes", "no" or "the first one", to what Inglenook has just offered.
         if feature == .ask, brain == nil, await answerOffer(asked, shown: text, from: way, spoken: spoken, handedOver: handedOver) { return }
         startThread(from: way, question: text, feature: feature, handedOver: handedOver)
@@ -1842,13 +1859,18 @@ final class AppModel {
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if feature == .ask, brain == nil, !aboutHealth,
            await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // A spending limit, looked at before anything goes. The question waits in the thread with the ways on.
+        let history = conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
+        let guess = CostEstimate.question(characters: asked.count + history.reduce(0) { $0 + $1.text.count })
+        if holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: brain, handedOver: handedOver),
+                        spoken: spoken) { return }
         let mark = SendMark()
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
             // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
             // or a screen's such as Break this down, whose price goes as a label (rule 4).
             var result = try await ask(asked, feature: feature, using: settings,
-                                       history: conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth),
+                                       history: history,
                                        consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
                                        aboutHealth: aboutHealth, sendMark: mark,
                                        progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
@@ -1860,6 +1882,7 @@ final class AppModel {
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
             exchanges[index].partial = nil
+            exchanges[index].costNote = result.spent.uses > 0 ? quietCostLine(settings.kind) : nil
             conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth)
             threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
@@ -1895,9 +1918,12 @@ final class AppModel {
     func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
                 diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false,
                 movement: MovementQuestion? = nil, fromMail: Bool = false,
-                proposed: [PendingAction.ID] = [], collection: CollectionTurn? = nil, calendarCheck: CalendarCheckTurn? = nil) {
+                proposed: [PendingAction.ID] = [], collection: CollectionTurn? = nil, calendarCheck: CalendarCheckTurn? = nil,
+                spent: CostSum = CostSum()) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
+        result.spent = spent
+        if spent.uses > 0, let kind = web?.searcher { exchanges[index].costNote = quietCostLine(kind) }
         result.sentTo = sentTo
         result.mentions = items
         result.sawHealth = movement != nil
@@ -1915,6 +1941,32 @@ final class AppModel {
         doing(nil)
         threadTouchedAt = Date()
     }
+
+    /// A question that waits at a spending limit: what it means, with the ways on under it.
+    func hold(_ id: Exchange.ID, _ turn: CostTurn) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        let asker = vault.costAsker
+        exchanges[index].result = AskResult(reply: CostWords.title(turn.stop, asker: asker) + "\n\n" + CostWords.detail(turn.stop, asker: asker))
+        exchanges[index].plainly = true
+        exchanges[index].cost = turn
+        doing(nil)
+    }
+
+    /// Not now. Typed, the words go back in the box to change or send later. Said, or handed over, they stay in the thread.
+    func leaveAtCost(_ id: Exchange.ID, _ turn: CostTurn) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        if case .question(let words, _, _, let handedOver) = turn.waiting, !handedOver, !turn.spoken, askDraft.isEmpty {
+            askDraft = words
+            exchanges.remove(at: index)
+            return
+        }
+        exchanges[index].cost = nil
+        exchanges[index].result = AskResult(reply: "OK, I've left it. " + CostWords.notSent)
+        if turn.spoken { AnswerSpeaker.shared.speak("OK, I've left it.", voice: vault.voice, plainly: true) }
+    }
+
+    /// Takes a waiting question out of the thread, as it is about to be asked again.
+    func drop(_ id: Exchange.ID) { exchanges.removeAll { $0.id == id && $0.cost != nil } }
 
     /// A turn plain code answered, put with those the brain is told of when the next question goes to it.
     func remember(question: String, reply: String, for brain: BrainKind, sawHealth: Bool = false) {
@@ -2090,6 +2142,7 @@ final class AppModel {
         splitOffer = nil
         threadTouchedAt = nil
         handedOverLabels = [:]
+        costs.conversationAgreed = 0
     }
 
     // MARK: Keeping the thread across a lock (Michael's decision, 24 Dec 2026). See `KeptThread`.
@@ -2100,14 +2153,17 @@ final class AppModel {
     func packKeptThread(now: Date = Date()) -> KeptThread? {
         guard vault.app.keepConversations != .untilLock else { return nil }
         let answered = exchanges.compactMap { exchange -> KeptExchange? in
-            guard let result = exchange.result else { return nil }
-            return KeptExchange(question: exchange.question, feature: exchange.feature, handedOver: exchange.handedOver,
+            // One waiting at a spending limit isn't answered: its question goes where an unanswered one does.
+            guard let result = exchange.result, exchange.cost == nil else { return nil }
+            var kept = KeptExchange(question: exchange.question, feature: exchange.feature, handedOver: exchange.handedOver,
                                 brain: exchange.brain, pasted: exchange.pasted, reply: result.reply,
                                 done: result.done + result.doneForYou.map(\.summary), refused: result.refused,
                                 sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
                                 refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources,
                                 // Something from an email is left out of what is kept, as Health's figures are.
                                 sawHealth: result.sawHealth || result.sawMail, at: exchange.at)
+            kept.spent = result.spent
+            return kept
         }
         let waiting = pending.map {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
@@ -2148,7 +2204,7 @@ final class AppModel {
             Exchange(question: turn.question, feature: turn.feature, handedOver: turn.handedOver, brain: turn.brain,
                      result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused,
                                        refusedSources: turn.refusedSources ?? [:], sentTo: turn.sentTo,
-                                       proposed: turn.proposed, sawOthers: turn.sawOthers),
+                                       proposed: turn.proposed, sawOthers: turn.sawOthers, spent: turn.spent),
                      pasted: turn.pasted, at: turn.at)
         }
         threadSawOthers = kept.sawOthers
@@ -2237,13 +2293,15 @@ final class AppModel {
     /// - Parameter aboutHealth: the question is about steps or standing, from Ask, for Apple's on-device
     ///   brain. It is shown the figures, and its answer is words only: it can propose nothing.
     /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
+    /// - Parameter what: what its cost is counted under, when that isn't the feature's own name. The caller looks
+    ///   at the limits first (`agreeCost`, `holdsForCost`): this only counts.
     /// - Parameter progress: given the words that may show so far, with names put back, as the answer
     ///   is written. Changes are never in it: they are read from the whole answer below.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
              ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
-             progress: ((String) -> Void)? = nil) async throws -> AskResult {
+             costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
@@ -2354,12 +2412,15 @@ final class AppModel {
             try checkConsentStillCovers(settings)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sources = ContextGate.sources(of: words.items)
+            let counting = costMark(request, for: what ?? (skill == nil && feature == .ask && origin == .inPlace ? .building : CostFeature(feature)))
             if let scripted = try scriptedCloudReply(to: request, prompt: user, networkGuard: networkGuard) {
                 recordSend(EgressRecord(host: scripted.host, purpose: purpose, sources: sources, bytesSent: scripted.bytesSent,
                                         removed: shielded?.removed),
                            plainPurpose: feature.purpose)
                 result.sentTo = scripted.host
                 reply = scripted.reply
+                // What an answer of this size would have used, so a flow can see it counted.
+                if let counting { result.spent = count(AnswerUsage(input: 20_000, output: 1_000, model: settings.model), from: counting) }
             } else {
                 // The guard refuses before anything goes, so the mark is set only once it has passed.
                 if let url = request.url, (try? networkGuard.check(url)) != nil { sendMark?.host = url.host }
@@ -2369,21 +2430,30 @@ final class AppModel {
                                           bytesSent: request.httpBody?.count ?? 0, removed: shielded?.removed)
                 if let show {
                     var stream = BrainStream(kind: kind)
-                    let (host, whole) = try await logged(record, plainPurpose: feature.purpose) {
-                        let host = try await GuardedHTTP.stream(request, networkGuard: networkGuard) { line in
-                            // Locked: stop reading, which closes the connection.
-                            guard stillOpen(mark) else { throw LockedMeanwhile() }
-                            if try stream.read(line), let partial = PartialReply(in: stream.text) { show(partial) }
+                    let streamed: (host: String, whole: String)
+                    do {
+                        streamed = try await logged(record, plainPurpose: feature.purpose) {
+                            let host = try await GuardedHTTP.stream(request, networkGuard: networkGuard) { line in
+                                // Locked: stop reading, which closes the connection.
+                                guard stillOpen(mark) else { throw LockedMeanwhile() }
+                                if try stream.read(line), let partial = PartialReply(in: stream.text) { show(partial) }
+                            }
+                            return (host: host, whole: try stream.whole())
                         }
-                        return (host, try stream.whole())
+                    } catch {
+                        // What it had used by then still counts.
+                        count(stream, from: counting, after: error)
+                        throw error
                     }
-                    result.sentTo = host
-                    reply = BrainReply.parse(whole)
+                    result.spent = count(stream, from: counting)
+                    result.sentTo = streamed.host
+                    reply = BrainReply.parse(streamed.whole)
                     cutOff = stream.cutOff
                 } else {
                     let sent = try await logged(record, plainPurpose: feature.purpose) {
-                        try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                        try await counted(request, networkGuard: networkGuard, for: counting?.what ?? .other)
                     }
+                    result.spent = sent.cost
                     result.sentTo = sent.host
                     reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
                     cutOff = BrainRequest.wasCutOff(sent.data, kind: kind)
@@ -2679,6 +2749,7 @@ final class AppModel {
             $0.visitors.dropOld(now: Date(), calendar: .current)
             $0.dropOldFoodPhotos(now: Date(), calendar: .current)
         }
+        countHeldCosts()
         guard !unloggedSends.isEmpty else { return }
         var held = unloggedSends
         unloggedSends = UnloggedSends()
@@ -3261,9 +3332,12 @@ final class AppModel {
     }
 
     func runNow(_ skill: Skill) async -> String {
+        do { try await agreeCost(brain(for: .skills), Self.costGuess(skill)) } catch { return error.localizedDescription }
         let result = await run(skill)
         return result.answer ?? result.problem ?? ""
     }
+
+    private static func costGuess(_ skill: Skill) -> CostEstimate.Guess { CostEstimate.question(characters: skill.draft.instruction.count) }
 
     /// Runs a skill once and says what came of it: the answer, or why it couldn't run.
     private func run(_ skill: Skill) async -> SkillRunResult {
@@ -3291,6 +3365,13 @@ final class AppModel {
         for skill in SkillBook.due(vault.skills, now: Date(), calendar: .current) {
             guard stillOpen(mark) else { return }
             guard SkillBook.due(vault.skills, now: Date(), calendar: .current).contains(where: { $0.id == skill.id }) else { continue }
+            // Nobody tapped for it, so it never goes past a spending limit. It stays due, and Today says it waits.
+            if let stop = costStop(CostJob(brain(for: .skills), guess: Self.costGuess(skill), byItself: true)) {
+                if costs.saysOnce("skill \(skill.id)") {
+                    SkillRuns.record(.failed(skill, problem: CostWords.waiting(stop, asker: vault.costAsker), at: Date()), in: &skillResults)
+                }
+                continue
+            }
             let result = await run(skill)
             // Locked while it ran: what it said goes with the rest of what was in memory.
             guard stillOpen(mark) else { return }

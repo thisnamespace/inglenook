@@ -113,8 +113,8 @@ struct FridgeAskTests {
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FridgeAsk.swift")
         for word in [".write(to", "FileManager", "UserDefaults", "PHPhotoLibrary", "print(", "Logger(", "keptPlace"] { #expect(!app.contains(word), "\(word)") }
         let send = try #require(OutsideClearingSourceTests.body(of: "func sendFridgePhoto(", in: app))
-        #expect(send.components(separatedBy: "GuardedHTTP.send(").count == 2)
-        let line = try #require(send.range(of: "logged(EgressRecord(")), goes = try #require(send.range(of: "GuardedHTTP.send("))
+        #expect(send.components(separatedBy: "self.counted(request, networkGuard: networkGuard, for: .photos)").count == 2 && !send.contains("GuardedHTTP."))
+        let line = try #require(send.range(of: "logged(EgressRecord(")), goes = try #require(send.range(of: "self.counted("))
         #expect(line.lowerBound < goes.lowerBound)
         #expect(send.contains("vault.fridgePhotoGuard") && send.contains("picture.checked == shown") && send.contains("sources: [.fridgePhotos]"))
         for word in ["sentText", "searches:", "base64", "picture.bytes"] { #expect(!send.contains(word)) }

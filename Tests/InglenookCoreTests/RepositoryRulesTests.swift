@@ -77,6 +77,30 @@ struct RepositoryRulesTests {
         #expect(onDevice.lowerBound < cloud.lowerBound && session.lowerBound > cloud.lowerBound)
     }
 
+    /// Every send to a brain on the user's own key is counted (`AppModel.counted`), so a new one can't be left out of
+    /// what is spent. These are the only files that send without it, and none of them asks a brain anything.
+    @Test func everySendToABrainIsCounted() throws {
+        let sends = ["GuardedHTTP.send(", "GuardedHTTP.stream("]
+        let plain: [String: Int] = [
+            // The one counted send itself, and in AppModel Check key, which asks for a list of models, and the
+            // streamed answer, which is counted beside it.
+            "AppModel+Costs.swift": 1, "AppModel.swift": 2,
+            "AppModel+HomeLink.swift": 1, "AppModel+OutsideLists.swift": 1, "AppModel+MailSignIn.swift": 4, "AppModel+MailCleanUp.swift": 1,
+            "AppModel+FoodLabels.swift": 1
+        ]
+        for file in try Self.swiftFiles(in: ["Shared"]) {
+            let name = URL(fileURLWithPath: file.path).lastPathComponent
+            let count = sends.map { file.source.components(separatedBy: $0).count - 1 }.reduce(0, +)
+            #expect(count == plain[name] ?? 0, "\(name) sends without counting what it costs: use `counted`")
+            // Whoever counts a send looks at the limits before it.
+            if file.source.contains("await counted(") || file.source.contains("await self.counted("), name != "AppModel+Costs.swift" {
+                #expect(["agreeCost(", "holdsForCost("].contains { file.source.contains($0) }, "\(name) never looks at the limits")
+            }
+        }
+        let app = try #require(try Self.swiftFiles(in: ["Shared/Model"]).first { $0.path.hasSuffix("/AppModel.swift") }).source
+        #expect(app.contains("result.spent = count(stream, from: counting)") && app.contains("count(stream, from: counting, after: error)"))
+    }
+
     /// Rule 5: skills are data. No JavaScript engine, and no code loaded while the app runs.
     @Test func nothingRunsDownloadedOrGeneratedCode() throws {
         let files = try Self.swiftFiles(in: Self.appFolders)

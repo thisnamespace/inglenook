@@ -520,6 +520,8 @@ struct BrainSettingsView: View {
             }
             .lookRows()
 
+            SpendingLinkSection()
+
             // No card here of what the brain gives and risks: the two footers above say it, and the
             // card repeated them (design pass, round 2). The walk-through still shows it.
 
@@ -834,7 +836,8 @@ struct BrainKeySection: View {
             HowThisWorksLink("How your key is used", paragraphs: [
                 "Kept in Inglenook's encrypted vault on this device only, behind Face ID.",
                 "It's sent to \(hosts) with each question, and nowhere else.",
-                "Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log."
+                "Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.",
+                "What it costs is added up in Settings, Brain, Spending, where you can set a limit for the month."
             ])
             if saved {
                 Button("Remove key", role: .destructive) {
@@ -1583,6 +1586,7 @@ struct KnowsView: View {
             KnowsProfilesSections()
             VisitorsKnownSection()
             PlaceWordsKnownSection()
+            CostsKnownSection()
             EventOwnersKnownSection()
             BillsKnownSection()
             MoneyMonthsKnownSection()

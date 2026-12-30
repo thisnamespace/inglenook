@@ -80,6 +80,9 @@ extension AppModel {
             guard let self else { return }
             let model = self.vault.foodPhotoModel
             do {
+                try await self.agreeCost(BrainSettings(kind: .claude, model: model), CostEstimate.photo)
+                // Locked, cancelled or another picture while that was asked: nothing goes.
+                guard self.state == .unlocked, session.isCurrent(turn) else { return }
                 // Built from the settings as they are now, so switching food photos off stops it.
                 let request = try self.vault.foodPhotoRequest(shown)
                 let networkGuard = self.vault.foodPhotoGuard
@@ -89,7 +92,7 @@ extension AppModel {
                                                                 bytesSent: request.httpBody?.count ?? 0)) { () async throws -> Data in
                     // No network in UI tests: an invented answer, once the same guard has passed it.
                     if isUITest { return try FoodPhotoSeed.answer(to: request, networkGuard: networkGuard) }
-                    return try await GuardedHTTP.send(request, networkGuard: networkGuard).data
+                    return try await self.counted(request, networkGuard: networkGuard, for: .photos).data
                 }
                 // Locked, cancelled or another picture by now: the answer is dropped unread.
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
@@ -97,7 +100,7 @@ extension AppModel {
                 session.say("Claude named these. Put right anything that's wrong.")
             } catch {
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
-                session.say(FoodPhotoAsk.reason(error, model: model))
+                session.say(error is CostNotAgreed ? CostWords.notSent : FoodPhotoAsk.reason(error, model: model))
             }
         }
     }

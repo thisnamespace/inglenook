@@ -100,6 +100,7 @@ extension AppModel {
                 reply = try await OnDeviceBrain.respond(system: system, user: user)
             case .privateCloud, .claude, .openAI, .gemini, .ollama:
                 try await requireConsent(from: .inPlace, settings: settings)
+                try await agreeCost(settings, CostEstimate.short(characters: user.count))
                 // The grant may have been lowered while the sheet was open.
                 if let problem = OddBits.problem(kind: kind, policy: vault.policy) { return .problem(problem) }
                 try checkConsentStillCovers(settings)
@@ -113,7 +114,7 @@ extension AppModel {
                     let networkGuard = vault.networkGuard(sendingTo: settings)
                     let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: [.meals],
                                                              bytesSent: request.httpBody?.count ?? 0)) {
-                        try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                        try await counted(request, networkGuard: networkGuard, for: .meals)
                     }
                     reply = try BrainRequest.text(from: sent.data, kind: kind)
                 }

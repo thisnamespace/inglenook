@@ -12,11 +12,14 @@ public struct WhatWasSent: Sendable, Equatable {
     public var searched: String?
     /// True when a send was made and is in the Sent log, so the screen may link to it.
     public var listedInSentLog: Bool
+    /// What it cost on the user's own key, in words (`CostWords.answer`). Nil when nothing was charged to one.
+    public var cost: String?
 
-    public init(lines: [String], searched: String? = nil, listedInSentLog: Bool = false) {
+    public init(lines: [String], searched: String? = nil, listedInSentLog: Bool = false, cost: String? = nil) {
         self.lines = lines
         self.searched = searched
         self.listedInSentLog = listedInSentLog
+        self.cost = cost
     }
 
     /// Inglenook's own reading, on this device.

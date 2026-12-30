@@ -192,13 +192,13 @@ struct WebSearchCapTests {
 
     @Test func theCapsAreSaidPlainly() {
         #expect(WebSearchSettings(perQuestion: 3, perDay: 20).capsText
-                == "Up to 3 searches a question and 20 a day, each charged to your Claude key.")
+                == "Each search is charged to your Claude key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at 20 a day and 3 a question.")
         #expect(WebSearchSettings(perQuestion: 1, perDay: 5).capsText
-                == "Up to 1 search a question and 5 a day, each charged to your Claude key.")
+                == "Each search is charged to your Claude key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at 5 a day and 1 a question.")
         #expect(WebSearchSettings(kind: .openAI, perQuestion: 2, perDay: 10).capsText
-                == "Up to 2 searches a question and 10 a day, each charged to your ChatGPT key.")
+                == "Each search is charged to your ChatGPT key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at 10 a day and 2 a question.")
         // Gemini can't be told a number, so it says so rather than promise one.
-        #expect(WebSearchSettings(kind: .gemini, perQuestion: 3, perDay: 20).capsText.hasPrefix("Up to 20 searches a day, each charged to your Gemini key. Gemini decides"))
+        #expect(WebSearchSettings(kind: .gemini, perQuestion: 3, perDay: 20).capsText.hasSuffix("searches stop at 20 a day. Gemini decides how many a question needs, and Inglenook can't limit that."))
     }
 
     @Test func oddCapsFromAFileAreKeptInRange() throws {

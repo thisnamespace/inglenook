@@ -102,9 +102,18 @@ public struct KeptExchange: Codable, Sendable, Equatable {
     /// The answer holds Apple Health's figures, which are never kept: `KeptThread` drops the turn. So it
     /// is never true of a turn in the vault, and isn't written.
     public var sawHealth = false
+    /// What the answer cost on the user's own key, for its badge and the conversation's limit (`CostSum`).
+    /// Nil for an answer that cost nothing, and for one kept before this was added.
+    public var cost: String?
 
     enum CodingKeys: String, CodingKey {
-        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at
+        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at, cost
+    }
+
+    /// The same, as a sum.
+    public var spent: CostSum {
+        get { cost.flatMap(CostSum.init(kept:)) ?? CostSum() }
+        set { cost = newValue.uses == 0 ? nil : newValue.kept }
     }
 
     public init(question: String, feature: BrainFeature = .ask, handedOver: Bool = false, brain: BrainSettings? = nil,
@@ -143,6 +152,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         proposed = try c.decode([UUID].self, forKey: .proposed)
         sawOthers = try c.decode(Bool.self, forKey: .sawOthers)
         at = try? c.decodeIfPresent(Date.self, forKey: .at)
+        cost = try? c.decodeIfPresent(String.self, forKey: .cost)
     }
 }
 

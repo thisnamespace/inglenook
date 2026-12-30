@@ -47,16 +47,20 @@ final class InlineAsk {
         let run = run
         task = Task { [weak self] in
             let ended: Phase
+            var asked = settings
             do {
-                var result = try await model.ask(prompt, feature: feature, using: settings, consentFrom: .inPlace,
+                asked = try await model.agreeCost(settings, CostEstimate.question(characters: prompt.count), onDevice: true)
+                // Apple's own model was chosen in its place, and is named under the answer.
+                if let self, self.run == run { self.brain = asked }
+                var result = try await model.ask(prompt, feature: feature, using: asked, consentFrom: .inPlace,
                                                  mustConfirm: true, ownThreadSawOthers: false, withMealGoal: withMealGoal)
                 result.reply = RefusedChangeWords.reply(
                     result.reply, refused: result.refused.count,
                     madeOrWaiting: result.done.count + result.doneForYou.count + result.proposed.count + result.proposedSkills)
                 ended = .answered(result)
             } catch {
-                let reason = error is AppModel.ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
-                ended = .failed(reason: reason, others: model.alternatives(after: error, tried: settings))
+                let reason = error is AppModel.ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: asked)
+                ended = .failed(reason: reason, others: model.alternatives(after: error, tried: asked))
             }
             // Locked or stopped while it was being answered: what it said goes, and any change it
             // proposed is with the others under Waiting for you, or went with the lock.

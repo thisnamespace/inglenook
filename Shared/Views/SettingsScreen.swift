@@ -17,6 +17,7 @@ import SwiftUI
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
+/// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -41,6 +42,8 @@ enum SettingsScreen: Hashable {
     case savePayments, spent
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
     case placeLook
+    /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
+    case spending, spendingLimits, spendingDay
     /// Every site Company logos asks. Needs no seed: the list is in the app.
     case companyLogosSites
 
@@ -74,6 +77,9 @@ enum SettingsScreen: Hashable {
         case "spent": self = .spent
         case "placelook": self = .placeLook
         case "companylogossites": self = .companyLogosSites
+        case "spending": self = .spending
+        case "spendinglimits": self = .spendingLimits
+        case "spendingday": self = .spendingDay
         case "maildates": self = .mailDates
         case "mailcleanup": self = .mailCleanUp
         case "stars": self = .stars
@@ -182,6 +188,9 @@ enum SettingsScreen: Hashable {
         case .spent: SpentPaymentsView()
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .companyLogosSites: CompanyLogosListView()
+        case .spending: SpendingView()
+        case .spendingLimits: SpendingLimitsView(kind: .claude)
+        case .spendingDay: SpendingDayView(kind: .claude, day: CostDay(Date(), calendar: .current))
         case .mailDates: MailDatesView()
         case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()
