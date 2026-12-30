@@ -84,6 +84,10 @@ struct PlanDinnersView: View {
     private var question: some View {
         Section {
             AddRow("Such as half a cabbage, some mince", text: $typed, addLabel: "Add what needs using", wraps: true, fieldLabel: "What needs using up", add: note)
+            FridgePhotoButton(needUsing: true) { words in
+                said = (words, true)
+                answered()
+            }
             if let said { NoticeRow(said.words, kind: said.isRead ? .done : .warning) }
             if model.meals.asksToUseUp(week: week) {
                 Button("Skip") { answered() }

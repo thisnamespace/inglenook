@@ -181,9 +181,14 @@ final class AppModel {
     let movement = MovementReads()
     /// A food photo and the meal made from it, gone at a lock (`AppModel+FoodPhotos.swift`). In memory only.
     let foodPhoto = FoodPhotoSession()
+<<<<<<< HEAD
     /// Gmail's access token, the dates found in email and Clean up's groups, gone at a lock (`AppModel+Mail.swift`).
     /// In memory only.
     let mail = MailDesk()
+=======
+    /// Photos of the fridge and the foods found in them, gone at a lock (`AppModel+FridgePhotos.swift`). In memory only.
+    let fridgePhoto = FridgePhotoSession()
+>>>>>>> origin/feat/use-what-we-have
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -581,9 +586,13 @@ final class AppModel {
         shieldReads.clear()
         movement.clear()
         foodPhoto.clear()
+<<<<<<< HEAD
         mail.clear()
         homeLinkActivity.clear()
         homeControl.clear()
+=======
+        fridgePhoto.clear()
+>>>>>>> origin/feat/use-what-we-have
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -857,7 +866,11 @@ final class AppModel {
         clearThread()
         movement.clear()
         foodPhoto.clear()
+<<<<<<< HEAD
         mail.clear()
+=======
+        fridgePhoto.clear()
+>>>>>>> origin/feat/use-what-we-have
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
