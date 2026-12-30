@@ -3,7 +3,7 @@ import SwiftUI
 
 // Gift ideas (Michael, 26 Dec 2026): for anyone, with only a name. Yours alone: never shared, never
 // shown to a brain, and nothing of them on the Board, the lock screen or the widget. Reached from
-// Settings, People and invites and Today's More menu.
+// each person's page in Family, and from Home.
 
 /// Everyone gifts are for, with a line to add an idea in a sentence.
 struct GiftsView: View {
@@ -63,6 +63,8 @@ struct GiftsView: View {
                 SectionHeader("Who for")
             }
             .lookRows()
+            Section { WishListsLink() }
+                .lookRows()
             if !book.ideas.isEmpty {
                 Section {
                     ShareLink("Export as a spreadsheet", item: book.exportCSV())

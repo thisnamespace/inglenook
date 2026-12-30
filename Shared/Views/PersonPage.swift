@@ -317,6 +317,7 @@ private struct PersonPresentsPage: View {
             Section {
                 NavigationLink { WishListView(personID: person.id) } label: { ValueRow("Wish list", value: wishes == 0 ? "Nothing yet" : "\(wishes)") }
                     .accessibilityIdentifier("person-wish-list")
+                WishListsLink()
             } footer: {
                 FooterText("What they would like, in their own words.")
             }

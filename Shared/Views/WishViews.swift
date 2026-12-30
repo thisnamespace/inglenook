@@ -38,6 +38,14 @@ struct WishListsView: View {
     static func count(_ wishes: Int) -> String { wishes == 0 ? "Nothing yet" : wishes == 1 ? "1 thing" : "\(wishes) things" }
 }
 
+/// The way to them all, wherever presents are.
+struct WishListsLink: View {
+    var body: some View {
+        NavigationLink("Everyone's wish lists") { WishListsView() }
+            .accessibilityIdentifier("all-wish-lists")
+    }
+}
+
 /// One person's wish list.
 struct WishListView: View {
     @Environment(AppModel.self) private var model
