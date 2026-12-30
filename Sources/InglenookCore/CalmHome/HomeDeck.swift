@@ -22,11 +22,13 @@ public struct HomeDeck: Sendable, Equatable {
     public let answered: Set<HomeCardID>
     /// Something under "more" could be done, though not now.
     public let somethingWaits: Bool
+    /// Around the house is under "more" too, with its tiles or with only its way to all of them.
+    public let hasTiles: Bool
 
     public var shown: [HomeCardID] { above + below }
 
     /// How many things the line at the foot offers. The tiles are one: Around the house.
-    public var moreCount: Int { rest.count { !$0.isTile && !answered.contains($0) } + 1 }
+    public var moreCount: Int { rest.count { !$0.isTile && !answered.contains($0) } + (hasTiles ? 1 : 0) }
 
     public static func moreLine(_ count: Int, moment: HomeMoment) -> String {
         if moment == .quiet { return "The rest of Home" }
@@ -43,9 +45,11 @@ public struct HomeDeck: Sendable, Equatable {
     ///   - pinnedAbove: the ones the person moved over today.
     ///   - said: what the day itself says already.
     ///   - taken: places used by what isn't a card: a save that failed, or a change waiting for a tap.
+    ///   - hasTiles: this person has a hand with something Around the house.
     ///   - last: how Home stood a moment ago, while it is on screen.
     public static func arrange(_ cards: [HomeCard], day: [HomePart], pinned: Set<HomePart> = [], pinnedAbove: Set<HomePart> = [],
-                               said: Set<String> = [], taken: Int = 0, moment: HomeMoment, now: Date, after last: HomeDeck? = nil) -> HomeDeck {
+                               said: Set<String> = [], taken: Int = 0, hasTiles: Bool = true, moment: HomeMoment, now: Date,
+                               after last: HomeDeck? = nil) -> HomeDeck {
         let live = cards.filter { card in card.until.map { $0 > now } ?? true }
         let ranked = live.enumerated().sorted { one, other in
             rank(one.element, one.offset, now) < rank(other.element, other.offset, now)
@@ -86,7 +90,7 @@ public struct HomeDeck: Sendable, Equatable {
         let rest = putBack(goneFromRest, from: last?.rest ?? [], into: outOfPlace + waiting.map(\.id))
         return HomeDeck(moment: moment, day: inPlace, above: above, below: below, rest: rest, repeated: repeated,
                         answered: Set(dealtWith + goneFromRest),
-                        somethingWaits: waiting.contains { $0.kind == .needsYouToday || ($0.id == .part(.toDos) && $0.since != nil) })
+                        somethingWaits: waiting.contains { $0.kind == .needsYouToday || ($0.id == .part(.toDos) && $0.since != nil) }, hasTiles: hasTiles)
     }
 
     /// Nothing that can wait. In the evening, only what is about tonight or tomorrow.

@@ -206,7 +206,7 @@ struct ConversationThread: View {
                         EmptyState(title: "Ask about the week", systemImage: "bubble.left",
                                    message: "Then follow up: \u{201C}And Saturday?\u{201D}", tip: true)
                         // Somewhere to start, from what is switched on. Fixed text, sent like a typed question.
-                        ForEach(AskStarters.questions(policy: model.vault.policy), id: \.self) { starter in
+                        ForEach(AskStarters.questions(policy: model.vault.policy, using: model.vault.whatIUse), id: \.self) { starter in
                             Button(starter) {
                                 Task { await model.say(starter) }
                             }
@@ -531,6 +531,7 @@ struct ConversationThread: View {
         guard let result = exchange.result else {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield)
         }
+        if model.helpTurn?.turn == exchange.id { return true }
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
         if exchange.collection != nil || (exchange.firsts ?? .plain) != .plain || exchange.nextWeek?.hasRows == true { return true }
@@ -594,6 +595,8 @@ struct ConversationThread: View {
                     Label(outcome, systemImage: "checkmark.circle")
                 }
             }
+            // Something out of sight that this was about, offered once, or the way to change what is used.
+            if let help = model.helpTurn, help.turn == exchange.id { HelpTurnRows(turn: help) }
             // Web search is on, and the brain answered: the same question can go to the web instead.
             if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }

@@ -43,6 +43,8 @@ struct HomeDeckTests {
         #expect(deck.moreCount == 4)
         #expect(HomeDeck.moreLine(deck.moreCount, moment: .day) == "4 more when you want them")
         #expect(HomeDeck.moreLine(1, moment: .day) == "1 more when you want it")
+        // With nothing Around the house in use, and nothing else, there is no line at all.
+        #expect(HomeDeck.arrange([], day: day, hasTiles: false, moment: .day, now: at(10)).moreCount == 0)
     }
 
     @Test("Eighteen things and it is still two")

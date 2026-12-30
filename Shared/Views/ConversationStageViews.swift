@@ -63,10 +63,13 @@ struct StagePane<Foot: View>: View {
             Button("Today", systemImage: "sun.max") { follower.tapped(.today) }
             Button("Tomorrow", systemImage: "calendar") { tomorrow.map { follower.tapped(.day($0)) } }
             Button("This week", systemImage: "calendar.day.timeline.left") { follower.tapped(.week) }
+            let use = model.vault.whatIUse
             Button("To do", systemImage: "checklist") { follower.tapped(.toDos) }
-            Button("Meals", systemImage: "fork.knife") { follower.tapped(.meals) }
-            Button("Shopping list", systemImage: "cart") { follower.tapped(.shoppingList) }
-            Button("Bills and renewals", systemImage: "doc.text") { follower.tapped(.bills) }
+            if use.uses(.meals) {
+                Button("Meals", systemImage: "fork.knife") { follower.tapped(.meals) }
+                Button("Shopping list", systemImage: "cart") { follower.tapped(.shoppingList) }
+            }
+            if use.uses(.money) { Button("Bills and renewals", systemImage: "doc.text") { follower.tapped(.bills) } }
             let people = model.vault.profiles.people
             if !people.isEmpty {
                 Menu("People") {

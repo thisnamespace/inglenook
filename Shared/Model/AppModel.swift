@@ -364,6 +364,7 @@ final class AppModel {
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
             // The welcome that opens over Today is taken as seen, unless a test asks for it.
             vault.app.welcomeSeen = !ProcessInfo.processInfo.arguments.contains("-InglenookShowWelcome")
+            vault.whatIUse = WhatIUseSeed.start()
             // Show tips switched off, to look at the quieter screens.
             if ProcessInfo.processInfo.arguments.contains("-InglenookHideTips") { vault.app.showTips = false }
             // "-InglenookOpenTab Board" opens on that tab, so a screenshot of it needs no taps.
@@ -1870,6 +1871,7 @@ final class AppModel {
             slow?.cancel()
             // A question asked after this one says its own.
             if exchanges.last.map({ $0.result != nil || $0.error != nil }) ?? true { doing(nil) }
+            if feature == .ask, brain == nil, !handedOver { offerToAdd(after: exchange.id, asked: asked, spoken: spoken) }
         }
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
@@ -1878,6 +1880,8 @@ final class AppModel {
         if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // The one question about next week, and what this person says to it.
         if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // What this person has a hand with, said in words: it only changes what shows here.
+        if feature == .ask, brain == nil, !handedOver, answerWhatIUse(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to make at home, "next" while making it, and "We've run out of glue": plain code, nothing sent.
         if feature == .ask, brain == nil, !handedOver, answerCraft(asked, exchange: exchange.id, spoken: spoken) { return }
         // A whole day out, or something small, and "the next one" said to it: plain code and Apple Maps, no brain.
@@ -2333,6 +2337,8 @@ final class AppModel {
 
     /// The offer a "yes" would answer now (`AppModel+Offers.swift`). In memory only.
     var liveOffer: LiveOffer?
+    /// What goes under a turn about what this person uses (`AppModel+WhatIUse.swift`). In memory only.
+    var helpTurn: HelpTurn?
 
     /// The conversation a reply left behind, the one long conversation there is to split, and the split just
     /// made (`AppModel+Threads.swift`). In memory only.

@@ -42,27 +42,33 @@ struct EditHomeView: View {
         let layout = model.vault.homeLayout
         let now = Date()
         let holds = model.homeHolds(house: model.aroundTheHouse(now: now), now: now)
-        let drawn = layout.drawn(with: holds)
-        let shown = layout.shown
+        let use = model.vault.whatIUse
+        let drawn = layout.drawn(with: holds, using: use)
+        // What isn't in use stays where it was in the order, and isn't listed. What was pinned always is.
+        let unseen = Set(layout.shown.filter { !use.uses(anyOf: $0.areas) && !layout.isPinned($0) })
+        let shown = layout.shown.filter { !unseen.contains($0) }
+        let removed = layout.removed.filter { use.uses(anyOf: $0.areas) }
+        let reasons = model.homeReasons(now: now)
         List {
             Section {
                 ForEach(shown) { part in
                     EditHomeRow(part: part, place: shown.firstIndex(of: part) ?? 0, count: shown.count,
-                                note: note(part, layout, isDrawn: drawn.contains(part)), isPinned: layout.isPinned(part))
+                                note: note(part, layout, isDrawn: drawn.contains(part), reason: reasons[part]), isPinned: layout.isPinned(part),
+                                unseen: unseen)
                 }
                 .onMove { source, destination in
-                    model.update { $0.homeLayout.move(fromOffsets: source, toOffset: destination) }
+                    model.update { $0.homeLayout.move(fromOffsets: source, toOffset: destination, leaving: unseen) }
                 }
                 if shown.isEmpty { Text("Nothing but what always shows").foregroundStyle(Brand.inkMuted) }
             } header: {
                 SectionHeader("On home")
             } footer: {
-                FooterText("\(Self.dragging) to change the order, or use the menu on each. On a wide screen the calendar's parts are one column and the rest the other, with the first of them on the left.")
+                FooterText("Home shows your day and two other things, whatever helps most just now. The rest wait under the line at its foot, in this order. Choose Always show from a part's menu to keep it in front, over today if you move it there. \(Self.dragging) to change the order, or use the menu on each.")
             }
             .lookRows()
 
             Section {
-                ForEach(layout.removed) { part in
+                ForEach(removed) { part in
                     Button {
                         model.update { $0.homeLayout.add(part, isEmpty: !holds.contains(part)) }
                         AccessibilityNotification.Announcement("\(part.title) is on home").post()
@@ -84,11 +90,16 @@ struct EditHomeView: View {
                     .accessibilityLabel("Add \(part.title) to home")
                     .accessibilityIdentifier("edit-home-add-\(part.rawValue)")
                 }
-                if layout.removed.isEmpty { Text("Everything is on home").foregroundStyle(Brand.inkMuted) }
+                if removed.isEmpty { Text("Everything is on home").foregroundStyle(Brand.inkMuted) }
             } header: {
                 SectionHeader("More to add")
             } footer: {
                 FooterText("Taken off home, each is still in Settings, the tabs, or All beside Around the house.")
+            }
+            .lookRows()
+
+            Section { WhatIUseSettingsRow() } footer: {
+                FooterText("What you want a hand with. The rest is out of sight, here too.")
             }
             .lookRows()
 
@@ -131,10 +142,10 @@ struct EditHomeView: View {
         #endif
     }()
 
-    /// Why a part on home may not be seen there now, or that an empty tile is kept.
-    private func note(_ part: HomePart, _ layout: HomeLayout, isDrawn: Bool) -> String? {
+    /// Whether a part is in front now and why, that it is kept there, or why there is nothing of it to see.
+    private func note(_ part: HomePart, _ layout: HomeLayout, isDrawn: Bool, reason: String?) -> String? {
         if layout.isPinned(part) { return "Always on home" }
-        return isDrawn ? nil : part.whenEmpty
+        return isDrawn ? reason : part.whenEmpty
     }
 }
 
@@ -147,6 +158,8 @@ private struct EditHomeRow: View {
     let count: Int
     let note: String?
     let isPinned: Bool
+    /// The parts on home that aren't in the list, which a move leaves alone.
+    let unseen: Set<HomePart>
 
     var body: some View {
         // At the largest text sizes the menu goes under the name, so neither is squeezed.
@@ -200,8 +213,8 @@ private struct EditHomeRow: View {
         if place < count - 1 {
             Button("Move down", systemImage: "arrow.down") { move(to: place + 1) }
         }
-        if part.isTile {
-            Button(isPinned ? "Show only with something in it" : "Always show", systemImage: isPinned ? "pin.slash" : "pin") {
+        if part.canBePinned {
+            Button(isPinned ? "Show only when it helps" : "Always show", systemImage: isPinned ? "pin.slash" : "pin") {
                 model.update { $0.homeLayout.pin(part, !isPinned) }
             }
         }
@@ -209,7 +222,7 @@ private struct EditHomeRow: View {
     }
 
     private func move(to new: Int) {
-        model.update { $0.homeLayout.move(part, to: new) }
+        model.update { $0.homeLayout.move(part, to: new, leaving: unseen) }
         AccessibilityNotification.Announcement("\(part.title), \(new + 1) of \(count)").post()
     }
 
@@ -239,6 +252,12 @@ private struct HomeCardMenu: ViewModifier {
                     door.sheet = .editHome
                 }
                 if let part {
+                    if part.canBePinned {
+                        let isKept = model.vault.homeLayout.isPinned(part)
+                        Button(isKept ? "Show only when it helps" : "Always show", systemImage: isKept ? "pin.slash" : "pin") {
+                            model.update { $0.homeLayout.pin(part, !isKept) }
+                        }
+                    }
                     Button("Remove from home", systemImage: "minus.circle") {
                         model.update { $0.homeLayout.hide(part) }
                         door.removed = part

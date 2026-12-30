@@ -68,6 +68,9 @@ enum SettingsScreen: Hashable {
     /// "What shall we eat?", with "-InglenookSeedFavourites", and the week's shopping. `cookerybook` is Recipes, whose
     /// sheet opens by itself with "-InglenookSeedRecipePages", and `pastelist` is a list pasted, ready to look over.
     case whatToEat, favourites, pasteList, cookeryBook, weekShop
+    /// Every screen, to look through. `whatiuse` is the short set-up over it, as the sheet it is, with "-InglenookSeedUse days,meals" for
+    /// what was chosen.
+    case findSetting, whatIUse
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -174,6 +177,8 @@ enum SettingsScreen: Hashable {
         case "braindump": self = .brainDump
         case "breakdown": self = .breakDown
         case "edithome": self = .editHome
+        case "findsetting": self = .findSetting
+        case "whatiuse": self = .whatIUse
         // Stage 3's screens, for looking at them in a Debug build with -InglenookMultiDevice YES.
         case "devices": self = .devices
         case "family": self = .family
@@ -320,6 +325,8 @@ enum SettingsScreen: Hashable {
         case .brainDump: BreakDownShot(dump: true)
         case .breakDown: BreakDownShot(dump: false)
         case .editHome: EditHomeView()
+        case .findSetting: FindSettingView()
+        case .whatIUse: WhatIUseShot()
         case .devices: OwnDevicesView()
         case .family: FamilyView()
         case .healthPlan: HealthPlanView()

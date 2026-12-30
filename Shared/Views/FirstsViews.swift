@@ -616,9 +616,11 @@ private struct OpensForm<Content: View>: View {
 struct FirstsHomeSection: View {
     @Environment(AppModel.self) private var model
     let now: Date
+    /// The one of the two that is a card on Home just now (`HomeDeck`). Nil is both.
+    var only: HomeAside?
 
     var body: some View {
-        if let visit = model.questionsVisit(now: now) {
+        if only != .lookBack, let visit = model.questionsVisit(now: now) {
             Section {
                 NavigationLink { QuestionsView(who: visit.who) } label: { Text(visit.line) }
                     .accessibilityIdentifier("home-questions")
@@ -629,7 +631,7 @@ struct FirstsHomeSection: View {
             }
             .lookRows()
         }
-        if let child = model.birthdayLookBack(now: now) {
+        if only != .questions, let child = model.birthdayLookBack(now: now) {
             Section {
                 NavigationLink { LookBackView(childID: child.id) } label: { Text("It's \(Possessive.of(child.name)) birthday. Look back a year?") }
                     .accessibilityIdentifier("home-look-back")

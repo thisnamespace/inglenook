@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump, whatToEat, firsts, nextWeek
+    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump, whatToEat, firsts, nextWeek, whatIUse
     case tool(AskShortcut)
 
     var id: String {
@@ -31,6 +31,7 @@ enum HomeSheet: Identifiable {
         case .whatToEat: "what to eat"
         case .firsts: "firsts"
         case .nextWeek: "next week"
+        case .whatIUse: "what I use"
         case .tool(let tool): "tool \(tool.menuTitle)"
         }
     }
@@ -73,17 +74,19 @@ struct HomeSheets: ViewModifier {
                     case .whatToEat: WhatToEatSheet()
                     case .firsts: FirstsSheet()
                     case .nextWeek: NextWeekSheet()
+                    case .whatIUse: WhatIUseView()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     }
                 }
                 // A conversation carries on under any of these.
                 .talksInFront()
             }
-            // The walk-through, once, on the first run. Putting it away any way counts as seen.
+            // The short set-up, once, on the first run. Putting it away any way counts as seen. The longer guide is in
+            // Settings, Help.
             .sheet(isPresented: Binding(
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
-            )) { OnboardingView().talksInFront() }
+            )) { WhatIUseView().talksInFront() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }
@@ -133,32 +136,40 @@ struct HomeMoreMenu: View {
     let openToday: () -> Void
 
     var body: some View {
+        // Only what this person has a hand with. The rest is in Settings, Find a setting, and there for the asking.
+        let use = model.vault.whatIUse
         Menu {
             if model.vault.policy.allows(.read, on: .calendar) {
-                Button("Find a time", systemImage: "calendar.badge.clock") { door.sheet = .findTime }
-                    .accessibilityHint("Finds when everyone is free")
-                Button("Days out", systemImage: "figure.walk") { door.sheet = .daysOut }
-                    .accessibilityHint("Ideas that suit who is going, with drive times")
-                if model.daysOutOn {
+                if use.uses(.days) {
+                    Button("Find a time", systemImage: "calendar.badge.clock") { door.sheet = .findTime }
+                        .accessibilityHint("Finds when everyone is free")
+                }
+                if use.uses(.daysOut) {
+                    Button("Days out", systemImage: "figure.walk") { door.sheet = .daysOut }
+                        .accessibilityHint("Ideas that suit who is going, with drive times")
+                }
+                if use.uses(.daysOut), model.daysOutOn {
                     // One tap for the whole day: its words are the question, so ideas are looked for as it opens.
                     let day = DaysOutView.nextDay()
                     Button("What shall we do \(Calendar.current.isDateInToday(day) ? "today" : "on \(day.formatted(.dateTime.weekday(.wide)))")?", systemImage: "map") { door.sheet = .planADay }
                 }
-                Button("Share the day", systemImage: "square.and.arrow.up") { door.sheet = .shareDay }
+                if use.uses(.days) { Button("Share the day", systemImage: "square.and.arrow.up") { door.sheet = .shareDay } }
             }
-            if model.vault.profiles.people.contains(where: { $0.stage == .child }) {
+            if use.uses(anyOf: HomeAside.craft.areas), model.vault.profiles.people.contains(where: { $0.stage == .child }) {
                 Button("Something to make", systemImage: "scissors") { door.sheet = .crafts }
                     .accessibilityHint("Easy crafts from what you have in")
             }
             if model.captureOn { Button("Capture", systemImage: "text.viewfinder") { door.sheet = .capture } }
-            if model.extraSupport.has(.nowView) { Button("Now", systemImage: "clock") { door.sheet = .now } }
-            Button("Hear the day", systemImage: "speaker.wave.2") { model.hear(.morning) }
-                .accessibilityHint("Says the day aloud, in under a minute")
-            if model.extraSupport.has(.breakDown), model.canWriteReminders {
+            if use.uses(anyOf: HomePart.support.areas), model.extraSupport.has(.nowView) { Button("Now", systemImage: "clock") { door.sheet = .now } }
+            if use.uses(.days) {
+                Button("Hear the day", systemImage: "speaker.wave.2") { model.hear(.morning) }
+                    .accessibilityHint("Says the day aloud, in under a minute")
+            }
+            if use.uses(anyOf: HomePart.support.areas), model.extraSupport.has(.breakDown), model.canWriteReminders {
                 Button("What's on my mind", systemImage: "text.bubble") { door.sheet = .brainDump }
                     .accessibilityHint("Type everything on your mind and sort it into tasks")
             }
-            if model.showsFirsts {
+            if use.uses(.children), model.showsFirsts {
                 Button("Firsts and questions", systemImage: "book.closed") { door.sheet = .firsts }
                     .accessibilityHint("A child's firsts, and what to ask the health visitor, the nursery or the doctor")
             }

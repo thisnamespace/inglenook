@@ -152,6 +152,8 @@ struct SettingsView: View {
     @State private var shorter: ConversationKeep?
 
     var body: some View {
+        // What this person has a hand with. The rest is under Find a setting, in Help.
+        let use = model.vault.whatIUse
         NavigationStack {
             Form {
                 Section {
@@ -192,16 +194,20 @@ struct SettingsView: View {
                     } label: {
                         SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
                     }
-                    NavigationLink {
-                        MoneyLockView()
-                    } label: {
-                        SettingsRow("Money lock", value: model.moneyLockLabel, systemImage: "lock", tint: .accentColor)
+                    if use.uses(.money) || model.vault.moneyLock != nil {
+                        NavigationLink {
+                            MoneyLockView()
+                        } label: {
+                            SettingsRow("Money lock", value: model.moneyLockLabel, systemImage: "lock", tint: .accentColor)
+                        }
                     }
                     #if os(iOS)
-                    NavigationLink {
-                        SavePaymentsView()
-                    } label: {
-                        SettingsRow("Save payments as you spend", value: model.savingPayments ? "On" : "Off", systemImage: "creditcard", tint: .accentColor)
+                    if use.uses(.money) || model.savingPayments {
+                        NavigationLink {
+                            SavePaymentsView()
+                        } label: {
+                            SettingsRow("Save payments as you spend", value: model.savingPayments ? "On" : "Off", systemImage: "creditcard", tint: .accentColor)
+                        }
                     }
                     #endif
                     NavigationLink {
@@ -294,44 +300,57 @@ struct SettingsView: View {
                 if HomeLink.isShown { HomeLinkSettingsSection() }
 
                 Section {
+                    WhatIUseSettingsRow()
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
                         SettingsRow("Briefing", value: model.vault.briefing.level.label, systemImage: "sun.horizon", tint: .accentColor)
                     }
-                    NavigationLink {
-                        CheckInsSettingsView()
-                    } label: {
-                        SettingsRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count),
-                                    systemImage: "checkmark.bubble", tint: .accentColor)
+                    if use.uses(.remembering) || !model.checkIns.isEmpty {
+                        NavigationLink {
+                            CheckInsSettingsView()
+                        } label: {
+                            SettingsRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count),
+                                        systemImage: "checkmark.bubble", tint: .accentColor)
+                        }
                     }
-                    NavigationLink {
-                        MealsSettingsView()
-                    } label: {
-                        SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
+                    if use.uses(.meals) {
+                        NavigationLink {
+                            MealsSettingsView()
+                        } label: {
+                            SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
+                        }
                     }
-                    HouseSettingsRow()
-                    NavigationLink {
-                        MoneyView()
-                    } label: {
-                        SettingsRow("Money", systemImage: "sterlingsign.circle", tint: .accentColor)
+                    if use.uses(.house) { HouseSettingsRow() }
+                    if use.uses(.money) {
+                        NavigationLink {
+                            MoneyView()
+                        } label: {
+                            SettingsRow("Money", systemImage: "sterlingsign.circle", tint: .accentColor)
+                        }
                     }
-                    HealthPlanSettingsRow()
-                    NavigationLink {
-                        WeekNamesView()
-                    } label: {
-                        SettingsRow("Week names", value: model.weekName(on: Date()) ?? "Off", systemImage: "calendar", tint: .accentColor)
+                    if use.uses(.myself) { HealthPlanSettingsRow() }
+                    if use.uses(.days) {
+                        NavigationLink {
+                            WeekNamesView()
+                        } label: {
+                            SettingsRow("Week names", value: model.weekName(on: Date()) ?? "Off", systemImage: "calendar", tint: .accentColor)
+                        }
                     }
-                    NavigationLink {
-                        TravelSettingsView()
-                    } label: {
-                        SettingsRow("Travel", value: model.vault.travel.usualMode.label, systemImage: "car", tint: .accentColor)
+                    if use.uses(anyOf: SettingsPlace.travel.areas) {
+                        NavigationLink {
+                            TravelSettingsView()
+                        } label: {
+                            SettingsRow("Travel", value: model.vault.travel.usualMode.label, systemImage: "car", tint: .accentColor)
+                        }
                     }
-                    NavigationLink {
-                        ExtraSupportView()
-                    } label: {
-                        SettingsRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off",
-                                    systemImage: "hand.raised", tint: .accentColor)
+                    if use.uses(anyOf: SettingsPlace.extraSupport.areas) {
+                        NavigationLink {
+                            ExtraSupportView()
+                        } label: {
+                            SettingsRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off",
+                                        systemImage: "hand.raised", tint: .accentColor)
+                        }
                     }
                 } header: {
                     SectionHeader("Features")
@@ -345,7 +364,9 @@ struct SettingsView: View {
                         get: { model.vault.app.showTips },
                         set: { on in model.update { $0.app.showTips = on } }))
                     .id(SettingsScreen.help.row)
-                    // The first-run walk-through again: every choice in it shows what is set now.
+                    // Every screen, whether or not it is on this page.
+                    NavigationLink("Find a setting") { FindSettingView() }
+                    // Who is in the family, what shows while locked and the rest, a question to a screen, as it is set now.
                     Button("Set-up guide") { showGuide = true }
                     // The version, and the notices for the voice model and its dictionaries.
                     NavigationLink("About") { AboutView() }
@@ -1616,6 +1637,7 @@ struct KnowsView: View {
             CompanyLogosKnownSection()
             MovementKnownSection()
             HomeLayoutKnownSection()
+            WhatIUseKnownSection()
             FoodPhotosKnownSection()
             MailKnownSection()
             HealthPlanKnownSection()
