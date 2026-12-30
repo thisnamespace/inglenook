@@ -1855,6 +1855,34 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Find pictures and Fix (30 Dec 2026), with an invented web: what is sent before it is on, the sites to
+    /// choose, everything found, Web search off, and the source's own screen with two sites agreed to.
+    @MainActor
+    func testFindPicturesPassesTheAudit() throws {
+        var findings: [String] = []
+        for (screen, seed, waitsFor, name) in [("findpictures", "off", "product-pictures-on", "Before Product pictures is on"),
+                                               ("findpictures", "on", "picture-sites-use", "Which sites it may ask"),
+                                               ("fixcollection", "agreed", "collection-job-add", "What Fix found"),
+                                               ("findpictures", "nosearch", "collection-job-web-search", "Find pictures with Web search off"),
+                                               ("productpictures", "agreed", "product-pictures-switch", "Product pictures")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookSeedPictures", seed, "-InglenookOpenSettings", screen]
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                // A sheet over the tabs opened with the screen, so Settings is showing already.
+                if screen == "productpictures", !app.tab("Settings").isSelected { open("Settings", in: app) }
+                XCTAssertTrue(app.descendants(matching: .any)[waitsFor].firstMatch.waitForExistence(timeout: 30), "\(name) didn't open.")
+                if screen == "productpictures" { closeSidebarOverContent(app) }
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// People who visit (29 Dec 2026): everyone, and one person's page, at both sizes.
     @MainActor
     func testVisitorsPassTheAudit() throws {

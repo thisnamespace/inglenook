@@ -59,7 +59,7 @@ public struct CataloguePlan: Sendable, Hashable {
     public var leftWords: String? {
         var parts: [String] = []
         let bare = adding.count { pictured[$0.id] == nil }
-        if bare > 0, !pictured.isEmpty { parts.append("\(bare) had no clear picture. Add pictures, on the collection's page, goes through them one by one.") }
+        if bare > 0, !pictured.isEmpty { parts.append("\(bare) had no clear picture. Find pictures, on the collection's page, looks for the rest.") }
         if bare > 0, pictured.isEmpty { parts.append("No picture was clearly of one thing, so none are added.") }
         if noRoom > 0 { parts.append("A collection holds \(ItemCollection.maxItems) things, so \(noRoom) more \(noRoom == 1 ? "is" : "are") left out.") }
         return parts.isEmpty ? nil : parts.joined(separator: " ")

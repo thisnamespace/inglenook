@@ -18,12 +18,21 @@ public struct ItemPicture: Codable, Sendable, Hashable, Identifiable {
         case catalogue
         /// Cut from a photo of a shelf you chose. The photo itself isn't kept.
         case shelfPhoto
+        /// Looked up by its barcode (`PictureLookUp`).
+        case openProductsFacts
+        /// From the page of a shop or a maker (`ShopPage`), whose site is kept with it.
+        case productPage
+
+        /// A picture of the thing and no more, so it is shown whole and not cut to fill its place.
+        public var isOnlyTheThing: Bool { [.catalogue, .openProductsFacts, .productPage].contains(self) }
 
         public var words: String {
             switch self {
             case .yourPhoto: "Your photo"
             case .catalogue: "From a catalogue"
             case .shelfPhoto: "From a photo of the shelf"
+            case .openProductsFacts: "From \(PictureLookUp.name)"
+            case .productPage: "From a product page"
             }
         }
 
@@ -37,12 +46,21 @@ public struct ItemPicture: Codable, Sendable, Hashable, Identifiable {
     public let id: UUID
     public var from: From
     public var added: Date
+    /// The site a product page's picture is from: "argos.co.uk".
+    public var site: String?
+    /// The barcode a looked-up one was found by, so its credit still opens the right page if the code changes.
+    public var barcode: String?
 
-    public init(id: UUID = UUID(), from: From, added: Date) {
+    public init(id: UUID = UUID(), from: From, added: Date, site: String? = nil, barcode: String? = nil) {
         self.id = id
         self.from = from
         self.added = added
+        self.site = site
+        self.barcode = barcode
     }
+
+    /// "From thimblerow.example", "Your photo".
+    public var fromWords: String { site.map { "From \($0)" } ?? from.words }
 }
 
 public enum SealedPicture {

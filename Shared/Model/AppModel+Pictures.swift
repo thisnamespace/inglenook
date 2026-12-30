@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 import InglenookCore
 
-/// Pictures of what is in a collection, your own or cut from a catalogue: kept sealed beside the vault, and
+/// Pictures of what is in a collection, your own, cut from a catalogue or found on a product's page
+/// (`AppModel+CollectionJob.swift`): kept sealed beside the vault, and
 /// deleted with their item. No AI is sent one, and they aren't shared with the family.
 extension AppModel {
     /// Puts a photo on an item, in place of the one it had. The photo itself isn't touched: what is kept is a
@@ -29,6 +30,12 @@ extension AppModel {
     /// Undo, or nil when Inglenook locked first or the collection has gone.
     func addPictures(_ pictures: [CollectionItem.ID: Data], from: ItemPicture.From, to id: ItemCollection.ID,
                      with change: (inout ItemCollection) -> Void = { _ in }) async throws -> ItemCollection? {
+        try await addPictures(pictures.mapValues { NewPicture(jpeg: $0, picture: ItemPicture(from: from, added: Date())) }, to: id, with: change)
+    }
+
+    /// The same, for pictures that each say where they are from.
+    func addPictures(_ pictures: [CollectionItem.ID: NewPicture], to id: ItemCollection.ID,
+                     with change: (inout ItemCollection) -> Void = { _ in }) async throws -> ItemCollection? {
         guard state == .unlocked else { return nil }
         let mark = openMark
         // Before the first is sealed, so two lots at once can't each make a key of their own.
@@ -36,12 +43,11 @@ extension AppModel {
         let key = vault.pictureKey ?? Data(), testing = isUITest
         let kept = try await Task.detached(priority: .userInitiated) { () throws -> [CollectionItem.ID: KeptPicture] in
             var kept: [CollectionItem.ID: KeptPicture] = [:]
-            for (item, jpeg) in pictures {
-                let picture = ItemPicture(from: from, added: Date())
-                let sealed = try SealedPicture.seal(jpeg, id: picture.id, key: key)
+            for (item, new) in pictures {
+                let sealed = try SealedPicture.seal(new.jpeg, id: new.picture.id, key: key)
                 // The file first, as for one. If a later one can't be saved, the files so far go in a week.
-                if !testing { try CollectionPictureStore().save(sealed, id: picture.id) }
-                kept[item] = KeptPicture(picture: picture, sealed: testing ? sealed : nil)
+                if !testing { try CollectionPictureStore().save(sealed, id: new.picture.id) }
+                kept[item] = KeptPicture(picture: new.picture, sealed: testing ? sealed : nil)
             }
             return kept
         }.value
@@ -52,6 +58,12 @@ extension AppModel {
         after.setPictures(kept.mapValues(\.picture))
         update { $0.collections.update(after) }
         return before
+    }
+
+    /// A small JPEG to keep, and what is known of it.
+    struct NewPicture: Sendable {
+        let jpeg: Data
+        let picture: ItemPicture
     }
 
     /// A picture that has been sealed, with its bytes only in a UI test, which writes no file.

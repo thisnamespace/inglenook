@@ -184,6 +184,8 @@ final class AppModel {
     /// Gmail's access token, the dates found in email and Clean up's groups, gone at a lock (`AppModel+Mail.swift`).
     /// In memory only.
     let mail = MailDesk()
+    /// The Fix or Find pictures under way in a collection. In memory only.
+    let collectionJob = CollectionJob()
     /// Photos of the fridge and the foods found in them, gone at a lock (`AppModel+FridgePhotos.swift`). In memory only.
     let fridgePhoto = FridgePhotoSession()
     var priceNote: String?
@@ -597,6 +599,7 @@ final class AppModel {
         homeLinkActivity.clear()
         homeControl.clear()
         fridgePhoto.clear()
+        collectionJob.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -872,6 +875,7 @@ final class AppModel {
         unloggedSends = UnloggedSends()
         clearThread()
         movement.clear()
+        collectionJob.clear()
         foodPhoto.clear()
         mail.clear()
         fridgePhoto.clear()

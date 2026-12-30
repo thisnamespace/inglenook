@@ -73,6 +73,72 @@ extension FlowTests {
         XCTAssertTrue(app.navigationBars["Goods wagon"].waitForExistence(timeout: 5))
     }
 
+    /// Find pictures from nothing switched on: one switch, one sheet for the sites, everything found on one
+    /// screen, one tap to keep it and one Undo. The web is invented (`CollectionJobSeed`).
+    @MainActor
+    func testFindPicturesFillsACollection() throws {
+        try launchCollection([:], arguments: ["-InglenookSeedPictures"])
+        let find = app.buttons["collection-find-pictures"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        XCTAssertEqual(find.label, "Find 3 missing pictures")
+        find.tap()
+        let on = app.buttons["product-pictures-on"].firstMatch
+        XCTAssertTrue(on.waitForExistence(timeout: 5), "It didn't say what is sent first.")
+        snap("Before Product pictures is on")
+        reach(on)
+        let use = app.buttons["picture-sites-use"].firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 15), "It didn't ask which sites it may use.")
+        XCTAssertTrue(app.switches["picture-site-sidings.example"].firstMatch.exists)
+        app.buttons["Tick all of them"].firstMatch.tap()
+        snap("Which sites it may ask")
+        use.tap()
+        let add = app.buttons["collection-job-add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "Nothing came to look through.")
+        XCTAssertEqual(add.label, "Keep 2 pictures")
+        XCTAssertTrue(app.descendants(matching: .any)["collection-job-missing"].firstMatch.label.contains("Level crossing"))
+        snap("What Find pictures found")
+        add.tap()
+        let undo = app.buttons["collection-job-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "The pictures weren't kept.")
+        undo.tap()
+        XCTAssertTrue(app.staticTexts["Put back as it was."].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(find.waitForExistence(timeout: 5))
+        XCTAssertEqual(find.label, "Find 3 missing pictures")
+    }
+
+    /// Fix does the names, the rest of the range, the numbers and the pictures in one go, for one tap at the end.
+    @MainActor
+    func testFixDoesItAllInOneGo() throws {
+        try launchCollection([:], arguments: ["-InglenookSeedPictures", "agreed"])
+        app.buttons["collection-fix-open"].firstMatch.tap()
+        let add = app.buttons["collection-job-add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 20), "Nothing came to look through.")
+        XCTAssertEqual(add.label, "Add 2 things, 1 corrected name, 1 number and 4 pictures")
+        let tunnel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stone tunnel, Was Tunnel'")).firstMatch
+        XCTAssertTrue(tunnel.exists, "The corrected name doesn't say what it was.")
+        snap("What Fix found")
+        tunnel.tap()
+        let fewer = NSPredicate(format: "label == 'Add 2 things and 3 pictures'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: fewer, object: add)], timeout: 5), .completed)
+        add.tap()
+        let done = app.buttons["collection-job-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "It wasn't added.")
+        done.tap()
+        let progress = app.descendants(matching: .any)["collection-progress"].firstMatch
+        let more = NSPredicate(format: "label CONTAINS '4 of 10'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: more, object: progress)], timeout: 10), .completed)
+    }
+
+    /// With Web search off it says so, with the way to switch it on there.
+    @MainActor
+    func testFindPicturesSaysWhatToSwitchOn() throws {
+        try launchCollection([:], arguments: ["-InglenookSeedPictures", "nosearch"])
+        app.buttons["collection-find-pictures"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["collection-job-web-search"].firstMatch.waitForExistence(timeout: 10))
+        snap("Web search is off")
+    }
+
     /// The first seeded collection, a train set of eight things, with files for it to open.
     @MainActor
     func launchCollection(_ files: [String: Data], arguments: [String] = []) throws {

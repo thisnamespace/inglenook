@@ -243,8 +243,11 @@ public enum WebSearch {
     /// Pure, so tests can check exactly what goes: only the cleaned search, the fixed instructions
     /// and the country.
     /// - Parameter paused: Claude only: the content of a reply that stopped with `pause_turn`, sent back as it came.
+    /// - Parameter instructions: the fixed words that go with it, when what comes back is read another way
+    ///   (`CollectionSearch`), with room for a longer reply.
     public static func request(_ settings: WebSearchSettings, brain: BrainSettings, on: Bool, apiKey: String?, search: CleanSearch,
-                               searches: Int, paused: [[String: Any]]? = nil) throws -> URLRequest {
+                               searches: Int, paused: [[String: Any]]? = nil, instructions system: String = WebSearch.system,
+                               maxTokens: Int = 4000) throws -> URLRequest {
         guard on else { throw Refusal.off }
         guard supports(brain.kind), let host = host(brain.kind) else { throw Refusal.noWebSearch }
         // Agreed to for this company, not another.
@@ -269,7 +272,7 @@ public enum WebSearch {
                 "tools": [["type": "web_search", "user_location": ["type": "approximate", "country": "GB"]]],
                 "include": ["web_search_call.action.sources"],
                 "max_tool_calls": searches,
-                "max_output_tokens": 4000
+                "max_output_tokens": maxTokens
             ]
         case .gemini:
             // generateContent with Grounding with Google Search. Gemini can't be told how many
@@ -291,7 +294,7 @@ public enum WebSearch {
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             body = [
                 "model": brain.model,
-                "max_tokens": 4000,
+                "max_tokens": maxTokens,
                 "system": system,
                 "messages": messages,
                 // Only the country, so results are UK shops. Never a town or a time zone.
