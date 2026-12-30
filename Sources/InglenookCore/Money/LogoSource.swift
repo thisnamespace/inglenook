@@ -10,16 +10,21 @@ public enum LogoSource: Sendable, Equatable {
     case chosen(Data)
     /// In the app itself, by the company's id on the list.
     case bundled(String)
+    /// Collected from the family's own home, if that was switched on, by the same id (`HomeLogos`).
+    case fromHome(String)
     /// Got by Company logos, if that was ever switched on, by the same id.
     case downloaded(String)
 }
 
 extension PlaceFace {
     /// Where to look for its picture, best first: the one order, for every screen. Empty for a symbol the person chose.
-    public func sources(look: PlaceLook?, bundled: Set<String>, downloads: Bool) -> [LogoSource] {
+    public func sources(look: PlaceLook?, bundled: Set<String>, home: Bool = false, downloads: Bool) -> [LogoSource] {
         if let picture = look?.picture { return [.chosen(picture)] }
         guard look?.tile == nil, let id = domain else { return [] }
-        return (bundled.contains(id) ? [.bundled(id)] : []) + (downloads ? [.downloaded(id)] : [])
+        var places: [LogoSource] = bundled.contains(id) ? [.bundled(id)] : []
+        if home { places.append(.fromHome(id)) }
+        if downloads { places.append(.downloaded(id)) }
+        return places
     }
 }
 

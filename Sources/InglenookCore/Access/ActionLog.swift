@@ -21,5 +21,5 @@ public struct ActionRecord: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// What it did, in words, from the tool's own summary.
-    public var summary: String { ToolDescriptor.descriptor(tool)?.summary ?? tool }
+    public var summary: String { ToolDescriptor.descriptor(tool)?.summary ?? (tool == HomeAbilityGate.tool ? "Do something your home offers" : tool) }
 }

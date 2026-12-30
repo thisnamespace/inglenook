@@ -49,7 +49,7 @@ struct ConnectionsView: View {
             ForEach(Kind.allCases, id: \.self) { group in
                 // The link with the home isn't named at all while this build hides it.
                 // Nor is Company logos where the app came with them, unless it was switched on before.
-                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && (![.homeLink, .homeControl].contains($0.id) || HomeLink.isShown) }
+                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && (![.homeLink, .homeControl, .homeAbilities].contains($0.id) || HomeLink.isShown) }
                     .filter { $0.id != .companyLogos || model.offersLogoDownload || model.vault.companyLogosOn }
                     // A child is never offered it.
                     .filter { $0.id != .placeLogos || model.offersPlaceLogos }
@@ -93,7 +93,7 @@ struct ConnectionsView: View {
 
     private static func group(of manifest: ConnectorManifest) -> Kind {
         // Listed only where it can be linked, so never as coming later.
-        if manifest.id == .homeLink || manifest.id == .homeControl { return .beyond }
+        if [.homeLink, .homeControl, .homeAbilities].contains(manifest.id) { return .beyond }
         if manifest.status == .planned { return .later }
         // A source with a host, or that reaches the user's own network, goes off the device.
         if !manifest.hosts.isEmpty || manifest.userSuppliedHost { return .beyond }
@@ -144,6 +144,7 @@ struct ConnectionsView: View {
         case .news: "newspaper"
         case .homeLink: "house.and.flag"
         case .homeControl: "lightbulb"
+        case .homeAbilities: "play.tv"
         }
     }
 }
@@ -962,6 +963,9 @@ struct ConnectorView: View {
             NewsHeadlinesView()
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
+        } else if manifest.id == .homeAbilities {
+            // With no home linked there is nothing to ask, so its screen starts with linking one.
+            if model.vault.homeLink == nil { HomeLinkView() } else { HomeAbilitiesView() }
         } else {
             standard
         }
@@ -1653,6 +1657,7 @@ struct KnowsView: View {
             StickersKnownSection()
             WishesKnownSection()
             HomeLinkKnownSection()
+            HomeAbilitiesKnownSections()
             AimsKnownSection()
             StepsKnownSection()
             FirstsKnownSection()

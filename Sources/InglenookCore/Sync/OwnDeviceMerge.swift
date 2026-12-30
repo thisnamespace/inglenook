@@ -109,6 +109,9 @@ extension Vault {
     public mutating func applyOwnDeviceArrival(_ section: OwnDeviceSection, body: Data?) throws {
         guard var data = try body ?? Vault.fresh.ownDeviceRecords()[section] else { return }
         if section == .skills { data = try OwnDeviceMerge.skillsArriving(data, over: skills) }
+        let before = skills
         try applyOwnDeviceRecords([section: data])
+        // One that asks this phone's own home never left, so the other device has no say in it.
+        if section == .skills { putBackHomeRoutines(from: before) }
     }
 }

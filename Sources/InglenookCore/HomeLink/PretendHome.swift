@@ -42,7 +42,9 @@ public struct PretendHome: Sendable {
     public var knowsSteps = true
     /// The charts, the stays and what was asked aloud. Which of them a phone may have is `things.also`.
     public var extras = PretendExtras()
-    /// False for a home built before those three, or with linked phones switched off.
+    /// What it can do through the services it holds, and the logos it collected.
+    public var abilities = PretendAbilities()
+    /// False for a home built before all of those, or with linked phones switched off.
     public var knowsExtras = true
     /// Asked for again in the next answer.
     public var again: [HomeLinkPart] = []
@@ -212,6 +214,18 @@ public struct PretendHome: Sendable {
             guard knowsExtras else { throw Self.refusal(404, "bad_message") }
             guard saidYes, things.also.contains(asked.kind.rawValue) else { throw Self.refusal(403, "not_allowed") }
             guard let fields = try? extras.answer(asked.kind, plain, phone: asked.phone, now: now) else { throw Self.refusal(400, "bad_message") }
+            return try reply(fields, to: asked, phone.keys, now)
+        case .abilities, .run, .logos:
+            guard knowsExtras else { throw Self.refusal(404, "bad_message") }
+            guard saidYes, things.also.contains(asked.kind.rawValue) else { throw Self.refusal(403, "not_allowed") }
+            let fields: [String: Any]
+            do {
+                fields = try abilities.answer(asked.kind, plain, now: now, calendar: extras.calendar)
+            } catch HomeLinkError.tooBig {
+                throw Self.refusal(413, "too_big")
+            } catch {
+                throw Self.refusal(400, "bad_message")
+            }
             return try reply(fields, to: asked, phone.keys, now)
         case .leave:
             phones[asked.phone] = nil

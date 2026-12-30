@@ -652,6 +652,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // suggested until Michael answers): a copy joins again rather than becoming this device.
         copy.family = nil
         copy.ownDevices = nil
+        copy.skills = skillsThatTravel
         copy.homeLink = nil
         copy.moneyLock = nil
         copy.pictureKey = nil
@@ -722,6 +723,8 @@ public struct Vault: Codable, Sendable, Equatable {
         if homeLink != nil {
             next.policy.set(policy.grant(for: .homeLink), for: .homeLink)
             next.policy.set(policy.grant(for: .homeControl), for: .homeControl)
+            next.policy.set(policy.grant(for: .homeAbilities), for: .homeAbilities)
+            next.putBackHomeRoutines(from: skills)
         }
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.

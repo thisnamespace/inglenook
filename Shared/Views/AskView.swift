@@ -539,6 +539,7 @@ struct ConversationThread: View {
         if exchange.news?.hasRows == true { return true }
         if let eat = exchange.eat { return exchange.id == model.exchanges.last?.id && (eat.isOpen || eat.chosen != nil) }
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
+        if model.homeAbilitySession.turns[exchange.id] != nil { return true }
         if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         if StrongerRows.hasAny(exchange, model: model) { return true }
@@ -576,6 +577,8 @@ struct ConversationThread: View {
         if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
         if let news = exchange.news { NewsTurnRows(turn: news) }
         if let eat = exchange.eat { EatTurnRows(exchange: exchange, turn: eat, disabled: thinking) }
+        // What the family's own home answered, with its pictures, or a change waiting for a tap.
+        HomeTurnRows(turnID: exchange.id, isInConversation: true)
         if let result = exchange.result {
             // By position: the same message can come back twice, such as two unusable facts.
             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }

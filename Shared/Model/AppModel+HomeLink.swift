@@ -135,6 +135,7 @@ extension AppModel {
         let counter = link.nextCounter()
         homeLinkActivity.clear()
         homeControl.clear()
+        eraseHomeLogos()
         update { $0.forgetHomeLink() }
         saveNow()
         do {
@@ -174,6 +175,7 @@ extension AppModel {
         homeLinkActivity.readSince = openMark
         await runHomeLink(asked: false)
         await collectSpoken()
+        await collectHomeLogos()
     }
 
     /// Try now, on its own screen.

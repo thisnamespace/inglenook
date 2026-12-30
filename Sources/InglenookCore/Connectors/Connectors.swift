@@ -67,6 +67,9 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case homeLink
     /// Controlling that home from an adult's own phone (30 Dec 2026). Planned, and hidden as the link is.
     case homeControl
+    /// What that home can do through the services it holds, such as films, downloads and photos (30 Dec 2026).
+    /// Planned, and hidden as the link is.
+    case homeAbilities
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -388,7 +391,15 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "Changes you ask for: lights, music, heating, blinds and scenes straight away, and locks, garage doors and the alarm only with your tap and Face ID each time. Automations you confirm one at a time. Stickers, chores and presents on a child's frame, a sticker drawn for you once you've looked at it, and a room kept warm for a stay, each at your tap",
             // The linked home's address, with a guard of its own (`Vault.homeControlGuard`). No brain is shown the
             // list or how anything is: a brain can only suggest words, which plain code reads (`HomeSpeech`).
-            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none)
+            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none),
+        ConnectorManifest(
+            id: .homeAbilities, name: "From your home",
+            reads: "What your home can tell you through the services it holds, such as what to watch, what is coming up, how a download is going, and photos from albums both adults share. Only what you switched on, one by one, and only when you ask. Never another adult's viewing. An answer is shown and then gone. On a child's phone, only something to watch that suits their age",
+            writes: "At home: only a change you tap, or one you let go by itself. A request or a download always waits for your tap, and a lock, a garage door, a gate or an alarm is never worked this way. Words you say about a photo, when you tap to send them. In the vault: what you switched on, whose profile there is whose, facts you tapped to keep, and how many weeks running you asked for something at the same time. Company logos, sealed in a file of their own",
+            // The linked home's address, with a guard of its own (`Vault.homeAbilitiesGuard`). No brain is shown what the
+            // home can do or an answer. A brain on the person's own key may be told the kept facts, with labels for names,
+            // if they choose: never one from a photo (`HomeAbilityBook.contextItems`).
+            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none, ownKeyMaxCloudVisibility: .summary)
     ]
 
     /// Where a weather look-up goes, as the Sent log names it.
@@ -430,6 +441,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         if id == .meals && visibility == .summary { return "Meal and recipe names, no ingredients" }
         if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
         if id == .myBooks && visibility == .summary { return "Titles and authors" }
+        if id == .homeAbilities && visibility == .summary { return "Facts you kept, with labels for names" }
         return visibility.label
     }
 

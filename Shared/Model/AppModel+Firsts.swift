@@ -59,6 +59,7 @@ extension AppModel {
         FirstsAsk.read(question, people: vault.profiles.people, follows: true, now: Date(), calendar: .current) != nil
             || (nextWeekOn && NextWeekAsk.read(question, after: nil) != nil) || isAboutBooks(question)
             || StoriesAsk.read(question, in: vault, follows: true, now: Date(), calendar: .current) != nil
+            || (vault.homeAbilitiesOn && HomeAbilityMatch.isAboutPhotos(question))
     }
 
     /// "Ottilie took her first steps today", "Read me my questions" and "Is this normal?", with no brain. False for

@@ -16,6 +16,8 @@ struct PlaceLogosView: View {
     /// What Claude found, by name.
     @State private var sites: [String: String] = [:]
     @State private var notAllowed: Set<String> = []
+    /// The home asks the sites in place of this phone, when it is chosen for this time.
+    @State private var byWayOfHome = false
     @State private var working: Work?
     @State private var said: String?
     @State private var problem: String?
@@ -153,7 +155,12 @@ struct PlaceLogosView: View {
                 Toggle(words, isOn: Binding(get: { !notAllowed.contains(name) }, set: { on in if on { notAllowed.remove(name) } else { notAllowed.insert(name) } }))
                     .disabled(working != nil)
             }
-            Text("Each site you allow sees your internet address, as if you had opened it.")
+            if model.findsLogosAtHome {
+                Toggle("Ask by way of your home", isOn: $byWayOfHome).disabled(working != nil)
+            }
+            Text(byWayOfHome && model.findsLogosAtHome
+                ? "Your home is told these sites and asks them, up to \(HomeLogos.mostToFind) at a time. Each company sees your home's internet address, and not this phone's."
+                : "Each site you allow sees your internet address, as if you had opened it.")
             if case .getting(let done, let all) = working {
                 ProgressView(value: Double(min(done, all)), total: Double(max(all, 1))) { Text("Getting the logos") }
                     .accessibilityValue("\(done) of \(all)")
@@ -204,7 +211,8 @@ struct PlaceLogosView: View {
         working = .getting(0, of: all)
         said = nil
         problem = nil
-        let done = await model.getPlaceLogos(allowed) { working = .getting($0, of: all) }
+        let home: (any SiteLogoSource)? = byWayOfHome && model.findsLogosAtHome ? HomeSiteLogos(model: model, allowed: Set(allowed.values)) : nil
+        let done = await model.getPlaceLogos(allowed, from: home) { working = .getting($0, of: all) }
         problem = done.problem
         if done.problem == nil {
             // The ones switched off aren't offered again.
