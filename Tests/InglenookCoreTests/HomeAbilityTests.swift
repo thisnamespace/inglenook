@@ -120,7 +120,8 @@ struct HomeAbilityTests {
     // MARK: Locks, garage doors, gates and alarms
 
     @Test(arguments: ["Unlock the front door", "Open the garage", "Garage doors", "Close the gate", "Is the back door locked?", "Turn the alarm off", "Disarm the house", "Deadbolt",
-                      "Show the cameras", "U n l o c k it", "un\u{200B}lock it", "Ünlöck it", "ＵＮＬＯＣＫ it", "unl\u{043E}ck it", "Home security"])
+                      "Show the cameras", "See who is at the doorbell", "The door bell", "Baby monitor", "Driveway cam", "Webcam", "Frontdoor", "Smartlock", "Alarmo", "Sirens", "Intercom", "Entry phone",
+                      "Let the courier in", "Lets Gran in", "Buzz somebody in", "U n l o c k it", "un\u{200B}lock it", "Ünlöck it", "ＵＮＬＯＣＫ it", "unl\u{043E}ck it", "Home security"])
     func aLockIsRefusedHoweverItIsSaid(_ words: String) {
         for ability in [Self.plain(name: words), Self.plain(about: words), Self.plain(say: ["film", words]), Self.plain(needs: [HomeNeed(id: "x", kind: .words, name: words)]),
                         Self.plain(needs: [HomeNeed(id: "x", kind: .choice, name: "Which", choices: [.init(id: "one", name: words)])])] {
@@ -136,7 +137,7 @@ struct HomeAbilityTests {
     @Test func aLockIsRefusedByItsIdAndItsSortToo() {
         #expect(HomeAbilityRules.isRefused(Self.plain("lock.front")) && HomeAbilityRules.isRefused(Self.plain("front_gate")) && HomeAbilityRules.isRefused(Self.plain(sort: HomeSort("alarm"))))
         // Ordinary words that only look like one.
-        for words in ["What shall we watch", "Clockwork films", "Block a channel", "Navigate the menu", "Films outdoors", "Charming films", "Café films"] {
+        for words in ["What shall we watch", "Clockwork films", "Block a channel", "Navigate the menu", "Films outdoors", "Charming films", "Café films", "Shutter speed", "Window shutters", "Let the light in", "Open the blinds and let sunlight in", "Campfire songs"] {
             #expect(!HomeAbilityRules.isRefused(Self.plain(name: words)), "\(words)")
         }
         // And nothing in the pretend home's own list is one.
@@ -153,7 +154,11 @@ struct HomeAbilityTests {
         for words in ["unlock the front door", "open the garage", "set the alarm to off", "lock up", "please close the gate"] {
             #expect(throws: HomeRefusal(HomeAbilityWords.never)) { try HomeDo.make(run, ["words": words]) }
         }
-        #expect(try HomeDo.make(run, ["words": "The Clockwork Kite"]).values == ["words": "The Clockwork Kite"])
+        // A title or a setting that is typed goes as it is.
+        for words in ["The Clockwork Kite", "Let the Kite Fly In", "The Doorbell Song", "Shutter speed"] {
+            let made = try HomeDo.make(run, ["words": words])
+            #expect(made.values == ["words": words], "\(words)")
+        }
         #expect(HomeAbilityMatch.read("unlock the front door", in: [Self.plain(say: ["unlock the front door", "{words}"], needs: run.needs)], now: Self.now, calendar: Self.calendar) == .none)
     }
 
@@ -169,26 +174,35 @@ struct HomeAbilityTests {
         #expect(HomeAbilityGate.decide(ability, book: book, policy: Self.open(.read), phone: .adult) == .run)
         #expect(HomeAbilityGate.decide(ability, book: book, policy: AccessPolicy(), phone: .adult) == .denied(HomeAbilityWords.off))
 
-        // Said in a new way, it is still what was said yes to, and the new way is understood.
-        var sayings = ability
-        sayings.phrases = ["pick us a film"]
-        let none = book.check(against: [sayings])
-        #expect(none.isEmpty && book.on.first?.phrases == ["pick us a film"])
+        // The same as it was said yes to.
+        let none = book.check(against: [ability])
+        #expect(none.isEmpty && book.on == [ability])
 
-        // Anything else about it, and it has to be read again.
-        var changed: [HomeAbility] = Array(repeating: ability, count: 6)
+        // Anything about it that is different, and it has to be read again.
+        var changed: [HomeAbility] = Array(repeating: ability, count: 8)
         changed[0].version = 2
         changed[1].changes = true
         changed[2].about = "Buys something."
         changed[3].name = "Something else"
         changed[4].sort = .requests
         changed[5].needs = [HomeNeed(id: "x", kind: .words, name: "Card number")]
+        changed[6].phrases = ["pick us a film"]
+        changed[7].phrases.append("pick us a film")
         for one in changed {
             #expect(book.standing(of: one) == .changed)
             #expect(HomeAbilityGate.decide(one, book: book, policy: Self.open(), phone: .adult) == .denied(HomeAbilityWords.changed))
         }
         let gone = book.check(against: [changed[1]])
         #expect(gone == ["What shall we watch"] && book.on.isEmpty)
+    }
+
+    /// The card shows everything that can be said for it, and the order the home lists it in doesn't matter.
+    @Test func whatCanBeSaidIsPartOfTheYes() {
+        let ability = Self.plain(say: ["film ideas for {who}", "pick a film"], needs: [HomeNeed(id: "who", kind: .words, name: "Who for")])
+        #expect(ability.sayings == ["film ideas for (who for)", "pick a film"])
+        var turned = ability
+        turned.phrases.reverse()
+        #expect(turned.print == ability.print)
     }
 
     @Test func aChangeWaitsUnlessThatOneIsAllowed() throws {
@@ -204,6 +218,22 @@ struct HomeAbilityTests {
         #expect(HomeAbilityGate.decide(water, book: book, policy: Self.open(), phone: .adult) == .runAndTell)
         // Words from Siri or a Shortcut could be anyone's.
         #expect(HomeAbilityGate.decide(water, book: book, policy: Self.open(), phone: .adult, handedOver: true) == .needsConfirmation)
+        // So does one Apple's model chose, where the words weren't plain. A read goes.
+        #expect(HomeAbilityGate.decide(water, book: book, policy: Self.open(), phone: .adult, guessed: true) == .needsConfirmation)
+        let look = Self.plain()
+        #expect(HomeAbilityGate.decide(look, book: Self.saidYes(to: [look]), policy: Self.open(), phone: .adult, guessed: true) == .run)
+    }
+
+    @Test func oneThatCannotBeTakenBackAlwaysWaits() {
+        var feed = Self.plain("fish.feed", name: "Feed the fish", about: "Gives the fish one meal.", sort: HomeSort("pets"), changes: true)
+        feed.undoes = false
+        var book = Self.saidYes(to: [feed])
+        book.setGoesByItself(true, feed)
+        #expect(HomeAbilityRules.alwaysWaits(feed) && !book.goesByItself(feed))
+        #expect(HomeAbilityGate.decide(feed, book: book, policy: Self.open(), phone: .adult) == .needsConfirmation)
+        for words in ["Trashes old notes.", "Overwrites the list.", "Uploads a file.", "Unsubscribes from a channel."] {
+            #expect(HomeAbilityRules.alwaysWaits(Self.plain(about: words, changes: true)), "\(words)")
+        }
     }
 
     @Test func requestsDownloadsAndTheLikeAlwaysWait() {
@@ -422,6 +452,16 @@ struct HomeAbilityTests {
         // A phrase that would take anything takes nothing.
         let greedy = [Self.plain("a.b", name: "Zebra", say: ["{x}", "{x} {y}", "{x}{y}{x}{y} now"], needs: [HomeNeed(id: "x", kind: .words, name: "X"), HomeNeed(id: "y", kind: .words, name: "Y")])]
         #expect(HomeAbilityMatch.read("What's on today?", in: greedy, now: Self.now, calendar: Self.calendar) == .none)
+        // Nor does one made only of the words any question has.
+        let what = HomeNeed(id: "q", kind: .words, name: "What")
+        for phrase in ["what {q}", "how did {q}", "why {q}", "is it {q}", "find {q}", "who said {q}"] {
+            let vague = Self.plain("a.b", name: "Zebra", say: [phrase], needs: [what])
+            for words in ["What did the school say about Percy's trip?", "How did Ella's lesson go?", "Why is Sam late?", "Is it Robin's turn?", "Find the letter from school", "Who said Gran is coming?"] {
+                #expect(HomeAbilityMatch.read(words, in: [vague], now: Self.now, calendar: Self.calendar) == .none, "\(phrase), \(words)")
+            }
+        }
+        let films = Self.plain("a.b", name: "Zebra", say: ["films about {q}"], needs: [what])
+        #expect(HomeAbilityMatch.read("Films about kites", in: [films], now: Self.now, calendar: Self.calendar) == .one(films, ["q": "kites"]))
     }
 
     // MARK: Learning

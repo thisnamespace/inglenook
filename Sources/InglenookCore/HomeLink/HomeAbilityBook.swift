@@ -161,8 +161,6 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
             gone.append(yeses[ability.id]?.name ?? ability.name)
             takeBack(ability.id)
         }
-        // The same thing said in new ways is still the same thing.
-        for ability in list where isOn(ability) { yeses[ability.id]?.ability = ability }
         return gone.sorted()
     }
 

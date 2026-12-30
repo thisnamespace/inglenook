@@ -1978,8 +1978,8 @@ final class AppModel {
         // The weather, from Apple Weather: no brain, and no web search.
         if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something the family's own home can tell or do, such as what to watch or a photo: matched here, and no brain off
-        // this phone is asked or told.
-        if feature == .ask, brain == nil, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // this phone is asked or told. One about steps or their books isn't for the home.
+        if feature == .ask, brain == nil, !aboutHealth, !aboutBooks, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if feature == .ask, brain == nil, !aboutHealth, !aboutBooks,

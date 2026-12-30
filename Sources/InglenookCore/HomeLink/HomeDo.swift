@@ -130,8 +130,11 @@ public enum HomeAbilityGate {
     /// Whose phone it is.
     public enum Phone: Sendable, Equatable { case adult, child }
 
-    /// - Parameter handedOver: Siri or a Shortcut passed the words, which could be anyone's, so a change waits.
-    public static func decide(_ ability: HomeAbility, book: HomeAbilityBook, policy: AccessPolicy, phone: Phone, handedOver: Bool = false) -> ActionDecision {
+    /// - Parameters:
+    ///   - handedOver: Siri or a Shortcut passed the words, which could be anyone's, so a change waits.
+    ///   - guessed: the words didn't plainly ask for this one, and Apple's model on this device chose it. A change waits.
+    public static func decide(_ ability: HomeAbility, book: HomeAbilityBook, policy: AccessPolicy, phone: Phone, handedOver: Bool = false,
+                              guessed: Bool = false) -> ActionDecision {
         guard !HomeAbilityRules.isRefused(ability) else { return .denied(HomeAbilityWords.never) }
         guard policy.allows(.read, on: .homeAbilities) else { return .denied(HomeAbilityWords.off) }
         guard phone == .adult || HomeAbilityRules.isForAChild(ability) else { return .denied(HomeAbilityWords.forAdults) }
@@ -142,7 +145,7 @@ public enum HomeAbilityGate {
         }
         guard ability.changes else { return .run }
         guard policy.allows(.write, on: .homeAbilities) else { return .denied("Changes are off for this. Switch on Let it change things in Settings, Home, From your home.") }
-        let mayGo = book.goesByItself(ability) && !HomeAbilityRules.alwaysWaits(ability) && !handedOver
+        let mayGo = book.goesByItself(ability) && !HomeAbilityRules.alwaysWaits(ability) && !handedOver && !guessed
         return mayGo ? .runAndTell : .needsConfirmation
     }
 }

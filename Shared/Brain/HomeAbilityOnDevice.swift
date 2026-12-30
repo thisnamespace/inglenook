@@ -6,7 +6,7 @@ import FoundationModels
 
 // Which of a few things the home can do a question means, from Apple's model on this device and no other, when plain code
 // found more than one it could be (`HomeAbilityMatch`). It is given the question and their names, and can only answer with a
-// number. What it chooses is then checked as if a person had tapped it (`HomeAbilityGate`), so a change still waits.
+// number. What it chooses is then checked as anything else is (`HomeAbilityGate`), and a change always waits for a tap.
 
 #if canImport(FoundationModels)
 @available(iOS 26.0, macOS 26.0, *)

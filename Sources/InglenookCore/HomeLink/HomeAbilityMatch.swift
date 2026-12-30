@@ -54,6 +54,11 @@ public enum HomeAbilityMatch: Sendable, Equatable {
     private static let filler: Set<String> = ["a", "an", "is", "are", "of", "to", "for", "on", "in", "at", "me", "us", "we", "i", "you", "it", "do", "does", "there", "any", "some", "and", "show",
                                               "tell", "about", "have", "has", "with", "that", "this", "s", "what's", "whats", "what", "how", "can", "could", "will", "shall", "should", "get", "got"]
 
+    /// Words most questions have, which say nothing of what one is about. Beside `filler`, for telling a phrase's own words.
+    private static let common: Set<String> = ["who", "whose", "when", "where", "why", "which", "did", "was", "were", "been", "be", "am", "would", "may", "might", "must", "not", "if", "or",
+                                              "but", "so", "as", "by", "from", "up", "out", "he", "she", "they", "him", "her", "his", "them", "their", "please", "now", "then", "today", "need",
+                                              "want", "know", "say", "said", "think", "give", "let", "put", "ask", "help", "find", "look", "search"]
+
     private enum Piece: Equatable {
         case word(String)
         case need(String)
@@ -72,16 +77,17 @@ public enum HomeAbilityMatch: Sendable, Equatable {
     private static func fit(_ phrase: String, _ said: [String], _ ability: HomeAbility, now: Date,
                             calendar: Calendar) -> (values: HomeValues, score: Int)? {
         let pieces = pieces(phrase)
-        let plainWords = pieces.filter { if case .word = $0 { true } else { false } }.count
-        // One with no words of its own would take any question, and one with many gaps would take an age to try.
-        guard plainWords > 0, pieces.count - plainWords <= 2 else { return nil }
+        let plainWords = pieces.compactMap { piece -> String? in if case .word(let word) = piece { word } else { nil } }
+        // One with no words of its own, such as "what is {it}", would take any question, and one with many gaps would take
+        // an age to try.
+        guard plainWords.contains(where: { !filler.contains($0) && !common.contains($0) }), pieces.count - plainWords.count <= 2 else { return nil }
         guard let taken = take(pieces[...], said[...], ability, now: now, calendar: calendar) else { return nil }
         var values = taken.values
         if !taken.rest.isEmpty {
             guard let more = extras(taken.rest, ability, given: values, now: now, calendar: calendar) else { return nil }
             values.merge(more) { first, _ in first }
         }
-        return (values, plainWords * 10 - taken.rest.count)
+        return (values, plainWords.count * 10 - taken.rest.count)
     }
 
     /// Matches from the start. A need takes as few words as it can and still leave the rest matching.
@@ -187,7 +193,7 @@ public enum HomeAbilityMatch: Sendable, Equatable {
     /// How much of a phrase's own words were said, from 0 to 1.
     private static func likeness(_ phrase: String, _ said: [String]) -> Double {
         let own = Set(pieces(phrase).compactMap { piece -> String? in
-            if case .word(let word) = piece, !filler.contains(word) { return MealText.singular(word) }
+            if case .word(let word) = piece, !filler.contains(word), !common.contains(word) { return MealText.singular(word) }
             return nil
         })
         guard !own.isEmpty else { return 0 }

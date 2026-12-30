@@ -157,7 +157,8 @@ extension AppModel {
     /// - Parameters:
     ///   - tapped: the person has just seen exactly what it will change, and tapped to do it.
     ///   - handedOver: Siri or a Shortcut passed the words.
-    func runAbility(_ asked: HomeAbility, _ values: HomeValues = [:], turn id: UUID, tapped: Bool = false, handedOver: Bool = false) async {
+    ///   - guessed: Apple's model on this device chose it, where the words weren't plain.
+    func runAbility(_ asked: HomeAbility, _ values: HomeValues = [:], turn id: UUID, tapped: Bool = false, handedOver: Bool = false, guessed: Bool = false) async {
         let session = homeAbilitySession, mark = openMark
         guard state == .unlocked, session.turns[id]?.isAsking != true else { return }
         var turn = HomeTurn(ability: asked, values: values, isAsking: true)
@@ -175,7 +176,8 @@ extension AppModel {
             session.turns[id] = turn
         }
         if session.list != nil, session.list?.ability(asked.id) == nil { return end("Your home can't do that any more.") }
-        let decision = HomeAbilityGate.decide(ability, book: vault.homeAbilities, policy: vault.policy, phone: vault.homeAbilityPhone, handedOver: handedOver)
+        let decision = HomeAbilityGate.decide(ability, book: vault.homeAbilities, policy: vault.policy, phone: vault.homeAbilityPhone, handedOver: handedOver,
+                                               guessed: guessed)
         if case .denied(let reason) = decision { return end(session.list == nil ? session.problem ?? reason : reason) }
         let wanted: HomeDo
         do {
@@ -393,12 +395,15 @@ extension AppModel {
         guard !on.isEmpty else { return false }
         let aboutPhotos = phone == .adult && HomeAbilityMatch.isAboutPhotos(text) && on.contains { $0.sort == .photos }
         let mark = openMark
-        var chosen: (ability: HomeAbility, values: HomeValues)?
+        var chosen: (ability: HomeAbility, values: HomeValues)?, guessed = false
         switch HomeAbilityMatch.read(text, in: on, now: Date(), calendar: .current) {
         case .one(let ability, let values): chosen = (ability, values)
         case .perhaps(let some):
             // Words from Siri or a Shortcut could be anyone's, so nothing is guessed from them.
-            if !handedOver, let number = await HomeAbilityOnDevice.choose(for: text, among: some), some.indices.contains(number) { chosen = (some[number], [:]) }
+            if !handedOver, let number = await HomeAbilityOnDevice.choose(for: text, among: some), some.indices.contains(number) {
+                chosen = (some[number], [:])
+                guessed = true
+            }
         case .none: break
         }
         guard stillOpen(mark) else { return true }
@@ -412,7 +417,7 @@ extension AppModel {
             return true
         }
         homeAbilitySession.turns = homeAbilitySession.turns.filter { turn in exchanges.contains { $0.id == turn.key } }
-        await runAbility(chosen.ability, chosen.values, turn: id, handedOver: handedOver)
+        await runAbility(chosen.ability, chosen.values, turn: id, handedOver: handedOver, guessed: guessed)
         guard stillOpen(mark), let turn = homeAbilitySession.turns[id] else { return true }
         finishFromHome(HomeTurnWords.reply(turn, child: phone == .child), exchange: id, spoken: spoken)
         return true

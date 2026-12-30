@@ -82,6 +82,7 @@ private struct HomePhotosCard: View {
                 NoticeRow(model.homeAbilitySession.problem ?? (model.homeAbilitySession.list == nil ? "Asking your home." : "Your home doesn't offer photos to this phone."))
             } else {
                 if !isOn { ForEach(offered) { Text("\($0.name): \($0.about)").fixedSize(horizontal: false, vertical: true) } }
+                HomeSayingsRow(abilities: offered)
                 Toggle(isOn ? "On" : "Yes, switch this on", isOn: Binding(get: { isOn }, set: { model.setPhotosAtHome($0, offered) }))
                     .accessibilityLabel("Photos at home, on")
                     .accessibilityIdentifier("home-photos-yes")
