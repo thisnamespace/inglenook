@@ -292,12 +292,16 @@ struct HomeTownShieldTests {
     }
 
     static func all(_ words: CloudWords) -> String {
-        ([words.question] + words.items.flatMap { [$0.title, $0.detail ?? ""] } + words.history.map(\.text)).joined(separator: "\n")
+        var texts = [words.question]
+        for item in words.items { texts += [item.title, item.detail ?? ""] }
+        for turn in words.history { texts.append(turn.text) }
+        return texts.joined(separator: "\n")
     }
 
     @Test func withProfilesAtNothingNoEventSaysWhereHomeIs() throws {
         for kind in [BrainKind.claude, .ollama, .privateCloud] {
-            #expect(!Self.all(try Self.sent(Self.vault(), to: kind)).contains("Thornbury"), "\(kind)")
+            let text = Self.all(try Self.sent(Self.vault(), to: kind))
+            #expect(!text.contains("Thornbury"), "\(kind)")
         }
         // The rest of the place stays at Everything, and the answer has the town put back here.
         let shield = try #require(Self.vault().cloudShield(for: .claude, now: CloudShieldTests.now, calendar: CloudShieldTests.utc))
@@ -317,7 +321,8 @@ struct HomeTownShieldTests {
 
     /// At Ages and interests the home area is shared on purpose, as Settings says.
     @Test func withTheHomeAreaSharedItStays() throws {
-        #expect(Self.all(try Self.sent(Self.vault(profiles: .summary))).contains("Town Hall, Thornbury"))
+        let text = Self.all(try Self.sent(Self.vault(profiles: .summary)))
+        #expect(text.contains("Town Hall, Thornbury"))
     }
 
     /// Asked about by name just now, it is the user's own to say, and a label couldn't be answered about.
@@ -325,7 +330,8 @@ struct HomeTownShieldTests {
         let words = try Self.sent(Self.vault(), question: "What's on in Thornbury?")
         #expect(words.question == "What's on in Thornbury?" && words.items.first?.title == "Thornbury carol concert")
         // Words from a Shortcut aren't typed.
-        #expect(!Self.all(try Self.sent(Self.vault(), question: "What's on in Thornbury?", typed: false)).contains("Thornbury"))
+        let handed = Self.all(try Self.sent(Self.vault(), question: "What's on in Thornbury?", typed: false))
+        #expect(!handed.contains("Thornbury"))
     }
 
     /// The Claude app and AI apps on the Mac go by the same level. A shop's name keeps its town where only a
@@ -339,7 +345,8 @@ struct HomeTownShieldTests {
         var reading = Self.vault()
         reading.profiles.homeArea = "Reading"
         let shield = try #require(reading.cloudShield(for: .claude, now: CloudShieldTests.now, calendar: CloudShieldTests.utc))
-        #expect(try shield.plainClean(CloudWords(question: "Any reading ideas?", questionTyped: false)).words.question == "Any reading ideas?")
+        let ideas = try shield.plainClean(CloudWords(question: "Any reading ideas?", questionTyped: false))
+        #expect(ideas.words.question == "Any reading ideas?")
     }
 
     /// The instructions every question goes with name no place.

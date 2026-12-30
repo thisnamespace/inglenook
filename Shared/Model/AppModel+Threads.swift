@@ -33,7 +33,7 @@ extension AppModel {
     /// When the last message in the open conversation was, asked or answered.
     var lastMessageAt: Date? {
         guard let last = exchanges.last else { return nil }
-        return [threadTouchedAt, last.at].compactMap { $0 }.max() ?? .distantPast
+        return [threadTouchedAt, last.at].compactMap { $0 }.max() ?? Date.distantPast
     }
 
     /// Before a question is put in: carries on, or starts a new conversation and puts the old one on the list.

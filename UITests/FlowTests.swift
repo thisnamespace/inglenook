@@ -1511,7 +1511,10 @@ final class FlowTests: FlowTestCase {
         try launch(brain: .scripted, script: ["bins": ["reply": "The bins go out on Tuesday."]],
                    arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedAskThread", "-InglenookAskThreadAge", "60",
                                "-InglenookSaysToTalk", "When do the bins go out?"])
-        XCTAssertTrue(answer("The bins go out on Tuesday.").waitForExistence(timeout: 15), "What was said wasn't answered.")
+        let said = answer("The bins go out on Tuesday."), conversation = app.buttons["home-conversation"].firstMatch
+        // Answered out loud, the day may still be on show, with the words one tap away.
+        if !said.waitForExistence(timeout: 8), conversation.exists { conversation.tap() }
+        XCTAssertTrue(said.waitForExistence(timeout: 10), "What was said wasn't answered.")
         XCTAssertFalse(text(containing: "Is there anything to buy before Saturday?").exists, "It went in the old conversation.")
         XCTAssertTrue(find(text(containing: "Add event: Vet for Pip")), "The change that was waiting has gone.")
         snap("A conversation of its own")

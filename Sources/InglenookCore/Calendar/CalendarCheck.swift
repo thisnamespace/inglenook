@@ -61,7 +61,7 @@ public struct CalendarCheckQuestion: Sendable, Equatable {
         let known = calendars.union(entries).union(clashing).union(doubled).union(maybeDoubled).union(tidying).union(small)
             .union(DiaryQuestion.dayWords)
         guard !words.isEmpty, words.allSatisfy({ known.contains($0) || DiaryQuestion.isDayNumber($0) }) else { return nil }
-        func has(_ any: Set<String>) -> Bool { words.contains(where: any.contains) }
+        func has(_ these: Set<String>) -> Bool { words.contains { these.contains($0) } }
 
         let aboutCalendar = has(calendars)
         // "Am I double booked?" is a clash. "Everything is doubled" isn't.
@@ -184,7 +184,7 @@ public struct CalendarCheck: Sendable, Equatable {
         }
         let facts = Dictionary(calendars.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         func title(_ id: String) -> String {
-            facts[id]?.title ?? events.lazy.flatMap(\.inCalendars).first { $0.calendarID == id }?.calendarTitle ?? "A calendar"
+            facts[id]?.title ?? events.flatMap(\.inCalendars).first(where: { $0.calendarID == id })?.calendarTitle ?? "A calendar"
         }
         func named(_ id: String) -> Named {
             let own = title(id)

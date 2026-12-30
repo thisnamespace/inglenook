@@ -64,7 +64,7 @@ extension View {
 
 extension EnvironmentValues {
     /// The sheet this is in, by its id in `HomeTalk.layers`. Nil in the screens under them.
-    @Entry var talkSheet: UUID?
+    @Entry var talkSheet: UUID? = nil
 }
 
 private struct IsTalkControl: ViewModifier {

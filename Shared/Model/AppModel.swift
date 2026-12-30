@@ -1924,7 +1924,7 @@ final class AppModel {
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
     }
 
-    /// Says on screen, and on the hands-free bar, what is being done.
+    /// Says on screen, and on the dimmed call screen, what is being done.
     func doing(_ step: AskStep?) {
         askStep = step
         VoicePresence.shared.doing = step?.words
