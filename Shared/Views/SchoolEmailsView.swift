@@ -27,7 +27,7 @@ struct SchoolEmailsView: View {
         "Apple's Mail app gets your email as it always has. When one comes from a sender you chose, the Shortcuts app hands it to Inglenook on this device. Nobody signs in to anything, and nothing is sent.",
         "It works with every account in Mail: iCloud, Gmail, Hotmail, Outlook and your own domain.",
         "With Only the details, Apple's AI reads the email inside Shortcuts, on this device while you choose On-Device there. Inglenook gets what it picked out, the subject and the sender.",
-        "What comes waits sealed, so only Inglenook can open it, for up to 3 days. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
+        "What comes waits sealed, so only Inglenook can open it, for up to 3 days. At most 20 wait at once, or fewer if you keep less in Settings, Connections, Capture, and the oldest gives way when something you saved yourself or a payment needs the room. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
         "Nothing goes in a calendar or a list until you add it. Links in an email are never opened, and a one-time code or a sign-in message is never kept.",
         "No AI off this device is shown them. With Apple's on-device brain chosen for Capture, it looks for dates in them here.",
         "Inglenook can't check who really sent an email. If one asks for money, look at it in Mail first.",
