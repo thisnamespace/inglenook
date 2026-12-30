@@ -148,6 +148,8 @@ public enum HomeLinkError: Error, Equatable, Sendable {
     case notTheAnswer
     /// The home has this message, and its answer was lost on the way (`HomeLinkTries`).
     case mayHaveArrived
+    /// Held back here, since the home has been asked a lot in the last minute (`HomePace`). Nothing was sent.
+    case tooMany
     case unreadable
 }
 

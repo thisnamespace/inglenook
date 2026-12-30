@@ -21,6 +21,7 @@ extension HomeLink {
     /// True when it is certain the home got nothing: no connection was made, or it was never sent.
     static func nothingWent(_ error: any Error) -> Bool {
         neverLeft(error) || error is NetworkGuardError || error as? HomeLinkError == .notAtHome || error as? HomeLinkError == .tooBig
+            || error as? HomeLinkError == .tooMany
     }
 }
 
@@ -82,6 +83,9 @@ extension HomeLink {
             case .counter, .tooBig, .badMessage, .slowDown: return errand == .asking ? refusal.message : unanswered(errand, "Your home couldn't use that message")
             case .codeEnded, .notLinked, .clock, .version, .outside, .notAllowed: return refusal.message
             }
+        }
+        if error as? HomeLinkError == .tooMany {
+            return "Your home has been asked a lot in the last minute" + (errand == .asking ? "." : ", so nothing was changed.") + " Try again shortly."
         }
         if nothingWent(error) {
             return errand == .asking ? "Your home isn't in reach. Be on your Wi-Fi at home, or connected to your Tailscale."

@@ -78,6 +78,15 @@ public enum HomeAct: Sendable, Hashable {
         }
     }
 
+    /// The figure asked for, when it is one that a finger drags or steps through (`HomeFigures`).
+    public var figure: Double? {
+        switch self {
+        case .brightness(let figure), .volume(let figure), .position(let figure): Double(figure)
+        case .temperature(let degrees): degrees
+        case .on, .off, .colour, .play, .pause, .next, .open, .close, .stop, .start: nil
+        }
+    }
+
     fileprivate var value: String? {
         switch self {
         case .brightness(let figure), .volume(let figure), .position(let figure): String(figure)
@@ -392,10 +401,11 @@ public struct HomeControlAnswer: Decodable, Sendable {
         case "unreachable": "\(name) isn't answering, so nothing changed there."
         case "not_allowed": "Your home doesn't let this phone change \(name)."
         case "jammed": "\(name) is stuck. Check it."
+        case "moving": "\(name) is still moving. Look again in a moment."
         case "open": "\(name) can't be set while something is open."
         case "expired": "That took too long, so nothing was changed. Try again."
-        // "failed", a reason this version doesn't know, or no word of it. A lock still turning after 8 seconds is one,
-        // so it isn't said that nothing happened.
+        // "failed", a reason this version doesn't know, or no word of it. It may have, so it isn't said that nothing
+        // happened.
         default: "Your home couldn't confirm \(name). Check it before you try again."
         }
     }
@@ -405,6 +415,8 @@ public struct HomeControlAnswer: Decodable, Sendable {
 public struct HomeOutcome: Sendable, Equatable {
     public var message: String
     public var failed: Bool
+    /// Set when a lock, a garage door or the alarm hasn't got there yet, to look at it again.
+    public var watch: HomeWatch?
 
     static func of(_ commands: [HomeCommand], _ answer: HomeControlAnswer, in home: inout HomeThings) -> HomeOutcome {
         var done: [String] = [], trouble: [String] = []
@@ -426,6 +438,12 @@ public struct HomeOutcome: Sendable, Equatable {
     static func of(_ command: HomeSecureCommand, _ answer: HomeControlAnswer, in home: inout HomeThings) -> HomeOutcome {
         let result = answer.results.first { $0.thing == command.thing }
         if let state = result?.state { home.heard(command.thing, state, at: result?.at ?? "") }
+        // After 8 seconds the home has to answer, and "failed" is what it says of a door still closing or an alarm still
+        // counting down. "moving" is for a home that can tell the two apart.
+        if let result, !result.ok, ["failed", "moving"].contains(result.why) {
+            let watch = HomeWatch(command)
+            return HomeOutcome(message: watch.words, failed: true, watch: watch)
+        }
         guard result?.ok == true else { return HomeOutcome(message: HomeControlAnswer.why(result?.why, name: command.name), failed: true) }
         return HomeOutcome(message: command.doneWords, failed: false)
     }

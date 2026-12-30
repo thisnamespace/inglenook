@@ -34,6 +34,8 @@ final class HomeLinkActivity {
     @ObservationIgnored var quietUntil: Date?
     /// When the home's own address last didn't answer and its Tailscale one did (`HomeLink.order`).
     @ObservationIgnored var missedAt: Date?
+    /// Every message to the home in the last minute. Only times, and kept across a lock, since the home counts across one.
+    @ObservationIgnored var pace = HomePace()
     /// Calendars and reminders have been read since this unlock, so nothing is taken for an empty week.
     @ObservationIgnored var readSince: LockWatch.Mark?
     @ObservationIgnored var sending: Task<Void, Never>?
@@ -350,6 +352,8 @@ extension AppModel {
                  sources: [ConnectorID]) async throws -> Data {
         let mark = openMark
         for attempt in 0..<2 {
+            try await waitForRoom(kind)
+            guard stillOpen(mark) else { throw CancellationError() }
             var counter = 0
             update { counter = $0.homeLink?.nextCounter() ?? 0 }
             saveNow()
@@ -368,6 +372,19 @@ extension AppModel {
             }
         }
         throw HomeLinkError.notTheAnswer
+    }
+
+    /// Keeps the total well under what the home takes in a minute. What goes by itself waits its turn, and what a person
+    /// asked for is never sent long after they asked.
+    private func waitForRoom(_ kind: HomeLinkKind) async throws {
+        let mark = openMark
+        while true {
+            let wait = homeLinkActivity.pace.wait(for: kind, now: Date())
+            guard wait > 0 else { return }
+            guard HomePace.mayWait(kind) else { throw HomeLinkError.tooMany }
+            try await Task.sleep(for: .seconds(min(wait, 5)))
+            guard stillOpen(mark) else { throw CancellationError() }
+        }
     }
 
     /// Sends one sealed message to the home's own address and, if the home doesn't answer there, the same one to its
@@ -395,8 +412,8 @@ extension AppModel {
                     activity.missedAt = nil
                 }
                 try tries.failed(error)
-                // Nothing more goes once Inglenook has locked.
-                guard stillOpen(mark) else { throw error }
+                // Nothing more goes once Inglenook has locked, or whoever asked has gone.
+                guard stillOpen(mark), !Task.isCancelled else { throw error }
             }
         }
         throw HomeLinkError.notAtHome
@@ -406,6 +423,7 @@ extension AppModel {
     private func sendHome(_ message: HomeLinkEnvelope, to address: String, networkGuard: NetworkGuard, purpose: String,
                           sources: [ConnectorID]) async throws -> Data {
         let request = try HomeLink.request(message, to: address)
+        homeLinkActivity.pace.sent(at: Date())
         let line = beginSend(EgressRecord(host: request.url?.host ?? address, purpose: purpose, sources: sources,
                                           bytesSent: request.httpBody?.count ?? 0))
         do {

@@ -338,7 +338,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeControl, name: "Control your home",
-            reads: "What your linked home lets this phone control: the rooms, the lights, music, heating, blinds, scenes, locks, garage doors and alarm in them, and how each one is. Never a camera. Read when you look, never kept",
+            reads: "What your linked home lets this phone control: the rooms, the lights, music, heating, blinds, scenes, locks, garage doors and alarm in them, and how each one is. Never a camera. Read when you look, and again for up to a minute while a lock, a garage door or the alarm is still moving, never kept",
             writes: "Changes you ask for: lights, music, heating, blinds and scenes straight away, and locks, garage doors and the alarm only with your tap and Face ID each time. Automations you confirm one at a time",
             // The linked home's address, with a guard of its own (`Vault.homeControlGuard`). No brain is shown the
             // list or how anything is: a brain can only suggest words, which plain code reads (`HomeSpeech`).
