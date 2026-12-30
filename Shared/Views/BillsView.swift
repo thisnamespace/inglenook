@@ -101,15 +101,16 @@ struct BillsView: View {
         .resultBanner($notice)
         .undoesDeletedReminder()
         .undoesTick()
-        .sheet(item: $editing) { BillForm(subject: $0) }
+        .sheet(item: $editing) { BillForm(subject: $0).talksInFront() }
         .moneySheet($moneySheet)
         .sheet(isPresented: $readingStatement) {
-            StatementView(bills: DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes))
+            StatementView(bills: DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes)).talksInFront()
         }
         .sheet(item: $found) { found in
             FoundBillsView(proposals: found.proposals, typed: found.typed) { added in
                 notice = added == 1 ? "Added 1." : "Added \(added)."
             }
+            .talksInFront()
         }
         .onChange(of: picked) { _, item in
             guard let item else { return }

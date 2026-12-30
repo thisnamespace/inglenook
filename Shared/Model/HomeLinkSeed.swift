@@ -11,12 +11,22 @@ import InglenookCore
 ///   something added there that waits for a yes.
 /// - Neither: not linked, with nothing pasted.
 ///
-/// "-InglenookOpenSettings" opens `homelink`, and `homelinknext` for See exactly what goes.
+/// - "-InglenookSeedHomeControl" beside "-InglenookSeedHomeLink": control is on too, with a small invented home.
+///   "-InglenookFaceID no" is Face ID failing.
+///
+/// "-InglenookOpenSettings" opens `homelink`, `homelinknext` for See exactly what goes, `homecontrol` for the rooms,
+/// and `homeautomations`.
 @MainActor
 enum HomeLinkSeed {
     static let arguments = ProcessInfo.processInfo.arguments
     static let isLinked = BoardSeed.isOn && arguments.contains("-InglenookSeedHomeLink")
     static let hasOffer = BoardSeed.isOn && arguments.contains("-InglenookSeedHomeOffer")
+
+    static let controls = isLinked && arguments.contains("-InglenookSeedHomeControl")
+    static let faceIDSaysNo: Bool = {
+        guard let flag = arguments.firstIndex(of: "-InglenookFaceID"), flag + 1 < arguments.count else { return false }
+        return arguments[flag + 1] == "no"
+    }()
 
     static var home = PretendHome(until: Date().addingTimeInterval(5 * 60))
 
@@ -45,6 +55,11 @@ enum HomeLinkSeed {
         let later = now.addingTimeInterval(10 * 60)
         home.happen("shopping.tick", "bread", at: later)
         home.happen("shopping.add", "add-1", at: later, text: "Oat milk")
+        if controls {
+            home.things = PretendHome.seaview(now: now)
+            if vault.profiles.ownerProfile == nil { vault.profiles.owner = vault.profiles.people.first { $0.stage == .adult }?.id }
+            vault.policy.set(Grant(access: .readWrite), for: .homeControl)
+        }
         return vault
     }
 }

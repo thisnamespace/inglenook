@@ -1,0 +1,338 @@
+import Foundation
+import InglenookCore
+import Observation
+
+// Controlling the home from an adult's own linked phone (Michael's decision, 30 Dec 2026), behind the same
+// switch as the link. What may be asked for, and by whom, is in `InglenookCore` (`HomeThings`, `HomeCommand`,
+// `HomeSecureCommand`, `ActionValidator`). This is the app's side:
+// - the list is read from the home when it is wanted and held in memory, never kept, and gone at a lock;
+// - lights, music, heating, blinds and scenes go as soon as the person taps, types or says so;
+// - a lock, a garage door or the alarm goes only from a card, after a tap and Face ID made for that change;
+// - an automation goes only from a card that says all of it;
+// - nothing is said to be done until the home says so, and each change is a line where actions are listed.
+
+/// What the home lets this phone control, for as long as Inglenook is unlocked.
+@MainActor
+@Observable
+final class HomeControlSession {
+    static let shared = HomeControlSession()
+
+    var home: HomeThings?
+    var readAt: Date?
+    var reading = false
+    /// Things with a change on its way.
+    var busy: Set<String> = []
+    /// What the last change on the screen did, or why it didn't.
+    var note: HomeNote?
+    /// Why the list couldn't be read.
+    var problem: String?
+    /// The lock, garage door or alarm waiting for a tap on the screen's own card.
+    var card: HomeSecureCommand?
+    var automations: [HomeAutomation]?
+
+    func clear() {
+        home = nil
+        readAt = nil
+        busy = []
+        note = nil
+        problem = nil
+        card = nil
+        automations = nil
+    }
+}
+
+struct HomeNote: Equatable {
+    let words: String
+    let failed: Bool
+}
+
+/// Said when a change at home couldn't be made or can't be told.
+struct HomeTrouble: LocalizedError {
+    let errorDescription: String?
+    init(_ words: String) { errorDescription = words }
+}
+
+extension AppModel {
+    var homeControl: HomeControlSession { HomeControlSession.shared }
+
+    /// Settings' switch. Off until the person turns it on, and never offered on a child's phone.
+    func setHomeControl(_ on: Bool) async {
+        guard !on || vault.isAnAdultsPhone else { return }
+        var grant = vault.policy.grant(for: .homeControl)
+        grant.access = on ? .readWrite : .off
+        await setGrant(grant, for: .homeControl)
+        homeControl.clear()
+        if on { _ = await readHome() }
+    }
+
+    // MARK: The list
+
+    /// The home's list, read again unless it is newer than `within` seconds. Nil when it can't be had.
+    @discardableResult
+    func readHome(within seconds: TimeInterval = 0) async -> HomeThings? {
+        let session = homeControl, mark = openMark
+        guard state == .unlocked, vault.homeControlOn else { return nil }
+        if let home = session.home, let at = session.readAt, Date().timeIntervalSince(at) < seconds { return home }
+        session.reading = true
+        defer { session.reading = false }
+        do {
+            let plain = try await askHome(.things, HomeControlAsk.things(), networkGuard: vault.homeControlGuard,
+                                          purpose: "Asked your home what this phone may control", sources: [.homeControl])
+            let home = try HomeLinkAnswer.read(HomeThings.self, from: plain)
+            guard stillOpen(mark) else { return nil }
+            session.home = home
+            session.readAt = Date()
+            session.problem = home.on ? nil : "Your home doesn't let this phone control anything yet. Someone who looks after it can change that in Home Assistant."
+            return home
+        } catch {
+            guard stillOpen(mark) else { return nil }
+            session.problem = Self.homeWords(error, asking: true)
+            if HomeLinkRefusal.read(error)?.code == .notLinked { update { $0.homeLink?.isRefused = true } }
+            return nil
+        }
+    }
+
+    // MARK: Straight away
+
+    /// The person's own tap, words or voice. Each is checked against the grant, as every action is.
+    func changeHome(_ commands: [HomeCommand]) async throws -> String {
+        let action = ProposedAction(tool: HomeTools.control, arguments: [:])
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { throw HomeTrouble(reason) }
+        let words = try await sendToHome(commands)
+        recordHome(HomeTools.control)
+        return words
+    }
+
+    /// From the screen, where what happened is said beside the rooms.
+    func tapHome(_ act: HomeAct, on thing: HomeThing) async {
+        let session = homeControl
+        guard !session.busy.contains(thing.id) else { return }
+        session.busy.insert(thing.id)
+        session.note = nil
+        do {
+            session.note = HomeNote(words: try await changeHome([HomeCommand.make(act, for: thing)]), failed: false)
+        } catch {
+            session.note = HomeNote(words: Self.homeWords(error), failed: true)
+        }
+        session.busy.remove(thing.id)
+    }
+
+    private func sendToHome(_ commands: [HomeCommand]) async throws -> String {
+        let session = homeControl, mark = openMark
+        guard vault.homeControlOn, let home = session.home else { throw HomeTrouble("Control of your home is off on this phone.") }
+        let plain = try await askHome(.control, try HomeControlAsk.control(commands, in: home), networkGuard: vault.homeControlGuard,
+                                      purpose: "Changed something at home", sources: [.homeControl])
+        let answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain)
+        guard stillOpen(mark), var now = session.home else { throw LockedMeanwhile() }
+        let outcome = now.take(answer, to: commands)
+        session.home = now
+        guard !outcome.failed else { throw HomeTrouble(outcome.message) }
+        return outcome.message
+    }
+
+    private func recordHome(_ tool: String) { update { $0.record(ActionRecord(tool: tool, by: "You")) } }
+
+    // MARK: Locks, the garage and the alarm
+
+    /// After the tap on the card. Face ID is asked for this change alone, then the home gives a pass that lasts a few
+    /// seconds, then the change goes with it. Any of the three failing changes nothing.
+    func changeSecurely(_ command: HomeSecureCommand) async throws -> String {
+        let mark = openMark, session = homeControl
+        let action = ProposedAction(tool: HomeTools.secure, arguments: [:])
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { throw HomeTrouble(reason) }
+        guard vault.homeControlOn, let home = session.home, let thing = home.thing(command.thing),
+              (try? HomeSecureCommand.make(command.act, for: thing)) == command else {
+            throw HomeTrouble("Your home has changed, so nothing was done. Look again.")
+        }
+        guard await isReallyYou(for: command.words) else { throw HomeTrouble("Face ID didn't say it was you, so nothing was changed.") }
+        let check = HomeOwnerCheck(passedFor: command, at: Date())
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        session.busy.insert(command.thing)
+        defer { session.busy.remove(command.thing) }
+        let given = try await askHome(.ready, try HomeControlAsk.ready(command, check: check, now: Date()), networkGuard: vault.homeControlGuard,
+                                      purpose: "Asked your home for a pass", sources: [.homeControl])
+        let pass = try HomeLinkAnswer.read(HomeControlAnswer.Pass.self, from: given).pass
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        let plain = try await askHome(.secure, try HomeControlAsk.secure(command, check: check, pass: pass, now: Date()),
+                                      networkGuard: vault.homeControlGuard, purpose: "Changed a lock, a garage door or the alarm",
+                                      sources: [.homeControl])
+        let answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain)
+        guard stillOpen(mark), var now = session.home else { throw LockedMeanwhile() }
+        let outcome = now.take(answer, to: command)
+        session.home = now
+        guard !outcome.failed else { throw HomeTrouble(outcome.message) }
+        recordHome(HomeTools.secure)
+        return outcome.message
+    }
+
+    /// Face ID or Touch ID, asked afresh. A UI test answers with "-InglenookFaceID no", or yes without it.
+    private func isReallyYou(for reason: String) async -> Bool {
+        #if DEBUG
+        if isUITest { return !HomeLinkSeed.faceIDSaysNo }
+        #endif
+        return await KeyVault.freshBiometrics(to: reason)
+    }
+
+    // MARK: Automations
+
+    func readAutomations() async {
+        await changeAutomations(try HomeControlAsk.automations(), purpose: "Asked your home for the automations made here")
+    }
+
+    /// After the person's tap on the sentence that says all of it.
+    func addAutomation(_ automation: HomeAutomation) async throws -> String {
+        let action = ProposedAction(tool: HomeTools.automate, arguments: [:])
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { throw HomeTrouble(reason) }
+        guard let home = homeControl.home else { throw HomeTrouble("Your home couldn't be reached, so nothing was added.") }
+        let list = try await askAutomations(try HomeControlAsk.add(automation, in: home), purpose: "Added an automation at home")
+        // It counts only if the home has kept exactly what was on the card.
+        guard list.contains(where: { $0.id == automation.id && $0.when == automation.when && $0.do == automation.do }) else {
+            throw HomeTrouble("Your home didn't keep that as it was written, so check the list.")
+        }
+        recordHome(HomeTools.automate)
+        return "Added. \(automation.sentence(in: home))"
+    }
+
+    func pauseAutomation(_ automation: HomeAutomation, _ paused: Bool) async {
+        await changeAutomations(try HomeControlAsk.pause(automation.id, paused), purpose: paused ? "Paused an automation at home" : "Resumed an automation at home")
+    }
+
+    func deleteAutomation(_ automation: HomeAutomation) async {
+        await changeAutomations(try HomeControlAsk.delete(automation.id), purpose: "Deleted an automation at home")
+    }
+
+    private func changeAutomations(_ plain: @autoclosure () throws -> Data, purpose: String) async {
+        do {
+            _ = try await askAutomations(try plain(), purpose: purpose)
+            homeControl.note = nil
+        } catch {
+            homeControl.note = HomeNote(words: Self.homeWords(error), failed: true)
+        }
+    }
+
+    private func askAutomations(_ plain: Data, purpose: String) async throws -> [HomeAutomation] {
+        let mark = openMark
+        guard vault.homeControlOn else { throw HomeTrouble("Control of your home is off on this phone.") }
+        let answer = try await askHome(.automations, plain, networkGuard: vault.homeControlGuard, purpose: purpose, sources: [.homeControl])
+        let list = try HomeLinkAnswer.read(HomeAutomations.self, from: answer).automations
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        homeControl.automations = list
+        return list
+    }
+
+    // MARK: In the conversation
+
+    /// "Turn off the kitchen lights", typed or said, answered with no brain. True when the turn is dealt with.
+    /// - Parameter handedOver: Siri or a Shortcut passed the words, which could be anyone's, so even a light waits.
+    func answerHome(_ text: String, exchange id: Exchange.ID, spoken: Bool, handedOver: Bool) async -> Bool {
+        guard vault.homeControlOn else { return false }
+        let known: HomeWords.Reading = homeControl.home.map { HomeWords.read(text, in: $0) } ?? HomeWords.Reading.none
+        guard known != HomeWords.Reading.none || HomeWords.couldBe(text) else { return false }
+        guard let home = await readHome(within: 10 * 60) else {
+            guard state == .unlocked else { return true }
+            // Only when it was plainly for the home: anything else goes on as it would have.
+            guard HomeWords.isPlainly(text) else { return false }
+            finishHome((homeControl.problem ?? "Your home couldn't be reached.") + " Nothing was changed.", exchange: id, spoken: spoken)
+            return true
+        }
+        let reading = HomeWords.read(text, in: home)
+        switch reading {
+        case .none: return false
+        case .say(let words): finishHome(words, exchange: id, spoken: spoken)
+        case .commands(let commands) where !handedOver:
+            let words: String
+            do { words = try await changeHome(commands) } catch { words = Self.homeWords(error) }
+            finishHome(words, exchange: id, spoken: spoken)
+        case .commands, .secure, .automation:
+            guard let card = reading.card(in: home) else { return false }
+            var action = ProposedAction(tool: HomeTools.control, arguments: ["text": text]).filedForHome(reading)
+            action.fromOthers = handedOver
+            let waiting = PendingAction(action: action, summary: card, from: handedOver ? "Siri or a Shortcut" : nil)
+            pending.append(waiting)
+            finishHome("It's on a card below.", exchange: id, spoken: spoken, proposed: [waiting.id])
+        }
+        return true
+    }
+
+    private func finishHome(_ words: String, exchange id: Exchange.ID, spoken: Bool, proposed: [PendingAction.ID] = []) {
+        answer(id, reply: words, web: nil, plainly: true, proposed: proposed)
+        if spoken || vault.readAnswersAloud {
+            AnswerSpeaker.shared.speak(SpokenAnswer.words(words, waiting: proposed.count), voice: vault.voice, plainly: true)
+        }
+    }
+
+    // MARK: What a brain suggests
+
+    /// Files each suggestion for the home by what its words really ask for, before the grant is looked at.
+    func filedForHome(_ actions: [ProposedAction]) async -> [ProposedAction] {
+        guard actions.contains(where: \.isForHome), let home = await readHome(within: 10 * 60) else { return actions }
+        return actions.map { $0.isForHome ? $0.filedForHome(HomeWords.read($0.arguments["text"] ?? "", in: home)) : $0 }
+    }
+
+    /// The words on its card, with the home's own names, or why there isn't one.
+    func homeCard(_ action: ProposedAction) -> Result<String, PastedRefusal> {
+        guard let home = homeControl.home else {
+            return .failure(PastedRefusal("Inglenook couldn't ask your home about that. Say it yourself, such as \u{201C}turn off the kitchen lights\u{201D}"))
+        }
+        let reading = HomeWords.read(action.arguments["text"] ?? "", in: home)
+        if case .say(let words) = reading { return .failure(PastedRefusal(words)) }
+        guard let card = reading.card(in: home), action.filedForHome(reading).tool == action.tool else {
+            return .failure(PastedRefusal("That isn't something this phone may change at home"))
+        }
+        return .success(card)
+    }
+
+    /// An everyday change a brain suggested under Allow and tell me. Nothing else can come this way: a lock or an
+    /// automation isn't a `HomeCommand`.
+    func performAtHome(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
+        guard action.tool == HomeTools.control, let before = await readHome(within: 10 * 60),
+              case .commands(let commands) = HomeWords.read(action.arguments["text"] ?? "", in: before) else {
+            throw HomeTrouble("That needs your own tap, so nothing was changed.")
+        }
+        let words: String
+        do { words = try await sendToHome(commands) } catch { throw HomeTrouble(Self.homeWords(error)) }
+        let back = commands.compactMap { $0.undo(from: before) }
+        return (words, back.count == commands.count ? .putHomeBack(back) : nil)
+    }
+
+    /// Undo, for a change a brain made at home.
+    func putHomeBack(_ commands: [HomeCommand]) async throws {
+        do { _ = try await changeHome(commands) } catch { throw HomeTrouble(Self.homeWords(error)) }
+    }
+
+    /// Confirm on a card for the home. The words are read again against the home as it is now, and must still mean
+    /// what the card said.
+    func confirmAtHome(_ item: PendingAction) async -> (message: String, refused: Bool) {
+        guard let home = await readHome(within: 60) else {
+            return ((homeControl.problem ?? "Your home couldn't be reached.") + " Nothing was changed.", true)
+        }
+        let reading = HomeWords.read(item.action.arguments["text"] ?? "", in: home)
+        guard reading.card(in: home) == item.summary, item.action.filedForHome(reading).tool == item.action.tool else {
+            return ("Your home has changed since that card was made, so nothing was done. Ask again.", true)
+        }
+        do {
+            switch reading {
+            case .commands(let commands): return (try await changeHome(commands), false)
+            case .secure(let command): return (try await changeSecurely(command), false)
+            case .automation(let automation): return (try await addAutomation(automation), false)
+            case .none, .say: return ("Nothing was changed.", true)
+            }
+        } catch {
+            return (Self.homeWords(error), true)
+        }
+    }
+
+    // MARK: Said plainly
+
+    /// Why a change didn't happen, or that it can't be told. Never "done".
+    static func homeWords(_ error: Error, asking: Bool = false) -> String {
+        if let refusal = error as? HomeRefusal { return refusal.message }
+        if let refusal = HomeLinkRefusal.read(error) { return refusal.message }
+        if error is HomeTrouble || error is LockedMeanwhile { return error.localizedDescription }
+        if HomeLink.neverLeft(error) || error is NetworkGuardError {
+            return asking ? "Your home isn't in reach. Be on your Wi-Fi at home, or connected to your Tailscale."
+                : "Your home couldn't be reached, so nothing was changed."
+        }
+        return asking ? "Your home didn't answer." : "Your home didn't answer, so this may or may not have happened. Look before you try again."
+    }
+}

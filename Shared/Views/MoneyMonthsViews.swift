@@ -155,8 +155,8 @@ struct MoneyMonthsView: View {
         }
         .pushedTitle("Months and budgets")
         .moneySheet($sheet)
-        .sheet(isPresented: $readingStatement) { StatementView(bills: bills) }
-        .sheet(isPresented: $budgeting) { MoneyBudgetsForm(kept: model.moneyMonths ?? .empty) }
+        .sheet(isPresented: $readingStatement) { StatementView(bills: bills).talksInFront() }
+        .sheet(isPresented: $budgeting) { MoneyBudgetsForm(kept: model.moneyMonths ?? .empty).talksInFront() }
         .lookPage()
     }
 

@@ -98,7 +98,7 @@ struct StatementView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .sheet(item: $naming) { BillForm(subject: $0) }
+            .sheet(item: $naming) { BillForm(subject: $0).talksInFront() }
             .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: true) { result in
                 Task { await read(result) }
             }

@@ -50,6 +50,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     /// The family's own Home Assistant, sent what its screen shows (29 Dec 2026). Planned, and hidden in
     /// this build (`HomeLink.inThisBuild`).
     case homeLink
+    /// Controlling that home from an adult's own phone (30 Dec 2026). Planned, and hidden as the link is.
+    case homeControl
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -311,6 +313,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies",
             // The address is the one the person linked, with a guard of its own (`Vault.homeLinkGuard`), and
             // only one on the home network or their Tailscale (`HomeLink.address`). No brain is shown any of it.
+            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none),
+        ConnectorManifest(
+            id: .homeControl, name: "Control your home",
+            reads: "What your linked home lets this phone control: the rooms, the lights, music, heating, blinds, scenes, locks, garage doors and alarm in them, and how each one is. Never a camera. Read when you look, never kept",
+            writes: "Changes you ask for: lights, music, heating, blinds and scenes straight away, and locks, garage doors and the alarm only with your tap and Face ID each time. Automations you confirm one at a time",
+            // The linked home's address, with a guard of its own (`Vault.homeControlGuard`). No brain is shown the
+            // list or how anything is: a brain can only suggest words, which plain code reads (`HomeWords`).
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none)
     ]
 

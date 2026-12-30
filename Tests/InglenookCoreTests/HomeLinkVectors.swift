@@ -62,4 +62,34 @@ enum HomeLinkVectors {
     static let changesEnvelope = #"""
     {"v":1,"kind":"changes","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":8,"t":"2026-12-30T17:30:00Z","box":"MRxybT-4FTBaQUgI1AjxqXKKa3jUkNZy-NkI7B74TSFsAu9uJvOpeWi-P-M93-jk77M9b9Cy0iq_PdfhB1THx2Czq-dEQH6Z27EhGh0-_AmkNefrtyTwT0-FNESNgS49npwXQ5B5SJghNaM8xuCXiEjYwFBfI511xZEr3KzcnpD6rkvJiVYwSwe4RtCPRdgnI2bqSzXm-iuZMJXfW7Gya5L-FeAWRaTeEHYD4bWh_0THqjIQzNvUqjFqSWPSMLknKu4ZadHp7YBbB5pc0JcNWVjaEwticY3bhy9Go_4-bPZDRI_546nxQDsZOhcDjByqFTIIyFcXjOEXDB8GSQfVAsp4_LV8dMhzPtrFMYzQTYgytlHeHGPeuJZ9d-KEPvBCzFspdVlRYSOrmNnRg1t60dxVwoVQ6mA7seNd00XVcZEx7Ubuv8pN8eUAavE1DAQ2rRz6V0KPI-XQ1hfxDpswGUTGqyDj4MhC9I2r5sy2gUc2DUipXbPrIUwgItEAeN70dE1xTLMMssxMVht2JGLIgCuWghXN_ldXuxp-q0i5VizqjiyWjEeBFZ8lpVYmqSXfLszF2QsorAoTx2vHIPmLBst--dz_nI2GiYwixLZahpeZJfQfDwXiXHIk0oK-xDrzPnv6CdSxN0VK4jKLHA_Yom3NRwaKHh3Bj3Cz","sig":"0qLlRdBfiNHNRGB4heWPCxlP2t8gNJwMQHa-DeLI9j-FfHBIDSr-hVvshi885ODno91Mz6iMH4RwypspTebiAA"}
     """#
+
+    static let controlHeader = """
+    inglenook-home-link/1
+    to-home
+    control
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    9
+    2026-12-30T18:00:00Z
+    """
+    static let controlPlain = #"""
+    {"do":[{"thing":"light.kitchen","act":"off"},{"thing":"climate.lounge","act":"temperature","to":"20.5"}]}
+    """#
+    static let controlEnvelope = #"""
+    {"v":1,"kind":"control","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":9,"t":"2026-12-30T18:00:00Z","box":"deas6-PgDF-pIR3X2xyTpFklMT_zahuC1eezBcgvPwVWC29f4cdn6Q8INluUP44kGXRVQ07liAkcoEIFWaKjUUUwveunxqhmtg_yjdr0-slX_7bun_5VzyDhh2rtnuxrDXUql7cSHBk1CzXPltghTqolMehGCiErA1jROXGw9sgH7KKb3pvyNIyyOmFKt58MC5eOpYlfd5z_","sig":"FsdQywjNsX6L3pk8Ah6ycLnQYiFbCB2QjU9niJws0hUVbBh0WdbnmVypmbtReLI-i-pHEX9SLt735I0KAakNBQ"}
+    """#
+
+    static let secureHeader = """
+    inglenook-home-link/1
+    to-home
+    secure
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    11
+    2026-12-30T18:05:04Z
+    """
+    static let securePlain = #"""
+    {"thing":"lock.front","act":"unlock","pass":"OMR5IzXWhEaE34VfO2ML65J7u7Qpzf-gDQsU1sWTgGY","checked":"biometric","checked_at":"2026-12-30T18:05:02Z"}
+    """#
+    static let secureEnvelope = #"""
+    {"v":1,"kind":"secure","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":11,"t":"2026-12-30T18:05:04Z","box":"-YCAJdUiYCkqF6tIBnyecsoJUfQ6jElKYTLmwLMSrFTohQE0kHK35Y-mF18cJKtqN0dEnnNSnxbElolEVsylx-KyqqWEEhDJrjo_JCtl6brU6dN5dGHnu48oIYVBf9q8iXDjEHu4mXIxAlGr3d0NJeell8RIuLyTCfg0O796SvZwcukQh7s-IfPVa50wAEjaA1H7oNZFHNOlA35hkftlCsXMF9E6pPcVrcQkKBw8_VBkYOX1Px5CsDwIsI_1e0xb0E_gCA","sig":"pd-C9lN-z8tLyK07URRNLBXOmatWcs7LFTv7U9z66fpfykl24-v6nw7j0WHgojc-2fKsAblyQh5dGE7n-VfDDQ"}
+    """#
 }

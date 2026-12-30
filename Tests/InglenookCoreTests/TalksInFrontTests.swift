@@ -19,8 +19,12 @@ import Testing
         "AskFromHere.swift": 1, "DaysOutView.swift": 1,
         // Over the whole app, outside a window's conversation.
         "OutboundSheet.swift": 1, "StickerSheet.swift": 1, "FamilyInviteSheet.swift": 1, "FamilyView.swift": 1,
-        // Money.
-        "MoneyLockViews.swift": 1, "MoneyMonthsViews.swift": 2, "BillsView.swift": 3, "StatementView.swift": 1,
+        // One sheet, with it on each of the two screens it can be.
+        "MoneyLockViews.swift": -1,
+        // The aim form's distress card, and the camera that reads the home's code.
+        "AimViews.swift": 1, "HomeLinkViews.swift": 1,
+        // The Board as a screen locks Inglenook, so no conversation carries on behind it.
+        "DockedBoardSettingsView.swift": 1,
         // Not a sheet at all: the sums for a plate.
         "HealthMealViews.swift": 1,
     ]

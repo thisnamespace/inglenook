@@ -638,7 +638,10 @@ public struct Vault: Codable, Sendable, Equatable {
         next.seenHere = seenHere
         next.ownDevices = ownDevices
         next.homeLink = homeLink
-        if homeLink != nil { next.policy.set(policy.grant(for: .homeLink), for: .homeLink) }
+        if homeLink != nil {
+            next.policy.set(policy.grant(for: .homeLink), for: .homeLink)
+            next.policy.set(policy.grant(for: .homeControl), for: .homeControl)
+        }
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.
         if let owner = profiles.owner, next.profiles.profile(owner) != nil { next.profiles.owner = owner }

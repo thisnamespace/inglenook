@@ -45,7 +45,7 @@ struct AimsView: View {
         }
         .pushedTitle("Family aims")
         .task(id: [model.stepsOn, model.numbersHidden]) { await model.refreshSteps() }
-        .sheet(item: $making) { AimForm(subject: $0) }
+        .sheet(item: $making) { AimForm(subject: $0).talksInFront() }
         .lookPage()
     }
 
@@ -256,8 +256,8 @@ struct AimView: View {
         }
         .pushedTitle(aim.title)
         .task(id: model.vault.aims) { offer = await model.readAimOffer() }
-        .sheet(item: $changing) { AimForm(subject: $0) }
-        .sheet(item: $planning) { EventEditorView(seed: $0) }
+        .sheet(item: $changing) { AimForm(subject: $0).talksInFront() }
+        .sheet(item: $planning) { EventEditorView(seed: $0).talksInFront() }
         .confirmationDialog("Delete \(aim.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 model.changeAims { $0.delete(aimID) }

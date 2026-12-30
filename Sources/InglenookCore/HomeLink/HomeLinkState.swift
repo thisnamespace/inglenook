@@ -340,7 +340,7 @@ extension Vault {
         return HomeLink.networkGuard(for: homeLink.address)
     }
 
-    /// Keeps a new link, on, with nothing chosen to send.
+    /// Keeps a new link, on, with nothing chosen to send and nothing at home to control.
     public mutating func setHomeLink(_ link: HomeLinkState) {
         homeLink = link
         policy.set(Grant(access: .readWrite), for: .homeLink)
@@ -350,6 +350,7 @@ extension Vault {
     public mutating func forgetHomeLink() {
         homeLink = nil
         policy.set(.off, for: .homeLink)
+        policy.set(.off, for: .homeControl)
     }
 
     /// Ticks lines on the shopping list that were ticked off at home. Never removed, as an outside list's aren't.

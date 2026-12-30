@@ -143,8 +143,8 @@ extension View {
     func moneySheet(_ sheet: Binding<MoneySheet?>) -> some View {
         self.sheet(item: sheet) { which in
             switch which {
-            case .unlock: MoneyUnlockSheet()
-            case .setUp(let changing): MoneySecretSheet(changing: changing)
+            case .unlock: MoneyUnlockSheet().talksInFront()
+            case .setUp(let changing): MoneySecretSheet(changing: changing).talksInFront()
             }
         }
     }

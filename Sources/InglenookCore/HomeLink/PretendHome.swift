@@ -23,6 +23,13 @@ public struct PretendHome: Sendable {
     /// The shopping and chores as the home puts them together from every phone.
     public private(set) var lines: [String: HomeLinkFridge.Line] = [:]
     public private(set) var chores: [String: HomeLinkFridge.Chore] = [:]
+    /// What each phone may control, and what was changed. The same for every phone here.
+    public var things = HomeThings(on: false, rooms: [], things: [])
+    /// Things that don't answer, by id.
+    public var broken: Set<String> = []
+    public private(set) var automations: [HomeAutomation] = []
+    /// The pass each phone was given last: what for, and until when.
+    private var passes: [String: (pass: String, thing: String, act: HomeSecureAct, until: Date)] = [:]
     /// Asked for again in the next answer.
     public var again: [HomeLinkPart] = []
 
@@ -33,6 +40,28 @@ public struct PretendHome: Sendable {
         self.code = code
         self.until = until
         self.keys = keys
+    }
+
+    /// A small invented home: a kitchen, a lounge and a hall, with a lock, a garage door and an alarm.
+    public static func seaview(now: Date) -> HomeThings {
+        func thing(_ id: String, _ room: String?, _ name: String, _ kind: HomeThingKind, _ state: HomeThingState, _ can: Set<String>,
+                   _ limits: HomeLimits? = nil) -> HomeThing {
+            HomeThing(id: id, room: room, name: name, kind: kind, state: state, at: now.addingTimeInterval(-120), can: can, limits: limits)
+        }
+        let light: Set<String> = ["on", "off", "brightness"]
+        return HomeThings(rooms: [HomeRoom(id: "kitchen", name: "Kitchen"), HomeRoom(id: "lounge", name: "Lounge"), HomeRoom(id: "hall", name: "Hall")], things: [
+            thing("l1", "kitchen", "Kitchen ceiling light", .light, .init(on: true, brightness: 80), light),
+            thing("l2", "kitchen", "Worktop lamp", .light, .init(on: true, brightness: 40), light),
+            thing("l3", "lounge", "Corner lamp", .light, .init(on: false), light.union(["colour"])),
+            thing("m1", "lounge", "Lounge speaker", .music, .init(playing: true, volume: 30), ["play", "pause", "next", "volume"]),
+            thing("h1", "lounge", "Lounge radiator", .heating, .init(temperature: 18.5, target: 18), ["temperature"], HomeLimits(min: 12, max: 24, step: 0.5)),
+            thing("b1", "lounge", "Lounge blind", .blind, .init(open: 100), ["open", "close", "stop", "position"]),
+            thing("l4", "hall", "Hall light", .light, .init(on: false), ["on", "off"]),
+            thing("k1", "hall", "Front door", .lock, .init(secure: true), ["lock", "unlock"]),
+            thing("g1", nil, "Garage door", .garage, .init(secure: true), ["open", "close"]),
+            thing("a1", nil, "House alarm", .alarm, .init(mode: "off"), ["arm_home", "arm_away", "disarm"]),
+            thing("s1", nil, "Film night", .scene, .init(), ["start"]),
+        ], triggers: ["time", "sun", "home"])
     }
 
     /// What its QR code holds.
@@ -80,10 +109,62 @@ public struct PretendHome: Sendable {
             let last = page.last?.number ?? changes.last?.number ?? 0
             let list = try JSONSerialization.jsonObject(with: HomeLink.json().encode(Array(page)))
             return try reply(["changes": list, "last": last, "more": last < (changes.last?.number ?? 0)], to: asked, phone.keys, now)
+        case .things:
+            let list = try JSONSerialization.jsonObject(with: HomeLink.json().encode(things)) as? [String: Any] ?? [:]
+            return try reply(list, to: asked, phone.keys, now)
+        case .control:
+            guard let wanted = try? JSONDecoder().decode(HomeControlAsk.Control.self, from: plain) else { throw Self.refusal(400, "bad_message") }
+            var results: [[String: Any]] = []
+            for command in wanted.do { results.append(try change(command, now: now)) }
+            return try reply(["results": results], to: asked, phone.keys, now)
+        case .ready:
+            guard let wanted = try? JSONDecoder().decode(HomeControlAsk.Ready.self, from: plain),
+                  let thing = things.thing(wanted.thing), things.on, thing.can.contains(wanted.act.rawValue), thing.kind == wanted.act.kind else {
+                throw Self.refusal(403, "not_allowed")
+            }
+            let pass = HomeLinkSeal.text(HomeLinkKeys.make().seal)
+            passes[asked.phone] = (pass, wanted.thing, wanted.act, now.addingTimeInterval(HomeOwnerCheck.life))
+            return try reply(["pass": pass, "life": Int(HomeOwnerCheck.life)], to: asked, phone.keys, now)
+        case .secure:
+            guard let wanted = try? JSONDecoder().decode(HomeControlAsk.Secure.self, from: plain), wanted.checked == "biometric" else {
+                throw Self.refusal(400, "bad_message")
+            }
+            // Used up whatever happens next, so it can't be tried twice.
+            let given = passes.removeValue(forKey: asked.phone)
+            guard let given, given.pass == wanted.pass, given.thing == wanted.thing, given.act == wanted.act, now <= given.until else {
+                let late: [String: Any] = ["thing": wanted.thing, "ok": false, "why": "expired"]
+                return try reply(["results": [late]], to: asked, phone.keys, now)
+            }
+            let result = try change(wanted.thing, now: now) { state in
+                switch wanted.act {
+                case .lock, .close: state.secure = true
+                case .unlock, .open: state.secure = false
+                case .armHome: state.mode = "home"
+                case .armAway: state.mode = "away"
+                case .disarm: state.mode = "off"
+                }
+            }
+            return try reply(["results": [result]], to: asked, phone.keys, now)
+        case .automations:
+            guard let wanted = try? JSONDecoder().decode(HomeControlAsk.Automations.self, from: plain) else { throw Self.refusal(400, "bad_message") }
+            switch wanted.act {
+            case "add":
+                guard let new = wanted.automation, automations.count < HomeAutomation.most, new.do.allSatisfy({ $0.asked(in: things) != nil }) else {
+                    throw Self.refusal(403, "not_allowed")
+                }
+                if !automations.contains(where: { $0.id == new.id }) { automations.append(new) }
+            case "pause", "resume":
+                for index in automations.indices where automations[index].id == wanted.id { automations[index].paused = wanted.act == "pause" }
+            case "delete": automations.removeAll { $0.id == wanted.id }
+            default: break
+            }
+            let list = try JSONSerialization.jsonObject(with: HomeLink.json().encode(automations))
+            return try reply(["automations": list], to: asked, phone.keys, now)
         case .leave:
             phones[asked.phone] = nil
             lines = [:]
             chores = [:]
+            automations = []
             return try reply(["deleted": true], to: asked, phone.keys, now)
         }
     }
@@ -103,6 +184,39 @@ public struct PretendHome: Sendable {
         usedBy = asked.phone
         phones[asked.phone] = Phone(name: ask.phoneName, keys: theirs, last: asked.n, fridge: nil)
         return try reply(["name": name, "voice": "Ingle", "something_new": [1, 2]], to: asked, theirs, now)
+    }
+
+    /// An everyday change, checked here as the real home must: a lock sent this way is refused.
+    private mutating func change(_ command: HomeCommand, now: Date) throws -> [String: Any] {
+        guard let act = command.asked(in: things) else { return ["thing": command.thing, "ok": false, "why": "not_allowed"] }
+        return try change(command.thing, now: now) { state in
+            switch act {
+            case .on: state.on = true
+            case .off: state.on = false
+            case .brightness(let figure):
+                state.on = true
+                state.brightness = figure
+            case .colour(let colour): state.colour = colour.rawValue
+            case .play: state.playing = true
+            case .pause: state.playing = false
+            case .volume(let figure): state.volume = figure
+            case .temperature(let degrees): state.target = degrees
+            case .open: state.open = 100
+            case .close: state.open = 0
+            case .position(let figure): state.open = figure
+            case .next, .stop, .start: break
+            }
+        }
+    }
+
+    private mutating func change(_ id: String, now: Date, _ change: (inout HomeThingState) -> Void) throws -> [String: Any] {
+        guard things.on, var state = things.thing(id)?.state else { return ["thing": id, "ok": false, "why": "not_allowed"] }
+        guard !broken.contains(id) else { return ["thing": id, "ok": false, "why": "unreachable"] }
+        change(&state)
+        let at = HomeLink.stamp(now)
+        things.heard(id, state, at: at)
+        let said = try JSONSerialization.jsonObject(with: HomeLink.json().encode(state))
+        return ["thing": id, "ok": true, "state": said, "at": at]
     }
 
     /// Events and meals take the place of what the phone sent before; the newest change to a line or chore wins.

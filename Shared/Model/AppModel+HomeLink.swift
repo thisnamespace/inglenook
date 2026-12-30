@@ -127,6 +127,7 @@ extension AppModel {
         guard var link = vault.homeLink else { return "This phone isn't linked." }
         let counter = link.nextCounter()
         homeLinkActivity.clear()
+        homeControl.clear()
         update { $0.forgetHomeLink() }
         saveNow()
         do {
@@ -304,7 +305,9 @@ extension AppModel {
     // MARK: One message
 
     /// Seals one message to the linked home, sends it and opens the answer. The counter is saved before it goes.
-    private func askHome(_ kind: HomeLinkKind, _ plain: Data, purpose: String, sources: [ConnectorID]) async throws -> Data {
+    /// - Parameter networkGuard: the link's own unless it is for controlling the home, which has a switch of its own.
+    func askHome(_ kind: HomeLinkKind, _ plain: Data, networkGuard: NetworkGuard? = nil, purpose: String,
+                 sources: [ConnectorID]) async throws -> Data {
         let mark = openMark
         for attempt in 0..<2 {
             var counter = 0
@@ -313,7 +316,7 @@ extension AppModel {
             guard let link = vault.homeLink else { throw NetworkGuardError.noHost }
             let message = try HomeLinkSeal.seal(plain, .toHome, kind: kind, phone: link.phone, n: counter, at: Date(), to: link.home, by: link.keys)
             do {
-                let answer = try await sendHome(message, to: link.address, networkGuard: vault.homeLinkGuard, purpose: purpose, sources: sources)
+                let answer = try await sendHome(message, to: link.address, networkGuard: networkGuard ?? vault.homeLinkGuard, purpose: purpose, sources: sources)
                 return try HomeLinkSeal.openAnswer(answer, to: message, from: link.home, with: link.keys)
             } catch {
                 guard attempt == 0, stillOpen(mark), let refusal = HomeLinkRefusal.read(error), refusal.code == .counter else { throw error }

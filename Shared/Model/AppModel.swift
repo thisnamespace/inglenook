@@ -51,6 +51,8 @@ final class AppModel {
         case restoreCollection(id: UUID, before: ItemCollection?)
         /// A profile as it was before a brain's build added to it, or gone if it was new.
         case restoreProfile(id: UUID, before: FamilyProfile?)
+        /// Lights and the like, as they were at home before a brain changed them.
+        case putHomeBack([HomeCommand])
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -578,6 +580,7 @@ final class AppModel {
         foodPhoto.clear()
         mail.clear()
         homeLinkActivity.clear()
+        homeControl.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -1773,6 +1776,9 @@ final class AppModel {
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
+        // Something to change at home, read by plain code against the home's own names: no brain is told them. A
+        // light goes straight away, and a lock only ever waits on a card.
+        if feature == .ask, brain == nil, await answerHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Steps and standing, read from Apple Health by plain code: no brain, and nothing sent.
         if feature == .ask, brain == nil, !handedOver, await answerMovement(asked, exchange: exchange.id, spoken: spoken) { return }
         // One plain code can't answer goes to Apple's on-device brain with the figures, and to no other.
@@ -1836,13 +1842,15 @@ final class AppModel {
     /// is someone else's words.
     func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
                 diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false,
-                movement: MovementQuestion? = nil, fromMail: Bool = false) {
+                movement: MovementQuestion? = nil, fromMail: Bool = false,
+                proposed: [PendingAction.ID] = []) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
         result.mentions = items
         result.sawHealth = movement != nil
         result.sawMail = fromMail
+        result.proposed = proposed
         exchanges[index].diary = diary
         exchanges[index].movement = movement
         exchanges[index].plainly = plainly
@@ -2359,7 +2367,8 @@ final class AppModel {
         let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
         let sorted = RepeatedProposals.sorting(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
         result.refused += sorted.already
-        var actions = sorted.kept
+        // One for the home is filed by what it really asks for, so a lock can't pass as a light.
+        var actions = await filedForHome(sorted.kept)
         // Told of a goal, what it proposes is checked for allergies, a child's portion and what isn't safe, before it can wait for a tap.
         if goalNote != nil {
             actions = actions.filter { action in
@@ -2682,6 +2691,8 @@ final class AppModel {
             return visitSummary(action, askedBy: who)
         case AimBuild.tool:
             return aimSummary(action, askedBy: who)
+        case HomeTools.control, HomeTools.secure, HomeTools.automate:
+            return homeCard(action)
         case BuildTools.chore:
             return choreBuildSummary(action, askedBy: who)
         case BuildTools.bill:
@@ -2751,6 +2762,7 @@ final class AppModel {
         if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: item.proposer) {
             return (reason, true)
         }
+        if action.isForHome { return await confirmAtHome(item) }
         do { return (try await performMarked(action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
     }
 
@@ -2804,6 +2816,7 @@ final class AppModel {
                 update { vault in
                     if let before { vault.collections.update(before) } else { vault.collections.delete(id) }
                 }
+            case .putHomeBack(let commands): try await putHomeBack(commands)
             case .restoreProfile(let id, let before):
                 update { vault in
                     if let before {
@@ -2889,6 +2902,10 @@ final class AppModel {
             undo = made.undo
         case VisitBuild.tool: message = try performVisit(action)
         case AimBuild.tool: message = try performAim(action)
+        case HomeTools.control, HomeTools.secure, HomeTools.automate:
+            let made = try await performAtHome(action)
+            message = made.message
+            undo = made.undo
         case BuildTools.chore:
             let made = try await performChoreBuild(action)
             message = made.message

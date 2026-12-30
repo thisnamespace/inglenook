@@ -99,7 +99,7 @@ struct WhatWeHaveView: View {
         .lookPage()
         .task { model.takeOffCookedDinners() }
         .sheet(item: $editing) { item in
-            NavigationStack { PantryItemEditor(item: item) }
+            NavigationStack { PantryItemEditor(item: item) }.talksInFront()
         }
     }
 

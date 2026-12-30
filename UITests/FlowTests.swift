@@ -561,6 +561,57 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "has deleted what this phone sent").waitForExistence(timeout: 10), "It didn't unlink.")
     }
 
+    static let controlledHome = ["-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookSeedHomeLink", "-InglenookSeedHomeControl"]
+
+    /// A light goes straight away when asked for in words, and shows as the home says it is (30 Dec 2026).
+    @MainActor
+    func testALightGoesStraightAway() throws {
+        try launch(brain: .scripted, script: ["zebra": ["reply": "Not this."]], arguments: Self.controlledHome)
+        ask("Turn off the kitchen lights", expecting: "Turned off Kitchen ceiling light and turned off Worktop lamp.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "A light waited for a tap.")
+        snap("The kitchen lights, off")
+    }
+
+    /// A lock asked for in words is only a card. A tap brings Face ID, and without it nothing changes.
+    @MainActor
+    func testALockWaitsForATapAndFaceID() throws {
+        for says in ["no", "yes"] {
+            try launch(brain: .scripted, script: ["zebra": ["reply": "Not this."]], arguments: Self.controlledHome + ["-InglenookFaceID", says])
+            ask("Unlock the front door", expecting: "It's on a card below.")
+            XCTAssertTrue(find(text(containing: "Unlock Front door")), "The card doesn't name the door.")
+            snap("The card for the front door")
+            reach(app.buttons["Confirm"].firstMatch)
+            let words = says == "no" ? "Face ID didn't say it was you" : "Front door is unlocked."
+            XCTAssertTrue(text(containing: words).waitForExistence(timeout: 10), "After Face ID says \(says): \(words)")
+            app.terminate()
+        }
+    }
+
+    /// The rooms: a light at a tap, a lock behind its card, and an automation that says all of it first.
+    @MainActor
+    func testTheRoomsAndAnAutomation() throws {
+        try launch(arguments: Self.controlledHome + ["-InglenookOpenSettings", "homecontrol"])
+        reach(app.buttons["Turn off, Worktop lamp"].firstMatch)
+        XCTAssertTrue(app.buttons["Turn on, Worktop lamp"].firstMatch.waitForExistence(timeout: 10), "The lamp doesn't show as off.")
+        XCTAssertTrue(find(app.buttons["Unlock, Front door"].firstMatch, swipes: 12))
+        app.buttons["Unlock, Front door"].firstMatch.tap()
+        let yes = app.buttons["home-secure-yes"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 5), "The lock has no card.")
+        snap("The lock's card")
+        yes.tap()
+        XCTAssertTrue(text(containing: "Front door is unlocked.").waitForExistence(timeout: 10))
+
+        app.terminate()
+        try launch(arguments: Self.controlledHome + ["-InglenookOpenSettings", "homeautomations"])
+        XCTAssertTrue(text(containing: "None yet.").waitForExistence(timeout: 10))
+        reach(app.buttons["Every day at sunset: turn on Kitchen ceiling light."].firstMatch)
+        let add = app.buttons["home-automation-yes"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "An idea was added without a card.")
+        snap("What the automation will do")
+        add.tap()
+        XCTAssertTrue(app.switches["Running"].firstMatch.waitForExistence(timeout: 10), "It isn't in the list.")
+    }
+
     /// What was ticked off at home is ticked here, and what was added there waits for a yes (rule 4).
     @MainActor
     func testTicksFromHomeComeInAndTheRestWaits() throws {

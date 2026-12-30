@@ -18,6 +18,13 @@ struct HomeLinkSettingsSection: View {
                 SettingsRow(model.vault.homeLink == nil ? "Link this phone to your home" : "Your home", value: value,
                             systemImage: "house.and.flag", tint: Brand.brass)
             }
+            if model.vault.homeControlOn {
+                NavigationLink {
+                    HomeControlView()
+                } label: {
+                    SettingsRow("Rooms", systemImage: "lightbulb", tint: Brand.brass)
+                }
+            }
         } header: {
             SectionHeader("Home")
         }
@@ -49,6 +56,7 @@ struct HomeLinkView: View {
             if let link = model.vault.homeLink {
                 status(link)
                 questions
+                HomeControlSwitchSection()
                 choices(link)
                 exactly(link)
                 unlink(link)
@@ -125,7 +133,7 @@ struct HomeLinkView: View {
         } header: {
             SectionHeader("Is this your home?")
         } footer: {
-            FooterText("Linking sends the code, this phone's name and a new key. You choose what else goes next: it all starts off. A linked phone can't control anything in your home.")
+            FooterText("Linking sends the code, this phone's name and a new key. You choose what else goes next: it all starts off, and so does controlling anything at home.")
         }
         .lookRows()
     }
@@ -301,7 +309,7 @@ struct HomeLinkView: View {
             Button(working ? "Unlinking" : "Unlink this phone", role: .destructive) { confirmingUnlink = true }
                 .disabled(working)
         } footer: {
-            FooterText("Your home deletes what this phone sent, if it's in reach, and Inglenook deletes the keys here either way.")
+            FooterText("Your home deletes what this phone sent and any automations made here, if it's in reach. Inglenook deletes the keys here either way.")
         }
         .lookRows()
         .confirmationDialog("Unlink from \(link.name)?", isPresented: $confirmingUnlink, titleVisibility: .visible) {

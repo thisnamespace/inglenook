@@ -210,7 +210,20 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                                    "firstAsk": "new first ask, 24-hour HH:mm; fill only one of firstAsk, lastAsk and gap",
                                    "lastAsk": "new last ask, 24-hour HH:mm",
                                    "gap": "new minutes between asks, 5 to 120"],
-                       alwaysConfirm: true)
+                       alwaysConfirm: true),
+        // Controlling the home (Michael's decision, 30 Dec 2026). A brain gives only words, which plain code
+        // reads against the home's own list. A brain is never told that list.
+        ToolDescriptor(id: HomeTools.control, connector: .homeControl, effect: .write,
+                       summary: "Change lights, music, heating, blinds or a scene at home",
+                       arguments: ["text": "the change in plain words with the room, such as: turn off the kitchen lights"]),
+        // Always a tap, and Face ID with it.
+        ToolDescriptor(id: HomeTools.secure, connector: .homeControl, effect: .write,
+                       summary: "Change a lock, a garage door or the alarm at home",
+                       arguments: ["text": "the change in plain words, such as: lock the front door"], alwaysConfirm: true),
+        // It changes what happens later by itself, so it always waits.
+        ToolDescriptor(id: HomeTools.automate, connector: .homeControl, effect: .write,
+                       summary: "Make an automation at home",
+                       arguments: ["text": "one change and when, such as: turn on the hall light at sunset every weekday"], alwaysConfirm: true)
     ]
 
     public static func descriptor(_ id: String) -> ToolDescriptor? {
@@ -392,6 +405,8 @@ public enum ActionValidator {
         switch proposer {
         case .skill, .macApp, .family, .capture, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
+        // At home, a cloud brain waits whatever was chosen (Michael's decision, 30 Dec 2026).
+        case .cloudBrain where tool.connector == .homeControl: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
         return learns || grant.approval(for: tool.id) == .allowAndTell ? .runAndTell : .needsConfirmation

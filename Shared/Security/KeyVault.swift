@@ -65,6 +65,16 @@ struct KeyVault {
         return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 
+    /// Face ID or Touch ID, asked afresh for one thing, such as a lock at home: never carried over from the unlock
+    /// or from the time before, and with no passcode in its place, which someone else may know.
+    static func freshBiometrics(to reason: String) async -> Bool {
+        let context = LAContext()
+        context.touchIDAuthenticationAllowableReuseDuration = 0
+        context.localizedFallbackTitle = ""
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return false }
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason)) ?? false
+    }
+
     /// Deletes the vault key and makes a new one, for Erase: whatever the old key sealed, a copy
     /// of the file included, can't be opened by this phone again. Deleting needs no Face ID; the
     /// new key is behind it as the old one was.
