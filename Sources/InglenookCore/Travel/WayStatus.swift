@@ -220,7 +220,7 @@ public enum WayStatus {
         case .note: return "\(start) \(runs) running, with a notice from TfL."
         case .night: return "\(start) \(runs) closed for the night."
         case .minor: return "\(start) \(has) minor delays."
-        case .reduced: return "\(start) \(has) fewer trains than usual."
+        case .reduced: return "\(start) \(has) a reduced service."
         case .changed: return "\(start) \(runs) running differently from usual."
         case .severe: return "\(start) \(has) severe delays."
         case .partClosed: return "Part of \(name) is closed."
