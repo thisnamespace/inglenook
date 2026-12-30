@@ -465,10 +465,7 @@ struct HomeDayView: View {
             let layout = isLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 if sits {
-                    Button { door.sheet = .sitWithMe } label: {
-                        Text("Sit with me").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
-                    }
-                    .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
+                    SitWithMeButton(now: now) { door.sheet = .sitWithMe }
                 }
                 if rough {
                     Button { door.sheet = .roughDay(model.roughDayProposal()) } label: {

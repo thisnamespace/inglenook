@@ -110,7 +110,13 @@ final class DaysFlowTests: FlowTestCase {
         XCTAssertEqual(app.buttons.count, 1, "There is more than one thing to tap.")
         XCTAssertFalse(app.tab("Settings").exists, "The tabs can be reached.")
         snap("Only the sitter's sheet")
+        // One tap by a child would end it, so it asks, and staying leaves the sheet as it was.
         app.buttons["sitter-finished"].firstMatch.tap()
+        XCTAssertTrue(app.alerts["Lock Inglenook?"].waitForExistence(timeout: 5), "Finished doesn't ask first.")
+        app.buttons["Keep the sheet open"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Allergic to: nuts").waitForExistence(timeout: 5), "The sheet went.")
+        app.buttons["sitter-finished"].firstMatch.tap()
+        app.alerts["Lock Inglenook?"].buttons["Lock"].firstMatch.tap()
         XCTAssertTrue(text(containing: "Inglenook is locked").waitForExistence(timeout: 5), "Finishing with it doesn't lock Inglenook.")
     }
 }

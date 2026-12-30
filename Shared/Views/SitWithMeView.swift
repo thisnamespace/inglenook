@@ -48,7 +48,7 @@ struct SitWithMeView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
             // Start is the one prominent button, and stays in reach under the form. A bar, so the
             // form fades out under it and a row never shows through beside the button.
             .safeAreaBar(edge: .bottom) {
@@ -397,6 +397,27 @@ struct SitWithMeView: View {
     }
 }
 
+/// The way in from Home. Close leaves a session running, so while one is, this says how long is left.
+struct SitWithMeButton: View {
+    let now: Date
+    let open: () -> Void
+    private var session: SitWithMeSession { .shared }
+
+    private var words: String {
+        guard session.phase != .idle, let plan = session.plan, let started = session.started else { return "Sit with me" }
+        let left = session.phase == .asking ? "time's up" : SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started))
+        return "Sit with me, " + left.prefix(1).lowercased() + left.dropFirst()
+    }
+
+    var body: some View {
+        Button(action: open) {
+            Text(words).foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+        }
+        .accessibilityHint(session.phase == .idle ? "A timed session for one task, with Inglenook counting down beside you" : "Opens it, to finish or stop")
+        .accessibilityIdentifier("sit-with-me")
+    }
+}
+
 /// How far through the session is, as the system's circular gauge, drawn larger. It empties as
 /// the time goes. Decoration beside the words, which say the same thing, so VoiceOver skips it.
 private struct SitProgress: View {
@@ -428,7 +449,7 @@ private struct SitProgress: View {
 #if os(iOS)
 /// Covers Sit with me while the screen is dimmed: mostly black, which costs almost nothing on an
 /// OLED screen. Shows only the task, the time left, "I'm stuck" at the third level with a brain,
-/// and a way back. A touch anywhere brings the screen back.
+/// Stop, and a way back. A touch anywhere brings the screen back.
 struct SitWithMeCover: View {
     @Environment(AppModel.self) private var model
     let now: Date
@@ -436,47 +457,38 @@ struct SitWithMeCover: View {
     private var session: SitWithMeSession { .shared }
 
     var body: some View {
-        ZStack {
-            Color.black
-                .ignoresSafeArea()
-                .onTapGesture { ScreenDimmer.shared.wake() }
-                .accessibilityHidden(true)
-            VStack(spacing: 24) {
-                Spacer()
-                if let plan = session.plan, let started = session.started {
-                    VStack(spacing: 8) {
-                        Text(plan.task)
-                            .font(.title3)
-                        Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
-                            .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                    }
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .accessibilityElement(children: .combine)
-                    if let ends = session.ends {
-                        SitProgress(started: started, ends: ends, now: now, subdued: true)
-                    }
-                    if plan.level.talksToBrain, model.brainAvailable(for: .sitWithMe) {
-                        Button("I'm stuck") {
-                            ScreenDimmer.shared.wake()
-                            ask()
-                        }
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .disabled(session.waitingForBrain)
-                    }
+        DarkScreen(wake: { ScreenDimmer.shared.wake() }) {
+            if let plan = session.plan, let started = session.started {
+                VStack(spacing: 8) {
+                    Text(plan.task)
+                        .font(.title3)
+                    Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
+                        .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
-                Spacer()
-                Button("Show Inglenook") { ScreenDimmer.shared.wake() }
+                .foregroundStyle(.white)
+                .accessibilityElement(children: .combine)
+                if let ends = session.ends {
+                    SitProgress(started: started, ends: ends, now: now, subdued: true)
+                }
+                if plan.level.talksToBrain, model.brainAvailable(for: .sitWithMe) {
+                    Button("I'm stuck") {
+                        ScreenDimmer.shared.wake()
+                        ask()
+                    }
+                    .font(.headline)
                     .foregroundStyle(.white)
-                    .padding(.bottom, 32)
+                    .disabled(session.waitingForBrain)
+                }
             }
-            .padding()
+            DarkScreenStop(title: "Stop", systemImage: "stop.fill") {
+                ScreenDimmer.shared.wake()
+                session.cancel()
+            }
+            Button("Show Inglenook") { ScreenDimmer.shared.wake() }
+                .foregroundStyle(.white)
         }
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
     }
 }
 #endif

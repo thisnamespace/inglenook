@@ -80,6 +80,9 @@ struct SitterSheetView: View {
             }
             .lookRows()
         }
+        // The phone pad has no return key, and covered what was under it.
+        .numberPadDone()
+        .scrollDismissesKeyboard(.immediately)
         .pushedTitle("Sitter's sheet")
         .lookPage()
     }
@@ -121,6 +124,7 @@ struct SitterSheetView: View {
 struct SitterOnlyView: View {
     @Environment(AppModel.self) private var model
     let page: SitterPage
+    @State private var finishing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -149,7 +153,7 @@ struct SitterOnlyView: View {
                 .frame(maxWidth: .infinity)
             }
             Divider()
-            Button("Finished") { model.endSitter() }
+            Button("Finished") { finishing = true }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .padding(12)
@@ -157,6 +161,13 @@ struct SitterOnlyView: View {
                 .accessibilityIdentifier("sitter-finished")
         }
         .background(Brand.page.ignoresSafeArea())
+        // Asked once: a sitter can't bring the sheet back after a child's tap.
+        .alert("Lock Inglenook?", isPresented: $finishing) {
+            Button("Keep the sheet open", role: .cancel) {}
+            Button("Lock") { model.endSitter() }
+        } message: {
+            Text("The sheet goes, and only the phone's owner can open it again.")
+        }
     }
 }
 
