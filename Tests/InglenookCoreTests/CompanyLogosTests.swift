@@ -147,16 +147,18 @@ struct CompanyLogosTests {
     @Test func theRunIsNeverHandedAPaymentAPlaceOrABill() throws {
         let source = try OutsideClearingSourceTests.source("Shared/Model/AppModel+CompanyLogos.swift")
         let run = try #require(OutsideClearingSourceTests.body(of: "private func runCompanyLogos(again: Bool) async", in: source))
-        let one = try #require(OutsideClearingSourceTests.body(of: "private func findCompanyLogo(", in: source))
+        let company = try #require(OutsideClearingSourceTests.body(of: "private func findCompanyLogo(", in: source))
+        let one = try #require(OutsideClearingSourceTests.body(of: "func findLogo(on domain: String", in: source))
         #expect(run.contains("let list = run.list") && run.contains("let domain = list[next]"))
         for word in ["PlaceTotal", "Payment", "pence", "moneyMonths", "moneyOpen", "dueItems", "billNotes", "reminders", "placeLooks", "KnownPlaces.find"] {
-            #expect(!run.contains(word) && !one.contains(word), "The run mentions \(word)")
+            #expect(!run.contains(word) && !company.contains(word) && !one.contains(word), "The run mentions \(word)")
         }
         // Only the switch's own screen starts one, never a row that shows a place.
         let starters = try RepositoryRulesTests.swiftFiles(in: ["Shared"]).filter { $0.source.contains("askForCompanyLogos(") }.map(\.path)
         #expect(Set(starters.map { $0.split(separator: "/").last.map(String.init) ?? "" }) == ["AppModel+CompanyLogos.swift", "CompanyLogosView.swift"])
         // Wi-Fi only, unless the person said otherwise, and always by way of the one company's own guard.
-        #expect(one.contains("request.allowsCellularAccess = mobile") && one.contains("vault.companyLogosGuard(for: at, of: domain)"))
+        #expect(one.contains("request.allowsCellularAccess = mobile") && one.contains("let networkGuard = guarded(at)")
+            && one.contains("networkGuard: networkGuard") && company.contains("vault.companyLogosGuard(for: $0, of: domain)"))
         #expect(!CompanyLogosState().usesMobileData)
     }
 

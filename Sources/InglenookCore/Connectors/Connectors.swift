@@ -54,6 +54,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case placeSorting
     /// The logos of a fixed list of well-known companies, each from its own site, with no key (30 Dec 2026).
     case companyLogos
+    /// The logos of other places money goes to: their websites from Claude, then each site the person allows (30 Dec 2026).
+    case placeLogos
     /// The family's own Home Assistant, sent what its screen shows (29 Dec 2026). Planned, and hidden in
     /// this build (`HomeLink.inThisBuild`).
     case homeLink
@@ -337,6 +339,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // has a guard for its one host, on that company's site (`Vault.companyLogosGuard`). What is asked for never
             // depends on a payment (`CompanyLogos.toAsk`), and no brain is shown any of it.
             hosts: KnownPlaces.all.map(\.domain), userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .placeLogos, name: "Logos for other places",
+            reads: "Names of places from your payments that no logo is known for. The list is on the screen before it goes. Never an amount, a day, an account or how often, and never a bank transfer or a place whose name says something about health, faith, politics, the law or a school",
+            writes: "The logo from each site you allow, as the picture for that place, and which places were looked for: in the money lock's own file, and nowhere else",
+            // One host here, with a guard of its own (`Vault.placeLogosGuard`). Each site the person then allows has one
+            // too, for that site and no other (`Vault.placeLogoGuard`).
+            hosts: [PlaceLogos.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .homeLink, name: "Your home",
             reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap. With Spoken at home on, everyday questions asked aloud there and their answers, as words, kept here for as long as you choose",

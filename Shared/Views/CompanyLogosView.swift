@@ -132,15 +132,16 @@ struct CompanyLogosKnownSection: View {
     @State private var problem: String?
 
     var body: some View {
-        let state = model.vault.companyLogos, looks = model.placeLooks, chosen = looks?.byPlace.count ?? 0
+        let state = model.vault.companyLogos, looks = model.placeLooks, chosen = looks?.byPlace.count ?? 0, lookedFor = looks?.lookedFor.count ?? 0
         if state != nil || looks != nil {
             Section {
                 if let state {
                     NavigationLink { CompanyLogosView() } label: { ValueRow("Company logos", value: "\(state.count)") }
                     Button("Delete the logos", role: .destructive) { Task { await model.setGrant(.off, for: .companyLogos) } }
                 }
-                if chosen > 0 {
-                    ValueRow("Places with a picture you chose", value: "\(chosen)")
+                if chosen > 0 { ValueRow("Places with a picture you chose", value: "\(chosen)") }
+                if lookedFor > 0 { ValueRow("Places whose logo was looked for", value: "\(lookedFor)") }
+                if chosen > 0 || lookedFor > 0 {
                     Button("Put those back as they were", role: .destructive) {
                         do { try model.clearPlaceLooks() } catch { problem = error.localizedDescription }
                     }
@@ -150,7 +151,7 @@ struct CompanyLogosKnownSection: View {
             } header: {
                 SectionHeader("Logos and pictures for places")
             } footer: {
-                FooterText("The logos are of a fixed list, the same for everyone, and say nothing about you. A picture or photo you chose names the place, so it's behind the money lock, and switching photos off deletes them. No AI sees these, and none goes to your family or another device.")
+                FooterText("The logos are of a fixed list, the same for everyone, and say nothing about you. A picture or photo you chose, or a logo from a site you allowed, names the place, so it's behind the money lock, and switching photos off deletes the photos. No AI sees these, and none goes to your family or another device.")
             }
             .lookRows()
         }

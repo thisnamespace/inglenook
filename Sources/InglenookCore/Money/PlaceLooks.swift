@@ -1,7 +1,8 @@
 import Foundation
 
-// What the person chose for one place: a symbol and a colour, or a photo of their own. A place in here is
-// somewhere they spend, so it is only ever in the money lock's file (`MoneyStore`), and goes with it.
+// What the person chose for one place: a symbol and a colour, a photo of their own, or the logo from a site they
+// allowed (`PlaceLogos`). A place in here is somewhere they spend, so it is only ever in the money lock's file
+// (`MoneyStore`), and goes with it.
 
 public struct PlaceLook: Codable, Sendable, Hashable {
     /// One of `PlaceLooks.symbols`.
@@ -10,6 +11,8 @@ public struct PlaceLook: Codable, Sendable, Hashable {
     /// The person's own photo, cut square and drawn again as a small JPEG, with nothing else of the photo's (Michael's
     /// decision, 30 Dec 2026). It goes with this, and when photos for places is switched off.
     public var photo: Data?
+    /// The logo from a site they allowed for this place (`PlaceLogos`), drawn again as a small JPEG.
+    public var siteLogo: Data?
 
     public init(symbol: String, colour: TileColour) {
         self.symbol = symbol
@@ -18,7 +21,12 @@ public struct PlaceLook: Codable, Sendable, Hashable {
 
     public init(photo: Data) { self.photo = photo }
 
-    /// Nil for a photo, and for a symbol this build hasn't got.
+    public init(siteLogo: Data) { self.siteLogo = siteLogo }
+
+    /// The picture to show, whichever kind it is.
+    public var picture: Data? { photo ?? siteLogo }
+
+    /// Nil for a picture, and for a symbol this build hasn't got.
     public var tile: PlaceTile? {
         guard let symbol, let colour, PlaceLooks.symbols.contains(where: { $0.name == symbol }) else { return nil }
         return PlaceTile(symbol: symbol, colour: colour)
@@ -30,10 +38,12 @@ public struct PlaceLooks: Codable, Sendable, Hashable {
     public private(set) var byPlace: [String: PlaceLook] = [:]
     /// Whether the person may choose photos of their own. Off until they switch it on.
     public private(set) var usesPhotos = false
+    /// Places whose logo was looked for and isn't wanted or wasn't found, so none is offered again unless the person ticks it.
+    public private(set) var lookedFor: Set<String> = []
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case byPlace, usesPhotos }
+    enum CodingKeys: String, CodingKey { case byPlace, usesPhotos, lookedFor }
 
     /// One this build can't read is left out, never the money beside it.
     public init(from decoder: Decoder) throws {
@@ -42,14 +52,20 @@ public struct PlaceLooks: Codable, Sendable, Hashable {
         usesPhotos = photos
         // One that is empty was a logo looked up at Logo.dev, which is no longer a source.
         byPlace = ((try? c?.decodeIfPresent([String: Lenient<PlaceLook>].self, forKey: .byPlace)) ?? [:]).compactMapValues(\.value)
-            .filter { $0.value.photo == nil ? $0.value.symbol != nil : photos }
+            .filter { $0.value.photo == nil ? $0.value.symbol != nil || $0.value.siteLogo != nil : photos }
+        lookedFor = (try? c?.decodeIfPresent(Set<String>.self, forKey: .lookedFor)) ?? []
     }
 
     /// Nil puts it back as it was. A photo is kept only while they are switched on.
     public mutating func set(_ look: PlaceLook?, for place: String) {
         guard !place.isEmpty, look?.photo == nil || usesPhotos else { return }
+        // A logo taken away was the wrong one, or not liked.
+        if look == nil, byPlace[place]?.siteLogo != nil { lookedFor.insert(place) }
         byPlace[place] = look
     }
+
+    /// Looked for, with nothing to show for it.
+    public mutating func looked(for places: some Sequence<String>) { lookedFor.formUnion(places.filter { !$0.isEmpty }) }
 
     /// Off deletes every photo. A symbol stays.
     public mutating func setUsesPhotos(_ on: Bool) {
@@ -58,7 +74,7 @@ public struct PlaceLooks: Codable, Sendable, Hashable {
     }
 
     /// Nothing chosen and nothing switched on, so there is nothing to keep.
-    var isEmpty: Bool { byPlace.isEmpty && !usesPhotos }
+    var isEmpty: Bool { byPlace.isEmpty && !usesPhotos && lookedFor.isEmpty }
 
     /// A symbol that may be chosen, with its name for VoiceOver.
     public struct Symbol: Sendable, Hashable, Identifiable {
@@ -82,6 +98,13 @@ extension MoneyStore {
     public mutating func setLook(_ look: PlaceLook?, for place: String) {
         var all = looks ?? PlaceLooks()
         all.set(look, for: place)
+        looks = all.isEmpty ? nil : all
+    }
+
+    /// Remembers that these were looked for (`PlaceLogos`).
+    public mutating func lookedForLogos(of places: [String]) {
+        var all = looks ?? PlaceLooks()
+        all.looked(for: places)
         looks = all.isEmpty ? nil : all
     }
 

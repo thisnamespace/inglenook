@@ -43,6 +43,7 @@ extension AppModel {
         guard var store = try? SpentSeed.store(now: Date()) else { return }
         if CompanyLogosSeed.isOn { CompanyLogosSeed.add(to: &store) }
         update { $0.policy.set(Grant(access: .read), for: .capture) }
+        if PlaceLogosSeed.isOn { update { $0.policy.set(Grant(access: .read), for: .placeLogos) } }
         try? openSeededMoney(store)
         savingPayments = !SpentSeed.isOff
     }

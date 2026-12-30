@@ -51,6 +51,8 @@ struct ConnectionsView: View {
                 // Nor is Company logos where the app came with them, unless it was switched on before.
                 let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && (![.homeLink, .homeControl].contains($0.id) || HomeLink.isShown) }
                     .filter { $0.id != .companyLogos || model.offersLogoDownload || model.vault.companyLogosOn }
+                    // A child is never offered it.
+                    .filter { $0.id != .placeLogos || model.offersPlaceLogos }
                 if !sources.isEmpty {
                     Section {
                         ForEach(sources) { manifest in
@@ -82,6 +84,7 @@ struct ConnectionsView: View {
         if manifest.id == .productPictures { return model.vault.productPicturesOn ? "On" : "Off" }
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
         if manifest.id == .companyLogos { return model.vault.companyLogosOn ? "On" : "Off" }
+        if manifest.id == .placeLogos { return model.vault.placeLogosOn ? "On" : "Off" }
         // Not set up in this build, or signed out by Google.
         if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
@@ -134,6 +137,7 @@ struct ConnectionsView: View {
         case .newStickers: "paintbrush"
         case .placeSorting: "tag"
         case .companyLogos: "building.2"
+        case .placeLogos: "storefront"
         case .homeLink: "house.and.flag"
         case .homeControl: "lightbulb"
         }
@@ -939,6 +943,8 @@ struct ConnectorView: View {
             PlaceSortingView(places: [], payments: []) { _ in }
         } else if manifest.id == .companyLogos {
             CompanyLogosView()
+        } else if manifest.id == .placeLogos {
+            PlaceLogosView(places: [], payments: [])
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
         } else {

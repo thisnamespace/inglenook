@@ -38,6 +38,7 @@ struct SpendingSections: View {
                 planned(worked)
                 if !worked.spending.groups.isEmpty { groups(worked) }
                 if !worked.spending.unplannedPlaces.isEmpty { unplanned(worked) }
+                PlaceLogosLink(places: worked.spending.groups.flatMap(\.kinds).flatMap(\.places)) { open(.logos(month)) }
             } else {
                 Section { ProgressView("Adding up") }.lookRows()
             }
@@ -239,6 +240,24 @@ struct SpendingGroupView: View {
         }
         .pushedTitle(group.group.label)
         .lookPage()
+    }
+}
+
+/// Logos for the month's places that have none (`PlaceLogosView`), with the month worked out afresh.
+struct MonthPlaceLogosView: View {
+    let month: MoneyMonth
+    @State private var worked: SpendingSections.Worked?
+
+    var body: some View {
+        Group {
+            if let worked {
+                PlaceLogosView(places: worked.spending.groups.flatMap(\.kinds).flatMap(\.places), payments: worked.all)
+            } else {
+                ProgressView("Adding up").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .modifier(LiveSpending(month: month, worked: $worked))
+        .coversMoney()
     }
 }
 

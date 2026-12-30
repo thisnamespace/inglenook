@@ -17,7 +17,7 @@ public enum LogoSource: Sendable, Equatable {
 extension PlaceFace {
     /// Where to look for its picture, best first: the one order, for every screen. Empty for a symbol the person chose.
     public func sources(look: PlaceLook?, bundled: Set<String>, downloads: Bool) -> [LogoSource] {
-        if let photo = look?.photo { return [.chosen(photo)] }
+        if let picture = look?.picture { return [.chosen(picture)] }
         guard look?.tile == nil, let id = domain else { return [] }
         return (bundled.contains(id) ? [.bundled(id)] : []) + (downloads ? [.downloaded(id)] : [])
     }

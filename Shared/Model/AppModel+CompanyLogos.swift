@@ -184,8 +184,14 @@ extension AppModel {
 
     // MARK: One company
 
-    /// Looks for one company's logo on its own site, a request at a time (`LogoHunt`).
     private func findCompanyLogo(_ domain: String, usingMobileData mobile: Bool) async -> LogoFind {
+        await findLogo(on: domain, usingMobileData: mobile) { vault.companyLogosGuard(for: $0, of: domain) }
+    }
+
+    /// Looks for one company's logo on its own site, a request at a time (`LogoHunt`). For Company logos, and for a site
+    /// the person allowed (`PlaceLogos`).
+    /// - Parameter guarded: the guard for one address, made afresh for each request, so switching off stops the next.
+    func findLogo(on domain: String, usingMobileData mobile: Bool, guarded: (URL) -> NetworkGuard) async -> LogoFind {
         var best: Data?, bytes = 0
         func end(_ otherwise: LogoFind.End) -> LogoFind { LogoFind(domain: domain, end: best.map(LogoFind.End.logo) ?? otherwise, bytes: bytes) }
         guard var hunt = LogoHunt(domain: domain) else { return end(.nothing) }
@@ -201,7 +207,7 @@ extension AppModel {
                     var request = step.request(at: at)
                     request.allowsCellularAccess = mobile
                     request.allowsExpensiveNetworkAccess = mobile
-                    let networkGuard = vault.companyLogosGuard(for: at, of: domain)
+                    let networkGuard = guarded(at)
                     try networkGuard.check(at)
                     bytes += at.absoluteString.utf8.count
                     let got = try await GuardedHTTP.fetch(request, networkGuard: networkGuard, atMost: step.mostBytes)

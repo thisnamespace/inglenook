@@ -50,6 +50,9 @@ enum SettingsScreen: Hashable {
     case companyLogosSites
     /// The logos this build came with, in a Debug build (`BundledLogosView`).
     case bundledLogos
+    /// Logos for other places, with this month's places to ask about ("-InglenookSeedSpent" and "-InglenookSeedPlaceLogos").
+    /// `placelogos` is the source's own screen, with none.
+    case otherLogos
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -82,6 +85,7 @@ enum SettingsScreen: Hashable {
         case "placelook": self = .placeLook
         case "companylogossites": self = .companyLogosSites
         case "bundledlogos": self = .bundledLogos
+        case "otherlogos": self = .otherLogos
         case "spending": self = .spending
         case "spendinglimits": self = .spendingLimits
         case "spendingday": self = .spendingDay
@@ -201,6 +205,7 @@ enum SettingsScreen: Hashable {
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .companyLogosSites: CompanyLogosListView()
         case .bundledLogos: BundledLogosView()
+        case .otherLogos: MonthPlaceLogosView(month: MoneyMonth(StatementDay(Date(), calendar: .current)))
         case .spending: SpendingView()
         case .spendingLimits: SpendingLimitsView(kind: .claude)
         case .spendingDay: SpendingDayView(kind: .claude, day: CostDay(Date(), calendar: .current))

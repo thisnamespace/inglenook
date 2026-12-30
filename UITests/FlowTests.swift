@@ -477,6 +477,27 @@ final class FlowTests: FlowTestCase {
         snap("Logos in this build")
     }
 
+    /// A place that isn't a well-known one: its name goes on a tap, its website is shown, and only a second tap gets the logo.
+    /// Everything that comes back is invented, and nothing is asked.
+    @MainActor
+    func testALogoForAnotherPlace() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookSeedPlaceLogos", "-InglenookOpenSettings", "otherlogos"])
+        XCTAssertTrue(app.navigationBars["Logos for other places"].waitForExistence(timeout: 8), "The screen didn't open.")
+        XCTAssertTrue(find(app.switches["coffee cart"].firstMatch), "The names aren't on the screen before they go.")
+        let send = app.buttons["place-logos-send"].firstMatch
+        XCTAssertTrue(find(send, swipes: 8), "There's no way to ask.")
+        snap("Names to send")
+        send.tap()
+        let get = app.buttons["place-logos-get"].firstMatch
+        XCTAssertTrue(find(get, swipes: 8), "The websites aren't shown.")
+        XCTAssertTrue(text(containing: "Each site you allow sees your internet address").exists, "It doesn't say what a site learns.")
+        snap("Websites to allow")
+        get.tap()
+        XCTAssertTrue(get.waitForNonExistence(timeout: 10), "The logos weren't kept.")
+        XCTAssertTrue(findAbove(text(containing: "Got ")) || find(text(containing: "Got ")), "It doesn't say how many came.")
+        snap("Logos kept")
+    }
+
     /// A place is given a symbol and put back, and another has its photo removed and photos switched off.
     @MainActor
     func testAPlaceIsGivenAPicture() throws {
