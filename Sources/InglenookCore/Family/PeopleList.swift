@@ -148,9 +148,8 @@ extension Vault {
                     carryName(from: other, to: person.name)
                 }
             case .new:
-                guard !profiles.isAnswered(name), let made = try? profiles.addProfile(named: name, now: now),
-                      let index = profiles.people.firstIndex(where: { $0.id == made.id }) else { continue }
-                profiles.people[index].stageIsGuessed = true
+                guard !profiles.isAnswered(name) else { continue }
+                _ = try? profiles.addByName(name, now: now)
             case .ask:
                 continue
             }

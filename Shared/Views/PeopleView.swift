@@ -47,8 +47,8 @@ struct PeopleView: View {
 
 // MARK: Asked once
 
-/// Names on calendars that could mean someone here already, and people made from a calendar's name whom nobody has said is
-/// an adult or a child. Each is asked about once, all on this one list, and it goes when there is nothing left to say.
+/// Names on calendars that could mean someone here already. Each is asked about once, all on this one list, and it goes
+/// when there is nothing left to say. Whether someone is an adult or a child is asked beside their name (`StageQuestionRow`).
 private struct ToCheckSection: View {
     @Environment(AppModel.self) private var model
     @State private var problem: String?
@@ -69,8 +69,7 @@ private struct ToCheckSection: View {
 
     var body: some View {
         let questions = model.vault.calendarNameQuestions
-        let guessed = model.vault.profiles.people.filter { $0.stageIsGuessed == true }
-        if !questions.isEmpty || !guessed.isEmpty {
+        if !questions.isEmpty {
             Section {
                 ForEach(questions) { question in
                     Picker("Who is \(question.name)?", selection: Binding(
@@ -83,15 +82,6 @@ private struct ToCheckSection: View {
                         Text(question.people.isEmpty ? "An adult in the family" : "Someone else, an adult").tag(Answer?.some(.adult))
                         Text(question.people.isEmpty ? "A child in the family" : "Someone else, a child").tag(Answer?.some(.child))
                         Text("Not one person").tag(Answer?.some(.notOne))
-                    }
-                    .tint(Brand.inkMuted)
-                }
-                ForEach(guessed) { person in
-                    Picker("\(person.name) is", selection: Binding(
-                        get: { FamilyProfile.Stage?.none },
-                        set: { stage in if let stage { Task { await model.setStage(stage, for: person.id) } } })) {
-                        Text("Choose").tag(FamilyProfile.Stage?.none)
-                        ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag(FamilyProfile.Stage?.some($0)) }
                     }
                     .tint(Brand.inkMuted)
                 }
@@ -360,8 +350,11 @@ private struct NewPersonRow: View {
     let calendar: String
     @State private var name = ""
     @State private var problem: String?
+    /// Who was just added, to say whether they are an adult or a child.
+    @State private var added: FamilyProfile.ID?
 
     var body: some View {
+        if let added { StageQuestionRow(personID: added) }
         AddRow("Someone new", text: $name, addLabel: "Add person") { add() }
         if let problem { NoticeRow(problem, kind: .problem) }
     }
@@ -370,13 +363,14 @@ private struct NewPersonRow: View {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         var book = model.vault.profiles
         do {
-            let person = try book.addProfile(named: name)
+            let person = try book.addByName(name)
             model.update {
                 $0.profiles = book
                 $0.setPerson(person.id, ofCalendar: calendar)
             }
             name = ""
             problem = nil
+            added = person.id
         } catch {
             problem = error.localizedDescription
         }
