@@ -89,12 +89,17 @@ public struct FamilyAimPeople: Sendable {
 }
 
 extension FamilyReplica {
-    /// What the family has of the aims, by record name. Nil for one taken back.
-    var aims: [String: SharedAims?] {
-        entries.filter { $0.key.hasPrefix(SharedAims.prefix) }.mapValues { entry in
+    /// What the family has of the aims, by record name.
+    var aims: [String: SharedAims] {
+        entries.filter { $0.key.hasPrefix(SharedAims.prefix) }.compactMapValues { entry in
             if case .aims(let shared)? = entry.record.item { return shared }
             return nil
         }
+    }
+
+    /// The names of those taken back, by anyone.
+    var aimsTakenBack: Set<String> {
+        Set(entries.filter { $0.key.hasPrefix(SharedAims.prefix) && $0.value.record.deleted }.keys)
     }
 }
 
@@ -103,30 +108,31 @@ extension FamilyState {
     /// gate refuses stays on this phone, and so do its days.
     public mutating func shareAims(_ book: AimBook, people: FamilyAimPeople, marks: FamilyOnlyMe, now: Date = Date()) {
         guard sharing.aims, var replica, replica.phase == .member else { return }
-        let mine = people.items(of: book), known = aimsKnown ?? [], theirs = replica.aims
+        let mine = people.items(of: book), known = aimsKnown ?? [], theirs = replica.aims, gone = replica.aimsTakenBack
         for aim in book.aims {
             let name = SharedAims.recordName(aim.id)
             guard case .aim(var item)? = mine[name] else { continue }
-            if case .aim(let held)? = theirs[name] ?? nil {
+            if case .aim(let held)? = theirs[name] {
                 guard item.at > held.at else { continue }
                 // Someone taking part who isn't linked on this phone isn't dropped by a change made here.
-                item.memberIDs += held.memberIDs.filter { people.profiles[$0] == nil && !item.memberIDs.contains($0) }
+                let others = held.memberIDs.filter { people.profiles[$0] == nil && !item.memberIDs.contains($0) }
+                item.memberIDs += others
             } else if known.contains(name), replica.takenBackByAnother(name) {
                 continue
             }
             try? replica.share(.aims(.aim(item)), choices: sharing, marks: marks, now: now)
         }
+        // A day goes only once its aim has.
         let live = replica.aims
         for (name, item) in mine.sorted(by: { $0.key < $1.key }) {
-            guard case .done(let done) = item, (live[SharedAims.recordName(done.aimID)] ?? nil) != nil, (theirs[name] ?? nil) == nil,
-                  !(known.contains(name) && replica.takenBackByAnother(name)) else { continue }
+            guard case .done(let done) = item, theirs[name] == nil, live[SharedAims.recordName(done.aimID)] != nil else { continue }
+            if known.contains(name), replica.takenBackByAnother(name) { continue }
             try? replica.share(.aims(item), choices: sharing, marks: marks, now: now)
         }
-        for (name, held) in theirs.sorted(by: { $0.key < $1.key }) {
-            guard let held, mine[name] == nil else { continue }
+        for (name, held) in theirs.sorted(by: { $0.key < $1.key }) where mine[name] == nil {
             // Taken off here since the last sync, or a day of an aim someone has deleted.
             var isOrphan = false
-            if case .done(let done) = held, let aim = theirs[SharedAims.recordName(done.aimID)] { isOrphan = aim == nil }
+            if case .done(let done) = held { isOrphan = gone.contains(SharedAims.recordName(done.aimID)) }
             guard known.contains(name) || isOrphan else { continue }
             try? replica.unshare(.aims(held), now: now)
         }
@@ -138,20 +144,18 @@ extension FamilyState {
     ///   goes at the next sync.
     public mutating func receiveAims(into book: inout AimBook, sharedFrom snapshot: AimBook, people: FamilyAimPeople) {
         guard sharing.aims, let replica, replica.phase == .member else { return }
-        let before = people.items(of: snapshot), known = aimsKnown ?? [], theirs = replica.aims
-        let here = people.items(of: book)
+        let before = people.items(of: snapshot), here = people.items(of: book), known = aimsKnown ?? []
+        for name in replica.aimsTakenBack where known.contains(name) && replica.takenBackByAnother(name) {
+            if let mine = here[name] { book.drop(mine) }
+        }
         var next: Set<String> = []
         // Backwards, so an aim ("aim.set.") comes before its days ("aim.done."), and each day finds its own.
-        for (name, held) in theirs.sorted(by: { $0.key > $1.key }) {
-            if let held {
-                // Its aim hasn't come yet, so it isn't known here, and nothing takes it back for being missing.
-                if case .done(let done) = held, book.aim(done.aimID) == nil, before[name] == nil { continue }
-                next.insert(name)
-                if before[name] != nil, here[name] == nil { continue }
-                book.take(held, people: people)
-            } else if known.contains(name), replica.takenBackByAnother(name), let mine = here[name] {
-                book.drop(mine)
-            }
+        for (name, held) in replica.aims.sorted(by: { $0.key > $1.key }) {
+            // Its aim hasn't come yet, so it isn't known here, and nothing takes it back for being missing.
+            if case .done(let done) = held, book.aim(done.aimID) == nil, before[name] == nil { continue }
+            next.insert(name)
+            if before[name] != nil, here[name] == nil { continue }
+            book.take(held, people: people)
         }
         aimsKnown = next
     }
