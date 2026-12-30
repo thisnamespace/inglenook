@@ -29,6 +29,7 @@ struct WishListsView: View {
                 }
                 .lookRows()
             }
+            LeftBehindWishesSection()
         }
         .pushedTitle("Wish lists")
         .lookPage()
@@ -158,7 +159,7 @@ struct WishView: View {
             .lookRows()
 
             if !wish.seen.isEmpty {
-                let seen = Array(wish.seen.reversed())
+                let seen = wish.pricesNewestFirst
                 Section {
                     ForEach(seen, id: \.self) { price in
                         ValueRow(price.shop, value: "\(GiftPrice.text(price.pence)), \(PriceCheck.dayText(price.seenAt))")
@@ -338,6 +339,29 @@ struct WishesKnownSection: View {
                 }
             } footer: {
                 FooterText("What each person would like, the most you'd pay and the prices you kept. No AI sees these.")
+            }
+            .lookRows()
+        }
+    }
+}
+
+/// Wishes for someone no longer in People, to read or delete. Nothing there as a rule.
+struct LeftBehindWishesSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let wishes = model.vault.wishes.leftBehind(by: model.vault.profiles.people)
+        if !wishes.isEmpty {
+            Section {
+                ForEach(wishes) { wish in
+                    NavigationLink { WishView(wishID: wish.id) } label: { Text(wish.what) }
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { wishes[$0].id }
+                    model.update { vault in ids.forEach { vault.wishes.delete($0) } }
+                }
+            } header: {
+                SectionHeader("Wishes for someone you deleted")
             }
             .lookRows()
         }

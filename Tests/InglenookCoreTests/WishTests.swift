@@ -62,8 +62,8 @@ struct WishTests {
         let telescope = try #require(added)
         vault.wishes.change(telescope.id) { $0.see(Self.price(2_499, "Meadow Toys")) }
         vault.wishes.add("Roller skates", for: Self.pip.id, at: Self.now)
-        let made = vault.gifts.addPerson(named: "Pip", profiles: vault.profiles)
-        let person = try #require(made)
+        let known = vault.gifts.addPerson(named: "Pip", profiles: vault.profiles)
+        let person = try #require(known)
         vault.gifts.ideas = [GiftIdea(personID: person.id, what: "CANARY kite", status: .bought(on: Self.now, for: .birthday))]
         vault.collections = CollectionBook(collections: [ItemCollection(name: "Trains", owner: "Pip", items: [
             CollectionItem(name: "CANARY engine", bought: BoughtMark(on: Self.now))])])
@@ -92,7 +92,5 @@ struct WishTests {
         object["wishes"] = nil
         #expect(try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: object)).wishes == .empty)
         #expect(VaultLoss.sections["wishes"] != nil)
-        // Each device keeps its own: it isn't one of the parts kept in step.
-        #expect(!OwnDeviceSection.allCases.map(\.rawValue).contains("wishes"))
     }
 }

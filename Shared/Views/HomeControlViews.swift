@@ -74,7 +74,7 @@ struct HomeControlView: View {
         .lookPage()
         .task { await model.readHome(within: 30) }
         .refreshable { await model.readHome() }
-        .sheet(item: Binding(get: { session.card }, set: { session.card = $0 })) { HomeSecureCard(command: $0) }
+        .sheet(item: Binding(get: { session.card }, set: { session.card = $0 })) { HomeSecureCard(command: $0).talksInFront() }
     }
 
     @ViewBuilder private func things(_ things: [HomeThing], titled title: String) -> some View {
@@ -320,8 +320,8 @@ struct HomeAutomationsView: View {
         .task {
             if await model.readHome(within: 10 * 60) != nil { await model.readAutomations() }
         }
-        .sheet(isPresented: $making) { HomeAutomationMaker() }
-        .sheet(item: $chosen) { HomeAutomationCard(automation: $0) }
+        .sheet(isPresented: $making) { HomeAutomationMaker().talksInFront() }
+        .sheet(item: $chosen) { HomeAutomationCard(automation: $0).talksInFront() }
         .confirmationDialog("Delete this automation?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { automation in
             Button("Delete", role: .destructive) { Task { await model.deleteAutomation(automation) } }

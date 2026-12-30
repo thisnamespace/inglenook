@@ -47,6 +47,7 @@ public enum OwnDeviceSync {
         var report = OwnDeviceSyncReport()
         if case .stopped = state.phase { report.stopped = true; return report }
         do {
+            state.openHeldSections()
             state.noteLocal(local, now: now)
             for _ in 0..<3 {
                 try await pull(&state, transport)
