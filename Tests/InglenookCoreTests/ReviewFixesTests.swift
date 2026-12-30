@@ -143,7 +143,10 @@ struct ReviewFixesTests {
         ("find photos of the dog", .findPhotos),
         ("Show me screenshots from last week", .findPhotos),
         ("tidy my calendar", .tidy),
-        ("Are there duplicate events?", .tidy)
+        ("Are there duplicate events?", .tidy),
+        ("Clean up my inbox", .cleanUpMail),
+        ("Unsubscribe me from these newsletters", .cleanUpMail),
+        ("Show me the dates in my email", .mailDates)
     ] as [(String, AskShortcut)])
     func aQuestionAboutAScreenOffersIt(question: String, shortcut: AskShortcut) {
         #expect(AskShortcut.match(question) == shortcut)
@@ -159,6 +162,8 @@ struct ReviewFixesTests {
         #expect(AskShortcut.cleanUpPhotos.isAvailable(policy: Self.policy([.photos])))
         #expect(AskShortcut.tidy.isAvailable(policy: Self.policy([.reminders])))
         #expect(!AskShortcut.tidy.isAvailable(policy: Self.policy([.photos])))
+        #expect(!AskShortcut.mailDates.isAvailable(policy: Self.policy([.calendar])))
+        #expect(AskShortcut.cleanUpMail.isAvailable(policy: Self.policy([.gmail])))
     }
 
     @Test(arguments: [

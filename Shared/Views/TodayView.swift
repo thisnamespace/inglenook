@@ -173,6 +173,8 @@ struct TodayView: View {
                 case .cleanUpPhotos: PhotoCleanupView()
                 case .findPhotos: PhotoFindView()
                 case .tidy: TidyView()
+                case .mailDates: MailDatesView()
+                case .cleanUpMail: MailCleanUpView()
                 }
             }
             .navigationDestination(isPresented: $showingMeals) { MealWeekView() }
@@ -781,6 +783,8 @@ extension AskShortcut {
         case .cleanUpPhotos: "Clean up photos"
         case .findPhotos: "Find photos"
         case .tidy: "Tidy calendars and reminders"
+        case .mailDates: "Dates in your email"
+        case .cleanUpMail: "Clean up email"
         }
     }
 
@@ -789,6 +793,8 @@ extension AskShortcut {
         case .cleanUpPhotos: "photo.stack"
         case .findPhotos: "photo.badge.magnifyingglass"
         case .tidy: "calendar.badge.checkmark"
+        case .mailDates: "envelope.open"
+        case .cleanUpMail: "envelope.badge"
         }
     }
 }

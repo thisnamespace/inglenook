@@ -21,6 +21,8 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
     case cleanUpPhotos
     case findPhotos
     case tidy
+    case mailDates
+    case cleanUpMail
 
     public var id: String { rawValue }
 
@@ -29,6 +31,8 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
         case .cleanUpPhotos: "Open Clean up"
         case .findPhotos: "Open Find photos"
         case .tidy: "Open Tidy"
+        case .mailDates: "Open Dates in your email"
+        case .cleanUpMail: "Open Clean up email"
         }
     }
 
@@ -37,6 +41,7 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
         switch self {
         case .cleanUpPhotos, .findPhotos: [.photos]
         case .tidy: [.calendar, .reminders]
+        case .mailDates, .cleanUpMail: [.gmail]
         }
     }
 
@@ -51,6 +56,9 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
         let photos = has("photo", "photos", "picture", "pictures", "screenshot", "screenshots", "burst", "bursts")
         let clearing = has("clean", "tidy", "clear", "declutter", "duplicate", "duplicates", "blurry", "delete", "remove")
         if photos && clearing { return .cleanUpPhotos }
+        let mail = has("inbox", "email", "emails", "newsletter", "newsletters", "gmail")
+        if mail && (has("clean", "tidy", "clear", "declutter", "archive") || has("unsubscribe")) { return .cleanUpMail }
+        if mail && has("date", "dates") && has("find", "show", "look", "any", "open") { return .mailDates }
         let diary = has("calendar", "calendars", "event", "events", "reminder", "reminders", "list", "lists")
         if diary && has("clean", "tidy", "declutter", "duplicate", "duplicates") { return .tidy }
         if photos && has("find", "search", "show", "look") { return .findPhotos }

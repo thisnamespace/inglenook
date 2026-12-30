@@ -103,6 +103,8 @@ private struct HomeToolSheet: View {
                 case .cleanUpPhotos: PhotoCleanupView()
                 case .findPhotos: PhotoFindView()
                 case .tidy: TidyView()
+                case .mailDates: MailDatesView()
+                case .cleanUpMail: MailCleanUpView()
                 }
             }
             .toolbar { CloseToolbarItem() }

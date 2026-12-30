@@ -102,6 +102,8 @@ final class AppModel {
         var sawOthers = false
         /// The answer holds Apple Health's figures, so it is never kept and goes to no other brain.
         var sawHealth = false
+        /// The answer holds something from an email, so it is never kept, and no brain is told of it.
+        var sawMail = false
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
         var removed: [ShieldDetail] = []
@@ -175,6 +177,9 @@ final class AppModel {
     let movement = MovementReads()
     /// A food photo and the meal made from it, gone at a lock (`AppModel+FoodPhotos.swift`). In memory only.
     let foodPhoto = FoodPhotoSession()
+    /// Gmail's access token, the dates found in email and Clean up's groups, gone at a lock (`AppModel+Mail.swift`).
+    /// In memory only.
+    let mail = MailDesk()
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -298,6 +303,7 @@ final class AppModel {
             }
             vault = Self.seededOwner(vault)
             if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }
+            if MailSeed.isOn { vault = MailSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
@@ -552,6 +558,7 @@ final class AppModel {
         shieldReads.clear()
         movement.clear()
         foodPhoto.clear()
+        mail.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -746,6 +753,8 @@ final class AppModel {
             movement.note = grant.access > .off ? await openMovement(id) : nil
             if movement.note != nil { grant = .off }
         }
+        // Gmail: Google's own sign-in page, for what was asked. Off signs out (`AppModel+MailSignIn.swift`).
+        if id == .gmail { grant = await mailGrant(grant) }
         // Locked while iOS asked: the choice is made again after unlocking.
         guard stillOpen(mark) else { return }
         update {
@@ -812,6 +821,7 @@ final class AppModel {
         clearThread()
         movement.clear()
         foodPhoto.clear()
+        mail.clear()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
@@ -1563,6 +1573,8 @@ final class AppModel {
         await checkPricesIfDue()
         guard stillOpen(mark) else { return }
         await syncWeather()
+        guard stillOpen(mark) else { return }
+        lookForMailDatesIfDue()
     }
 
     /// Something outside Inglenook changed the calendars or reminders: Apple's Calendar, or someone
@@ -1729,6 +1741,8 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, await answerMovement(asked, exchange: exchange.id, spoken: spoken) { return }
         // One plain code can't answer goes to Apple's on-device brain with the figures, and to no other.
         let aboutHealth = feature == .ask && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
+        // Whether someone has emailed, looked up in Gmail by plain code: no brain, on this device or off it.
+        if feature == .ask, brain == nil, !handedOver, await answerMail(asked, exchange: exchange.id, spoken: spoken) { return }
         // What's on and what's left to do, read here by plain code: no brain, and no wait.
         if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
         // The weather, from Apple Weather: no brain, and no web search.
@@ -1786,16 +1800,17 @@ final class AppModel {
     /// is someone else's words.
     func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
                 diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false,
-                movement: MovementQuestion? = nil) {
+                movement: MovementQuestion? = nil, fromMail: Bool = false) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
         result.mentions = items
         result.sawHealth = movement != nil
+        result.sawMail = fromMail
         exchanges[index].diary = diary
         exchanges[index].movement = movement
         exchanges[index].plainly = plainly
-        if sentTo != nil { result.sentSources = [weather == nil ? .webSearch : .weather] }
+        if sentTo != nil { result.sentSources = [fromMail ? .gmail : weather == nil ? .webSearch : .weather] }
         exchanges[index].result = result
         exchanges[index].web = web
         exchanges[index].weather = weather
@@ -1991,7 +2006,8 @@ final class AppModel {
                                 done: result.done + result.doneForYou.map(\.summary), refused: result.refused,
                                 sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
                                 refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources,
-                                sawHealth: result.sawHealth)
+                                // Something from an email is left out of what is kept, as Health's figures are.
+                                sawHealth: result.sawHealth || result.sawMail)
         }
         let waiting = pending.map {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)

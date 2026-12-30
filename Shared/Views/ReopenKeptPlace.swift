@@ -59,15 +59,22 @@ private struct ReopensKeptForm: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// True on a form opened from an email: its words are someone else's, so a lock drops it rather than
+    /// put them in the vault (rule 6). The date is found again when Inglenook next looks.
+    @Entry var keepsNoPlace = false
+}
+
 /// Joins the screen to the ones a lock keeps the place of, while it is on show.
 private struct KeepsPlaceOnLock: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.keepsNoPlace) private var keepsNoPlace
     @State private var id = UUID()
     let write: PlaceKeeper.Write
 
     func body(content: Content) -> some View {
         content
-            .onAppear { model.placeKeeper.join(id, write) }
+            .onAppear { if !keepsNoPlace { model.placeKeeper.join(id, write) } }
             // Going while locked is the lock itself, which has already read the place.
             .onDisappear { if model.state == .unlocked { model.placeKeeper.leave(id) } }
     }

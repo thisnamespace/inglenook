@@ -144,6 +144,7 @@ struct HomeDayView: View {
             if !layout.isShown(.checkIns) { CheckInSection(open: checkIn, only: model.checkInsAskingNow) }
             if !layout.isShown(.visitors) { VisitCardSection(warningsOnly: true) }
             SkillResultsSection()
+            MailFoundSection()
         }
     }
 

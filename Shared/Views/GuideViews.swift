@@ -121,6 +121,8 @@ struct AskShortcutRow: View {
                 case .cleanUpPhotos: PhotoCleanupView()
                 case .findPhotos: PhotoFindView()
                 case .tidy: TidyView()
+                case .mailDates: MailDatesView()
+                case .cleanUpMail: MailCleanUpView()
                 }
             }
         }

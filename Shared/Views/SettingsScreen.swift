@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed. Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlistmaildates` and `wishmailcleanup` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed"-InglenookSeedMail"). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
@@ -26,6 +26,8 @@ enum SettingsScreen: Hashable {
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
+    /// With "-InglenookSeedMail" (`MailSeed`).
+    case mailDates, mailCleanUp
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     case savePayments, spent
@@ -56,6 +58,8 @@ enum SettingsScreen: Hashable {
         case "savings": self = .savings
         case "savepayments": self = .savePayments
         case "spent": self = .spent
+        case "maildates": self = .mailDates
+        case "mailcleanup": self = .mailCleanUp
         case "stars": self = .stars
         case "starshistory": self = .starsHistory
         case "stickers": self = .stickers
@@ -143,6 +147,8 @@ enum SettingsScreen: Hashable {
         case .savings: MoneySavingsView()
         case .savePayments: SavePaymentsView()
         case .spent: SpentPaymentsView()
+        case .mailDates: MailDatesView()
+        case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
         case .stickers: ChildStickersView(person: "Pip")
