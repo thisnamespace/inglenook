@@ -64,9 +64,12 @@ public struct Dish: Codable, Sendable, Hashable, Identifiable {
     /// Set when this is the leftovers of an earlier dish: that dish is cooked bigger, and this one
     /// buys nothing of its own.
     public var leftoverOf: UUID?
+    /// Set when this is cooked from its own recipe with what an earlier dish left, such as a curry from
+    /// Sunday's roast. That dish is cooked bigger, and this one buys everything else (`LeftoverChain`).
+    public var madeFrom: UUID?
 
     public init(id: UUID = UUID(), recipeID: UUID? = nil, title: String, eaters: [UUID], portions: [UUID: Double] = [:],
-                swaps: [DishSwap] = [], leftoverOf: UUID? = nil) {
+                swaps: [DishSwap] = [], leftoverOf: UUID? = nil, madeFrom: UUID? = nil) {
         self.id = id
         self.recipeID = recipeID
         self.title = title
@@ -74,9 +77,10 @@ public struct Dish: Codable, Sendable, Hashable, Identifiable {
         self.portions = portions
         self.swaps = swaps
         self.leftoverOf = leftoverOf
+        self.madeFrom = madeFrom
     }
 
-    enum CodingKeys: String, CodingKey { case id, recipeID, title, eaters, portions, swaps, leftoverOf }
+    enum CodingKeys: String, CodingKey { case id, recipeID, title, eaters, portions, swaps, leftoverOf, madeFrom }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -89,6 +93,7 @@ public struct Dish: Codable, Sendable, Hashable, Identifiable {
                               uniquingKeysWith: { first, _ in first })
         swaps = try c.decodeIfPresent([DishSwap].self, forKey: .swaps) ?? []
         leftoverOf = try c.decodeIfPresent(UUID.self, forKey: .leftoverOf)
+        madeFrom = try c.decodeIfPresent(UUID.self, forKey: .madeFrom)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -102,6 +107,7 @@ public struct Dish: Codable, Sendable, Hashable, Identifiable {
                      forKey: .portions)
         try c.encode(swaps, forKey: .swaps)
         try c.encodeIfPresent(leftoverOf, forKey: .leftoverOf)
+        try c.encodeIfPresent(madeFrom, forKey: .madeFrom)
     }
 
     /// True when more than one person is eating it, which is what the shared mark shows.
@@ -235,10 +241,11 @@ public struct MealPlan: Codable, Sendable, Hashable {
         for meal in meals where meal.dishes.contains(where: { $0.id == id }) {
             set(meal.dishes.filter { $0.id != id }, on: meal.day, at: meal.slot)
         }
-        for meal in meals where meal.dishes.contains(where: { $0.leftoverOf == id }) {
+        for meal in meals where meal.dishes.contains(where: { $0.leftoverOf == id || $0.madeFrom == id }) {
             let unlinked = meal.dishes.map { dish in
                 var copy = dish
                 if copy.leftoverOf == id { copy.leftoverOf = nil }
+                if copy.madeFrom == id { copy.madeFrom = nil }
                 return copy
             }
             set(unlinked, on: meal.day, at: meal.slot)
@@ -283,6 +290,7 @@ public struct MealPlan: Codable, Sendable, Hashable {
                 var copy = dish
                 // Leftovers of a dish outside the copied days have nothing to point at.
                 copy.leftoverOf = dish.leftoverOf.flatMap { newIDs[$0] }
+                copy.madeFrom = dish.madeFrom.flatMap { newIDs[$0] }
                 return copy
             }
             return linked

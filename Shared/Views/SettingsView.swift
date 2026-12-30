@@ -1652,6 +1652,7 @@ struct KnowsView: View {
                 FooterText("Recipes you added, and what you usually buy. Tap to change or delete them.")
             }
             .lookRows()
+            PantryKnownSection()
 
             FamilySettingsLinkSection()
 

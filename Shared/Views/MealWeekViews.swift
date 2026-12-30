@@ -25,6 +25,12 @@ struct MealLineLabel: View {
                     .font(.footnote)
                     .foregroundStyle(Brand.inkMuted)
             }
+            if let uses = line.uses {
+                Text(uses)
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if line.checkAllergies { AllergyMark() }
             if let made = model.vault.madeByAI.made(line.dishID) { AIMark(item: made) }
         }
@@ -192,6 +198,7 @@ struct MealWeekView: View {
             .lookRows()
 
             FamilyHeldMealsSection()
+            WhatWeHaveWeekSection(days: shownDays.filter { $0 >= today }, rooms: rooms)
 
             // This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`): the days gone
             // wait closed at the end, and with fewer than three days left next week's start follows.
@@ -539,6 +546,7 @@ struct MealSlotEditor: View {
                                 allergyMatters: MealCheck.allergyMatters(for: dishes, people: model.mealPeople))
             VisitorMealSection(day: day, slot: slot)
             HealthPlatesSection(dishes: dishes)
+            CookMoreSection(day: day, dishes: dishes)
 
             if !twice.isEmpty {
                 Section {
@@ -610,6 +618,8 @@ struct DishEditor: View {
                     set: { id in
                         draft.recipeID = id
                         if let recipe = id.flatMap({ model.meals.recipe($0) }) { draft.title = recipe.title }
+                        // Another dish may have no use for what was left.
+                        draft.madeFrom = nil
                     })) {
                     Text("None, just a note").tag(UUID?.none)
                     ForEach(recipes) { recipe in
@@ -673,9 +683,24 @@ struct DishEditor: View {
                         ForEach(earlier, id: \.dish.id) { item in
                             Text(item.label).tag(UUID?.some(item.dish.id))
                         }
+                        // One from the freezer is from longer ago than this week.
+                        if let source = draft.leftoverOf, !earlier.contains(where: { $0.dish.id == source }) {
+                            Text(model.meals.pantry.leftover(of: source)?.title ?? "An earlier meal").tag(UUID?.some(source))
+                        }
                     }
                 } footer: {
                     TipText("Leftovers buy nothing of their own. The earlier dish is cooked bigger to cover them.")
+                }
+                .lookRows()
+            }
+
+            if let source = draft.madeFrom {
+                Section {
+                    Text("Made with what is left of \(model.meals.plan.dish(source)?.title ?? "an earlier meal")")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Cook it afresh instead") { draft.madeFrom = nil }
+                } footer: {
+                    FooterText("The earlier dish is cooked bigger for it, and that part isn't bought again.")
                 }
                 .lookRows()
             }
@@ -775,7 +800,12 @@ struct DishEditor: View {
         return model.meals.plan.meals
             .filter { week.contains($0.day) && ($0.day, $0.slot) < (day, slot) }
             .flatMap { meal in
-                meal.dishes.filter { $0.recipeID != nil && $0.leftoverOf == nil && $0.id != dishID }.map { dish in
+                meal.dishes.filter { dish in
+                    guard dish.recipeID != nil, !dish.isFromLeftovers, dish.id != dishID else { return false }
+                    // With Use what we have on, only one that would still be good to eat by then.
+                    return !model.meals.pantry.isOn || dish.id == draft.leftoverOf
+                        || model.meals.mayBeLeftovers(of: dish, cookedOn: meal.day, at: meal.slot, eatenOn: day, at: slot)
+                }.map { dish in
                     let weekday = MealDay.date(meal.day, calendar: .current)?.formatted(.dateTime.weekday(.wide)) ?? meal.day
                     return (dish, "\(dish.title), \(weekday) \(meal.slot.label.lowercased())")
                 }
@@ -817,7 +847,10 @@ struct DishEditor: View {
         }
         let eaters = dish.eaters
         dish.portions = dish.portions.filter { eaters.contains($0.key) }
-        if dish.leftoverOf != nil { dish.recipeID = nil }
+        if dish.leftoverOf != nil {
+            dish.recipeID = nil
+            dish.madeFrom = nil
+        }
         let instead = insteadOfOthers
         model.setMeals { $0.plan.put(dish, on: day, at: slot, instead: instead) }
         dismiss()

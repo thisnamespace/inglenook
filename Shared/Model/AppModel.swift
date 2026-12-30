@@ -336,6 +336,7 @@ final class AppModel {
             if arguments.contains("-InglenookSeedHealthPlan") { vault = Self.seededWithHealthPlan(vault) }
             // "-InglenookSeedSpent" is money locked, open, with payments saved as they were spent (`SpentSeed`).
             if SpentSeed.isOn { seedSpent() }
+            if PantrySeed.isOn { vault = PantrySeed.vault(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
@@ -1576,6 +1577,7 @@ final class AppModel {
     func refresh() async {
         guard state == .unlocked else { return }
         let mark = openMark
+        takeOffCookedDinners()
         readEvents()
         await loadReminders()
         guard stillOpen(mark) else { return }

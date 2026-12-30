@@ -15,6 +15,11 @@ extension AppModel {
         let names = Dictionary(vault.profiles.people.map { ($0.name, $0.alsoCalled) }, uniquingKeysWith: { first, _ in first })
         let now = Date(), calendar = Calendar.current
         let aloud = spoken || vault.readAnswersAloud
+        // "We've got half a cabbage and some mince": your own words, noted as you say them.
+        if let noted = notePantry(text, now: now, calendar: calendar) {
+            finishPlainly(text, words: noted + " Change it in Meals, What we have in.", said: noted, exchange: id, aloud: aloud)
+            return true
+        }
         // The meal plan and the shopping list are Inglenook's own, so there is no source to be off.
         if let meal = MealQuestion.read(text, now: now, calendar: calendar) {
             let people = Dictionary(vault.profiles.people.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })

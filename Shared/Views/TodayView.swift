@@ -592,6 +592,8 @@ struct TodayView: View {
             .lookRows()
         }
 
+        AfterDinnerSection()
+
         HowWasItSection()
 
         GiftPromptSection()

@@ -1322,6 +1322,72 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Use what we have, with invented foods and leftovers ("-InglenookSeedPantry"): the page, one food changed, and
+    /// the same page before anything is noted.
+    @MainActor
+    func testUseWhatWeHavePassesTheAudit() throws {
+        let app = XCUIApplication()
+        let large = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launchArguments = large + ["-InglenookSeedPantry", "full", "-InglenookOpenSettings", "whatWeHave"]
+        app.launch()
+        var findings: [String] = []
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'What is in'")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        try auditAtLargeText(app, "Use what we have", into: &findings)
+        tapWhenVisible(field, in: app)
+        field.typeText("Some spinach bought today\n")
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Noted: spinach is in.'")).firstMatch, in: app))
+        app.swipeUp()
+        app.swipeUp()
+        try auditAtLargeText(app, "Use what we have, further down", into: &findings)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mince'")).firstMatch, in: app, reach: 20)
+        settle(app)
+        try auditAtLargeText(app, "One food", into: &findings)
+
+        app.launchArguments = large + ["-InglenookSeedPantry", "empty", "-InglenookOpenSettings", "whatWeHave"]
+        app.launch()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        try auditAtLargeText(app, "Use what we have, with nothing noted", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Planning dinners from what is in: the question passed by, a dinner passed over, and the rest put on the plan.
+    @MainActor
+    func testPlanningDinnersFromWhatIsInPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedPantry", "full", "-InglenookOpenSettings", "planDinners"]
+        app.launch()
+        var findings: [String] = []
+        XCTAssertTrue(app.staticTexts["Anything that needs using up?"].firstMatch.waitForExistence(timeout: 10))
+        try auditAtLargeText(app, "Plan dinners", into: &findings)
+        tapWhenVisible(app.buttons["Skip"].firstMatch, in: app)
+        settle(app)
+        XCTAssertFalse(app.staticTexts["Anything that needs using up?"].exists, "The question can be passed by")
+        app.swipeUp()
+        try auditAtLargeText(app, "Plan dinners, further down", into: &findings)
+        tapWhenVisible(app.buttons["Something else"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["plan-dinners-add"].firstMatch, in: app, reach: 20)
+        settle(app)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// "Any left?" on home after dinner: one tap, then freezing it.
+    @MainActor
+    func testAnyLeftAfterDinnerPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedBoard", "-InglenookSeedPantry", "full", "-InglenookSeedDinnerTime"]
+        app.launch()
+        var findings: [String] = []
+        tapWhenVisible(app.buttons["any-left-enough"].firstMatch, in: app, reach: 20)
+        settle(app)
+        try auditAtLargeText(app, "Home, with dinner left over", into: &findings)
+        tapWhenVisible(app.buttons["Freeze it"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["On the freezer list"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
     /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
     @MainActor

@@ -322,6 +322,7 @@ struct HomeDayView: View {
                 }
                 .lookRows()
             }
+            AfterDinnerSection()
             HowWasItSection()
             GiftPromptSection()
             StatementReminderSection()
