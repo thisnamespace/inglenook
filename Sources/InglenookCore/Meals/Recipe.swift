@@ -123,6 +123,8 @@ public enum RecipeSource: String, Codable, Sendable, CaseIterable, Hashable {
     case brain
     /// Shared by another adult in the family.
     case family
+    /// Read on the device from photos of a cookery book's pages, checked and saved on a tap. `sourceNote` says which book.
+    case book
 
     public var label: String {
         switch self {
@@ -130,6 +132,7 @@ public enum RecipeSource: String, Codable, Sendable, CaseIterable, Hashable {
         case .capture: "From something you shared"
         case .brain: "Suggested by a brain"
         case .family: "Shared by your family"
+        case .book: "From a cookery book"
         }
     }
 }
@@ -170,7 +173,7 @@ public struct Recipe: Codable, Sendable, Hashable, Identifiable {
     /// Short labels such as "vegetarian", "quick" or "freezes well".
     public var tags: [String]
     public var source: RecipeSource
-    /// The brain or app that proposed it, or the page it was shared from. Nil for one typed by hand.
+    /// The brain or app that proposed it, the page it was shared from, or the cookery book and its page. Nil for one typed by hand.
     public var sourceNote: String?
     public var createdAt: Date
 

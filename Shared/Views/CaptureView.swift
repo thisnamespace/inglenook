@@ -157,6 +157,8 @@ struct CaptureView: View {
                     .lookRows()
                 }
 
+                if hasRead, drafts.isEmpty { DishListFoundSection(text: captured) }
+
                 if hasRead, let gift = giftFound {
                     Section {
                         Text("Sounds like a gift idea: \(gift.what)" + (gift.who.isEmpty ? "" : ", for \(gift.who)")).fixedSize(horizontal: false, vertical: true)

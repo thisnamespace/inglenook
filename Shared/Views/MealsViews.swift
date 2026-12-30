@@ -66,6 +66,17 @@ struct MealsSettingsView: View {
 
             Section {
                 NavigationLink {
+                    FavouritesView()
+                } label: {
+                    SettingsRow("Favourites", value: FavouritesView.count(model.meals.favourites.count), systemImage: "heart", tint: .accentColor)
+                }
+            } footer: {
+                TipText("The dinners you come back to. \u{201C}What shall we eat?\u{201D} chooses from them.")
+            }
+            .lookRows()
+
+            Section {
+                NavigationLink {
                     TrackingSettingsView()
                 } label: {
                     let on = model.mealPeople.filter { !model.meals.tracking.tracking(for: $0).isOff }.count
@@ -150,6 +161,7 @@ struct MealsSettingsView: View {
                     "Shopping list: one list for everything, what the meals need and anything you add. Add by voice keeps it in step with a Reminders list, for Siri, or with Alexa's list through Home Assistant.",
                     "Use what we have: off until switched on. What you tick off the shopping list is probably in, cooking a planned dinner takes its ingredients off, and you can say the rest, such as \u{201C}We've got half a cabbage\u{201D}. After dinner, home asks whether any is left. Kept in the vault, listed in What Inglenook knows, and worked out on this device.",
                     "Recipes: what the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.",
+                    "Favourites: dinners you like, some of them only a name. Ask \u{201C}What shall we eat?\u{201D} on Home, in Meals or in the conversation. Which to offer, and when you last had each, is worked out on this device from your own meals. No AI sees the favourites.",
                     "Tracking: off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.",
                     "Food labels: what is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on. A lookup sends the barcode's digits and nothing else, and each one is in the Sent log.",
                     "Food photos: for an adult's own meals. Names the foods in a photo and gives a rough range of calories, on this device. Off until switched on. A picture goes to Claude only if you tap Ask Claude, look at it and tap Send.",
@@ -184,6 +196,7 @@ struct RecipesView: View {
             AskToBuildSection(build: .recipe)
             Section {
                 Button("Add a recipe") { adding = true }
+                RecipePagesButton()
             }
             .lookRows()
             if recipes.isEmpty {
@@ -256,8 +269,14 @@ struct RecipeEditor: View {
     var resuming: KeptRecipe?
     /// True when it is the root of a sheet, which always offers Cancel.
     var inSheet = false
+    /// A new recipe with something in it already, such as one read from a cookery book.
+    var prefill: RecipePrefill?
+    /// Told once a new recipe is saved.
+    var onSaved: (Recipe.ID) -> Void = { _ in }
 
     @State private var loaded = false
+    /// The cookery book and its page, for one read from its photos.
+    @State private var book: String?
     @State private var title = ""
     @State private var serves = 4
     @State private var minutes = ""
@@ -276,7 +295,7 @@ struct RecipeEditor: View {
     private var read: [Ingredient] { IngredientParser.ingredients(from: ingredients) }
     private var current: KeptRecipe {
         KeptRecipe(recipeID: recipeID, title: title, serves: serves, minutes: minutes,
-                   ingredients: ingredients, steps: steps, tags: tags)
+                   ingredients: ingredients, steps: steps, tags: tags, book: book)
     }
     private var changed: Bool { original.map { $0 != current } ?? false }
 
@@ -289,6 +308,8 @@ struct RecipeEditor: View {
                 }
                 .lookRows()
             }
+
+            if let prefill, !prefill.doubts.isEmpty || !prefill.unsure.isEmpty { RecipeDoubtsSection(prefill: prefill) }
 
             Section {
                 TextField("Name", text: $title)
@@ -318,7 +339,11 @@ struct RecipeEditor: View {
             if !read.isEmpty {
                 Section {
                     ForEach(read) { ingredient in
-                        Text(ingredient.line)
+                        if prefill?.isUnsure(ingredient.line) == true {
+                            NoticeRow(ingredient.line + ". Check this one.", kind: .warning)
+                        } else {
+                            Text(ingredient.line)
+                        }
                     }
                 } header: {
                     SectionHeader(read.count == 1 ? "Read as 1 ingredient" : "Read as \(read.count) ingredients")
@@ -346,10 +371,14 @@ struct RecipeEditor: View {
                     .accessibilityLabel("Tags, separated by commas")
             } footer: {
                 if let saved {
-                    FooterText("\(saved.source.label). \(saved.createdAt.formatted(date: .long, time: .omitted)).")
+                    FooterText("\(saved.cameFrom). \(saved.createdAt.formatted(date: .long, time: .omitted)).")
+                } else if let book, !book.isEmpty {
+                    FooterText("From \(book). Kept with the recipe.")
                 }
             }
             .lookRows()
+
+            if let saved { RecipeFavouriteSection(recipe: saved.id) }
 
             if saved != nil {
                 Section {
@@ -410,6 +439,13 @@ struct RecipeEditor: View {
             ingredients = saved.ingredients.map(\.line).joined(separator: "\n")
             steps = saved.steps.joined(separator: "\n")
             tags = saved.tags.joined(separator: ", ")
+        } else if let prefill {
+            title = prefill.title
+            serves = prefill.serves
+            minutes = prefill.minutes.map(String.init) ?? ""
+            ingredients = prefill.ingredients.joined(separator: "\n")
+            steps = prefill.steps.joined(separator: "\n")
+            book = prefill.book
         }
         original = current
         // A form kept across a lock carries on as it was left, and counts as changed.
@@ -420,6 +456,7 @@ struct RecipeEditor: View {
             ingredients = resuming.ingredients
             steps = resuming.steps
             tags = resuming.tags
+            book = resuming.book
         }
     }
 
@@ -436,7 +473,7 @@ struct RecipeEditor: View {
             }
             return ingredient
         }
-        var recipe = saved ?? Recipe(title: title)
+        var recipe = saved ?? Recipe(title: title, source: book == nil ? .you : .book, sourceNote: book)
         recipe.title = title
         recipe.serves = serves
         recipe.minutes = Int(minutes.trimmingCharacters(in: .whitespaces))
@@ -446,6 +483,7 @@ struct RecipeEditor: View {
         if let message = model.saveRecipe(recipe) {
             error = message
         } else {
+            if recipeID == nil { onSaved(recipe.id) }
             dismiss()
         }
     }

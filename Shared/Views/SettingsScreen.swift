@@ -57,6 +57,9 @@ enum SettingsScreen: Hashable {
     /// Logos for other places, with this month's places to ask about ("-InglenookSeedSpent" and "-InglenookSeedPlaceLogos").
     /// `placelogos` is the source's own screen, with none.
     case otherLogos
+    /// "What shall we eat?", with "-InglenookSeedFavourites", and the week's shopping. `cookerybook` is Recipes, whose
+    /// sheet opens by itself with "-InglenookSeedRecipePages", and `pastelist` is a list pasted, ready to look over.
+    case whatToEat, favourites, pasteList, cookeryBook, weekShop
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -83,6 +86,11 @@ enum SettingsScreen: Hashable {
         case "months": self = .months
         case "savings": self = .savings
         case "money": self = .money
+        case "whattoeat": self = .whatToEat
+        case "favourites": self = .favourites
+        case "pastelist": self = .pasteList
+        case "cookerybook": self = .cookeryBook
+        case "weekshop": self = .weekShop
         case "statement": self = .statement
         case "savepayments": self = .savePayments
         case "spent": self = .spent
@@ -284,6 +292,11 @@ enum SettingsScreen: Hashable {
             EmptyView()
             #endif
         case .whatWeHave: WhatWeHaveView()
+        case .whatToEat: WhatToEatView()
+        case .favourites: FavouritesView()
+        case .pasteList: PastedListScreen()
+        case .cookeryBook: RecipesView()
+        case .weekShop: WeekShopView(days: PlanDinnersView.week(from: Date()))
         case .planDinners: PlanDinnersView(days: PlanDinnersView.week(from: Date()), rooms: [:])
         case .homeLinkNext: HomeLinkNextView()
         case .homeControl: HomeControlView()

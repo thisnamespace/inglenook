@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// A dinner for each empty evening, from the family's own recipes and what is in (`DinnerPlanner`), and the lunches
+/// A dinner for each empty evening, from the family's own recipes, favourites and what is in (`DinnerPlanner`), and the lunches
 /// leftovers would make (`LunchPlanner`). Plain code offers and
 /// the person chooses: nothing is on the plan until the tap at the end.
 struct PlanDinnersView: View {
@@ -26,6 +26,8 @@ struct PlanDinnersView: View {
     @State private var oddBits: [String] = []
     @State private var typed = ""
     @State private var said: (words: String, isRead: Bool)?
+    /// The shopping for what was just put on the plan.
+    @State private var isShopping = false
 
     /// Today and the six days after.
     static func week(from now: Date) -> [String] {
@@ -64,11 +66,12 @@ struct PlanDinnersView: View {
                             book.putOnThePlan(ideas)
                             book.putLunchesOnThePlan(lunches)
                         }
-                        dismiss()
+                        // The week's shopping is the next step, unless there is nothing to buy.
+                        if model.shopping(on: days).diff.isEmpty { dismiss() } else { isShopping = true }
                     }
                     .accessibilityIdentifier("plan-dinners-add")
                 } footer: {
-                    FooterText("Nothing changes until you tap. Then add what the meals need to the shopping list.")
+                    FooterText("Nothing changes until you tap. Then the shopping for them is one more.")
                 }
                 .lookRows()
             }
@@ -78,7 +81,7 @@ struct PlanDinnersView: View {
             Section {
                 HowThisWorksLink("How these are chosen", paragraphs: [
                     "Allergies and safety come first: a dish someone eating mustn't have is never offered. Then what the evening allows, busy or free. Then what needs using, what you like, and last what there is to buy.",
-                    "They are all your own recipes, and no AI chooses them. A dish isn't offered twice in a week.",
+                    "They are all your own recipes and favourites, and no AI chooses them. A dish isn't offered twice in a week. A favourite with only a name isn't chosen here for someone with an allergy, since there is nothing to check.",
                     "Leftovers are at most as many dinners a week as you chose in Use what we have, and lunches don't count towards it. Nobody's portion is changed.",
                     "Leftovers for lunch go to whoever can eat them safely where they are. When there is some and not a whole meal, that is one adult. A lunch that has its dinner cooked bigger starts switched off."
                 ])
@@ -89,6 +92,7 @@ struct PlanDinnersView: View {
         .scrollDismissesKeyboard(.immediately)
         .lookPage()
         .task { model.takeOffCookedDinners() }
+        .navigationDestination(isPresented: $isShopping) { WeekShopView(days: days) }
         .onChange(of: model.meals, initial: true) { _, _ in work() }
         // A dinner left out may leave something for lunch.
         .onChange(of: left) { _, _ in workOutLunches() }
@@ -118,7 +122,7 @@ struct PlanDinnersView: View {
             Toggle(isOn: Binding(get: { !left.contains(idea.day) }, set: { on in if on { left.remove(idea.day) } else { left.insert(idea.day) } })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(idea.dish.title)
-                    ForEach([idea.uses, idea.shopping, idea.saving].compactMap { $0 }, id: \.self) { line in
+                    ForEach([idea.reason, idea.shopping, idea.saving].compactMap { $0 }, id: \.self) { line in
                         Text(line).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                 }
@@ -151,7 +155,8 @@ struct PlanDinnersView: View {
     }
 
     private func work() {
-        ideas = DinnerPlanner.ideas(for: days, in: model.meals, people: model.mealPeople, rooms: rooms, passed: passed, now: Date(), calendar: .current)
+        ideas = DinnerPlanner.ideas(for: days, in: model.meals, people: model.mealPeople, rooms: rooms, ends: model.evenings(days).ends,
+                                    guests: model.vault.visitors, passed: passed, now: Date(), calendar: .current)
         left.formIntersection(ideas.map(\.day))
         workOutLunches()
         oddBits = model.oddBits

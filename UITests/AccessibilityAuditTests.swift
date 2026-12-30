@@ -1446,6 +1446,75 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// "What shall we eat?" from Home (`EatSeed`): three offered, one chosen, its shopping added and both taken back, for
+    /// a family with an allergy. Then with nothing saved to choose from.
+    @MainActor
+    func testWhatShallWeEatPassesTheAudit() throws {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedFavourites", "allergy"] + large
+        app.launch()
+        var findings: [String] = []
+        tapWhenVisible(app.buttons["home-what-to-eat"].firstMatch, in: app, reach: 20)
+        XCTAssertTrue(app.buttons["eat-idea-0"].firstMatch.waitForExistence(timeout: 10), "A dinner is offered with nothing asked first")
+        XCTAssertFalse(app.buttons["eat-idea-3"].exists, "Three at most")
+        try auditAtLargeText(app, "What shall we eat?", into: &findings)
+        tapWhenVisible(app.buttons["eat-pick-one"].firstMatch, in: app, reach: 20)
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is on the plan for tonight'")).firstMatch, in: app))
+        tapWhenVisible(app.buttons["eat-shop"].firstMatch, in: app, reach: 20)
+        settle(app)
+        try auditAtLargeText(app, "A dinner chosen and shopped for", into: &findings)
+        tapWhenVisible(app.buttons["eat-undo"].firstMatch, in: app, reach: 20)
+        XCTAssertTrue(app.buttons["eat-idea-0"].firstMatch.waitForExistence(timeout: 5), "Undo offers dinners again")
+
+        for (seed, screen, name) in [([], "whattoeat", "What shall we eat?, with nothing saved"), ([], "favourites", "Favourites, empty"),
+                                     (["-InglenookSeedFavourites"], "favourites", "Favourites"), (["-InglenookSeedFavourites"], "weekshop", "The week's shopping"),
+                                     (["-InglenookSeedFavourites"], "whattoeat", "What shall we eat?, in Settings")] as [([String], String, String)] {
+            for size in [[], large] {
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", screen] + seed + size
+                app.launch()
+                settle(app)
+                try auditAtLargeText(app, name + (size.isEmpty ? "" : ", large text"), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// A pasted list of dinners, looked over in its table.
+    @MainActor
+    func testAPastedListOfDinnersPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedFavourites", "-InglenookOpenSettings", "pasteList"]
+        app.launch()
+        var findings: [String] = []
+        XCTAssertTrue(app.buttons["dish-list-add"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(reveal(app.switches.matching(NSPredicate(format: "label CONTAINS 'A favourite already'")).firstMatch, in: app), "One that is there already is marked")
+        try auditAtLargeText(app, "A pasted list", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Recipes read from a cookery book, with invented pages: the ones that look right saved together, and a doubtful one
+    /// opened to check.
+    @MainActor
+    func testRecipesFromACookeryBookPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedRecipePages", "-InglenookOpenSettings", "cookeryBook"]
+        app.launch()
+        var findings: [String] = []
+        XCTAssertTrue(reveal(app.buttons["recipe-pages-save-all"].firstMatch, in: app), "Two of the pages look right")
+        try auditAtLargeText(app, "From a cookery book", into: &findings)
+        tapWhenVisible(app.buttons["recipe-pages-save-all"].firstMatch, in: app, reach: 20)
+        settle(app)
+        tapWhenVisible(app.buttons["read-recipe-3"].firstMatch, in: app, reach: 20)
+        settle(app)
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Check: 3OO g rice'")).firstMatch, in: app), "The line that was hard to read is named")
+        try auditAtLargeText(app, "A recipe to check", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// "Any left?" on home after dinner: one tap, then freezing it.
     @MainActor
     func testAnyLeftAfterDinnerPassesTheAudit() throws {

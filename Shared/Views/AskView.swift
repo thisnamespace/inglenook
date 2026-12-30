@@ -531,6 +531,7 @@ struct ConversationThread: View {
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
         if exchange.collection != nil { return true }
+        if let eat = exchange.eat { return exchange.id == model.exchanges.last?.id && (eat.isOpen || eat.chosen != nil) }
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
@@ -562,6 +563,7 @@ struct ConversationThread: View {
         }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
         if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
+        if let eat = exchange.eat { EatTurnRows(exchange: exchange, turn: eat, disabled: thinking) }
         if let result = exchange.result {
             // By position: the same message can come back twice, such as two unusable facts.
             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
@@ -588,7 +590,7 @@ struct ConversationThread: View {
                 }
             }
             // Web search is on, and the brain answered: the same question can go to the web instead.
-            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }

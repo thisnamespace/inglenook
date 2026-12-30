@@ -1699,11 +1699,12 @@ struct KnowsView: View {
                 } label: {
                     ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
                 }
+                NavigationLink { FavouritesView() } label: { ValueRow("Favourite dinners", value: FavouritesView.count(model.meals.favourites.count)) }
                 UsualBuysLink()
             } header: {
                 SectionHeader("Meals")
             } footer: {
-                FooterText("Recipes you added, and what you usually buy. Tap to change or delete them.")
+                FooterText("Recipes and favourites you added, and what you usually buy. Tap to change or delete them.")
             }
             .lookRows()
             PantryKnownSection()
