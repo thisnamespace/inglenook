@@ -233,7 +233,7 @@ struct WayBookTests {
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel.swift")
         // Answered before any brain is asked, and never put in what one is shown.
         let answered = try #require(app.range(of: "await answerWay("))
-        let asked = try #require(app.range(of: "var result = try await ask(asked"))
+        let asked = try #require(app.range(of: "try await ask(asked, feature: feature, using: settings"))
         #expect(answered.lowerBound < asked.lowerBound)
         #expect(!app.contains("vault.ways"))
     }
