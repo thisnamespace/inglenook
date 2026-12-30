@@ -231,7 +231,7 @@ public enum CollectionSearch {
             if pages[id, default: []].count < 3, pages[id]?.contains(page) != true { pages[id, default: []].append(page) }
         }
         let returned = Set(reply.pages.keys.compactMap(ShopAddress.page)).sorted { $0.absoluteString < $1.absoluteString }
-            .map { (url: $0, words: RangeWords.set($0.path), codes: ShopList.codes(in: $0.path)) }
+            .map { (url: $0, words: RangeWords.set($0.path), codes: ShopRangePage.codes(in: $0.path)) }
         let about = Set(RangeWords.list(range ?? ""))
         for one in asked {
             let own = Set(RangeWords.own(one.name, without: about)), code = one.code.map(NumberCheck.bare)

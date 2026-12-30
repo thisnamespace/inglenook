@@ -6,7 +6,7 @@ import Foundation
 // it. A picture is taken for a thing only when it is in that thing's own link, or says the thing's name itself,
 // and never because it stands near. Plain code, with limits, and nothing in a page is ever run.
 
-public struct ShopList: Sendable, Hashable {
+public struct ShopRangePage: Sendable, Hashable {
     static let mostTags = 60_000
     static let mostCards = 600
 
@@ -216,7 +216,7 @@ extension PageTags {
             }
             at = open + 1
             tags += 1
-            guard tags <= ShopList.mostTags else { return }
+            guard tags <= ShopRangePage.mostTags else { return }
             if starts("!--", at: at) {
                 guard let end = find("-->", from: at) else { return }
                 at = end + 3

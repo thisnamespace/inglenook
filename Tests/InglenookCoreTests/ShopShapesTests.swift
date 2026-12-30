@@ -93,7 +93,7 @@ struct ShopListTests {
                      "<script>var a = \"<a href='/x'>Cart £4</a>\"</script>", "<!-- <a href='/x'>Cart £4</a> -->"] {
             #expect(read(html).entries(seen: Date()).isEmpty, "\(html.prefix(40))")
         }
-        let bytes = ShopList(Data([0xFF, 0x3C, 0x61, 0x20, 0x00, 0x3E, 0x3C]), at: url("https://www.barn.example/"))
+        let bytes = ShopRangePage(Data([0xFF, 0x3C, 0x61, 0x20, 0x00, 0x3E, 0x3C]), at: url("https://www.barn.example/"))
         #expect(bytes.cards.isEmpty)
     }
 }

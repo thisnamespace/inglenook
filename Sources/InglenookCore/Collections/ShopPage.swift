@@ -34,7 +34,7 @@ public struct ShopPage: Sendable, Hashable {
     /// The price for the page as a whole.
     let pence: Int?
     /// What its links and pictures say, for a page that lists many or writes nothing for search engines.
-    let list: ShopList
+    let list: ShopRangePage
 
     /// - Parameter address: where the page was in the end, so a picture named without its site is on this one.
     public init(_ data: Data, at address: URL) {
@@ -66,7 +66,7 @@ public struct ShopPage: Sendable, Hashable {
         self.products = products
         pence = [("product:price:amount", "product:price:currency"), ("og:price:amount", "og:price:currency"), ("itemprop:price", "itemprop:pricecurrency")]
             .compactMap { Self.pounds(said[$0.0], said[$0.1]) }.first
-        list = ShopList(kept, at: address)
+        list = ShopRangePage(kept, at: address)
     }
 
     /// A price only in pounds: one with no currency is taken only when it says "£" itself.
@@ -234,7 +234,7 @@ public struct ShopPage: Sendable, Hashable {
         guard Set(products.map(\.name)).count <= 1 else { return nil }
         let product = products.first
         // "Acorn Cart | Thimble Row": the part before the shop's own name.
-        let written = product?.name ?? ShopList.cleaned(title.components(separatedBy: CharacterSet(charactersIn: "|\u{2013}")).first ?? "")
+        let written = product?.name ?? ShopRangePage.cleaned(title.components(separatedBy: CharacterSet(charactersIn: "|\u{2013}")).first ?? "")
         let shown = (product?.pictures ?? []) + pictures, asked = product?.pence ?? pence
         guard written.filter(\.isLetter).count > 2, written.count <= 100, !shown.isEmpty, asked != nil || product != nil else { return nil }
         let price = asked.map { ShopPrice(pence: $0, site: ShopAddress.site(of: address), seen: seen, page: address) }
