@@ -497,6 +497,12 @@ struct PantryTests {
 
     struct Missing: Error {}
 
+    @Test func anAmountIsReadBesideItsFood() {
+        #expect(PantryItem.amount(typed: "500 g", of: "Mince")?.grams == 500 && PantryItem.amount(typed: "half", of: "Cabbage")?.counts == ["": 0.5])
+        #expect(PantryItem.amount(typed: "half a pack", of: "Pasta")?.counts == ["pack": 0.5] && PantryItem.amount(typed: "2 tins", of: "Tomatoes")?.counts == ["tin": 2])
+        #expect(PantryItem.amount(typed: " ", of: "Mince")?.isEmpty == true && PantryItem.amount(typed: "loads", of: "Mince") == nil)
+    }
+
     @Test func theNewestWordOnAFoodIsTheOneThatCounts() {
         var book = Self.book()
         Self.say("500 g mince bought today", on: Self.sunday, &book)

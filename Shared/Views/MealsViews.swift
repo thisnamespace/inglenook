@@ -44,6 +44,17 @@ struct MealsSettingsView: View {
 
             Section {
                 NavigationLink {
+                    WhatWeHaveView()
+                } label: {
+                    SettingsRow("Use what we have", value: model.meals.pantry.isOn ? "On" : "Off", systemImage: "refrigerator", tint: .accentColor)
+                }
+            } footer: {
+                FooterText("Off until switched on. Dinners from leftovers and what is in, and less to buy.")
+            }
+            .lookRows()
+
+            Section {
+                NavigationLink {
                     RecipesView()
                 } label: {
                     SettingsRow("Recipes", value: RecipesView.count(model.meals.recipes.count), systemImage: "book", tint: .accentColor)
@@ -137,6 +148,7 @@ struct MealsSettingsView: View {
                 HowThisWorksLink(paragraphs: [
                     "This week's meals: who is eating what, for every meal of the week. Home shows tonight's, and opens the week and the shopping list.",
                     "Shopping list: one list for everything, what the meals need and anything you add. Add by voice keeps it in step with a Reminders list, for Siri, or with Alexa's list through Home Assistant.",
+                    "Use what we have: off until switched on. What you tick off the shopping list is probably in, cooking a planned dinner takes its ingredients off, and you can say the rest, such as \u{201C}We've got half a cabbage\u{201D}. After dinner, home asks whether any is left. Kept in the vault, listed in What Inglenook knows, and worked out on this device.",
                     "Recipes: what the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.",
                     "Tracking: off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.",
                     "Food labels: what is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on. A lookup sends the barcode's digits and nothing else, and each one is in the Sent log.",

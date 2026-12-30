@@ -219,6 +219,8 @@ public struct EatenDish: Sendable, Hashable, Identifiable {
     public var day: String
     public var slot: MealSlot
     public var id: UUID { dish.id }
+    /// Its name in a sentence: "Any left of the cottage pie?"
+    public var name: String { MealBook.dishInSentence(dish.title) }
 }
 
 extension MealBook {

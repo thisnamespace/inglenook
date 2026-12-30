@@ -148,6 +148,19 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
 
     // MARK: Words
 
+    /// An amount typed on its own beside a food: "500 g", "2 tins", "half a pack". Empty for nothing typed, and nil for
+    /// words that aren't one.
+    public static func amount(typed text: String, of name: String) -> GroceryAmount? {
+        var words = MealText.oneLine(text).lowercased()
+        guard !words.isEmpty else { return GroceryAmount() }
+        for half in ["half a ", "half an "] where words.hasPrefix(half) { words = "half " + words.dropFirst(half.count) }
+        guard let read = IngredientParser.ingredient(from: "\(words) \(name)"), let size = read.amount,
+              PantryFood.key(for: read.name) == PantryFood.key(for: name) else { return nil }
+        var amount = GroceryAmount()
+        amount.add(size, read.unit)
+        return amount
+    }
+
     /// "500 g", "2 tins", "half", or nil when nobody said.
     public var howMuch: String? {
         var parts: [String] = []

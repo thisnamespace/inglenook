@@ -320,6 +320,7 @@ final class AppModel {
             if arguments.contains("-InglenookSeedCloudBrain") { vault = Self.seededWithCloudBrain(vault) }
             // "-InglenookSeedHealthPlan" is a health plan under way, for whoever "-InglenookOwner" names.
             if arguments.contains("-InglenookSeedHealthPlan") { vault = Self.seededWithHealthPlan(vault) }
+            if PantrySeed.isOn { vault = PantrySeed.vault(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
@@ -1548,6 +1549,7 @@ final class AppModel {
     func refresh() async {
         guard state == .unlocked else { return }
         let mark = openMark
+        takeOffCookedDinners()
         readEvents()
         await loadReminders()
         guard stillOpen(mark) else { return }

@@ -112,6 +112,15 @@ struct GroceryListView: View {
                 FooterText("Staples you always keep, such as salt and oil. The meals never put them on the list.")
             }
             .lookRows()
+
+            if model.meals.pantry.isOn {
+                Section {
+                    NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(model.meals.pantry)) }
+                } footer: {
+                    TipText("What you tick off here is taken to be in, and the meals leave it off the list.")
+                }
+                .lookRows()
+            }
         }
         .pushedTitle("Shopping list")
         .scrollDismissesKeyboard(.immediately)
@@ -252,7 +261,8 @@ struct GroceryBuildView: View {
 
             if diff.isEmpty {
                 Section {
-                    NoticeRow(proposal.needs.toBuy.isEmpty ? "No meals from recipes on those days" : "The list already has everything those meals need")
+                    NoticeRow(!proposal.needs.haveIn.isEmpty ? "Everything those meals need is in, or on the list"
+                        : proposal.needs.toBuy.isEmpty ? "No meals from recipes on those days" : "The list already has everything those meals need")
                 }
                 .lookRows()
             }
@@ -289,6 +299,8 @@ struct GroceryBuildView: View {
                 }
                 .lookRows()
             }
+
+            HaveInSection(covers: proposal.needs.haveIn)
 
             if !proposal.needs.inCupboard.isEmpty {
                 Section {

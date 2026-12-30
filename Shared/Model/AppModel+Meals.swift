@@ -37,6 +37,8 @@ extension AppModel {
     func setMeals(_ change: (inout MealBook) -> Void) {
         var book = vault.meals
         change(&book)
+        // What was just ticked off the list is probably in, with Use what we have on.
+        book.noticeBought(since: vault.meals.list, now: Date(), calendar: .current)
         guard book != vault.meals else { return }
         update { $0.meals = book }
         syncMealsOutside()
