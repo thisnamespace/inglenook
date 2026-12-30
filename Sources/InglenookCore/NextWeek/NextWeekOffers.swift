@@ -71,9 +71,13 @@ public enum NextWeekOffers {
                                              "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "weekend", "morning", "afternoon", "evening", "night"]
 
     private static func telling(_ text: String) -> Set<String> {
-        Set(DistressCheck.normalise(text).split(separator: " ").map(String.init).filter { $0.count > 2 && !small.contains($0) }
+        var found = Set<String>()
+        for word in DistressCheck.normalise(text).split(separator: " ").map(String.init) where word.count > 2 && !small.contains(word) {
             // "swims" and "swim" are one word.
-            .map { $0.count > 4 && $0.hasSuffix("s") && !$0.hasSuffix("ss") ? String($0.dropLast()) : $0 })
+            let isPlural = word.count > 4 && word.hasSuffix("s") && !word.hasSuffix("ss")
+            found.insert(isPlural ? String(word.dropLast()) : word)
+        }
+        return found
     }
 
     /// The events the words name, those sharing the most words first. A day in the words has to be the event's.
@@ -81,7 +85,8 @@ public enum NextWeekOffers {
         let wanted = telling(line), text = " " + DistressCheck.normalise(line) + " "
         let names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
         // As `Calendar` counts them, from 1.
-        let days = names.indices.filter { text.contains(" " + names[$0] + " ") || text.contains(" " + names[$0] + "s ") }.map { $0 + 1 }
+        var days = Set<Int>()
+        for (index, name) in names.enumerated() where text.contains(" \(name) ") || text.contains(" \(name)s ") { days.insert(index + 1) }
         guard !wanted.isEmpty else { return [] }
         var found: [(event: FamilyEvent, shared: Int)] = []
         for event in events where event.takesTime && event.start > now {
