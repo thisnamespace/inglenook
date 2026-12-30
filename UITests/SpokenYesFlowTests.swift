@@ -1,0 +1,90 @@
+import XCTest
+
+/// Asked for in the person's own words, said back, and added with a yes (30 Dec 2026). `-InglenookReadsAdds` lets plain
+/// code read them beside the scripted brain, as it does in the app.
+extension FlowTests {
+    @MainActor
+    private func send(_ words: String) {
+        type(words, into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+    }
+
+    /// "Add dentist tomorrow at 10", "make it eleven", "yes", then "undo".
+    @MainActor
+    func testAYesAddsWhatWasSaidBack() throws {
+        let title = unique("Dentist")
+        try launch(brain: .scripted, arguments: ["-InglenookReadsAdds"])
+        turnOn("Calendars")
+        open("Ask")
+        send("Add \(title) tomorrow at 10")
+        XCTAssertTrue(text(containing: "from 10:00 to 11:00").waitForExistence(timeout: 10), "It wasn't said back.")
+        XCTAssertTrue(find(app.buttons["Confirm"].firstMatch), "The tap has gone.")
+        snap("Said back, with its card")
+        send("No, make it eleven")
+        XCTAssertTrue(text(containing: "from 11:00 to 12:00").waitForExistence(timeout: 10), "It wasn't put right.")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Confirm'")).count, 1, "The first one is still waiting.")
+        send("Yes please")
+        XCTAssertTrue(text(containing: "Added \(title) to ").waitForExistence(timeout: 10), "A yes didn't add it.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "Its card is still there.")
+        XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "There is no Undo.")
+        snap("Added with a yes")
+        send("No, take it off")
+        XCTAssertTrue(text(containing: "OK, that's undone.").waitForExistence(timeout: 10), "It wasn't taken off.")
+        open("Today")
+        showDay(1)
+        XCTAssertFalse(eventRow(title).exists, "It is still in the calendar.")
+    }
+
+    /// "No" takes the card away, and a yes after something else has been talked about adds nothing.
+    @MainActor
+    func testANoLeavesItOutAndALateYesNeedsTheTap() throws {
+        let title = unique("Dentist")
+        try launch(brain: .scripted, script: ["joke": ["reply": "Why did the chicken cross the road."]], arguments: ["-InglenookReadsAdds"])
+        turnOn("Calendars")
+        open("Ask")
+        send("Add \(title) tomorrow at 10")
+        XCTAssertTrue(text(containing: "Shall I?").waitForExistence(timeout: 10), "It wasn't said back.")
+        send("No thanks")
+        XCTAssertTrue(text(containing: "OK, I've left it out.").waitForExistence(timeout: 10), "A no wasn't taken.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "Its card is still there.")
+
+        send("Add \(title) tomorrow at 3")
+        XCTAssertTrue(text(containing: "from 15:00 to 16:00").waitForExistence(timeout: 10), "It wasn't said back.")
+        send("Tell me a joke")
+        XCTAssertTrue(answer("Why did the chicken cross the road.").waitForExistence(timeout: 10), "It didn't answer.")
+        send("Yes")
+        XCTAssertTrue(text(containing: "We've talked about something else since, so it needs your tap").waitForExistence(timeout: 10), "The yes was taken for it.")
+        XCTAssertTrue(find(app.buttons["Confirm"].firstMatch), "The tap has gone.")
+        snap("A late yes")
+        reach(app.buttons["Skip"].firstMatch)
+    }
+
+    /// "Add milk to the shopping list" with a brain: straight on Inglenook's own list, with Undo, and nothing switched on.
+    @MainActor
+    func testMilkGoesStraightOnTheShoppingList() throws {
+        try launch(brain: .scripted)
+        open("Ask")
+        send("Add milk to the shopping list")
+        XCTAssertTrue(text(containing: "Added milk to the shopping list.").waitForExistence(timeout: 10), "It isn't on the list.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "It waited for a tap.")
+        snap("Milk on the list")
+        reach(app.buttons["Undo"].firstMatch)
+        XCTAssertTrue(text(containing: "Undone.").waitForExistence(timeout: 5), "It wasn't taken off.")
+    }
+
+    /// The same with no brain, from Quick add.
+    @MainActor
+    func testMilkGoesOnTheShoppingListWithNoBrain() throws {
+        try launch()
+        open("Ask")
+        type("Add milk to the shopping list", into: growingField)
+        hideKeyboard()
+        let add = app.buttons["quick-add-shopping"].firstMatch
+        XCTAssertTrue(find(add), "Quick add doesn't see that it is shopping.")
+        add.tap()
+        XCTAssertTrue(text(containing: "Added milk to the shopping list.").waitForExistence(timeout: 5), "It isn't on the list.")
+        snap("Milk on the list, with no brain")
+        reach(app.buttons["Undo"].firstMatch)
+        XCTAssertTrue(text(containing: "Undone.").waitForExistence(timeout: 5), "It wasn't taken off.")
+    }
+}

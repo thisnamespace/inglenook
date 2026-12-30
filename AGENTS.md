@@ -43,6 +43,8 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
 
    A yes in words, typed or said by the person, is as good as a tap only for an offer Inglenook makes about its own data that can be undone (Michael's decision, 30 Dec 2026). Never for these four, money or a lock at home. See `OfferKind.takesWords`.
 
+   When the person asks in their own words for an event, a reminder or shopping to be added or changed, a yes to Inglenook saying it back in full is as good as the tap, and it is done with Undo (Michael's decision, 30 Dec 2026). Plain code decides, never a brain, and `ActionValidator` checks it again at the yes. It has to answer the last question asked, on that screen, within two minutes, with nothing else waiting. Never for these four, an event with guests, a calendar shared outside the family, money, a private chat, a child's device or a screen anyone in the room could answer: there only the tap does it. The card always keeps its tap. See `SpokenYes`.
+
    At home, lights, music, heating, blinds and scenes go when the person asks. Locks, garage doors and the alarm need a tap and Face ID every time, both ways. Automations always wait for a tap and never include those three. A cloud brain's suggestion always waits (Michael's decision, 30 Dec 2026).
 
    The user may let other actions run without asking, but only for Apple's on-device brain unless they choose otherwise for cloud brains, and Inglenook then tells them and offers undo.

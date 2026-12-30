@@ -18,6 +18,19 @@ struct LiveOffer {
     let decline: @MainActor (AppModel) -> String
     /// Does it, for the choices meant.
     let accept: @MainActor (AppModel, _ chosen: [String], _ spoken: Bool) async -> OfferOutcome
+    /// For a change said back to the person (`SpokenYes`): what is waiting, and the question as it was put.
+    var asks: AskedChanges?
+    /// Said over, stopped part way or left behind, so a yes may not have been for it.
+    var isCutShort = false
+}
+
+/// Changes that wait on cards, said back in full, that a yes makes.
+struct AskedChanges {
+    let ids: [AppModel.PendingAction.ID]
+    let question: String
+    /// The screen it was asked on.
+    let place: TalkPlaces.Place
+    let askedAt = Date()
 }
 
 /// What is left to say once an offer has been taken up.
@@ -47,12 +60,19 @@ extension AppModel {
     func answerOffer(_ asked: String, shown: String, from way: ThreadWay, spoken: Bool, handedOver: Bool) async -> Bool {
         // Long enough ago that it starts a new conversation, so it is no answer to this one.
         guard !handedOver, ThreadStart.decide(way, last: lastMessageAt, now: Date(), calendar: .current, isPrivate: privateChat != nil) == .carryOn else { return false }
-        if let live = liveOffer, live.after == exchanges.last?.id {
+        // "Undo" and "No, take it off", to what was just added.
+        if await undoesLast(asked, shown: shown, spoken: spoken) { return true }
+        if let live = liveOffer, live.after == exchanges.last?.id, stillWaits(live) {
             var offer = live.offer
             if !live.wasAsked, lastTurnAsks { offer.takesPlainYes = false }
             switch OfferAnswer.read(asked, to: offer, isOwnWords: !handedOver) {
             case .yes(let chosen):
                 liveOffer = nil
+                // Looked at again now: only the tap will do if anything has changed since it was asked.
+                if let asks = live.asks, let why = whyNotByWord(asks, isCutShort: live.isCutShort) {
+                    needsTap(asks.ids, why: why, from: live.after, shown: shown, spoken: spoken)
+                    return true
+                }
                 switch await live.accept(self, chosen, spoken) {
                 case .say(let words): tell(words, asked: shown, spoken: spoken)
                 case .sayThen(let words, let then): then(self, tell(words, asked: shown, spoken: spoken))
@@ -77,8 +97,14 @@ extension AppModel {
         }
         if let (kind, cards) = waitingForATap, OfferAnswer.read(asked, to: SpokenOffer(kind), isOwnWords: !handedOver) == .needsTap {
             // The cards come down under the words that say so.
-            if let turn = exchanges.last?.id { takeCards(cards, from: turn) }
-            tell(kind.tapWords, asked: shown, spoken: spoken, cards: cards)
+            needsTap(cards, why: kind == .change ? whyItNeedsATap(cards) ?? kind.tapWords : kind.tapWords, from: exchanges.last?.id, shown: shown, spoken: spoken)
+            return true
+        }
+        // A yes to what was asked before the last thing said. The tap is still there.
+        if let live = liveOffer, let asks = live.asks, live.after != exchanges.last?.id, !lastTurnAsks, stillWaits(live),
+           case .yes? = OfferAnswer.read(asked, to: live.offer, isOwnWords: !handedOver) {
+            liveOffer = nil
+            needsTap(asks.ids, why: SpokenYes.movedOn, from: live.after, shown: shown, spoken: spoken)
             return true
         }
         guard NewConversationWords.asks(asked) else { return false }

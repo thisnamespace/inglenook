@@ -19,7 +19,7 @@ struct PrivacyLinesTests {
     @Test func withEveryChangeAskedReadAndWriteSaysEachWaits() {
         let grant = policy(access: .readWrite).grant(for: .calendar)
         let line = OnboardingStep.accessLine(.readWrite, reminders: false, grant: grant, brains: [.onDevice])
-        #expect(line == "Also adds and changes events. Each change waits for your tap.")
+        #expect(line == "Also adds and changes events. Each change waits for your tap, or for your yes when you asked for it.")
         #expect(ActionValidator.decide(ApprovalTests.create, policy: policy(access: .readWrite), from: .onDeviceBrain) == .needsConfirmation)
     }
 
@@ -38,7 +38,7 @@ struct PrivacyLinesTests {
         let asks = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell])
         #expect(ActionValidator.decide(ApprovalTests.create, policy: asks, from: .cloudBrain) == .needsConfirmation)
         #expect(OnboardingStep.accessLine(.readWrite, reminders: false, grant: asks.grant(for: .calendar), brains: [.claude])
-            .contains("Each change waits for your tap."))
+            .contains("Each change waits for your tap, or for your yes when you asked for it."))
 
         let acts = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell], cloudMayAct: true)
         #expect(ActionValidator.decide(ApprovalTests.create, policy: acts, from: .cloudBrain) == .runAndTell)
@@ -56,7 +56,7 @@ struct PrivacyLinesTests {
                         let runs = ActionValidator.decide(action, policy: policy, from: brain == .onDevice ? .onDeviceBrain : .cloudBrain) == .runAndTell
                         let line = OnboardingStep.accessLine(.readWrite, reminders: connector == .reminders,
                                                              grant: policy.grant(for: connector), brains: [brain])
-                        #expect(line.contains("Each change waits for your tap.") == !runs)
+                        #expect(line.contains("Each change waits for your tap, or for your yes when you asked for it.") == !runs)
                     }
                 }
             }

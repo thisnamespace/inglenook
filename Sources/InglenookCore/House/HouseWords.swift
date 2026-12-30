@@ -1,8 +1,9 @@
 import Foundation
 
 /// What someone says about the house, read by plain code: "We're low on nappies", "Just bought nappies", "Tell me
-/// about nappies every 10 days", "We changed the water filter", "When should I do the washing?". Like `MealQuestion`,
-/// it takes a sentence only when every word of it is understood. Anything else goes on as it always did.
+/// about nappies every 10 days", "We changed the water filter", "When should I do the washing?", and "Add milk to the
+/// shopping list". Like `MealQuestion`, it takes a sentence only when every word of it is understood. Anything else
+/// goes on as it always did.
 public enum HouseWords: Hashable, Sendable {
     /// For the shopping list. `isOut` when it has all gone.
     case low([String], isOut: Bool)
@@ -56,6 +57,8 @@ public enum HouseWords: Hashable, Sendable {
         let line = plain(text)
         if washingQuestions.contains(line) { return .washing }
         if let id = asked(line, book: book) { return .whenDue(id) }
+        // "Can you add milk to the shopping list?" is no question.
+        if let named = shopping(text, book: book) { return .low(named, isOut: false) }
         // A question changes nothing.
         guard !text.contains("?") else { return nil }
         if let rest = after(outOpenings, in: line) {
@@ -72,6 +75,51 @@ public enum HouseWords: Hashable, Sendable {
             return bought.allSatisfy { book.runningItem(named: $0) != nil || waiting.contains(GroceryBuilder.key(for: $0)) } ? .bought(bought) : nil
         }
         return changed(line, book: book).map { .done($0) }
+    }
+
+    // MARK: Asked for by name
+
+    /// The ways it is asked for, each with the things in its one group.
+    private static let namedList: [String] = {
+        let opening: String = "^(?:(?:can|could|will|would) you |i would like (?:you )?to |i'd like (?:you )?to |lets |let us |let's )?(?:just |also )?"
+        let list: String = "(?:the |my |our )?(?:family )?(?:shopping|grocery|groceries|food) list"
+        let verb: String = "(?:add|put|stick|pop|get|write|chuck) "
+        return [
+            "\(opening)\(verb)(.+?) (?:down )?(?:to|on|onto|on to|in|into) \(list)$",
+            "\(opening)\(verb)(.+?) (?:to|on|onto|on to|in|into) (?:the |my |our )?(?:shopping|groceries|food shop)$",
+            "\(opening)(?:add|put) (?:to|on|onto) \(list) (.+)$"
+        ]
+    }()
+    /// "Add milk to the list", which could be any list.
+    private static let bareList = "^(?:(?:can|could|will|would) you )?(?:just |also )?(?:add|put|stick|pop|get) (.+?) (?:to|on|onto|on to) (?:the|my|our) list$"
+    /// Words that point at something else, or say when or why, so the sentence is more than a list of things.
+    private static let notForTheList: Set<String> = [
+        "it", "them", "that", "this", "those", "these", "everything", "anything", "something", "nothing", "stuff", "things", "bits", "bobs", "ingredients", "usual",
+        "usuals", "same", "recipe", "meal", "dinner", "lunch", "event", "reminder", "what", "whatever", "list", "to", "for", "with", "at", "on", "in", "from", "by",
+        "before", "after", "until", "when", "if", "because", "so", "is", "are", "was", "not", "we", "i", "you", "he", "she", "they", "today", "tomorrow", "tonight"
+    ]
+    private static let mostToShop = 12
+
+    /// "Add milk and eggs to the shopping list": the things, in the person's own words, or nil for anything else. To
+    /// "the list" and nothing more, only what plain code knows is bought in a shop.
+    public static func shopping(_ text: String, book: HouseBook) -> [String]? {
+        guard text.count <= maxLength else { return nil }
+        let line = plain(text)
+        for pattern in namedList {
+            if let found = CaptureReader.match(pattern, in: line)?.string(1) { return things(in: found) }
+        }
+        guard let found = CaptureReader.match(bareList, in: line)?.string(1), let named = things(in: found) else { return nil }
+        return named.allSatisfy { Aisle.guess(for: $0) != .other || book.runningItem(named: $0) != nil } ? named : nil
+    }
+
+    private static func things(in text: String) -> [String]? {
+        let pieces = text.replacingOccurrences(of: " and ", with: ",").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let found = pieces.compactMap { piece -> String? in
+            let words = piece.split(separator: " ").map(String.init).drop { small.contains($0) }
+            guard (1...6).contains(words.count), notForTheList.isDisjoint(with: words), !GroceryBuilder.key(for: words.joined(separator: " ")).isEmpty else { return nil }
+            return words.joined(separator: " ")
+        }
+        return found.isEmpty || found.count != pieces.count || found.count > mostToShop ? nil : found
     }
 
     // MARK: Reading
