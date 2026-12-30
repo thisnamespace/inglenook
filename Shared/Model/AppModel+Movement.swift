@@ -35,13 +35,13 @@ extension AppModel {
         vault.policy.allows(.read, on: source) && HealthNutrition.person(in: vault.profiles) != nil
     }
 
-    /// Asked when one of them is switched on: is there an adult to link, and does iOS show its sheet for
-    /// that one kind of figure? Returns why not, or nil.
-    func openMovement(_ source: ConnectorID) async -> String? {
+    /// Asked when any of them is switched on: is there an adult to link, and does iOS show its sheet, once, for
+    /// those kinds of figure and no others? Returns why not, or nil.
+    func openMovement(_ sources: [ConnectorID]) async -> String? {
         if let problem = HealthNutrition.problem(in: vault.profiles) { return problem }
         if isUITest { return nil }
         do {
-            try await HealthMovementStore.requestAccess(to: source)
+            try await HealthMovementStore.requestAccess(to: sources)
             return nil
         } catch let problem as HealthNutritionStore.Problem {
             return problem.message

@@ -45,8 +45,9 @@ public enum FamilyMatch {
                 candidate = owner
             } else {
                 let wanted = ProfileText.folded(member.name)
+                // Someone made from a calendar's name may be either, since nobody has said yet.
                 candidate = profiles.people.first { profile in
-                    profile.memberID == nil && !claimed.contains(profile.id) && profile.stage == stage
+                    profile.memberID == nil && !claimed.contains(profile.id) && (profile.stage == stage || profile.stageIsGuessed == true)
                         && (ProfileText.folded(profile.name) == wanted || profile.alsoCalled.contains { ProfileText.folded($0) == wanted })
                 }
             }
@@ -67,6 +68,47 @@ public enum FamilyMatch {
         }
         for i in book.people.indices where book.people[i].memberID == member.id { book.people[i].memberID = nil }
         book.people[index].memberID = member.id
+        if book.people[index].stageIsGuessed == true {
+            book.people[index].stage = member.role == .child ? .child : .adult
+            book.people[index].stageIsGuessed = nil
+        }
+    }
+
+    /// What is still to answer, as one list to say yes to together, and the few to ask about singly because the name could
+    /// be more than one person here.
+    public static func toAnswer(_ suggestions: [FamilyMatchSuggestion],
+                                profiles: ProfileBook) -> (together: [FamilyMatchSuggestion], singly: [FamilyMatchSuggestion]) {
+        let open = suggestions.filter { if case .linked = $0.proposal { false } else { true } }
+        func isSure(_ one: FamilyMatchSuggestion) -> Bool {
+            let here = alike(one.member, in: profiles).map(\.id)
+            return switch one.proposal {
+            case .linked: true
+            case .same(let id): here.allSatisfy { $0 == id }
+            case .add: here.isEmpty
+            }
+        }
+        return (open.filter(isSure), open.filter { !isSure($0) })
+    }
+
+    /// Those here, not yet linked, that a member's name could mean.
+    public static func alike(_ member: FamilyMember, in profiles: ProfileBook) -> [FamilyProfile] {
+        profiles.people.filter { $0.memberID == nil && (ProfileText.isSame($0.name, member.name) || ProfileBook.could(member.name, mean: $0)) }
+    }
+
+    /// One yes for all of these: each is linked to the person it is, or added to People.
+    public static func accept(_ suggestions: [FamilyMatchSuggestion], in book: inout ProfileBook, now: Date = Date()) throws {
+        for one in suggestions {
+            switch one.proposal {
+            case .linked: continue
+            case .same(let id): try link(one.member, to: id, in: &book)
+            case .add: try add(one.member, to: &book, now: now)
+            }
+        }
+    }
+
+    /// A colour nobody in the family has yet, for someone added from People.
+    public static func nextColour(_ members: [FamilyMember]) -> FamilyColour {
+        FamilyColour.allCases.first { colour in !members.contains { $0.colour == colour } } ?? .pink
     }
 
     /// Adds a member to People on this phone, linked. Refused when someone here has that name: the
@@ -83,6 +125,29 @@ public enum FamilyMatch {
     public static func childrenToOffer(profiles: ProfileBook, members: [FamilyMember]) -> [FamilyProfile] {
         let names = Set(members.map { ProfileText.folded($0.name) })
         return profiles.people.filter { $0.stage == .child && $0.memberID == nil && !names.contains(ProfileText.folded($0.name)) }
+    }
+
+    /// Children ticked in People join the family under their own names, each linked to the person they are, so nothing is
+    /// asked about them after.
+    public static func addChildren(_ ids: [FamilyProfile.ID], from book: inout ProfileBook, to replica: inout FamilyReplica, now: Date = Date()) throws {
+        for id in ids {
+            guard let child = book.profile(id), child.memberID == nil else { continue }
+            let member = try replica.addChild(name: child.name, colour: nextColour(replica.members), now: now)
+            try link(member, to: id, in: &book)
+        }
+    }
+
+    /// A child typed on the Family screen. They are the person with that name in People when there is one, and are added there
+    /// when there is nobody it could be. Where it could be either, the list on this phone asks.
+    public static func addChild(named name: String, to replica: inout FamilyReplica, book: inout ProfileBook, now: Date = Date()) throws {
+        let member = try replica.addChild(name: name, colour: nextColour(replica.members), now: now)
+        let here = alike(member, in: book)
+        if here.count == 1, ProfileText.isSame(here[0].name, member.name) {
+            try link(member, to: here[0].id, in: &book)
+        } else if here.isEmpty {
+            // Someone linked to another member has that name, or People is full: the list asks.
+            _ = try? add(member, to: &book, now: now)
+        }
     }
 
     /// After leaving: profiles stay, unlinked.

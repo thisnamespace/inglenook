@@ -10,15 +10,19 @@ public struct WhatIUse: Codable, Sendable, Equatable {
 
     public enum Page: Sendable, Equatable {
         case choose
-        /// One thing to read, and why.
-        case ask(ConnectorID)
+        /// One list of what Inglenook may use, to tick and switch on together (`ConnectionRun`).
+        case connect
         case done
     }
 
     // Kept as names, so one from a newer version is still there when that version is back.
     private var names: [String]?
     private var ticked: [String]
+    /// The sources this person has been shown and has answered about, whatever they said. Kept, so none is asked about
+    /// again by opening the set-up later or going back.
     private var asked: [String]
+    /// The list hasn't been shown yet, so it comes next whatever was chosen.
+    private var owesList: Bool
     private var offered: [String]
     /// Those whose buttons have been switched on or offered (`AreaSupports.swift`).
     private var supported: [String]
@@ -32,6 +36,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         names = nil
         ticked = []
         asked = []
+        owesList = false
         offered = []
         supported = []
         settled = false
@@ -46,7 +51,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         settleSupports(Array(areas))
     }
 
-    enum CodingKeys: String, CodingKey { case names = "chosen", ticked, asked, offered, supported, settled, stage }
+    enum CodingKeys: String, CodingKey { case names = "chosen", ticked, asked, owesList, offered, supported, settled, stage }
 
     /// A piece that can't be read is as it starts, and the rest is kept.
     public init(from decoder: Decoder) throws {
@@ -58,6 +63,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         asked = read(.asked) ?? []
         offered = read(.offered) ?? []
         supported = read(.supported) ?? []
+        owesList = (try? c.decodeIfPresent(Bool.self, forKey: .owesList)) ?? false
         settled = (try? c.decodeIfPresent(Bool.self, forKey: .settled)) ?? false
         stage = (try? c.decodeIfPresent(Stage.self, forKey: .stage)) ?? nil
     }
@@ -91,37 +97,50 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         switch stage {
         case nil: false
         case .choosing: true
-        case .asking: nextToAsk(policy) != nil
+        case .asking: page(policy) == .connect
         }
     }
 
     public var ticks: Set<HelpArea> { Self.areas(ticked) }
 
-    /// The page it is on. One that needs nothing read goes straight to the end.
+    /// The page it is on. The list comes once, on a first run, and later only for something chosen that needs a source
+    /// nobody has answered about.
     public func page(_ policy: AccessPolicy) -> Page {
         guard stage == .asking else { return .choose }
-        return nextToAsk(policy).map { .ask($0) } ?? .done
+        return toList(policy).isEmpty ? .done : .connect
     }
 
-    /// The next source to ask about: needed by something chosen, off, and not asked about yet.
-    public func nextToAsk(_ policy: AccessPolicy) -> ConnectorID? {
-        toAsk(policy).first
+    /// What is on the list: the first time, every source that is off, and after that only what is needed. One answered
+    /// about already isn't on it.
+    public func toList(_ policy: AccessPolicy) -> [ConnectorID] {
+        guard owesList else { return toAsk(policy) }
+        return ConnectionRun.offered.filter { !asked.contains($0.rawValue) && policy.grant(for: $0).access == .off }
     }
 
-    /// Everything still to ask about, for "1 of 2".
+    /// What the things chosen need that is off and hasn't been answered about.
     public func toAsk(_ policy: AccessPolicy) -> [ConnectorID] {
+        needed(policy).filter { !asked.contains($0.rawValue) }
+    }
+
+    /// What the things chosen need that was left off, to say so in a line and never ask.
+    public func leftOff(_ policy: AccessPolicy) -> [ConnectorID] {
+        needed(policy).filter { asked.contains($0.rawValue) }
+    }
+
+    private func needed(_ policy: AccessPolicy) -> [ConnectorID] {
         let chosen = self.chosen ?? []
         var ids: [ConnectorID] = []
         for id in HelpArea.allCases.filter({ chosen.contains($0) }).flatMap(\.needs) where !ids.contains(id) { ids.append(id) }
-        return ids.filter { !asked.contains($0.rawValue) && policy.grant(for: $0).access == .off }
+        return ids.filter { policy.grant(for: $0).access == .off }
     }
 
     /// Opens it where it was left, or at the start with what is chosen now ticked.
-    public mutating func begin() {
+    /// - Parameter answered: sources answered about somewhere else, such as on their own tab.
+    public mutating func begin(answered: [ConnectorID] = []) {
+        answered.forEach { self.answered($0) }
         guard stage == nil else { return }
         stage = .choosing
         ticked = names ?? []
-        asked = []
     }
 
     public mutating func tick(_ area: HelpArea, _ on: Bool) {
@@ -132,6 +151,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
     /// Goes on from the choices. They count from here, whatever becomes of the questions after them.
     public mutating func confirm() {
         guard !ticks.isEmpty else { return }
+        if names == nil { owesList = true }
         let newer = (names ?? []).filter { HelpArea(rawValue: $0) == nil }
         names = Self.names(ticks) + newer.filter { !ticked.contains($0) }
         ticked = []
@@ -139,22 +159,27 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         stage = .asking
     }
 
-    /// Back to the choices from a question.
+    /// Back to the choices from the list. What was answered stays answered.
     public mutating func goBack() {
         stage = .choosing
         ticked = names ?? []
-        asked = []
     }
 
-    /// Yes or Not now to a source: either way it isn't asked again.
+    /// Yes or no to a source: either way it isn't asked again.
     public mutating func answered(_ id: ConnectorID) {
         if !asked.contains(id.rawValue) { asked.append(id.rawValue) }
+    }
+
+    /// The list has been gone past, so everything on it has its answer: ticked, or left.
+    public mutating func answered(list: [ConnectorID]) {
+        list.forEach { answered($0) }
+        owesList = false
     }
 
     public mutating func finish() {
         stage = nil
         ticked = []
-        asked = []
+        owesList = false
         settled = true
     }
 
@@ -187,11 +212,10 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         settled = true
     }
 
-    /// Goes straight to the questions, for something added by asking for it.
-    public mutating func askWhatIsNeeded() {
-        guard names != nil else { return }
+    /// Goes straight to the list, for something added by asking for it that needs a source nobody has answered about.
+    public mutating func askWhatIsNeeded(_ policy: AccessPolicy) {
+        guard names != nil, !toAsk(policy).isEmpty else { return }
         stage = .asking
-        asked = []
     }
 
     /// True the first time something out of sight is asked about, and never again for that one.
@@ -215,38 +239,28 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         if !offered.isEmpty { lines.append("Offered once: \(HelpArea.list(Self.areas(offered)))") }
         let buttons = HelpArea.allCases.filter { supported.contains($0.rawValue) }.flatMap(\.supports)
         if !buttons.isEmpty { lines.append("Switched on or offered with them: \(ExtraSupportFeature.list(buttons))") }
+        let sources = asked.compactMap { ConnectorID(rawValue: $0) }.map { ConnectorManifest.manifest(for: $0).name }
+        if !sources.isEmpty { lines.append("Asked about, and not asked again: \(sources.joined(separator: ", "))") }
         if stage != nil { lines.append("Set-up left part-way") }
         return lines
     }
 }
 
-extension HelpArea {
-    /// Why the short set-up asks for a source, in a plain line.
-    public static func why(_ id: ConnectorID) -> String {
-        switch id {
-        case .calendar: "So Home can show who is where, and tell you when two things clash."
-        case .reminders: "So your to-dos and bills show here. They stay in Reminders."
-        case .daysOut: "So Inglenook can look for places near you."
-        default: ConnectorManifest.manifest(for: id).reads
-        }
+extension Vault {
+    /// Opens the set-up, knowing what was answered on a source's own tab or in Settings.
+    public mutating func beginWhatIUse() {
+        whatIUse.begin(answered: ConnectionRun.offered.filter { id in
+            OnboardingStep.question(for: id).map { app.hasAnswered($0) } ?? false
+        })
     }
 
-    /// The question itself.
-    public static func question(_ id: ConnectorID) -> String {
-        switch id {
-        case .calendar: "May Inglenook look at your calendars?"
-        case .reminders: "May Inglenook look at your reminders?"
-        case .daysOut: "May Inglenook ask Apple Maps?"
-        default: "May Inglenook use \(ConnectorManifest.manifest(for: id).name)?"
-        }
-    }
-
-    /// What goes where, said before the choice.
-    public static func whatGoes(_ id: ConnectorID, policy: AccessPolicy, brains: [BrainKind]) -> String {
-        switch id {
-        case .calendar, .reminders: PrivacyLines.readLine(for: id, policy: policy, brains: brains)
-        case .daysOut: "Apple gets your area to about a kilometre, a kind of place such as \u{201C}castle\u{201D}, the places it works out a journey to, and the day and time you'd arrive. Never who is going. Each look is in the Sent log."
-        default: ConnectorManifest.manifest(for: id).reads
+    /// The list of what Inglenook may use has been gone past. A source left off was left by choice, so its tab says so and
+    /// doesn't ask. One iOS said no to wasn't, so its tab still offers it.
+    /// - Parameter list: what was on it.
+    public mutating func passConnections(_ list: [ConnectorID], refused: [ConnectorID] = []) {
+        whatIUse.answered(list: list)
+        for id in list where !refused.contains(id) {
+            if let question = OnboardingStep.question(for: id) { app.markAnswered(question) }
         }
     }
 }

@@ -159,6 +159,8 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     /// in minutes after midnight. No brain is shown either.
     public var nap: NapTime?
     public var bedtime: Int?
+    /// Made from a name on a calendar, so nobody has said whether they are an adult or a child yet. People asks once.
+    public var stageIsGuessed: Bool?
     /// The family member this profile belongs to, once family connecting links them.
     public var memberID: UUID?
     public var createdAt: Date
@@ -185,7 +187,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, stage, birthMonth, birthYear, allergies, food, likes, dislikes, access, memberships, notes, alsoCalled
-        case memberID, createdAt, noKnownAllergies, nap, bedtime
+        case memberID, createdAt, noKnownAllergies, nap, bedtime, stageIsGuessed
     }
 
     public init(from decoder: Decoder) throws {
@@ -208,6 +210,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
         noKnownAllergies = try c.decodeIfPresent(Bool.self, forKey: .noKnownAllergies) ?? false
         nap = (try? c.decodeIfPresent(NapTime.self, forKey: .nap)) ?? nil
         bedtime = ((try? c.decodeIfPresent(Int.self, forKey: .bedtime)) ?? nil).flatMap(DayOutWishes.minutes)
+        stageIsGuessed = (try? c.decodeIfPresent(Bool.self, forKey: .stageIsGuessed)) ?? nil
     }
 
     public func tags(_ field: Field) -> [ProfileTag] {
@@ -317,6 +320,8 @@ public struct ProfileBook: Codable, Sendable, Hashable {
     /// this device, so an encrypted copy never carries it (`Vault.forAnotherDevice`): a copy opened
     /// on someone else's phone must not make them you. Nil until then, or once that profile is deleted.
     public var owner: FamilyProfile.ID?
+    /// Names on calendars the family has said the meaning of (`PeopleList.swift`), so none is asked about again.
+    public internal(set) var answeredNames: [String] = []
 
     /// The name the owner's profile has until the person renames it.
     public static let ownerPlaceholderName = "Me"
@@ -332,7 +337,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
 
     public static let empty = ProfileBook()
 
-    enum CodingKeys: String, CodingKey { case people, homeArea, travel, budget, owner }
+    enum CodingKeys: String, CodingKey { case people, homeArea, travel, budget, owner, answeredNames }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -342,6 +347,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
         travel = (try? c.decodeIfPresent(TravelLimit.self, forKey: .travel)) ?? .hour
         budget = (try? c.decodeIfPresent(Budget.self, forKey: .budget)) ?? .any
         owner = try? c.decodeIfPresent(UUID.self, forKey: .owner)
+        answeredNames = (try? c.decodeIfPresent([String].self, forKey: .answeredNames)) ?? []
     }
 
     /// The owner is always written, as null when there is none, so a vault saved by this build can
@@ -353,6 +359,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
         try c.encode(travel, forKey: .travel)
         try c.encode(budget, forKey: .budget)
         try c.encode(owner, forKey: .owner)
+        if !answeredNames.isEmpty { try c.encode(answeredNames, forKey: .answeredNames) }
     }
 
     public func profile(_ id: FamilyProfile.ID) -> FamilyProfile? {
@@ -613,6 +620,22 @@ public enum HomeArea {
             return line[district].uppercased()
         }
         return String(line.prefix(ProfileBook.maxHomeAreaLength))
+    }
+
+    /// The area an address is in: the first half of its postcode, or else its town. Never the house or the street. Nil when
+    /// neither can be told from it.
+    public static func inAddress(_ address: String) -> String? {
+        let line = ProfileText.oneLine(address), district = cleaned(line)
+        // Cut to its district only when there was a whole postcode in it.
+        if district.count <= 4, district != line, district.contains(where: \.isNumber) { return district }
+        let countries: Set<String> = ["uk", "united kingdom", "england", "scotland", "wales", "northern ireland", "great britain"]
+        let parts = line.split(separator: ",").map { ProfileText.oneLine(String($0)) }.filter { !$0.isEmpty && !countries.contains($0.lowercased()) }
+        // The street comes first, so one part alone may be a street.
+        let streets: Set<String> = ["street", "road", "lane", "avenue", "grove", "close", "drive", "way", "crescent", "terrace", "place", "court",
+                                    "gardens", "square", "mews", "hill", "row", "walk", "rise", "view", "park", "st", "rd", "ave"]
+        guard parts.count > 1, let town = parts.last, !town.contains(where: \.isNumber), town.count <= ProfileBook.maxHomeAreaLength,
+              let end = town.lowercased().split(separator: " ").last, !streets.contains(String(end)) else { return nil }
+        return town
     }
 }
 

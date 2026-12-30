@@ -39,7 +39,9 @@ final class PhotoLibrarySource {
 
     /// Asks for the whole library; limited access, which the person may choose instead, also works.
     func requestAccess() async -> Bool {
-        let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        let status = await PermissionPrompt.shared.ask(willShow: access == .notAsked) {
+            await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        }
         return status == .authorized || status == .limited
     }
 

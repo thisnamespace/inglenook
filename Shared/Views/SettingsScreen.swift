@@ -8,7 +8,7 @@ import SwiftUI
 /// - `brain`, `connections` (or `grants`), `skills`
 /// - `sent`, `knows`, `done` (Done without asking), `madebyai`
 /// - `keep`, `help`, `device`: no screen of their own, so Settings opens scrolled to Keep
-///   conversations for, to Help (Show tips and Set-up guide) or to This device
+///   conversations for, to Help (Show tips and the set-up) or to This device
 /// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
@@ -92,11 +92,13 @@ enum SettingsScreen: Hashable {
     /// "What shall we eat?", with "-InglenookSeedFavourites", and the week's shopping. `cookerybook` is Recipes, whose
     /// sheet opens by itself with "-InglenookSeedRecipePages", and `pastelist` is a list pasted, ready to look over.
     case whatToEat, favourites, pasteList, cookeryBook, weekShop
-    /// Every screen, to look through. `whatiuse` is the short set-up over it, as the sheet it is, with "-InglenookSeedUse days,meals" for
-    /// what was chosen.
+    /// Every screen, to look through. `whatiuse`, or `setupguide` as it was, is the set-up over it, as the sheet it is, with
+    /// "-InglenookSeedUse days,meals" for what was chosen, or "-InglenookSetUpAt connect" or "done" for its later pages.
     case findSetting, whatIUse
-    /// The set-up guide over it, as the sheet it is: its list of answers, or the question "-InglenookWalkThroughStep" names.
-    case setUpGuide
+    /// "Switch on several". Add "-InglenookSeedConnected" for how it went, or "-InglenookSeedConnected part" for part-way.
+    case switchOnSeveral
+    /// Whose each calendar and list is, with "-InglenookSeedConnected" for some, and where home is.
+    case calendarsAndLists, homePlace
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -234,8 +236,10 @@ enum SettingsScreen: Hashable {
         case "breakdown": self = .breakDown
         case "edithome": self = .editHome
         case "findsetting": self = .findSetting
-        case "whatiuse": self = .whatIUse
-        case "setupguide": self = .setUpGuide
+        case "whatiuse", "setupguide": self = .whatIUse
+        case "switchonseveral": self = .switchOnSeveral
+        case "calendarsandlists": self = .calendarsAndLists
+        case "homeplace": self = .homePlace
         // Stage 3's screens, for looking at them in a Debug build with -InglenookMultiDevice YES.
         case "devices": self = .devices
         case "family": self = .family
@@ -429,7 +433,9 @@ enum SettingsScreen: Hashable {
         case .editHome: EditHomeView()
         case .findSetting: FindSettingView()
         case .whatIUse: WhatIUseShot()
-        case .setUpGuide: SetUpGuideShot()
+        case .switchOnSeveral: ConnectSeveralView()
+        case .calendarsAndLists: CalendarsAndListsView()
+        case .homePlace: HomePlaceView()
         case .devices: OwnDevicesView()
         case .family: FamilyView()
         case .healthPlan: HealthPlanView()

@@ -297,6 +297,7 @@ struct MovementSourceSection: View {
                 Text("For \(person.name), on this device")
             } else if let problem = HealthNutrition.problem(in: model.vault.profiles) {
                 NoticeRow(problem, kind: .warning)
+                WhoYouAreRows(adultsOnly: true)
             }
             if let note = model.movement.note { NoticeRow(note, kind: .warning) }
             if isOn { NavigationLink("Steps and standing") { MovementView() } }

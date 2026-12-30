@@ -171,6 +171,17 @@ public struct StickerBook: Codable, Sendable, Equatable {
         if on { people.append(person) }
     }
 
+    /// A child has another name now, so their stickers go with it.
+    mutating func rename(_ old: String, to new: String) {
+        func now(_ name: String) -> String { ProfileText.isSame(name, old) ? new : name }
+        var named: [String] = []
+        for person in people.map(now) where !named.contains(person) { named.append(person) }
+        people = named
+        children = Dictionary(children.map { (now($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+        for index in placements.indices { placements[index].person = now(placements[index].person) }
+        picked = Dictionary(picked.map { (now($0.key), $0.value) }, uniquingKeysWith: { $0.merging($1, uniquingKeysWith: +) })
+    }
+
     // MARK: Stickers on chores
 
     public func placement(for choreID: String, externalID: String? = nil, day: String) -> StickerPlacement? {

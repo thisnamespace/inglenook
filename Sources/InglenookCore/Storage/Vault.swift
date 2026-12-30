@@ -27,7 +27,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// The long-lived access token for the user's Home Assistant. In the vault, so only readable
     /// while unlocked, and it belongs to this device: an encrypted copy never carries it.
     public var homeAssistantToken: String = ""
-    /// Calendar or reminder list identifier mapped to a family member's name.
+    /// Calendar or reminder list identifier mapped to a family member's name: someone in People, whose page it is on
+    /// (`PeopleList.swift`). Change whose one is with `setPerson(_:ofCalendar:)`.
     public var personTags: [String: String]
     public var skills: [Skill]
     public var memory: [MemoryItem]
@@ -519,6 +520,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// A new install: every connector off, the on-device brain, nothing stored.
     public static let fresh = Vault()
 
+    /// The names on calendars and lists. Everyone in the family is `everyone`, whether or not a calendar is theirs.
     public var people: [String] {
         Array(Set(personTags.values)).sorted()
     }
@@ -783,6 +785,8 @@ public struct Vault: Codable, Sendable, Equatable {
         if meals.thisPerson == old.id { meals.thisPerson = id }
         if ProfileBook.isUntouchedPlaceholder(old), !meals.mentions(person: old.id) {
             profiles.people.removeAll { $0.id == old.id }
+            // A calendar named "Me" is theirs.
+            if let mine = profiles.profile(id) { carryName(from: old.name, to: mine.name) }
         }
     }
 

@@ -133,7 +133,7 @@ public enum FoodPhotos {
 
     /// Why it can't be used yet, or nil when it can.
     public static func problem(in book: ProfileBook) -> String? {
-        guard let person = book.ownerProfile else { return "Say which profile is you in Settings, People first: this is for an adult's own meals." }
+        guard let person = book.ownerProfile else { return "Say which one is you: this is for an adult's own meals." }
         return person.stage == .child ? "Food photos are for an adult's own meals, so there are none for a child's profile." : nil
     }
 

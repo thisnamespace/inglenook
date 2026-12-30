@@ -2,10 +2,10 @@ import InglenookCore
 import SwiftUI
 
 // Family profiles (roadmap 2.12): kept in the vault, edited here and in What Inglenook knows (rule 6).
-// What a brain sees of them is set in Connections, Profiles.
+// What a brain sees of them is set in Connections, Profiles. Each is one person: their profile, their calendars and
+// their place in a linked family (`PeopleList.swift` in InglenookCore).
 
-/// The profiles in Settings, People: one row each, a quick add for each person tag without one,
-/// and a field for anyone else.
+/// Everyone in Settings, People: one row each, and a field to add someone.
 struct ProfilesSection: View {
     @Environment(AppModel.self) private var model
     @State private var newName = ""
@@ -13,23 +13,19 @@ struct ProfilesSection: View {
 
     var body: some View {
         let book = model.vault.profiles
-        let untagged = model.vault.people.filter { book.resolve($0) == nil }
         Section {
             ForEach(book.people) { profile in
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
             }
             DeletedProfileRow()
-            ForEach(untagged, id: \.self) { name in
-                Button("Add a profile for \(name)") { add(name) }
-            }
-            AddRow("Name", text: $newName, addLabel: "Add profile") { add(newName) }
+            AddRow("Name", text: $newName, addLabel: "Add person") { add(newName) }
             if let error {
                 NoticeRow(error, kind: .problem)
             }
         } header: {
-            SectionHeader("Profiles")
+            SectionHeader("Family")
         } footer: {
-            FooterText("Ages, likes, food, allergies and more, so suggestions suit everyone. Kept in Inglenook's vault on this device. What a brain may see of them is set in Settings, Connections, Profiles.")
+            FooterText("One page each, for their calendars, food, allergies and likes. Kept on this device. What a brain may see is set in Settings, Connections, Profiles.")
         }
         .lookRows()
         // Below the list, as on To do, so the people come first and adding one by name stays in view.
@@ -63,7 +59,7 @@ struct DeletableProfileRow: View {
         NavigationLink {
             ProfileEditor(profileID: profile.id)
         } label: {
-            ProfileRow(profile: profile, isOwner: isOwner)
+            ProfileRow(profile: profile, isOwner: isOwner, calendars: model.vault.calendars(of: profile.id).count)
         }
         // No full swipe, and not a destructive role: either would take the row away before the second tap.
         .swipeActions(allowsFullSwipe: false) {
@@ -78,7 +74,7 @@ struct DeletableProfileRow: View {
                 Task { if await model.mayDeleteProfile(profile.id) { model.deleteProfile(profile.id) } else { refused = true } }
             }
         } message: {
-            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched."
+            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Their name comes off their calendars, which stay as they are."
                  + model.storyStays(profile.id) + model.asksFirst(deleting: profile.id))
         }
         .alert(OwnerChange.refused, isPresented: $refused) { Button("OK", role: .cancel) {} }
@@ -114,7 +110,7 @@ struct DeletedProfileRow: View {
 
 /// One row that adds to the list above it: type, then Return, or the plus button that shows once
 /// there is something to add, for when the keyboard covers the list. The button's name is what
-/// VoiceOver says, so it reads as the action: "Add profile".
+/// VoiceOver says, so it reads as the action: "Add person".
 struct AddRow: View {
     let prompt: String
     @Binding var text: String
@@ -185,10 +181,11 @@ private extension AddRow {
     }
 }
 
-/// A profile's name, with whether it's you, whether it's a child and their age.
+/// A profile's name, with whether it's you, whether it's a child, their age and how many calendars are theirs.
 struct ProfileRow: View {
     let profile: FamilyProfile
     var isOwner = false
+    var calendars = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -203,6 +200,7 @@ struct ProfileRow: View {
     private var summary: String {
         var parts = isOwner ? ["You", profile.stage.label] : [profile.stage.label]
         if let age = profile.age(on: Date(), calendar: .current) { parts.append("\(age)") }
+        if calendars > 0 { parts.append(calendars == 1 ? "1 calendar" : "\(calendars) calendars") }
         let learned = profile.learnedTags.count
         if learned > 0 { parts.append(learned == 1 ? "1 thing learned" : "\(learned) things learned") }
         return parts.joined(separator: ", ")
@@ -252,16 +250,14 @@ struct OwnerSection: View {
     }
 }
 
-/// The family-wide settings for days out: where home is, how far you'll go, and the budget.
+/// The family-wide settings for days out: how far you'll go, and the budget. Where home is has a page of its own
+/// (`HomePlaceView`).
 struct DaysOutSection: View {
     @Environment(AppModel.self) private var model
-    @State private var area = ""
 
     var body: some View {
         let book = model.vault.profiles
         Section {
-            TextField("Home area", text: $area)
-                .onSubmit(saveArea)
             Picker("How far you'll travel", selection: Binding(
                 get: { book.travel },
                 set: { travel in model.update { $0.profiles.travel = travel } })) {
@@ -273,20 +269,9 @@ struct DaysOutSection: View {
                 ForEach(Budget.allCases, id: \.self) { Text($0.label).tag($0) }
             }
         } header: {
-            SectionHeader("Home and days out")
-        } footer: {
-            FooterText("Home is a town, or the first half of your postcode. Never your address: a full postcode is cut to its first half. The weather and days out start from here, unless you save an address in Settings, Travel.")
+            SectionHeader("Days out")
         }
-        .onAppear { area = book.homeArea }
-        .onDisappear(perform: saveArea)
         .lookRows()
-    }
-
-    private func saveArea() {
-        let cleaned = HomeArea.cleaned(area)
-        area = cleaned
-        guard cleaned != model.vault.profiles.homeArea else { return }
-        model.update { $0.profiles.homeArea = cleaned }
     }
 }
 
@@ -344,6 +329,8 @@ struct ProfileEditor: View {
                 FooterText(ageLine(profile))
             }
             .lookRows()
+
+            PersonCalendarsSection(profile: profile)
 
             alsoCalledSection(profile)
 
@@ -403,8 +390,8 @@ struct ProfileEditor: View {
             Button("Delete profile", role: .destructive) { delete() }
         } message: {
             Text((profileID == model.vault.profiles.owner
-                ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Calendars and person tags are not touched."
-                : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.") + model.storyStays(profileID)
+                ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Your name comes off your calendars, which stay as they are."
+                : "Everything in it goes, including what Inglenook learned. Their name comes off their calendars, which stay as they are.") + model.storyStays(profileID)
                 + model.asksFirst(deleting: profileID))
         }
         .lookPage()
@@ -417,11 +404,8 @@ struct ProfileEditor: View {
     private func delete() {
         ask {
             guard await model.mayDeleteProfile(profileID) else { return false }
-            model.update {
-                $0.profiles.people.removeAll { $0.id == profileID }
-                $0.outings.forget(profileID)
-                $0.wishes.forget(profileID)
-            }
+            // The list then offers Undo, as it does for a swipe.
+            model.deleteProfile(profileID)
             dismiss()
             return true
         }
@@ -572,20 +556,17 @@ struct ProfileEditor: View {
         guard let profile = model.vault.profiles.profile(profileID) else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed != profile.name else { return }
-        let taken = model.vault.profiles.people.contains {
-            $0.id != profileID && $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
-        }
-        guard !trimmed.isEmpty, trimmed.count <= FamilyProfile.maxNameLength, !taken else {
-            error = trimmed.isEmpty ? ProfileError.emptyName.localizedDescription
-                : taken ? ProfileError.nameTaken(trimmed).localizedDescription : ProfileError.nameTooLong.localizedDescription
+        // Their calendars, stars and whatever else is kept by name go with them.
+        var next = model.vault
+        do {
+            try next.renamePerson(profileID, to: trimmed)
+        } catch {
+            self.error = error.localizedDescription
             name = profile.name
             return
         }
         error = nil
-        model.update { vault in
-            guard let index = vault.profiles.people.firstIndex(where: { $0.id == profileID }) else { return }
-            vault.profiles.people[index].name = trimmed
-        }
+        model.update { _ = try? $0.renamePerson(profileID, to: trimmed) }
     }
 
     private func saveNotes() {
@@ -596,6 +577,27 @@ struct ProfileEditor: View {
             guard let index = vault.profiles.people.firstIndex(where: { $0.id == profileID }) else { return }
             vault.profiles.people[index].notes = trimmed
         }
+    }
+}
+
+/// On someone's page: the calendars and lists that are theirs, and whether they are in the linked family.
+private struct PersonCalendarsSection: View {
+    @Environment(AppModel.self) private var model
+    let profile: FamilyProfile
+
+    var body: some View {
+        let theirs = model.vault.calendars(of: profile.id)
+        let titles = model.calendarTitles.filter { theirs.contains($0.key) }.map(\.value).sorted()
+        Section {
+            ForEach(Array(titles.enumerated()), id: \.offset) { _, title in Text(title) }
+            NavigationLink(theirs.isEmpty ? "Choose their calendars and lists" : "Change whose each is") { CalendarsAndListsView() }
+            if let member = model.vault.family?.replica?.members.first(where: { $0.id == profile.memberID }), profile.memberID != nil {
+                ValueRow("In your family", value: member.role == .child ? "Child" : member.devices.map(\.name).joined(separator: ", "))
+            }
+        } header: {
+            SectionHeader("Calendars and lists")
+        }
+        .lookRows()
     }
 }
 
@@ -616,12 +618,17 @@ struct KnowsProfilesSections: View {
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
             }
             DeletedProfileRow()
-            NavigationLink("People and profiles") { PeopleView() }
+            NavigationLink("People") { PeopleView() }
+            if !book.answeredNames.isEmpty {
+                Text("You've said who these calendar names mean: \(book.answeredNames.formatted(.list(type: .and)))").fixedSize(horizontal: false, vertical: true)
+                Button("Ask me again") { model.update { $0.profiles.forgetAnsweredNames() } }
+                    .accessibilityHint("Only about a name that could mean more than one person")
+            }
             if model.vault.policy.grant(for: .profiles).access < .read {
                 SourceSettingsLink(id: .profiles) { Text("Open Profiles") }
             }
         } header: {
-            SectionHeader("Profiles")
+            SectionHeader("People")
         } footer: {
             FooterText(model.vault.policy.grant(for: .profiles).access >= .read
                 ? "Tap a profile to change or delete anything in it. Brains see profiles as far as Profiles allows in Settings, Connections."
@@ -660,7 +667,6 @@ struct KnowsProfilesSections: View {
 /// "Find a time" across the family's calendars, in plain code on this device (roadmap 2.12).
 struct FindTimeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var left: Set<String> = []
     @State private var minutes = 120
     @State private var days = 14
@@ -745,11 +751,7 @@ struct FindTimeView: View {
                 .lookRows()
             }
             .navigationTitle("Find a time")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .wayOut(.close)
             .task(id: Ask(people: chosen, minutes: minutes, days: days, weekendsOnly: weekendsOnly, from: fromHour,
                           until: untilHour, version: version)) {
                 found = people.isEmpty || !chosen.isEmpty

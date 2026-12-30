@@ -19,9 +19,8 @@ import Testing
         }
     }()
 
-    /// Screens with a way out of their own for now, each in a file that says how it is left.
-    private static let ownWayOut: Set<String> = ["OnboardingView", "WhatIUseView", "FindTimeView"]
-    private static let ownWayOutFiles: Set<String> = ["OnboardingView.swift", "WhatIUseView.swift", "WayOut.swift"]
+    /// The only file that may make a way out.
+    private static let ownWayOutFiles: Set<String> = ["WayOut.swift"]
 
     // MARK: The rule
 
@@ -41,7 +40,7 @@ import Testing
         func isLeft(_ code: String, depth: Int = 0) -> Bool {
             if code.contains(".wayOut(") { return true }
             let names = Self.names(in: code)
-            if names.contains(where: { systemScreens.contains($0) || Self.ownWayOut.contains($0) }) { return true }
+            if names.contains(where: { systemScreens.contains($0) }) { return true }
             guard depth < 2 else { return false }
             return names.contains { name in bodies[name].map { isLeft($0, depth: depth + 1) } ?? false }
         }
@@ -61,7 +60,7 @@ import Testing
                 } else {
                     // Each screen it can show, and not only one of them.
                     isFine = screens.allSatisfy { name in
-                        Self.ownWayOut.contains(name) || systemScreens.contains(name) || isLeft(bodies[name] ?? "")
+                        systemScreens.contains(name) || isLeft(bodies[name] ?? "")
                     }
                 }
                 #expect(isFine, "\(file.name), line \(line): a sheet with no wayOut. It shows \(screens)")

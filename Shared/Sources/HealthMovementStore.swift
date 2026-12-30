@@ -11,16 +11,22 @@ enum HealthMovementStore {
     #if os(iOS)
     private static var store: HKHealthStore { HealthNutritionStore.store }
 
-    /// Shows iOS's own sheet for what this one source reads, and nothing else.
-    static func requestAccess(to source: ConnectorID) async throws {
+    /// Shows iOS's own sheet, once, for what these sources read and nothing else.
+    static func requestAccess(to sources: [ConnectorID]) async throws {
         guard HealthNutritionStore.isAvailable else { throw HealthNutritionStore.Problem.unavailable }
-        let types: Set<HKObjectType> = switch source {
+        var types: Set<HKObjectType> = []
+        for source in sources { types.formUnion(Self.types(for: source)) }
+        try await HealthNutritionStore.ask(toShare: [], read: types)
+    }
+
+    private static func types(for source: ConnectorID) -> Set<HKObjectType> {
+        switch source {
+        case .health: HealthNutritionStore.readTypes
         case .healthStanding: [HKCategoryType(.appleStandHour)]
         case .healthActivity: [HKObjectType.workoutType(), HKQuantityType(.appleExerciseTime)]
         case .healthWeight: [HKQuantityType(.bodyMass)]
         default: [HKQuantityType(.stepCount)]
         }
-        try await store.requestAuthorization(toShare: [], read: types)
     }
 
     /// Each day's steps, by the start of the day. Health counts a step once when a phone and a watch both did.
@@ -100,7 +106,7 @@ enum HealthMovementStore {
         return found.map { PlanWeight(date: $0.startDate, kilograms: $0.quantity.doubleValue(for: .gramUnit(with: .kilo))) }
     }
     #else
-    static func requestAccess(to source: ConnectorID) async throws { throw HealthNutritionStore.Problem.unavailable }
+    static func requestAccess(to sources: [ConnectorID]) async throws { throw HealthNutritionStore.Problem.unavailable }
     static func steps(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] { [:] }
     static func standHours(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] { [:] }
     static func exerciseMinutes(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] { [:] }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-/// What each choice in the set-up guide says it gives and risks, checked against what happens.
+/// What a choice says it gives and risks, checked against what happens.
 @Suite("What a choice gives and what it risks")
 struct ChoiceEffectsTests {
     private func policy(_ source: ConnectorID, access: AccessLevel = .off, cloud: CloudVisibility = .none) -> AccessPolicy {
@@ -45,18 +45,14 @@ struct ChoiceEffectsTests {
         }
     }
 
-    @Test func everyBrainOffThisDeviceSaysSoAndTheOneOnItDoesNot() {
+    @Test func everyBrainOffThisDeviceSaysWhereWordsGoAndTheOneOnItSaysNowhere() {
         for brain in BrainKind.allCases {
-            #expect(brain.note.effects.contains(.leavesDevice) == brain.leavesDevice)
-            #expect(!brain.benefitLine.isEmpty)
-            if brain.needsAPIKey { #expect(brain.note.risk.contains("you pay")) }
+            #expect(BrainSends.inWords(brain).hasPrefix("nowhere") == !brain.leavesDevice)
         }
     }
 
     @Test func noLinePromisesThereIsNoRisk() {
-        var notes: [ChoiceNote] = BrainKind.allCases.map(\.note)
-        notes += BriefingLevel.allCases.map(ChoiceNote.briefing)
-        notes += LockDelay.allCases.map(ChoiceNote.lock)
+        var notes: [ChoiceNote] = BriefingLevel.allCases.map(ChoiceNote.briefing)
         for level in [AccessLevel.off, .read, .readWrite] {
             notes += [true, false].map { .access(level, reminders: $0, policy: AccessPolicy(), brains: [.onDevice]) }
         }
@@ -67,34 +63,13 @@ struct ChoiceEffectsTests {
         }
     }
 
-    /// The set-up guide's place across a lock: the question, and a name typed and not added.
-    @Test func theGuideKeepsItsPlace() throws {
-        let place = SetUpPlace(step: .reminders, typedName: " ")
-        #expect(place.isWorthKeeping)
-        #expect(SetUpPlace(step: .welcome, typedName: "Percy").isWorthKeeping)
-        #expect(!SetUpPlace(step: .welcome, typedName: "").isWorthKeeping)
-        #expect(!SetUpPlace(step: .done, typedName: "").isWorthKeeping)
-        let kept = KeptPlace(savedAt: Date(timeIntervalSince1970: 1_800_000_000), setUp: place)
-        #expect(!kept.isEmpty)
-        #expect(kept.listing.contains("Set-up"))
-        let back = try JSONDecoder().decode(KeptPlace.self, from: JSONEncoder().encode(kept))
-        #expect(back == kept)
-    }
-
-    /// One kept by an earlier version, part-way through the guide on a first run, opens, and waits until the guide is.
-    @Test func aPlaceKeptBeforeTheGuideMovedStillOpensIt() throws {
-        let older = Data(#"{"step":"briefing","typedName":"Robin"}"#.utf8)
-        let place = try JSONDecoder().decode(SetUpPlace.self, from: older)
-        #expect(place == SetUpPlace(step: .briefing, typedName: "Robin"))
-        #expect(place.isAlone == nil && SetUpPlace(step: .lock, typedName: "", isAlone: true).isAlone == true)
-
-        let then = Date(timeIntervalSince1970: 1_800_000_000), later = then.addingTimeInterval(3600)
-        let waiting = KeptPlace(savedAt: then, setUp: place)
-        // Locked again with nothing new, then with a question typed: it waits, and no longer than its day.
-        #expect(KeptPlace(savedAt: later).keeping(waiting, now: later) == waiting)
-        let both = KeptPlace(savedAt: later, askDraft: "What's on?").keeping(waiting, now: later)
-        #expect(both?.setUp == place && both?.askDraft == "What's on?" && both?.savedAt == then)
-        let newer = SetUpPlace(step: .lock, typedName: "")
-        #expect(KeptPlace(savedAt: later, setUp: newer).keeping(waiting, now: later)?.setUp == newer)
+    /// A place kept by an earlier version, part-way through the guide there was then. The guide has gone, so its part is left
+    /// out, and the rest is put back.
+    @Test func aPlaceKeptInTheOldGuideStillOpensWithoutIt() throws {
+        let older = Data(#"{"savedAt":0,"askDraft":"What's on?","setUp":{"step":"briefing","typedName":"Robin"}}"#.utf8)
+        let place = try JSONDecoder().decode(KeptPlace.self, from: older)
+        #expect(place.askDraft == "What's on?" && !place.listing.contains("Robin"))
+        let onlyGuide = try JSONDecoder().decode(KeptPlace.self, from: Data(#"{"savedAt":0,"setUp":{"step":"lock","typedName":""}}"#.utf8))
+        #expect(onlyGuide.isEmpty)
     }
 }

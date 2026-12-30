@@ -85,7 +85,6 @@ extension AppModel {
         reopenScreen = nil
         reopenSheet = nil
         reopenCapture = nil
-        reopenSetUp = false
         sealMoneyForm()
         var place = KeptPlace(savedAt: Date())
         if let packed = cleanup.packForLock() {
@@ -93,9 +92,8 @@ extension AppModel {
             place.scanKey = packed.scanKey
         }
         placeKeeper.pack(into: &place)
-        // A lock leads to Home's day, and only what was unsaved comes back, over it (Michael, 30 Dec 2026). The
-        // set-up guide lives in Settings, so part-way through it that is where it comes back.
-        if place.setUp == nil || selectedTab != .settings { selectedTab = .today }
+        // A lock leads to Home's day, and only what was unsaved comes back, over it (Michael, 30 Dec 2026).
+        selectedTab = .today
         place.collectionJob = packCollectionJob()
         // With nothing typed, a question of your own sent and not yet answered is kept instead, so
         // leaving mid-answer doesn't lose it. One handed over by Siri or a Shortcut is not.
@@ -150,9 +148,6 @@ extension AppModel {
             break
         }
         kept.form = nil
-        // The set-up guide opens again if Settings was in front. If not, its place waits in What Inglenook knows until the
-        // guide is opened, which takes it (`takeSetUpPlace`).
-        if kept.setUp != nil, selectedTab == .settings { reopenSetUp = true }
         if let job = kept.collectionJob {
             // Its collection's page says there is something to look through.
             let mark = openMark
@@ -175,8 +170,6 @@ extension AppModel {
             reopenScreen = .cleanUp
         }
         if kept.cleanUp == nil { kept.scanKey = nil }
-        // The guide may have taken its place while the rest was put back.
-        kept.setUp = vault.keptPlace?.setUp
         let left = kept.isEmpty ? nil : kept
         if left != vault.keptPlace { update { $0.keptPlace = left } }
     }
@@ -187,17 +180,6 @@ extension AppModel {
         guard let screen = reopenScreen, !placeKeeper.holdsUnsaved else { return }
         if screen == .cleanUp, !cleanup.chosen.isEmpty { return }
         reopenScreen = nil
-    }
-
-    /// Where the set-up guide was, for the guide to open on, and out of the vault.
-    func takeSetUpPlace() -> SetUpPlace? {
-        reopenSetUp = false
-        guard var kept = vault.keptPlace, let setUp = kept.setUp else { return nil }
-        let isOld = kept.isExpired(now: Date())
-        kept.setUp = nil
-        let left = kept.isEmpty ? nil : kept
-        update { $0.keptPlace = left }
-        return isOld ? nil : setUp
     }
 
     /// Settings, What Inglenook knows: Clear.

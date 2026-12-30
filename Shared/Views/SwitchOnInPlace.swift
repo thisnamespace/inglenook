@@ -4,9 +4,9 @@ import SwiftUI
 import UIKit
 #endif
 
-// What a tab shows when the source it needs is off or read only, from what the walk-through's
-// answers already decide (`SetupAnswers.swift` in core). Never asked: the same choice the
-// walk-through offers, in place, so there is no trip to Settings. Off by choice: a line that
+// What a tab shows when the source it needs is off or read only, from what the answers already given
+// decide (`SetupAnswers.swift` in core). Never asked: the choice is offered in place, in the words
+// Connections uses, so there is no trip to Settings. Off by choice: a line that
 // opens the source's screen in Settings, and asks nothing. A tap on a choice here is the person's
 // own switch, written by `setGrant` as Settings writes it, and iOS asks at that moment (rules 1
 // and 3). What a cloud brain may see is not touched.
@@ -19,7 +19,7 @@ private extension ConnectorID {
 }
 
 /// The choices that switch a source on, as rows: Read only, and Read and write, each with the
-/// walk-through's line on what it means.
+/// line on what it means.
 private struct SwitchOnChoices: View {
     @Environment(AppModel.self) private var model
     let id: ConnectorID
@@ -170,7 +170,7 @@ struct SourceOffCard: View {
 
 /// Rows for Ask when a source it would answer from is off: Inglenook's own line on what Ask can't
 /// see, never the brain's, then the way to switch it on. Under the empty state it asks only when
-/// the walk-through never did, as the other tabs do. Under an answer about the week, the person has
+/// the set-up never did, as the other tabs do. Under an answer about the week, the person has
 /// just asked for what the source holds, so the choice is offered there whatever they chose before,
 /// as a form they opened to add something offers it. Nothing while the source may be read.
 struct AskSourceOffRows: View {
@@ -203,7 +203,7 @@ struct AskSourceOffRows: View {
 }
 
 /// Rows for a screen that adds or changes something in a source Inglenook may not write to: what
-/// is so, and the change in place. Where the person chose Read only in the walk-through and the
+/// is so, and the change in place. Where the person chose Read only and the
 /// screen is only showing, `offers` is false and it says so without asking again.
 struct AllowWritingRows: View {
     @Environment(AppModel.self) private var model

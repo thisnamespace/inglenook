@@ -45,9 +45,20 @@ struct GiftsView: View {
                         ValueRow(person.name, value: summary(person, book))
                     }
                 }
-                // A button, not a second field: the page had two add fields, each with its own
-                // button, and the idea above adds its person anyway (two-device test, 28 Dec 2026).
-                Button("Add someone with no ideas yet") { addingPerson = true }
+                // The family first, by name, so nobody in People is typed again.
+                let family = model.vault.familyWithoutGifts
+                if family.isEmpty {
+                    // A button, not a second field: the page had two add fields, each with its own
+                    // button, and the idea above adds its person anyway (two-device test, 28 Dec 2026).
+                    Button("Add someone with no ideas yet") { addingPerson = true }
+                } else {
+                    Menu("Add someone with no ideas yet") {
+                        ForEach(family) { person in
+                            Button(person.name) { model.update { vault in _ = vault.gifts.addPerson(named: person.name, profiles: vault.profiles) } }
+                        }
+                        Button("Someone else") { addingPerson = true }
+                    }
+                }
             } header: {
                 SectionHeader("Who for")
             }
@@ -129,6 +140,12 @@ struct GiftDraftView: View {
                 }
                 Section {
                     TextField("Who it's for", text: $who)
+                    let family = isEmpty(who) ? model.vault.ownerChoices.filter { $0.id != model.vault.profiles.owner } : []
+                    if !family.isEmpty {
+                        Menu("Someone in the family") {
+                            ForEach(family) { person in Button(person.name) { who = person.name } }
+                        }
+                    }
                     TextField("What they'd like", text: $what, axis: .vertical)
                     TextField("Size, if it matters", text: optional(\.size))
                     TextField("Price, if you know it", text: $price)

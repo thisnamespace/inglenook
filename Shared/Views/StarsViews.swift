@@ -64,10 +64,12 @@ struct StarsSettingsView: View {
 
             if book.on {
                 Section {
-                    if model.vault.people.isEmpty {
-                        NoticeRow("Add names in People first.")
+                    // Everyone in People, whether or not a calendar is theirs, and anyone who collects them already.
+                    let people = model.vault.everyone + book.people.filter { !model.vault.everyone.contains($0) }.sorted()
+                    if people.isEmpty {
+                        NavigationLink("Add who's in the family") { PeopleView() }
                     }
-                    ForEach(model.vault.people, id: \.self) { person in
+                    ForEach(people, id: \.self) { person in
                         Toggle(person, isOn: Binding(
                             get: { book.people.contains(person) },
                             set: { on in

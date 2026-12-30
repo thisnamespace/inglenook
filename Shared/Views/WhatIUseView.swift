@@ -1,18 +1,16 @@
 import InglenookCore
 import SwiftUI
 
-// The short set-up (30 Dec 2026): "What would you like a hand with?", then a yes or a not now to whatever those need to
-// read, one to a screen. It opens on a first run, from Settings, Change what I use, and once from Home for someone who
-// had Inglenook already. Each tap is kept as it is made, so it can be left and picked up. What it decides is
-// `WhatIUse`, in InglenookCore.
+// The one set-up (30 Dec 2026): "What would you like a hand with?", then one list of what Inglenook may use, ticked and
+// switched on together (`ConnectSeveralViews.swift`), then how it went. It opens on a first run, from Settings, Change
+// what I use and Help, and once from Home for someone who had Inglenook already. What was chosen is kept as it is made,
+// so it can be left and picked up, and nothing answered is asked again. What it decides is `WhatIUse`, in InglenookCore.
 
 struct WhatIUseView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    /// The source this device wouldn't let Inglenook read when it was chosen here.
-    @State private var refused: ConnectorID?
-    @State private var working = false
     @State private var nothingTicked = false
+    @State private var choice = ConnectionChoice()
 
     private var page: WhatIUse.Page { model.vault.whatIUse.page(model.vault.policy) }
 
@@ -20,29 +18,26 @@ struct WhatIUseView: View {
         let page = page
         NavigationStack {
             Form {
-                switch page {
-                case .choose: choosing
-                case .ask(let id): asking(id)
-                case .done: finished
+                if let progress = model.connecting.progress {
+                    ConnectProgressSection(progress: progress)
+                } else {
+                    switch page {
+                    case .choose: choosing
+                    case .connect: connecting
+                    case .done: finished
+                    }
                 }
             }
             // A new list for each page, so it opens at the top.
-            .id(Self.name(page))
+            .id(model.connecting.progress == nil ? Self.name(page) : "asking")
             .lookPage()
-            .navigationTitle("Change what I use")
+            .navigationTitle(model.vault.app.setupHidden ? "Change what I use" : "Setting up")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            // On every page. What was chosen is kept, to carry on with from Home.
+            .wayOut(.close)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if case .ask = page {
-                        Button("Back") { model.update { $0.whatIUse.goBack() } }
-                    } else {
-                        // What is ticked is kept, to carry on with from Home.
-                        Button(role: .close) { dismiss() }
-                            .accessibilityLabel("Close")
-                    }
-                }
                 if page == .choose {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Skip") {
@@ -62,7 +57,15 @@ struct WhatIUseView: View {
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 600)
         #endif
-        .onAppear { if model.vault.whatIUse.stage == nil { model.update { $0.whatIUse.begin() } } }
+        .onAppear {
+            guard model.vault.whatIUse.stage == nil else { return }
+            #if DEBUG
+            if !ConnectingSeed.isOn { model.connecting.outcome = nil }
+            #else
+            model.connecting.outcome = nil
+            #endif
+            model.update { $0.beginWhatIUse() }
+        }
         .onDisappear {
             #if os(iOS)
             if HandsFreeCall.shared.dictating { Task { await HandsFreeCall.shared.end() } }
@@ -70,7 +73,7 @@ struct WhatIUseView: View {
             var use = model.vault.whatIUse
             use.leave()
             // Seen through to its last page and then closed is the end of it too.
-            if use.stage == .asking, use.nextToAsk(model.vault.policy) == nil { return model.finishWhatIUse() }
+            if use.stage == .asking, use.page(model.vault.policy) == .done { return model.finishWhatIUse() }
             if use != model.vault.whatIUse { model.update { $0.whatIUse = use } }
         }
     }
@@ -78,7 +81,7 @@ struct WhatIUseView: View {
     private static func name(_ page: WhatIUse.Page) -> String {
         switch page {
         case .choose: "choose"
-        case .ask(let id): id.rawValue
+        case .connect: "connect"
         case .done: "done"
         }
     }
@@ -88,15 +91,17 @@ struct WhatIUseView: View {
     @ViewBuilder private var choosing: some View {
         let ticks = model.vault.whatIUse.ticks
         Section {
-            UseHeading("What would you like a hand with?", detail: "Home shows only that. The rest is out of sight, not gone, and you can change it whenever you like.")
+            UseHeading("What would you like a hand with?", detail: "Home shows only that. The rest is out of sight, not gone.")
         }
         .listRowBackground(Color.clear)
         .lookRows()
         Section {
             ForEach(HelpArea.allCases) { area in
-                UseTickRow(area: area, also: model.vault.supportLine(for: area, isTicked: ticks.contains(area)), isOn: ticks.contains(area)) {
+                TickRow(title: area.title, line: area.line, also: model.vault.supportLine(for: area, isTicked: ticks.contains(area)),
+                        isOn: ticks.contains(area)) {
                     model.update { $0.whatIUse.tick(area, !ticks.contains(area)) }
                 }
+                .accessibilityIdentifier("use-\(area.rawValue)")
             }
         }
         .lookRows()
@@ -105,9 +110,7 @@ struct WhatIUseView: View {
         #endif
         Section {
             if nothingTicked, ticks.isEmpty { NoticeRow("Tick at least one, or tap Skip to keep everything on show.") }
-            Button { confirm() } label: { UseButtonLabel("Continue") }
-                .useMainButton()
-                .accessibilityIdentifier("use-continue")
+            MainButton("Continue") { confirm() }.accessibilityIdentifier("use-continue")
         } footer: {
             FooterText("Nothing goes to us: there is no Inglenook server. Everything starts off, and you're asked before anything is read.")
         }
@@ -123,118 +126,89 @@ struct WhatIUseView: View {
         model.update { $0.confirmWhatIUse() }
     }
 
-    // MARK: One thing to read
+    // MARK: What it may use
 
-    @ViewBuilder private func asking(_ id: ConnectorID) -> some View {
-        let manifest = ConnectorManifest.manifest(for: id)
-        let grant = model.vault.policy.grant(for: id)
+    @ViewBuilder private var connecting: some View {
+        // Everything not answered about before, and only that.
+        let list = model.vault.whatIUse.toList(model.vault.policy)
+        let offered = model.offeredConnections.filter { list.contains($0) }
         Section {
-            UseHeading(HelpArea.question(id), detail: HelpArea.why(id))
+            UseHeading("What may Inglenook use?", detail: "Tick what you'd like. Nothing is on until you do.")
         }
         .listRowBackground(Color.clear)
         .lookRows()
+        ConnectTickSections(offered: offered, choice: $choice)
         Section {
-            ForEach(manifest.accessChoices.filter { $0 > .off }, id: \.self) { level in
-                ChoiceRow(title: level == .readWrite ? "Yes, and add things for me" : manifest.maxAccess == .read ? "Yes" : "Yes, just look",
-                          line: line(for: level, of: id, grant)) { choose(level, for: id) }
-                    .disabled(working)
+            if choice.ticks.isEmpty {
+                MainButton("Not now") { model.passConnections(list) }.accessibilityIdentifier("use-not-now")
+            } else {
+                MainButton(ConnectionRun.button(choice.ticks.count)) { switchOn(list) }.accessibilityIdentifier("use-switch-on")
             }
-            if refused == id {
-                if id == .calendar || id == .reminders {
-                    SystemRefusedRows(id: id)
-                } else {
-                    NoticeRow("That couldn't be switched on. You can try again in Settings, Connections.", kind: .problem)
-                }
-            }
-            ChoiceRow(title: "Not now", line: "It stays off. You can switch it on later in Settings, Connections.") {
-                model.update {
-                    $0.whatIUse.answered(id)
-                    // An answer to the set-up guide's question too, so no screen asks it again.
-                    if let question = OnboardingStep.question(for: id) { $0.app.markAnswered(question) }
-                }
-            }
-            .accessibilityIdentifier("use-not-now")
+            Button("Back to what you'd like a hand with") { model.update { $0.whatIUse.goBack() } }
+                .frame(maxWidth: .infinity)
         } footer: {
-            FooterText(HelpArea.whatGoes(id, policy: model.vault.policy, brains: model.vault.brainsInUse.map(\.kind)))
+            FooterText(ConnectTickSections.footer)
         }
+        .listRowBackground(Color.clear)
         .lookRows()
     }
 
-    /// What each choice does, as the set-up guide says it for calendars and reminders.
-    private func line(for level: AccessLevel, of id: ConnectorID, _ grant: Grant) -> String {
-        guard id == .calendar || id == .reminders else { return "Only when you ask for ideas." }
-        return OnboardingStep.accessLine(level, reminders: id == .reminders, grant: grant, brains: model.vault.brainsInUse.map(\.kind))
-    }
-
-    private func choose(_ level: AccessLevel, for id: ConnectorID) {
-        working = true
-        Task {
-            var grant = model.vault.policy.grant(for: id)
-            grant.access = level
-            // iOS asks here, the first time.
-            await model.setGrant(grant, for: id)
-            working = false
-            let isOn = model.vault.policy.grant(for: id).access > .off
-            refused = isOn ? nil : id
-            if isOn { model.update { $0.whatIUse.answered(id) } }
-        }
+    private func switchOn(_ list: [ConnectorID]) {
+        let run = model.connectionRun(ticked: choice.ticks, addsToo: choice.addsToo)
+        choice = ConnectionChoice()
+        // Past the list as soon as the last prompt is answered. If Inglenook locks before then, the list opens again on
+        // what is left.
+        Task { await model.switchOn(run) { model.passConnections(list) } }
     }
 
     // MARK: The end
 
     @ViewBuilder private var finished: some View {
         Section {
-            UseHeading("That's it", detail: "Home has your day, and two other things at most. Anything else waits until you want it.")
+            UseHeading("That's it", detail: "Home has your day, and two other things at most. The rest waits until you want it.")
         }
         .listRowBackground(Color.clear)
         .lookRows()
-        if let chosen = model.vault.whatIUse.chosen {
+        if let outcome = model.connecting.outcome { ConnectOutcomeSections(outcome: outcome) }
+        let left = model.vault.whatIUse.leftOff(model.vault.policy).filter { model.connecting.outcome?.refused.contains($0) != true }
+        if !left.isEmpty {
             Section {
-                ForEach(HelpArea.allCases.filter { chosen.contains($0) }) { area in
-                    Label(area.title, systemImage: area.systemImage).foregroundStyle(Color.primary)
+                ForEach(left, id: \.self) { id in
+                    SourceSettingsLink(id: id) { ValueRow(ConnectionRun.name(of: id), value: "Not now") }
                 }
-            } header: {
-                SectionHeader("A hand with")
             } footer: {
-                FooterText("The rest is still there. Ask for it, or look in Settings, Change what I use.")
+                FooterText("What you chose would use it. It isn't asked about again.")
             }
             .lookRows()
         }
-        if model.vault.ownerChoices.isEmpty {
-            Section {
-                NavigationLink("Add who's in the family") { PeopleView() }
-            } footer: {
-                FooterText("If you like. Names let Home say whose day is whose.")
-            }
-            .lookRows()
-        }
+        FoundPeopleSection()
+        family
+        if model.connecting.outcome != nil { ConnectNeedsSection() }
         Section {
-            Button {
+            MainButton("Done") {
                 model.finishWhatIUse()
                 dismiss()
-            } label: {
-                UseButtonLabel("Done")
             }
-            .useMainButton()
             .accessibilityIdentifier("use-done")
         }
         .listRowBackground(Color.clear)
         .lookRows()
     }
-}
 
-extension HelpArea {
-    var systemImage: String {
-        switch self {
-        case .days: "calendar"
-        case .meals: "fork.knife"
-        case .house: "washer"
-        case .children: "figure.and.child.holdinghands"
-        case .daysOut: "figure.walk"
-        case .money: "sterlingsign.circle"
-        case .myself: "heart"
-        case .remembering: "checklist"
+    /// Names given already are shown, never asked for again.
+    private var family: some View {
+        let names = model.vault.everyone
+        return Section {
+            if names.isEmpty {
+                NavigationLink("Add who's in the family") { PeopleView() }
+            } else {
+                Text("Family: \(names.formatted(.list(type: .and)))").fixedSize(horizontal: false, vertical: true)
+                NavigationLink("Is anyone missing?") { PeopleView() }
+            }
+        } footer: {
+            if names.isEmpty { FooterText("If you like. Names let Home say whose day is whose.") }
         }
+        .lookRows()
     }
 }
 
@@ -260,64 +234,6 @@ private struct UseHeading: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// One of the eight: what it is, a line on it, what goes on with it, and whether it is ticked.
-private struct UseTickRow: View {
-    let area: HelpArea
-    let also: String?
-    let isOn: Bool
-    let toggle: () -> Void
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(area.title).foregroundStyle(Color.primary)
-                    Text(area.line).font(.footnote).foregroundStyle(Brand.inkMuted)
-                    if let also { Text(also).font(.footnote).foregroundStyle(Color.primary) }
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isOn ? Color.accentColor : Brand.inkMuted)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityIdentifier("use-\(area.rawValue)")
-    }
-}
-
-private struct UseButtonLabel: View {
-    let title: String
-    init(_ title: String) { self.title = title }
-
-    var body: some View {
-        Text(title)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: 440)
-    }
-}
-
-private extension View {
-    /// The one prominent button on each page, as in the set-up guide. Solid, not glass: a label on glass fails the
-    /// contrast audit.
-    func useMainButton() -> some View {
-        self
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .foregroundStyle(Brand.onTile)
-            .controlSize(.large)
-            .frame(maxWidth: .infinity)
     }
 }
 
@@ -419,7 +335,7 @@ struct HelpTurnRows: View {
                 .accessibilityHint("It isn't offered again")
         }
         if turn.opens {
-            Button(model.vault.whatIUse.isPartWay(model.vault.policy) ? "Choose what it may read" : "Change what I use") { opens = true }
+            Button(model.vault.whatIUse.isPartWay(model.vault.policy) ? "Choose what it may use" : "Change what I use") { opens = true }
                 .accessibilityIdentifier("help-open")
                 .sheet(isPresented: $opens) { WhatIUseView().talksInFront() }
         }

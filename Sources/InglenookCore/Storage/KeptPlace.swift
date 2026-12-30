@@ -17,8 +17,7 @@ import Crypto
 // What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
 // in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe, one of your own books); Capture's
 // drafts not yet added or skipped (`KeptCapture`), never the picture or the text; and the meal week
-// being planned, with the dish or swap open; and the set-up guide's question on screen, with a name typed
-// and not yet added; and what Fix or Find pictures had found for a collection (`KeptCollectionJob`), whose
+// being planned, with the dish or swap open; and what Fix or Find pictures had found for a collection (`KeptCollectionJob`), whose
 // pictures are sealed files of their own. What was typed is the family's own words, so
 // it is only ever in the vault (rule 10). The conversation in Ask is kept apart from this, for as
 // long as Settings says: see `KeptThread`.
@@ -42,15 +41,13 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var form: KeptForm?
     /// The meal week being planned, and the slot, dish or swap open in it.
     public var mealWeek: MealWeekPlace?
-    /// The question the set-up guide was on.
-    public var setUp: SetUpPlace?
     /// The Capture sheet's drafts not yet added or skipped.
     public var capture: KeptCapture?
     /// What Fix or Find pictures had found and nobody had looked through.
     public var collectionJob: KeptCollectionJob?
 
     public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil, askDraft: String? = nil,
-                form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil, setUp: SetUpPlace? = nil,
+                form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil,
                 capture: KeptCapture? = nil, collectionJob: KeptCollectionJob? = nil) {
         self.savedAt = savedAt
         self.cleanUp = cleanUp
@@ -58,12 +55,11 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         self.askDraft = askDraft
         self.form = form
         self.mealWeek = mealWeek
-        self.setUp = setUp
         self.capture = capture
         self.collectionJob = collectionJob
     }
 
-    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, setUp, capture, collectionJob }
+    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, capture, collectionJob }
 
     /// Each part on its own: one this build can't read, such as a form a later version added, is
     /// dropped and the rest kept. A place kept before a part existed opens without it.
@@ -75,7 +71,6 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         askDraft = try? c.decodeIfPresent(String.self, forKey: .askDraft)
         form = try? c.decodeIfPresent(KeptForm.self, forKey: .form)
         mealWeek = try? c.decodeIfPresent(MealWeekPlace.self, forKey: .mealWeek)
-        setUp = try? c.decodeIfPresent(SetUpPlace.self, forKey: .setUp)
         capture = try? c.decodeIfPresent(KeptCapture.self, forKey: .capture)
         collectionJob = try? c.decodeIfPresent(KeptCollectionJob.self, forKey: .collectionJob)
     }
@@ -87,7 +82,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     }
 
     public var isEmpty: Bool {
-        cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil && setUp == nil && capture == nil && collectionJob == nil
+        cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil && capture == nil && collectionJob == nil
     }
 
     /// The question to keep for Ask as Inglenook locks: what is typed in the field, or, with nothing
@@ -102,8 +97,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
 
     /// The place to keep as Inglenook locks again, with `waiting` still in the vault from before.
     /// Nothing new keeps what was waiting. A Clean up place still waiting for Photos is carried over
-    /// when there is no newer one, and so is the set-up guide's until the guide is opened. The older date is kept, so no
-    /// part is kept for more than a day.
+    /// when there is no newer one. The older date is kept, so no part is kept for more than a day.
     public func keeping(_ waiting: KeptPlace?, now: Date) -> KeptPlace? {
         guard let waiting, !waiting.isExpired(now: now) else { return isEmpty ? nil : self }
         guard !isEmpty else { return waiting }
@@ -111,10 +105,6 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         if merged.cleanUp == nil, let older = waiting.cleanUp {
             merged.cleanUp = older
             merged.scanKey = waiting.scanKey
-            merged.savedAt = min(savedAt, waiting.savedAt)
-        }
-        if merged.setUp == nil, let older = waiting.setUp {
-            merged.setUp = older
             merged.savedAt = min(savedAt, waiting.savedAt)
         }
         return merged
@@ -139,7 +129,6 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         if let form { lines.append(form.listing) }
         if let capture { lines.append(capture.listing) }
         if let mealWeek { lines.append(mealWeek.listing) }
-        if let setUp { lines.append(setUp.listing) }
         if let collectionJob { lines.append(collectionJob.listing) }
         return lines
     }
@@ -148,30 +137,6 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var listing: String {
         let lines = listings
         return lines.isEmpty ? "Nothing" : lines.joined(separator: "\n")
-    }
-}
-
-/// The set-up guide: the question it was on, and a name typed and not yet added.
-public struct SetUpPlace: Codable, Sendable, Equatable {
-    public var step: OnboardingStep
-    public var typedName: String
-    /// It was opened by itself from the list of answers, so Done goes back there. Missing in one kept before 30 Dec 2026.
-    public var isAlone: Bool?
-
-    public init(step: OnboardingStep, typedName: String, isAlone: Bool = false) {
-        self.step = step
-        self.typedName = typedName
-        self.isAlone = isAlone ? true : nil
-    }
-
-    /// The promise has nothing in it, and the list of answers is where it opens anyway.
-    public var isWorthKeeping: Bool {
-        (step != .welcome && step != .done) || !typedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    var listing: String {
-        let name = typedName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return "Set-up guide, at \u{201C}\(step.question)\u{201D}" + (name.isEmpty ? "" : ", with \(KeptText.quoted(name)) typed")
     }
 }
 

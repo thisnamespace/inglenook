@@ -47,7 +47,8 @@ extension FlowTests {
         XCTAssertTrue(app.buttons["home-main-event"].firstMatch.waitForExistence(timeout: 5), "The rest has no day in it.")
     }
 
-    /// A new person: two things chosen, one question asked and declined, and the rest out of sight but not lost.
+    /// A new person: two things chosen, the list of what Inglenook may use passed with nothing ticked, and the rest out of
+    /// sight but not lost.
     @MainActor
     func testANewPersonChoosesWhatTheyWantAHandWith() throws {
         try launch(arguments: Self.calm + ["day", "-InglenookShowSetup", "-InglenookShowWelcome"])
@@ -58,10 +59,19 @@ extension FlowTests {
         app.buttons["use-meals"].firstMatch.tap()
         XCTAssertTrue(days.isSelected, "A tick doesn't show.")
         reach(app.buttons["use-continue"].firstMatch)
-        XCTAssertTrue(text(containing: "May Inglenook look at your calendars?").waitForExistence(timeout: 5), "It doesn't ask for what the days need.")
-        snap("One thing to read")
+        XCTAssertTrue(text(containing: "What may Inglenook use?").waitForExistence(timeout: 5), "It doesn't ask what it may use.")
+        let calendars = app.buttons["connect-calendar"].firstMatch
+        XCTAssertTrue(find(calendars) && !calendars.isSelected, "Something is ticked in advance.")
+        XCTAssertTrue(app.buttons["Close"].firstMatch.exists, "The list has no Close.")
+        snap("One list of what it may use")
+        calendars.tap()
+        let count = app.buttons["use-switch-on"].firstMatch
+        XCTAssertTrue(find(count) && count.label == "Switch on 1", "The button doesn't count.")
+        XCTAssertTrue(findAbove(calendars))
+        calendars.tap()
         reach(app.buttons["use-not-now"].firstMatch)
-        XCTAssertTrue(text(containing: "That's it").waitForExistence(timeout: 5), "It asks for more than was chosen.")
+        XCTAssertTrue(text(containing: "That's it").waitForExistence(timeout: 5), "It asks for more than the one list.")
+        XCTAssertTrue(find(button(startingWith: "Calendars, Not now")), "It doesn't say what was left off.")
         snap("The end of the set-up")
         reach(app.buttons["use-done"].firstMatch)
         XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
@@ -74,6 +84,9 @@ extension FlowTests {
         type("extra", into: app.searchFields.firstMatch)
         XCTAssertTrue(app.buttons["find-extraSupport"].firstMatch.waitForExistence(timeout: 5), "What isn't chosen can't be found.")
         snap("Find a setting")
+        app.searchFields.firstMatch.buttons.firstMatch.tap()
+        type("trains", into: app.searchFields.firstMatch)
+        XCTAssertTrue(app.buttons["find-source-nationalRail"].firstMatch.waitForExistence(timeout: 5), "A source can't be found by an ordinary word.")
     }
 
     /// Two of the choices switch a button or two on, and say so before they are made.
@@ -86,7 +99,8 @@ extension FlowTests {
         snap("What a choice switches on")
         myself.tap()
         reach(app.buttons["use-continue"].firstMatch)
-        XCTAssertTrue(text(containing: "That's it").waitForExistence(timeout: 5), "It asks for something nobody needs.")
+        reach(app.buttons["use-not-now"].firstMatch)
+        XCTAssertTrue(text(containing: "That's it").waitForExistence(timeout: 5), "It asks for more than the one list.")
         reach(app.buttons["use-done"].firstMatch)
         XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
 

@@ -94,7 +94,7 @@ public enum HealthPlanSafety {
 
         public var message: String {
             switch self {
-            case .notAnAdult: "A health plan is only for the adult whose device this is. Say which profile is you in Settings, People."
+            case .notAnAdult: "A health plan is only for the adult whose device this is. Say which one is you."
             case .notAnswered: "Answer the question above first."
             case .askFirst: HealthPlanSafety.askFirstWords
             case .needsHeightAndWeight: "Put in your height and weight. They are used once, to check that losing weight is safe for you, and aren't kept."

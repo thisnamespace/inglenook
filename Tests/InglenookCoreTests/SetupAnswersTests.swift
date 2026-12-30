@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-@Suite("What the set-up guide's answers decide")
+@Suite("What the answers given already decide")
 struct SetupAnswersTests {
     private func vault(calendar: AccessLevel = .off, reminders: AccessLevel = .off, answered: [OnboardingStep] = []) -> Vault {
         var vault = Vault.fresh
@@ -21,7 +21,6 @@ struct SetupAnswersTests {
         #expect(vault.app.answered.isEmpty)
         #expect(vault.whyOff(.calendar) == .notAsked)
         #expect(vault.whyOff(.reminders) == .notAsked)
-        #expect(SetupStep.left(in: vault) == SetupStep.allCases)
     }
 
     @Test func offByChoiceIsToldApartFromNeverAsked() {
@@ -44,43 +43,24 @@ struct SetupAnswersTests {
         #expect(vault().whyReadOnly(.reminders) == nil)
     }
 
-    @Test func whatIsLeftLeavesOutWhatWasAnswered() {
-        let part = vault(answered: [.people, .calendars, .reminders])
-        #expect(SetupStep.left(in: part) == [.briefing, .brain])
-        let all = vault(answered: OnboardingStep.questions)
-        #expect(SetupStep.left(in: all).isEmpty)
-        // The brain is optional, so it alone doesn't keep the list on Today.
-        #expect(SetupStep.left(in: vault(answered: [.calendars, .reminders, .briefing])).isEmpty)
-    }
-
-    /// Nobody new is given the guide's list. Someone who left the guide part-way when it opened a first run still has it.
-    @Test func onlySomeoneWhoLeftTheGuidePartWayIsGivenTheRest() {
-        #expect(SetupStep.toCarryOn(in: .fresh).isEmpty)
-        // A new person who closed the short set-up, and then switched calendars on in Settings.
-        var new = vault(calendar: .read, answered: [.calendars])
-        #expect(SetupStep.toCarryOn(in: new).isEmpty)
-        new.whatIUse.begin()
-        #expect(SetupStep.toCarryOn(in: new).isEmpty)
-
+    /// Someone who left the old guide part-way isn't asked again about what they answered in it.
+    @Test func whatWasAnsweredElsewhereIsntOnTheSetUpsList() {
         var part = vault(answered: [.people, .calendars])
-        #expect(SetupStep.toCarryOn(in: part) == [.reminders, .briefing, .brain])
-        // What they answered is as they left it, and the short set-up is still offered.
-        #expect(part.app.hasAnswered(.calendars) && part.whatIUse.isOffered)
-        part.whatIUse = WhatIUse([.days])
-        #expect(SetupStep.toCarryOn(in: part).isEmpty)
-        part.whatIUse = .everything
-        part.app.setupHidden = true
-        #expect(SetupStep.toCarryOn(in: part).isEmpty)
-        #expect(SetupStep.toCarryOn(in: vault(answered: OnboardingStep.questions)).isEmpty)
+        #expect(part.whatIUse.isOffered)
+        part.beginWhatIUse()
+        part.whatIUse.tick(.days, true)
+        part.whatIUse.tick(.remembering, true)
+        part.confirmWhatIUse()
+        #expect(!part.whatIUse.toList(part.policy).contains(.calendar))
+        #expect(part.whatIUse.toAsk(part.policy) == [.reminders] && part.whatIUse.leftOff(part.policy) == [.calendar])
     }
 
-    @Test func theWelcomeAndTheAnswersAreNotQuestions() {
-        var app = AppSettings()
-        app.markAnswered(.welcome)
-        app.markAnswered(.done)
-        #expect(app.answered.isEmpty)
-        app.markAnswered(.lock)
-        #expect(app.hasAnswered(.lock))
+    @Test func goingPastTheListAnswersForEverythingOnItButWhatTheDeviceRefused() {
+        var passed = vault()
+        passed.passConnections([.calendar, .reminders, .photos], refused: [.reminders])
+        // Left by choice, so its tab says so. Refused by iOS, so its tab still offers it.
+        #expect(passed.whyOff(.calendar) == .chosen && passed.whyOff(.reminders) == .notAsked)
+        #expect(passed.policy == Vault.fresh.policy)
     }
 
     @Test func answersAreKeptAndAnOlderVaultHasNone() throws {
@@ -105,51 +85,42 @@ struct SetupAnswersTests {
         #expect(PersonTagMatcher.name(forTitle: "Sam", among: ["Sam", "sam"]) == nil)
     }
 
-    @Test func aCalendarAlreadyNamedIsLeftAlone() {
-        let found = PersonTagMatcher.suggestions(
-            titles: ["a": "Sam", "b": "Ella's school", "c": "Work"], names: ["Sam", "Ella"], existing: ["a": "Percy"])
-        #expect(found == ["b": "Ella"])
+    @Test func aTitleThatIsANamePointsToSomeoneNew() {
+        for title in ["Ella", "Ella\u{2019}s school", "Ella (reminders)", "Ella's"] { #expect(PersonTagMatcher.newName(inTitle: title) == "Ella", "\(title)") }
+        #expect(PersonTagMatcher.newName(inTitle: "Anne-Marie") == "Anne-Marie")
+        for title in ["Family", "Work", "Birthdays", "UK Holidays", "football", "GCSE", "Year 4", "", "Swimming"] {
+            #expect(PersonTagMatcher.newName(inTitle: title) == nil, "\(title)")
+        }
     }
 }
 
-@Suite("The set-up guide suggests, and saves on Continue")
+@Suite("People found in the calendars, and who you are")
 struct WalkThroughChoicesTests {
-    @Test func aSuggestedNameIsNotSavedUntilTheDraftIsApplied() {
+    @Test func whatIsFoundIsKeptOnlyOnceItIsSaidYesTo() throws {
         var vault = Vault.fresh
+        let ella = try vault.profiles.addProfile(named: "Ella", stage: .child)
         vault.personTags = ["c": "Percy"]
-        let draft = PersonTagDraft(titles: ["a": "Ella", "b": "Family", "c": "Sam"], names: ["Sam", "Ella"],
-                                   existing: vault.personTags)
-        // Shown as a suggestion, and the vault is as it was: leaving the step now keeps nothing.
-        #expect(draft.suggestion(for: "a") == "Ella")
-        #expect(draft.name(for: "a", existing: vault.personTags) == "Ella")
-        #expect(draft.suggestion(for: "b") == nil)
-        // One already named is left alone.
-        #expect(draft.suggestion(for: "c") == nil)
-        #expect(draft.name(for: "c", existing: vault.personTags) == "Percy")
-        #expect(vault.personTags == ["c": "Percy"])
-        // Continue saves it.
-        vault.personTags = draft.applied(to: vault.personTags)
-        #expect(vault.personTags == ["a": "Ella", "c": "Percy"])
+        let before = vault
+        let found = vault.peopleFound(in: ["a": "Ella", "b": "Family", "c": "Sam", "d": "Robin's clubs", "e": "Robin"])
+        // One already named is left alone, whatever its title.
+        #expect(found.map(\.name) == ["Ella", "Robin"])
+        #expect(found[0].person == ella.id && found[0].calendars == ["a"])
+        #expect(found[1].person == nil && found[1].calendars == ["d", "e"])
+        #expect(vault == before)
+        try vault.add(found[1], stage: .child)
+        #expect(vault.personTags == ["c": "Percy", "d": "Robin", "e": "Robin"])
+        #expect(vault.profiles.people.last?.name == "Robin" && vault.profiles.people.last?.stage == .child)
+        // Said yes to, so it isn't offered again.
+        #expect(vault.peopleFound(in: ["d": "Robin's clubs", "e": "Robin"]).isEmpty)
     }
 
-    @Test func aSuggestionCanBeChangedBeforeItIsSaved() {
-        var draft = PersonTagDraft(titles: ["a": "Ella", "b": "Sam's football"], names: ["Sam", "Ella"], existing: [:])
-        draft.choose("Sam", for: "a")
-        draft.choose(nil, for: "b")
-        #expect(draft.suggestion(for: "a") == nil)
-        #expect(draft.name(for: "a", existing: [:]) == "Sam")
-        #expect(draft.name(for: "b", existing: [:]) == nil)
-        #expect(draft.applied(to: [:]) == ["a": "Sam"])
-        // Calendars that arrive later don't bring a changed suggestion back.
-        draft.suggest(titles: ["a": "Ella", "d": "Ella's piano"], names: ["Sam", "Ella"], existing: [:])
-        #expect(draft.name(for: "a", existing: [:]) == "Sam")
-        #expect(draft.suggestion(for: "d") == "Ella")
-    }
-
-    @Test func aHandPickOfEveryoneClearsANameAlreadyKept() {
-        var draft = PersonTagDraft()
-        draft.choose(nil, for: "a")
-        #expect(draft.applied(to: ["a": "Sam", "b": "Ella"]) == ["b": "Ella"])
+    @Test func aCalendarGivenToEveryoneLosesTheNameItHad() throws {
+        var vault = Vault.fresh
+        let sam = try vault.profiles.addProfile(named: "Sam")
+        vault.setPerson(sam.id, ofCalendar: "a")
+        #expect(vault.personTags == ["a": "Sam"] && vault.calendars(of: sam.id) == ["a"])
+        vault.setPerson(nil, ofCalendar: "a")
+        #expect(vault.personTags.isEmpty && vault.person(ofCalendar: "a") == nil)
     }
 
     @Test func whichOneAreYouSetsTheOwnerAndKeepsNothingElse() throws {
@@ -177,41 +148,19 @@ struct WalkThroughChoicesTests {
         #expect(vault.chosenOwner == nil)
     }
 
-    @Test func aNewInstallTicksNothingInTheGuide() {
-        let vault = Vault.fresh
-        for step in OnboardingStep.allCases { #expect(!vault.showsChoice(for: step)) }
-        var answered = vault
-        answered.app.markAnswered(.calendars)
-        #expect(answered.showsChoice(for: .calendars))
-        #expect(!answered.showsChoice(for: .reminders))
-        // A setting moved on its own screen shows as it is.
-        var moved = vault
-        moved.app.lockAfter = .fiveMinutes
-        #expect(moved.showsChoice(for: .lock))
+    @Test func aNewInstallHasNothingSwitchedOnAndNothingTicked() {
+        let run = ConnectionRun(ticked: [])
+        #expect(run.steps.isEmpty && run.sources.isEmpty && !run.addsToo)
+        for id in ConnectorID.allCases { #expect(Vault.fresh.policy.grant(for: id).access == .off) }
     }
 
     @Test func theAccessLinesSayWhatIsTrueOfTheGrantAsItStands() {
-        let fresh = Grant()
-        let write = OnboardingStep.choiceLine(.readWrite, reminders: false, grant: fresh)
+        let write = OnboardingStep.accessLine(.readWrite, reminders: false, grant: Grant(), brains: [.onDevice])
         #expect(write.contains("waits for your tap"))
         var loose = Grant(access: .readWrite)
-        loose.approvals["any"] = .allowAndTell
-        let told = OnboardingStep.choiceLine(.readWrite, reminders: false, grant: loose)
-        #expect(!told.contains("waits for your tap"))
-        #expect(told.contains("without asking"))
-        #expect(OnboardingStep.choiceLine(.read, reminders: true, grant: fresh).contains("changes nothing"))
-    }
-
-    @Test func theListOfAnswersNamesAllSixQuestions() {
-        let vault = Vault.fresh
-        for step in OnboardingStep.questions {
-            #expect(!step.answerTitle.isEmpty)
-            #expect(!step.answer(in: vault).isEmpty)
-            #expect(step.shortQuestion.count < step.question.count)
-        }
-        #expect(OnboardingStep.done.question == "Your answers")
-        #expect(OnboardingStep.done.detail(policy: vault.policy, brains: []) == "Tap an answer to change it.")
-        #expect(SetupStep.calendars.actionLabel(in: vault) == "Switch on")
-        #expect(SetupStep.brain.actionLabel(in: vault) == "Change")
+        for tool in ToolDescriptor.all where tool.connector == .calendar && tool.mayRunWithoutAsking { loose.approvals[tool.id] = .allowAndTell }
+        let told = OnboardingStep.accessLine(.readWrite, reminders: false, grant: loose, brains: [.onDevice])
+        #expect(!told.contains("Each change waits for your tap") && told.contains("without asking"))
+        #expect(OnboardingStep.accessLine(.read, reminders: true, grant: Grant()).contains("Changes nothing"))
     }
 }

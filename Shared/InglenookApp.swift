@@ -39,9 +39,11 @@ struct InglenookApp: App {
                 }
                 #if os(iOS)
                 // Hides content from the app switcher snapshot. The overlay covers the screen
-                // underneath; the cover's own window is above any sheet that is open.
+                // underneath; the cover's own window is above any sheet that is open. Both wait behind a
+                // permission prompt Inglenook just asked for, and never in the background (`CoverHold`).
                 .overlay {
-                    if scenePhase != .active && model.state == .unlocked {
+                    if PermissionPrompt.shared.hold.covers(isUnlocked: model.state == .unlocked, isActive: scenePhase == .active,
+                                                           inBackground: scenePhase == .background, at: PermissionPrompt.now) {
                         PrivacyCover()
                     }
                 }

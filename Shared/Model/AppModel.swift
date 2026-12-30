@@ -416,8 +416,10 @@ final class AppModel {
             }
             // "-InglenookOpenSettings sent" opens that screen in Settings (see `SettingsScreen`).
             if SettingsScreen.asked != nil { selectedTab = .settings }
-            // "-InglenookSeedSetUp" is the set-up guide gone through: three invented people, calendars
-            // and reminders at Read only, the briefing at Counts only.
+            // "-InglenookSeedConnected" is several sources just switched on together (`ConnectingSeed`).
+            if ConnectingSeed.isOn { connecting = ConnectingSeed.desk }
+            // "-InglenookSeedSetUp" is the set-up gone through: three invented people, calendars and
+            // reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }
             // "-InglenookSeedCloudBrain" is Claude as the brain with calendars and Memory shown to
             // it, to see the lines that say what a cloud brain is sent.
@@ -436,8 +438,8 @@ final class AppModel {
             // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
             if CostSeed.isOn { vault = CostSeed.vault(vault) }
             if SizeSeed.isOn { vault = SizeSeed.vault(vault) }
-            // "-InglenookAnswered calendars,reminders" takes those of the set-up guide's questions as
-            // answered with what is set, to see a tab as it is after them.
+            // "-InglenookAnswered calendars,reminders" takes those questions as answered with what is
+            // set, to see a tab as it is after them.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
                 for name in arguments[flag + 1].split(separator: ",") {
                     if let step = OnboardingStep(rawValue: String(name)) { vault.app.markAnswered(step) }
@@ -530,8 +532,8 @@ final class AppModel {
     /// shown as a free day.
     private(set) var systemRefusesCalendars = false
     private(set) var systemRefusesReminders = false
-    /// The set-up guide was open in Settings when Inglenook locked, so it opens again there. In memory only.
-    var reopenSetUp = false
+    /// Several sources being switched on together, and how it went (`AppModel+Connections.swift`). In memory only.
+    var connecting = ConnectingDesk()
     /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
     /// ask for Face ID at once and open again.
     var staysLocked = false
@@ -617,7 +619,9 @@ final class AppModel {
             moveKeysIntoVault()
             // One profile is always you on this device: "Me" until the person renames it or picks
             // themselves in Settings, People.
-            if vault.profiles.ensureOwner() { persist() }
+            // Then a name on a calendar from before there was one list of people is made a person too (`PeopleList.swift`).
+            let isNew = vault.profiles.ensureOwner(), isJoined = vault.joinPeople()
+            if isNew || isJoined { persist() }
             dropUnusedPictures()
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
@@ -707,6 +711,7 @@ final class AppModel {
         forgetWeather()
         weatherAreaFound = nil
         searchAreaFound = nil
+        connecting = ConnectingDesk()
         lockWatch.locked()
         state = .locked
         syncConnector()
@@ -722,7 +727,7 @@ final class AppModel {
     // MARK: Vault
 
     func update(_ change: (inout Vault) -> Void) {
-        let people = Set(vault.profiles.people.map(\.id))
+        let family = vault.profiles.people, people = Set(family.map(\.id))
         let hiddenBefore = vault.hiddenCalendars.hidden
         let outsideBefore = vault.lockScreenSettings.level
         change(&vault)
@@ -733,6 +738,7 @@ final class AppModel {
             vault.aims.forget(person: gone)
             vault.house.changeClothes { $0.forget(gone) }
             vault.daysThatMatter.sitter.forget(person: gone)
+            if let name = family.first(where: { $0.id == gone })?.name { vault.takeNameOff(name) }
         }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         // What was marked Just me goes out of sight with it.
@@ -893,7 +899,16 @@ final class AppModel {
         await unlock()
     }
 
+    /// What Inglenook may do with one source, chosen by the person. iOS asks at that moment, the first time.
     func setGrant(_ grant: Grant, for id: ConnectorID) async {
+        guard await saveGrant(grant, for: id) else { return }
+        await refresh()
+    }
+
+    /// The same without reading everything again after, for several one after another (`switchOn(_:)`). False when Inglenook
+    /// locked while iOS asked, so nothing was saved.
+    /// - Parameter asked: Apple Health has shown its one sheet for this kind already.
+    func saveGrant(_ grant: Grant, for id: ConnectorID, asked hasAsked: Bool = false) async -> Bool {
         let mark = openMark
         let asked = grant.access
         var grant = grant
@@ -903,7 +918,7 @@ final class AppModel {
         }
         if grant.access > .off, id == .photos, !(await photos.requestAccess()) { grant = .off }
         // Apple Health: iOS shows its own sheet for each kind of figure. With nobody to link, it stays off.
-        if grant.access > .off, id == .health {
+        if grant.access > .off, id == .health, !hasAsked {
             healthNote = await openHealth(writing: grant.access == .readWrite)
             if healthNote != nil { grant = .off }
         }
@@ -911,17 +926,17 @@ final class AppModel {
         if MovementBrief.read.contains(id) {
             movement.figures = nil
             movement.plan = nil
-            movement.note = grant.access > .off ? await openMovement(id) : nil
+            movement.note = grant.access > .off && !hasAsked ? await openMovement([id]) : nil
             if movement.note != nil { grant = .off }
         }
         // Gmail: Google's own sign-in page, for what was asked. Off signs out (`AppModel+MailSignIn.swift`).
         if id == .gmail { grant = await mailGrant(grant) }
         if id == .family, grant.access == .off { await familyChatGoesWithFamily() }
         // Locked while iOS asked: the choice is made again after unlocking.
-        guard stillOpen(mark) else { return }
+        guard stillOpen(mark) else { return false }
         update {
             $0.policy.set(grant, for: id)
-            // The person's own choice answers the set-up guide's question, so no tab asks it again.
+            // The person's own choice answers the set-up's question, so no tab asks it again.
             // Not when iOS refused: then the choice wasn't taken, and the tab still offers it.
             if grant.access == asked, let question = OnboardingStep.question(for: id) { $0.app.markAnswered(question) }
         }
@@ -929,7 +944,7 @@ final class AppModel {
         if id == .capture { syncCaptureInbox() }
         // Company logos off deletes them, and the key to them.
         if id == .companyLogos, grant.access == .off { forgetCompanyLogos() }
-        await refresh()
+        return true
     }
 
     /// Everything Inglenook keeps on the disk and in the Keychain apart from the vault's key, for Erase and
@@ -1006,7 +1021,7 @@ final class AppModel {
         reopenScreen = nil
         reopenSheet = nil
         reopenCapture = nil
-        reopenSetUp = false
+        connecting = ConnectingDesk()
         forgetTravel()
         forgetWeather()
         weatherAreaFound = nil
@@ -1542,12 +1557,15 @@ final class AppModel {
         let wishes: WishBook
         let clothes: ClothesBook
         let sitter: SitterSheet
+        /// Whose each calendar was.
+        let calendars: [String: String]
     }
 
     /// Deletes a profile, after the person's own second tap and `mayDeleteProfile`. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
         let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
+        let calendars = vault.personTags
         update {
             removed = $0.profiles.remove(id)
             $0.outings.forget(id)
@@ -1555,7 +1573,7 @@ final class AppModel {
         }
         deletedProfile = removed.map {
             DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings, wishes: wishes,
-                           clothes: clothes, sitter: sitter)
+                           clothes: clothes, sitter: sitter, calendars: calendars)
         }
     }
 
@@ -1569,6 +1587,10 @@ final class AppModel {
             $0.wishes = deleted.wishes
             $0.house.changeClothes { $0 = deleted.clothes }
             $0.daysThatMatter.sitter = deleted.sitter
+            // Any given to someone else meanwhile stays theirs.
+            for (calendar, name) in deleted.calendars where name == deleted.removed.profile.name && $0.personTags[calendar] == nil {
+                $0.personTags[calendar] = name
+            }
         }
     }
 

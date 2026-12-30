@@ -129,8 +129,7 @@ import Testing
 
     @Test func aHalfTypedQuestionOrFormIsNotPutBack() throws {
         let place = KeptPlace(savedAt: Self.now, askDraft: Self.secret,
-                              form: .event(KeptEvent(existingID: nil, title: Self.secret, location: "", isAllDay: false, start: Self.now, end: Self.now, person: "Ella", calendarID: "")),
-                              setUp: nil)
+                              form: .event(KeptEvent(existingID: nil, title: Self.secret, location: "", isAllDay: false, start: Self.now, end: Self.now, person: "Ella", calendarID: "")))
         #expect(place.withoutPrivateChat().isEmpty)
         var vault = Vault()
         vault.keptPlace = place.withoutPrivateChat()

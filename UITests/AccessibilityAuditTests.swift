@@ -125,12 +125,12 @@ final class AccessibilityAuditTests: XCTestCase {
         return findings
     }
 
-    /// The screen where calendars shared outside the family are marked. It only shows once
-    /// Calendars is on, which needs iOS's permission, so the test allows it when iOS asks.
+    /// The screen where calendars shared outside the family are marked, beside whose each is and whether it is Only me. On
+    /// invented calendars, so iOS asks for nothing.
     @MainActor
     func testSharedOutsideTheFamilyPassesTheAudit() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode"]
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedConnected", "-InglenookOpenSettings", "calendarsandlists"]
         app.launch()
         try openSharedOutsideTheFamily(in: app)
 
@@ -153,7 +153,8 @@ final class AccessibilityAuditTests: XCTestCase {
 
         if !toMeasure.isEmpty {
             let large = XCUIApplication()
-            large.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+            large.launchArguments = ["-InglenookUITestMode", "-InglenookSeedConnected", "-InglenookOpenSettings", "calendarsandlists",
+                                     "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
             large.launch()
             try openSharedOutsideTheFamily(in: large)
             for text in toMeasure {
@@ -173,27 +174,13 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Turns Calendars on and opens Shared outside the family, or skips when iOS won't allow it here.
+    /// Opens every calendar and list, on invented calendars, with one open to what there is to say about it.
     @MainActor
     private func openSharedOutsideTheFamily(in app: XCUIApplication) throws {
-        open("Settings", in: app)
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
-        app.buttons["Read only"].firstMatch.tap()
-        // iOS lists the prompt's button more than once, and the prompt can take several seconds to come up.
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
-        if allow.waitForExistence(timeout: 15) { allow.tap() }
-
-        let link = app.buttons["Shared outside the family"].firstMatch
-        var swipes = 0
-        while !(link.waitForExistence(timeout: 2) && Self.canTap(link)) && swipes < 10 {
-            app.swipeUp()
-            swipes += 1
-        }
-        try XCTSkipUnless(link.exists, "Calendars could not be turned on here, so the screen is not shown.")
-        link.tap()
-        XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Calendars and lists"].waitForExistence(timeout: 8), "Calendars and lists doesn't open.")
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ella, '")).firstMatch, in: app)
+        XCTAssertTrue(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'People outside the family add to it'")).firstMatch.waitForExistence(timeout: 5),
+                      "A calendar doesn't open to what there is to say about it.")
     }
 
     /// True when a row has scrolled under the bar with Talk at the foot of home, Today, To do or the
@@ -300,96 +287,42 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// The set-up guide gone through, from the promise through its six questions to the list of answers. At an
-    /// accessibility text size, where each question is a few words, its number is in the bar and Continue is the list's
-    /// last row, so the choices show first. No choice is tapped, so iOS asks for nothing and nothing is ticked.
+    /// The set-up's later pages, the list part-way through iOS's prompts and how it went, whose each calendar is, and where
+    /// home is, at both sizes. Nothing is switched on, so iOS asks for nothing.
     @MainActor
-    func testSetUpGuidePassesTheAudit() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", "setupguide", "-InglenookWalkThroughStep", "welcome",
-                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
-        app.launch()
+    func testSettingUpAndPeoplePassTheAudit() throws {
+        let connected = ["-InglenookSeedConnected"], board = ["-InglenookSeedBoard"]
+        let screens: [(name: String, arguments: [String], text: String)] = [
+            ("What may Inglenook use", ["-InglenookSetUpAt", "connect", "-InglenookOpenSettings", "whatiuse"], "What may Inglenook use?"),
+            ("The end of the set-up", ["-InglenookSetUpAt", "done", "-InglenookOpenSettings", "whatiuse"] + connected, "That's it"),
+            ("Switch on several", ["-InglenookOpenSettings", "switchonseveral"], "Let it add things too"),
+            ("Part-way through the prompts", ["-InglenookSeedConnected", "part", "-InglenookOpenSettings", "switchonseveral"], "2 of 5: Reminders"),
+            ("How it went", connected + ["-InglenookOpenSettings", "switchonseveral"], "Not on: Photos"),
+            ("People, a full family", board + connected + ["-InglenookOpenSettings", "people"], "Already in your calendars"),
+            ("People, nobody yet", ["-InglenookOpenSettings", "people"], "Family"),
+            ("Whose each calendar is", connected + ["-InglenookOpenSettings", "calendarsandlists"], "Percy's school"),
+            ("No calendars to show", ["-InglenookOpenSettings", "calendarsandlists"], "Calendars are off"),
+            ("Where home is", ["-InglenookOpenSettings", "homeplace"], "Use where I am now")
+        ]
         var findings: [String] = []
-
-        let promise = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS %@", "Nothing goes to us. There is no Inglenook server.")).firstMatch
-        XCTAssertTrue(promise.waitForExistence(timeout: 8), "The guide doesn't open with the promise")
-        settle(app)
-        try auditAtLargeText(app, "The welcome", into: &findings)
-        let start = app.buttons["Get started"].firstMatch
-        tapWhenVisible(start, in: app)
-        XCTAssertTrue(start.waitForNonExistence(timeout: 3), "The welcome stays after Get started")
-
-        // One question to a screen, each saying how far along it is, with its first choice on
-        // show before any scrolling.
-        let next = app.buttons["Continue"].firstMatch
-        let firstChoices = ["Name", "Off", "Off", "Off", "Answers come from", "At once"]
-        for number in 1...6 {
-            let progress = app.descendants(matching: .any).matching(
-                NSPredicate(format: "label == %@", "\(number) of 6")).firstMatch
-            XCTAssertTrue(progress.waitForExistence(timeout: 3), "Question \(number) of 6 doesn't show")
-            let choice = app.descendants(matching: .any).matching(
-                NSPredicate(format: "label BEGINSWITH %@ OR placeholderValue == %@", firstChoices[number - 1], firstChoices[number - 1])).firstMatch
-            XCTAssertTrue(choice.waitForExistence(timeout: 3) && Self.canTap(choice),
-                          "Question \(number) of 6 opens without a choice on show")
-            // At these sizes Continue is the list's last row. The audit steps the text size while
-            // it checks for clipping, the row's height catches up a moment later, and the audit
-            // calls the word clipped: more often the more of the list is on screen. A screenshot at
-            // the largest size shows it whole (25 Dec 2026), as with the badge in Sit with me.
-            try auditAtLargeText(app, "Set-up guide question \(number)", into: &findings) { $0 != "Continue" }
-            tapWhenVisible(next, in: app)
+        for large in [false, true] {
+            for screen in screens {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode"] + screen.arguments
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", screen.text)).firstMatch
+                var swipes = 0
+                while !words.waitForExistence(timeout: 3) && swipes < 8 {
+                    app.swipeUp()
+                    swipes += 1
+                }
+                XCTAssertTrue(words.exists, "\(screen.name) doesn't say \(screen.text)")
+                try auditAtLargeText(app, screen.name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
         }
-        XCTAssertTrue(app.staticTexts["Your answers"].firstMatch.waitForExistence(timeout: 3), "The guide doesn't end on the list of answers")
-        try auditAtLargeText(app, "The answers at the end", into: &findings)
-        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
-    }
-
-    /// The list on Today for someone who left the set-up guide after its first question, when it opened a first run, and
-    /// Put this list away. At an accessibility text size.
-    @MainActor
-    func testWhatWasLeftOfTheGuidePassesTheAudit() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode", "-InglenookShowSetup", "-InglenookAnswered", "people",
-                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
-        app.launch()
-        var findings: [String] = []
-        let away = app.buttons["Put this list away"].firstMatch
-        closeSidebarOverContent(app)
-        settle(app)
-        try auditAtLargeText(app, "Today with what was left of the guide", into: &findings)
-        tapWhenVisible(away, in: app)
-        // On an iPad at this size the tab view opens as a sidebar over Today, and a first tap
-        // beside it only closes it.
-        if !away.waitForNonExistence(timeout: 3) { tapWhenVisible(away, in: app) }
-        XCTAssertTrue(away.waitForNonExistence(timeout: 3), "The list stays after Put this list away")
-        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
-    }
-
-    /// The set-up guide as Settings opens it: the list of answers, one question opened from it
-    /// on its own, and Done back to the list. At an accessibility text size.
-    @MainActor
-    func testSetUpGuideOpensOneAnswerPassesTheAudit() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", "setupguide", "-InglenookSeedSetUp",
-                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
-        app.launch()
-        var findings: [String] = []
-
-        let list = app.staticTexts["Your answers"].firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 8), "The guide doesn't open on the list of answers")
-        settle(app)
-        try auditAtLargeText(app, "The list of answers", into: &findings)
-
-        // One answer opens its own question, with Done and no "2 of 6".
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Locks'")).firstMatch, in: app)
-        let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(app.staticTexts["When to lock?"].firstMatch.waitForExistence(timeout: 3), "The answer doesn't open its question")
-        XCTAssertFalse(app.buttons["Continue"].firstMatch.exists, "One answer opened from the list still walks on")
-        // Done is the list's last row here, as Continue is when going through them, and the audit calls
-        // it clipped for the same reason: see testSetUpGuidePassesTheAudit.
-        try auditAtLargeText(app, "One answer from the list", into: &findings) { $0 != "Done" }
-        tapWhenVisible(done, in: app)
-        XCTAssertTrue(list.waitForExistence(timeout: 3), "Done doesn't go back to the list of answers")
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 

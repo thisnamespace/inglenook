@@ -16,8 +16,7 @@ struct OnlyMeView: View {
                 FooterText("Don't use it for anything someone else needs to keep a child safe, such as an allergy or who is picking them up.")
             }
             .lookRows()
-            choices(list: false)
-            choices(list: true)
+            calendars
             marks
             Section {
                 Text("Anyone you share a calendar or list with in Apple's apps can see what is in it, whatever you choose here. To check one, open Apple's Calendar or Reminders and look at its sharing.")
@@ -35,35 +34,37 @@ struct OnlyMeView: View {
         .lookPage()
     }
 
-    @ViewBuilder private func choices(list: Bool) -> some View {
-        let all = model.sources.calendarsForOnlyMe(list: list)
+    /// Which are Only me now. Each is chosen beside everything else about it, on one page (`CalendarsAndListsView`).
+    @ViewBuilder private var calendars: some View {
+        let all = model.sources.calendarsForOnlyMe(list: false), lists = model.sources.calendarsForOnlyMe(list: true)
+        let marked = (all + lists).filter { model.vault.onlyMe.calendars.contains($0.id) }
         Section {
-            ForEach(all) { item in
-                Toggle(isOn: Binding(get: { model.vault.onlyMe.calendars.contains(item.id) },
-                                     set: { on in Task { await model.setOnlyMe(item.id, on: on) } })) {
-                    VStack(alignment: .leading) {
-                        Text(item.title)
-                        Text(item.account).font(.footnote).foregroundStyle(Brand.inkMuted)
-                    }
+            ForEach(marked) { item in
+                VStack(alignment: .leading) {
+                    Text(item.title)
+                    Text(item.account).font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
             }
-            if !all.contains(where: { $0.title == "Private" }), list ? model.canWriteReminders : model.canWriteCalendar {
-                Button(list ? "Make a list called Private" : "Make a calendar called Private") {
-                    Task {
-                        problem = nil
-                        do { try await model.makePrivate(list: list) } catch { problem = error.localizedDescription }
-                    }
-                }
-            }
-            if all.isEmpty { Text(list ? "No reminder lists to show." : "No calendars to show.").foregroundStyle(Brand.inkMuted) }
+            NavigationLink(marked.isEmpty ? "Choose calendars and lists" : "Change which are Only me") { CalendarsAndListsView() }
+                .accessibilityIdentifier("only-me-calendars")
+            if model.canWriteCalendar, !all.contains(where: { $0.title == "Private" }) { makePrivate(list: false) }
+            if model.canWriteReminders, !lists.contains(where: { $0.title == "Private" }) { makePrivate(list: true) }
             if let problem { NoticeRow(problem, kind: .problem) }
         } header: {
-            SectionHeader(list ? "Reminder lists" : "Calendars")
+            SectionHeader("Calendars and lists")
         } footer: {
-            FooterText(list ? "Everything in a list you turn on is Only me."
-                       : "Everything in a calendar you turn on is Only me. Inglenook can't tell whether a calendar is shared, so check in Apple's Calendar first.")
+            FooterText("Everything in one you mark is Only me. Inglenook can't tell whether a calendar is shared, so check in Apple's Calendar first.")
         }
         .lookRows()
+    }
+
+    private func makePrivate(list: Bool) -> some View {
+        Button(list ? "Make a list called Private" : "Make a calendar called Private") {
+            Task {
+                problem = nil
+                do { try await model.makePrivate(list: list) } catch { problem = error.localizedDescription }
+            }
+        }
     }
 
     @ViewBuilder private var marks: some View {

@@ -411,6 +411,46 @@ struct FamilyJoiningTests {
             .first { $0.member.name == "Ella" }?.proposal == .linked(ella.id))
     }
 
+    /// The other adult's phone: one list with one yes, and only a name that could be two people asked about by itself.
+    @Test func theOtherAdultSaysYesOnceForTheWholeList() async throws {
+        let family = try await Self.family()
+        let members = family.alex.replica.members, me = family.alex.replica.memberID
+        var book = ProfileBook()
+        book.ensureOwner()
+        // Made from a calendar's name, so nobody has said she is a child.
+        let ella = try book.addProfile(named: "Ella")
+        book.people[1].stageIsGuessed = true
+        try book.addProfile(named: "Noah Reed", stage: .child)
+        let asked = FamilyMatch.toAnswer(FamilyMatch.suggestions(members: members, profiles: book, me: me), profiles: book)
+        #expect(Set(asked.together.map(\.member.name)) == ["Alex", "Ella", "Sam"])
+        #expect(asked.singly.map(\.member.name) == ["Noah"])
+        #expect(FamilyMatch.alike(family.noah, in: book).map(\.name) == ["Noah Reed"])
+        try FamilyMatch.accept(asked.together, in: &book)
+        #expect(book.profile(ella.id)?.memberID == family.ella.id && book.profile(ella.id)?.stage == .child && book.profile(ella.id)?.stageIsGuessed == nil)
+        #expect(book.people.filter { $0.name == "Ella" }.count == 1 && book.people.contains { $0.name == "Sam" })
+        let left = FamilyMatch.toAnswer(FamilyMatch.suggestions(members: members, profiles: book, me: me), profiles: book)
+        #expect(left.together.isEmpty && left.singly.count == 1)
+    }
+
+    /// Children in People are offered by name, and nothing is asked about them after.
+    @Test func childrenTickedInPeopleJoinLinked() async throws {
+        let family = try await Self.family()
+        var replica = family.sam.replica, book = ProfileBook()
+        let juno = try book.addProfile(named: "Juno", stage: .child)
+        let ella = try book.addProfile(named: "Ella", stage: .child)
+        #expect(FamilyMatch.childrenToOffer(profiles: book, members: replica.members).map(\.id) == [juno.id])
+        try FamilyMatch.addChildren([juno.id], from: &book, to: &replica)
+        let member = try #require(replica.members.first { $0.name == "Juno" })
+        #expect(member.role == .child && book.profile(juno.id)?.memberID == member.id)
+        #expect(FamilyMatch.childrenToOffer(profiles: book, members: replica.members).isEmpty)
+        // A colour nobody had.
+        #expect(replica.members.filter { $0.colour == member.colour }.count == 1)
+        // One typed is the person with that name here, or somebody new.
+        try FamilyMatch.addChild(named: "Percy", to: &replica, book: &book)
+        #expect(book.people.last?.name == "Percy" && book.people.last?.stage == .child && book.people.last?.memberID != nil)
+        #expect(book.profile(ella.id)?.memberID == nil)
+    }
+
     @Test func theSecondAdultIsAskedForEachChildsAllergies() async throws {
         let family = try await Self.family()
         var book = ProfileBook()

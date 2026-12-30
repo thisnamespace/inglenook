@@ -15,7 +15,8 @@ struct HomeControlSwitchSection: View {
             if model.vault.isAnAdultsPhone {
                 Toggle("Control the home from this phone", isOn: Binding(get: { on }, set: { on in Task { await model.setHomeControl(on) } }))
             } else {
-                NoticeRow("Controlling the home is only for an adult's own phone. Say whose phone this is in Settings, People.")
+                NoticeRow("Controlling the home is only for an adult's own phone. Say which one is you.")
+                WhoYouAreRows(adultsOnly: true)
             }
             if on {
                 NavigationLink("Rooms") { HomeControlView() }

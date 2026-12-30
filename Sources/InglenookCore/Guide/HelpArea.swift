@@ -113,7 +113,7 @@ extension HouseFeature {
 extension HomeAside {
     public var areas: Set<HelpArea> {
         switch self {
-        case .timer, .whatIUse, .skills, .mailDates, .hiddenCalendars, .startHere: []
+        case .timer, .whatIUse, .skills, .mailDates, .hiddenCalendars: []
         case .sitter, .questions, .lookBack: [.children]
         case .goodMorning, .covers, .clashes, .visitTomorrow: [.days]
         case .occasions: [.days, .remembering]

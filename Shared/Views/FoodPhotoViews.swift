@@ -31,7 +31,7 @@ struct FoodPhotosView: View {
             Section {
                 if let problem = FoodPhotos.problem(in: model.vault.profiles) {
                     NoticeRow(problem, kind: .warning)
-                    NavigationLink("Open People") { PeopleView() }
+                    WhoYouAreRows(adultsOnly: true)
                 }
                 Toggle("Food photos", isOn: Binding(get: { on }, set: { value in Task { await model.setFoodPhotos(on: value) } }))
                     .disabled(model.foodPhotoPerson == nil)

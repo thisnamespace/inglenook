@@ -386,10 +386,10 @@ struct CheckInEditor: View {
                     } else {
                         TextField("Question, such as Have you taken your morning medication?", text: $question, axis: .vertical)
                     }
-                    if !model.vault.people.isEmpty {
+                    if !model.vault.everyone.isEmpty {
                         Picker("Whose", selection: $person) {
                             Text("No one in particular").tag("")
-                            ForEach(model.vault.people, id: \.self) { Text($0).tag($0) }
+                            ForEach(model.vault.everyone, id: \.self) { Text($0).tag($0) }
                         }
                     }
                 }

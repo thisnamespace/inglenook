@@ -409,6 +409,11 @@ public struct HouseBook: Codable, Sendable, Equatable {
 
     // MARK: Taking turns
 
+    /// Someone who takes turns has another name now.
+    mutating func rename(_ old: String, to new: String) {
+        for key in Array(turns.keys) { turns[key]?.rename(old, to: new) }
+    }
+
     /// Shares a chore out by the week, or stops with nil or fewer than two people.
     public mutating func setTurns(_ turns: ChoreTurns?, for key: String) {
         self.turns[key] = turns.flatMap { $0.isShared ? $0 : nil }

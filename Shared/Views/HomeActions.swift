@@ -86,8 +86,7 @@ struct HomeSheets: ViewModifier {
                 // A conversation carries on under any of these.
                 .talksInFront()
             }
-            // The short set-up, once, on the first run. Putting it away any way counts as seen. The longer guide is in
-            // Settings, Help.
+            // The set-up, once, on the first run. Putting it away any way counts as seen.
             .sheet(isPresented: Binding(
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }

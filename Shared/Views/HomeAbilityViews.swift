@@ -13,7 +13,8 @@ struct HomeAbilitiesSwitchSection: View {
         let on = model.vault.homeAbilitiesOn
         Section {
             if model.vault.profiles.ownerProfile == nil {
-                NoticeRow("Say whose phone this is in Settings, People, to use this.")
+                NoticeRow("Say which one is you, to use this.")
+                WhoYouAreRows()
             } else {
                 NavigationLink { HomeAbilitiesView() } label: { ValueRow("From your home", value: on ? "On" : "Off") }
                     .accessibilityIdentifier("from-your-home")

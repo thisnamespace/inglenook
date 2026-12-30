@@ -30,11 +30,18 @@ final class DeviceSources {
     var calendarAllowed: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
     var remindersAllowed: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
 
+    /// The cover for the app switcher waits behind the prompt, if this brings one up (`PermissionPrompt`).
     func requestAccess(for id: ConnectorID) async -> Bool {
         do {
             switch id {
-            case .calendar: return try await store.requestFullAccessToEvents()
-            case .reminders: return try await store.requestFullAccessToReminders()
+            case .calendar:
+                return try await PermissionPrompt.shared.ask(willShow: EKEventStore.authorizationStatus(for: .event) == .notDetermined) {
+                    try await store.requestFullAccessToEvents()
+                }
+            case .reminders:
+                return try await PermissionPrompt.shared.ask(willShow: EKEventStore.authorizationStatus(for: .reminder) == .notDetermined) {
+                    try await store.requestFullAccessToReminders()
+                }
             default: return true
             }
         } catch {

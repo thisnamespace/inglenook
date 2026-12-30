@@ -379,7 +379,7 @@ struct DayOutTests {
 
     /// Apple Maps gets the area and not the house, and every place that says what goes says the same.
     @Test func appleGetsTheAreaAndWhenAndTheWordsSaySo() throws {
-        let words = [WhatWasSent.dayOut(weather: false).lines.joined(), HelpArea.whatGoes(.daysOut, policy: AccessPolicy(), brains: [])]
+        let words = [WhatWasSent.dayOut(weather: false).lines.joined(), ConnectionRun.line(for: .daysOut)]
         for said in words { #expect(said.contains("your area to about a kilometre") && said.contains("the day and time you'd arrive"), "\(said)") }
         let app = try #require(try RepositoryRulesTests.swiftFiles(in: ["Shared/Model"]).first { $0.path.hasSuffix("AppModel+DaysOut.swift") }).source
         #expect(app.contains("let area = WeatherRules.area(try await familyPoint(for: .daysOut"))
