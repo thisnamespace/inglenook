@@ -73,7 +73,7 @@ public enum EmailLines {
 
     private static func readRaw(_ line: String) -> Raw? {
         for (fact, words) in labels {
-            guard let match = CaptureReader.match("^(\(words))\\s*(?:\\([^)]*\\)\\s*)?(?::|=|\\s[-\u{2013}\u{2014}](?=\\s))\\s*(.*)$", in: line), let label = match.string(1) else { continue }
+            guard let match = CaptureReader.match("^(\(words))(?:\\s+(?:to|from))?\\s*(?:\\([^)]*\\)\\s*)?(?::|=|\\s[-\u{2013}\u{2014}](?=\\s))\\s*(.*)$", in: line), let label = match.string(1) else { continue }
             var raw = Raw(fact: fact, label: label, text: "")
             // "Ballet show, time: 14:00, place: Town Hall" on one line.
             for piece in (match.string(2) ?? "").replacingOccurrences(of: "; ", with: ", ").components(separatedBy: ", ") {
@@ -246,10 +246,12 @@ public enum EmailLines {
 
     /// Pieces between commas and dashes, without the ones that say nothing.
     static func segments(_ text: String) -> [String] {
-        text.replacingOccurrences(of: "\\s[-\u{2013}\u{2014}]\\s", with: ",", options: .regularExpression)
-            .split { $0 == "," || $0 == ";" || $0 == "|" }
-            .map { tidied(String($0)) }
-            .filter { piece in !isNothing(piece) && !weekdays.contains(piece.lowercased()) && piece.contains { $0.isLetter || $0.isNumber } }
+        let parted = text.replacingOccurrences(of: "\\s[-\u{2013}\u{2014}]\\s", with: ",", options: .regularExpression)
+        let pieces: [String] = parted.split { $0 == "," || $0 == ";" || $0 == "|" }.map { tidied(String($0)) }
+        return pieces.filter { piece in
+            guard piece.contains(where: { $0.isLetter || $0.isNumber }) else { return false }
+            return !isNothing(piece) && !weekdays.contains(piece.lowercased())
+        }
     }
 
     /// "due on" and "from", left behind once a day or an amount is taken out.

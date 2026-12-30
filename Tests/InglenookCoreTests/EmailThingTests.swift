@@ -135,6 +135,11 @@ struct EmailThingTests {
         #expect(ActionValidator.decide(draft.action, policy: AccessPolicy(), from: .capture) != .runAndTell)
     }
 
+    @Test func aLabelMayCarryAWordMore() throws {
+        let thing = try #require(try Self.things("Pay to (school): Riverside School, 12.50, 15 January").first)
+        #expect(thing.kind == .pay && thing.title == "Riverside School" && thing.pence == 1_250 && thing.day == Self.date(1, 15))
+    }
+
     // MARK: Falling back
 
     @Test func anEmailsOwnWordsAreReadAsBefore() throws {
