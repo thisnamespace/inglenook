@@ -236,6 +236,10 @@ struct WayBookTests {
         let asked = try #require(app.range(of: "try await ask(asked, feature: feature, using: settings"))
         #expect(answered.lowerBound < asked.lowerBound)
         #expect(!app.contains("vault.ways"))
+        // The spoken morning may say how the trains are, and then it isn't kept with the conversation either.
+        let heard = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Heard.swift")
+        let news = try OutsideClearingSourceTests.source("Shared/Model/AppModel+News.swift")
+        #expect(heard.contains("staysHere: !wayMorning(") && news.contains("if staysHere { keepHere(id) }"))
     }
 }
 

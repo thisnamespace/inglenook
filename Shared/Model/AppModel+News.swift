@@ -108,8 +108,10 @@ extension AppModel {
     }
 
     /// The day, then the headlines and what to play, each only if it was chosen.
-    /// - Parameter id: the turn it answers. Nil from the button in Settings, which only says it.
-    func sayMorning(_ words: String, in id: Exchange.ID?) async {
+    /// - Parameters:
+    ///   - id: the turn it answers. Nil from the button in Settings, which only says it.
+    ///   - staysHere: it says how a line or the trains are running, which is held in memory only.
+    func sayMorning(_ words: String, in id: Exchange.ID?, staysHere: Bool = false) async {
         let mark = openMark, mornings = vault.mornings
         let wanted = vault.newsOn && mornings.inMorning
         var round: HeadlineRound?, asked = false
@@ -126,6 +128,7 @@ extension AppModel {
         if let id {
             answer(id, reply: shown, web: nil, sentTo: asked ? BBCNews.host : nil, plainly: true)
             if wanted || !mornings.podcasts.isEmpty { setNews(NewsTurn(round: round, play: mornings.podcasts), for: id) }
+            if staysHere { keepHere(id) }
         }
         // With only the day to say, it is said in the voice's own way, as any answer is.
         guard parts.count > 1 else { return AnswerSpeaker.shared.speak(words, voice: vault.voice) }
