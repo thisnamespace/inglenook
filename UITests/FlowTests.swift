@@ -1748,7 +1748,8 @@ final class FlowTests: FlowTestCase {
         snap("Hidden with a word")
     }
 
-    /// A change waiting on a card isn't made by a yes in words: it says it needs a tap, with the card under it.
+    /// A change waiting on a card that hasn't just been said back isn't made by a yes in words, such as one kept
+    /// across a lock: it says it needs a tap, with the card under it (`SpokenYesFlowTests` has the rest).
     @MainActor
     func testAYesInWordsNeverConfirmsACard() throws {
         try launch(brain: .scripted, arguments: ["-InglenookSeedAskThread", "-InglenookOpenTab", "Ask"])

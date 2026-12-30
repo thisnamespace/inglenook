@@ -4,6 +4,16 @@ import XCTest
 /// on-device model, so the answer is the same every time; everything after the answer is the app's
 /// own code. These check the promise in AGENTS.md rule 4: the brain proposes, Inglenook decides.
 final class BrainFlowTests: FlowTestCase {
+    /// Asks for something to be added, and waits for its card. What is said above it depends on the week: said back with
+    /// "Shall I?", or in the brain's words when a bank holiday or an invitation was in sight, and then only a tap adds it.
+    @MainActor
+    private func askForAChange(_ question: String, file: StaticString = #filePath, line: UInt = #line) {
+        open("Ask")
+        type(question, into: growingField, file: file, line: line)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForExistence(timeout: 10), "Nothing waits under the answer.", file: file, line: line)
+    }
+
     /// An event the brain proposes is not in the calendar until Confirm is tapped.
     @MainActor
     func testAProposedEventWaitsForConfirm() throws {
@@ -15,7 +25,7 @@ final class BrainFlowTests: FlowTestCase {
         ])
         turnOn("Calendars")
 
-        ask("Add swimming tomorrow at 10", expecting: "I can add that for you.")
+        askForAChange("Add swimming tomorrow at 10")
         XCTAssertTrue(text(containing: "Apple's on-device brain \u{00B7} On this device").exists, "Ask doesn't say where the answer came from.")
         XCTAssertTrue(text(containing: "Add event: \(title)").waitForExistence(timeout: 5), "The proposal is not under the answer.")
         XCTAssertTrue(text(containing: "Waiting for you, Add event: \(title)").exists,
@@ -57,7 +67,7 @@ final class BrainFlowTests: FlowTestCase {
         ])
         turnOn("Calendars")
 
-        ask("Add choir tomorrow at 6", expecting: "Shall I add it?")
+        askForAChange("Add choir tomorrow at 6")
         let skip = app.buttons["Skip"].firstMatch
         XCTAssertTrue(skip.waitForExistence(timeout: 5), "The proposal has no Skip.")
         skip.tap()
@@ -214,7 +224,8 @@ final class BrainFlowTests: FlowTestCase {
         let agree = app.buttons["Agree and send"].firstMatch
         XCTAssertTrue(agree.waitForExistence(timeout: 5), "The first send to a cloud brain didn't ask first.")
         agree.tap()
-        XCTAssertTrue(answer("I can add that.").waitForExistence(timeout: 10), "Ask did not answer.")
+        // Said back in full, never in the brain's own words.
+        XCTAssertTrue(text(containing: "I'll add a reminder, \(waits), in ").waitForExistence(timeout: 10), "It wasn't said back.")
         hideKeyboard()
         XCTAssertTrue(find(text(containing: "Add reminder: \(waits)")), "The cloud brain's change is not waiting under the answer.")
         XCTAssertTrue(app.buttons["Confirm"].firstMatch.exists, "A cloud brain's change has no Confirm.")
