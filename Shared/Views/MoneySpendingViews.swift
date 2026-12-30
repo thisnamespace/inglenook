@@ -64,7 +64,7 @@ struct SpendingSections: View {
     private func groups(_ worked: Worked) -> some View {
         Section {
             ForEach(worked.spending.groups) { group in
-                NavigationLink { SpendingGroupView(group: group, worked: worked, bills: bills) } label: {
+                NavigationLink { SpendingGroupView(groupID: group.id, worked: $worked, bills: bills) } label: {
                     SpendingRow(name: group.group.label, pence: group.pence, before: group.before, split: group.split)
                 }
                 .accessibilityIdentifier("spending-\(group.id)")
@@ -80,7 +80,7 @@ struct SpendingSections: View {
     private func unplanned(_ worked: Worked) -> some View {
         Section {
             ForEach(worked.spending.unplannedPlaces) { place in
-                NavigationLink { SpendingPlaceView(place: place, worked: worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
+                NavigationLink { SpendingPlaceView(start: place, worked: $worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
             }
         } header: {
             SectionHeader("Most of the unplanned")
@@ -130,19 +130,29 @@ private struct SpendingRow: View {
 }
 
 /// Food: food shopping and eating out, each with its places.
+// The month's sums are worked out again on the month's page after a change, and these read them from there, so
+// a place moved to another category leaves Food at once (30 Dec 2026: it stayed, with the old totals).
 struct SpendingGroupView: View {
-    let group: SpendingMonth.Group
-    let worked: SpendingSections.Worked
+    let groupID: SpendingMonth.Group.ID
+    @Binding var worked: SpendingSections.Worked?
     let bills: [DueItem]
 
     var body: some View {
+        if let worked, let group = worked.spending.groups.first(where: { $0.id == groupID }) {
+            list(group, worked)
+        } else {
+            List { Section { Text("Nothing is here this month now.") }.lookRows() }.lookPage()
+        }
+    }
+
+    private func list(_ group: SpendingMonth.Group, _ worked: SpendingSections.Worked) -> some View {
         List {
             Section { SpendingRow(name: worked.spending.month.label, pence: group.pence, before: group.before, split: group.split) }
                 .lookRows()
             ForEach(group.kinds) { kind in
                 Section {
                     ForEach(kind.places) { place in
-                        NavigationLink { SpendingPlaceView(place: place, worked: worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
+                        NavigationLink { SpendingPlaceView(start: place, worked: $worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
                     }
                 } header: {
                     SectionHeader("\(kind.category.label), \(MoneyText.pounds(kind.pence))")
@@ -158,15 +168,26 @@ struct SpendingGroupView: View {
 /// One place: its payments in the month, what it came to in others, and its category to change.
 struct SpendingPlaceView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let place: PlaceTotal
-    let worked: SpendingSections.Worked
+    /// The place as it was when opened, until the month is worked out again.
+    let start: PlaceTotal
+    @Binding var worked: SpendingSections.Worked?
     let bills: [DueItem]
     @State private var problem: String?
 
+    /// The place as the month now has it, in whichever category it is in.
+    private var place: PlaceTotal {
+        let all = (worked?.spending.groups ?? []).flatMap(\.kinds).flatMap(\.places) + (worked?.spending.unplannedPlaces ?? [])
+        return all.first { $0.key == start.key } ?? start
+    }
+
     var body: some View {
+        if let worked { page(worked) } else { ProgressView("Adding up") }
+    }
+
+    private func page(_ worked: SpendingSections.Worked) -> some View {
+        let place = place
         let history = SpendingMonth.history(of: place.key, in: worked.all)
-        List {
+        return List {
             Section {
                 ForEach(worked.spending.payments(to: place)) { payment in
                     VStack(alignment: .leading, spacing: 2) {
@@ -206,8 +227,8 @@ struct SpendingPlaceView: View {
 
     private func choose(_ category: MoneyCategory) {
         do {
-            try model.sortPlaces([place.key: category], bills: bills)
-            dismiss()
+            // It stays open, showing the new category, while the month is worked out again behind it.
+            try model.sortPlaces([start.key: category], bills: bills)
         } catch {
             problem = error.localizedDescription
         }
