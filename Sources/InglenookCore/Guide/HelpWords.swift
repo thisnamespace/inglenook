@@ -105,6 +105,7 @@ public enum HelpWords {
         let words = tidied(question), line = words.joined(separator: " ")
         var found = HelpArea.allCases.filter { area in !(telling[area] ?? []).isDisjoint(with: words) }
         if holds(line, any: ["day out", "days out"]), !found.contains(.daysOut) { found.append(.daysOut) }
+        if holds(line, any: ["shall we eat", "can we eat", "to eat"]), !found.contains(.meals) { found.append(.meals) }
         guard found.count == 1, let area = found.first, !use.uses(area) else { return nil }
         return area
     }

@@ -59,13 +59,17 @@ extension AppModel {
 
     /// After an answer about something that is out of sight: offers to put it on Home, once for each and never again.
     func offerToAdd(after id: Exchange.ID, asked: String, spoken: Bool) {
-        guard state == .unlocked, helpTurn?.turn != id, liveOffer?.after != id, let last = exchanges.last, last.id == id,
+        // Something else may be offered already, such as a dinner, and a yes is for that. Said, this waits for another
+        // time. On the screen it has buttons of its own.
+        let isAsking = liveOffer?.after == id
+        guard state == .unlocked, helpTurn?.turn != id, !(spoken && isAsking), let last = exchanges.last, last.id == id,
               let result = last.result, result.proposed.isEmpty, last.error == nil,
               let area = HelpWords.asked(about: asked, using: vault.whatIUse) else { return }
         var isFirst = false
         update { isFirst = $0.whatIUse.offers(area) }
         guard isFirst else { return }
         helpTurn = HelpTurn(turn: id, area: area)
+        guard !isAsking else { return }
         offer(SpokenOffer(.addToHome), after: id) { model in
             model.helpTurn = nil
             return HelpWords.declined

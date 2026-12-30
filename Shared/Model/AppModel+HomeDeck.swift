@@ -38,10 +38,18 @@ extension AppModel {
         // The day's own events are said by the day, and what comes next by what is coming.
         var said = Set(day.contains(.today) ? today.events.map { HomeCard.event($0.id) } : [])
         if day.contains(.coming), let ahead = today.ahead { said.formUnion(ahead.events.map { HomeCard.event($0.id) }) }
+        let use = vault.whatIUse
+        let before = last?.keeping { id in
+            switch id {
+            case .part(let part): layout.isShown(part) && (layout.isPinned(part) || use.uses(anyOf: part.areas))
+            case .aside(let aside): use.uses(anyOf: aside.areas)
+            }
+        }
         let hasProblem = saveProblem != nil || openedPreviousVault || !vault.unreadNames.isEmpty
         return HomeDeck.arrange(homeCards(today, drawn: drawn), day: day, pinned: layout.kept, pinnedAbove: layout.keptAboveToday,
                                 said: said, taken: taken + (hasProblem ? 1 : 0),
-                                hasTiles: HouseFeature.allCases.contains { vault.whatIUse.uses(anyOf: $0.areas) }, moment: homeMoment(now: today.now), now: today.now, after: last)
+                                hasTiles: HouseFeature.allCases.contains { use.uses(anyOf: $0.areas) }, moment: homeMoment(now: today.now),
+                                now: today.now, after: before)
     }
 
     /// Everything Home could say, the parts first and in the person's own order.

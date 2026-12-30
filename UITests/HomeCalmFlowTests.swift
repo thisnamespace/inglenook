@@ -92,7 +92,7 @@ extension FlowTests {
     func testAskingAboutSomethingOutOfSightOffersIt() throws {
         try launch(brain: .scripted, arguments: ["-InglenookSeedFavourites", "-InglenookSeedUse", "days"])
         open("Ask")
-        type("What shall we eat for dinner?", into: growingField)
+        type("What shall we eat tonight?", into: growingField)
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         hideKeyboard()
         XCTAssertTrue(text(containing: "how about").waitForExistence(timeout: 10), "It wasn't answered.")

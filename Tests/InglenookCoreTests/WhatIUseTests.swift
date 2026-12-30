@@ -66,7 +66,8 @@ struct WhatIUseTests {
         use.answered(.reminders)
         #expect(use.page(policy()) == .done)
         use.finish()
-        #expect(use.stage == nil && use.chosen == [.days, .meals, .money, .remembering])
+        #expect(use.stage == nil)
+        #expect(use.chosen == [.days, .meals, .money, .remembering])
     }
 
     @Test("One that is on already isn't asked about, and one that needs nothing goes straight to the end")
@@ -97,14 +98,17 @@ struct WhatIUseTests {
         use.tick(.meals, true)
         use.leave()
         use = try reopened(use)
-        #expect(use.isPartWay(policy()) && use.ticks == [.meals] && !use.isOffered)
+        #expect(use.isPartWay(policy()) && !use.isOffered)
+        #expect(use.ticks == [.meals])
         use.begin()
         #expect(use.ticks == [.meals])
         use.tick(.days, true)
         use.confirm()
         use.leave()
         use = try reopened(use)
-        #expect(use.isPartWay(policy()) && use.page(policy()) == .ask(.calendar) && use.chosen == [.days, .meals])
+        #expect(use.isPartWay(policy()))
+        #expect(use.page(policy()) == .ask(.calendar))
+        #expect(use.chosen == [.days, .meals])
         // Calendars went on meanwhile, in Settings.
         #expect(!use.isPartWay(policy(on: [.calendar])))
     }
@@ -187,7 +191,8 @@ struct WhatIUseTests {
     func commands() {
         let use = WhatIUse([.days, .money])
         func read(_ words: String) -> HelpWords.Command? { HelpWords.command(words, using: use) }
-        #expect(read("Change what I use") == .choose && read("What can you help with?") == .choose)
+        #expect(read("Change what I use") == .choose)
+        #expect(read("What can you help with?") == .choose)
         #expect(read("I'd like a hand with meals and the house") == .add([.meals, .house]))
         #expect(read("Add the shopping to home, please") == .add([.meals]))
         #expect(read("I don't use money") == .remove([.money]))
@@ -206,6 +211,7 @@ struct WhatIUseTests {
     func offeredOnce() throws {
         var use = WhatIUse([.days])
         #expect(HelpWords.asked(about: "What's for dinner?", using: use) == .meals)
+        #expect(HelpWords.asked(about: "What shall we eat tonight?", using: use) == .meals)
         #expect(HelpWords.asked(about: "Any clashes on Friday?", using: use) == nil)
         #expect(HelpWords.asked(about: "What bills are due for dinner?", using: use) == nil)
         #expect(HelpWords.asked(about: "What's for dinner?", using: .everything) == nil)

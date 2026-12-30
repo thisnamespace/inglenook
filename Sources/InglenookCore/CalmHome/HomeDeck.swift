@@ -67,7 +67,8 @@ public struct HomeDeck: Sendable, Equatable {
 
         let last = last?.moment == moment ? last : nil
         let here = Set(cards.map(\.id))
-        func gone(_ ids: [HomeCardID]) -> [HomeCardID] { ids.filter { !here.contains($0) && !isOfTheDay($0) } }
+        // A tile has nothing to say once it is empty, so it goes.
+        func gone(_ ids: [HomeCardID]) -> [HomeCardID] { ids.filter { !here.contains($0) && !isOfTheDay($0) && !$0.isTile } }
         let dealtWith = gone(last?.shown ?? [])
 
         let keptNow = moment == .quiet ? [] : kept
@@ -91,6 +92,12 @@ public struct HomeDeck: Sendable, Equatable {
         return HomeDeck(moment: moment, day: inPlace, above: above, below: below, rest: rest, repeated: repeated,
                         answered: Set(dealtWith + goneFromRest),
                         somethingWaits: waiting.contains { $0.kind == .needsYouToday || ($0.id == .part(.toDos) && $0.since != nil) }, hasTiles: hasTiles)
+    }
+
+    /// The same without what was taken off Home or put out of sight since. That wasn't dealt with, so it keeps no place.
+    public func keeping(_ isOnHome: (HomeCardID) -> Bool) -> HomeDeck {
+        HomeDeck(moment: moment, day: day, above: above.filter(isOnHome), below: below.filter(isOnHome), rest: rest.filter(isOnHome),
+                 repeated: repeated, answered: answered.filter(isOnHome), somethingWaits: somethingWaits, hasTiles: hasTiles)
     }
 
     /// Nothing that can wait. In the evening, only what is about tonight or tomorrow.

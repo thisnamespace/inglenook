@@ -188,9 +188,16 @@ struct HomeDeckTests {
         func moment(_ hour: Int, _ minute: Int = 0, quiet: Int = 22 * 60) -> HomeMoment {
             HomeMoment(at(hour, minute), evening: EveningSettings(quietFrom: quiet), calendar: calendar)
         }
-        #expect(moment(17, 59) == .day && moment(18) == .evening && moment(21, 59) == .evening && moment(22) == .quiet)
-        #expect(moment(0) == .quiet && moment(4, 59) == .quiet && moment(5) == .day)
-        #expect(moment(17, 29, quiet: 17 * 60 + 30) == .day && moment(17, 30, quiet: 17 * 60 + 30) == .quiet)
+        #expect(moment(17, 59) == .day)
+        #expect(moment(18) == .evening)
+        #expect(moment(21, 59) == .evening)
+        #expect(moment(22) == .quiet)
+        #expect(moment(0) == .quiet)
+        #expect(moment(4, 59) == .quiet)
+        #expect(moment(5) == .day)
+        let halfFive = 17 * 60 + 30
+        #expect(moment(17, 29, quiet: halfFive) == .day)
+        #expect(moment(17, 30, quiet: halfFive) == .quiet)
         #expect(moment(20, 30, quiet: 20 * 60 + 30) == .quiet)
     }
 
@@ -236,6 +243,14 @@ struct HomeDeckTests {
         #expect(arrange([dinner, gift]).shown == [.part(.meals), .aside(.gifts)])
         // It doesn't outlast its part of the day.
         #expect(arrange([dinner, gift], .evening, after: before).shown == [.part(.meals)])
+    }
+
+    @Test("One taken off home keeps no place, and neither does a tile with nothing left in it")
+    func takenOff() {
+        let before = arrange([toDos, dinner, gift])
+        let off = before.keeping { $0 != .part(.toDos) }
+        #expect(arrange([dinner, gift], after: off).shown == [.part(.meals), .aside(.gifts)])
+        #expect(arrange([toDos, gift], after: before).shown == [.part(.toDos), .aside(.gifts)])
     }
 
     @Test("One dealt with under more keeps its place there and isn't counted")
