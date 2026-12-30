@@ -432,7 +432,9 @@ import Testing
             "SpentPayment.swift", "SpentMatch.swift", "AppModel+Spent.swift", "SpentSeed.swift", "SpentViews.swift",
             // Money's own screen, which says the latest month and opens the rest.
             "MoneyView.swift",
-            "MoneyMonthsViews.swift", "MoneySavingsView.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift"
+            "MoneyMonthsViews.swift", "MoneySavingsView.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift",
+            // Puts a half-typed budget back after a lock, once money is open again.
+            "KeepsTyped.swift"
         ]
         let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
         let naming = files.filter { $0.source.contains("moneyMonths") || $0.source.contains("MoneyMonth") && !$0.path.hasSuffix("/MonthBreakdown.swift") }

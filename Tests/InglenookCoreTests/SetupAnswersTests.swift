@@ -57,10 +57,11 @@ struct SetupAnswersTests {
 
     @Test func goingPastTheListAnswersForEverythingOnItButWhatTheDeviceRefused() {
         var passed = vault()
+        let before = passed.policy
         passed.passConnections([.calendar, .reminders, .photos], refused: [.reminders])
         // Left by choice, so its tab says so. Refused by iOS, so its tab still offers it.
         #expect(passed.whyOff(.calendar) == .chosen && passed.whyOff(.reminders) == .notAsked)
-        #expect(passed.policy == Vault.fresh.policy)
+        #expect(passed.policy == before)
     }
 
     @Test func answersAreKeptAndAnOlderVaultHasNone() throws {
