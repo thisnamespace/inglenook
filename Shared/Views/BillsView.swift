@@ -86,6 +86,8 @@ struct BillsView: View {
             Section {
                 NavigationLink { MoneyMonthsView() } label: { Label("Months and budgets", systemImage: "chart.bar.doc.horizontal") }
                     .accessibilityIdentifier("bills-months")
+                NavigationLink { MoneySavingsView() } label: { Label("Where you could save", systemImage: "magnifyingglass") }
+                    .accessibilityIdentifier("bills-savings")
             }
             .lookRows()
         }
@@ -315,11 +317,14 @@ struct BillForm: View {
         let id: String
         var item: DueItem?
         var reminder: FamilyReminder?
+        /// A payment found on a statement, to say what it is.
+        var found: RegularPayment?
 
-        init(item: DueItem? = nil, reminder: FamilyReminder? = nil) {
+        init(item: DueItem? = nil, reminder: FamilyReminder? = nil, found: RegularPayment? = nil) {
             self.item = item
             self.reminder = reminder
-            id = item?.id ?? "new"
+            self.found = found
+            id = item?.id ?? found?.id ?? "new"
         }
     }
 
@@ -348,12 +353,13 @@ struct BillForm: View {
 
     init(subject: Subject) {
         self.subject = subject
-        let extras = subject.item?.extras
+        let extras = subject.item?.extras, found = subject.found
         let start = Fields(
-            kind: extras?.kind ?? .bill, title: subject.item?.title ?? "", hasDate: subject.item.map { $0.due != nil } ?? true,
-            due: subject.item?.due ?? Calendar.current.startOfDay(for: Date()),
-            price: extras?.price.map { String(Price.pounds($0.pence).dropFirst()) } ?? "",
-            period: extras?.price?.period ?? .monthly, leadDays: extras?.leadDays, compareFirst: extras?.compareFirst,
+            kind: extras?.kind ?? (found?.isByArrangement == false ? .subscription : .bill), title: subject.item?.title ?? found?.suggestedName ?? "",
+            hasDate: subject.item.map { $0.due != nil } ?? true,
+            due: subject.item?.due ?? found?.next.date(in: .current) ?? Calendar.current.startOfDay(for: Date()),
+            price: (extras?.price ?? found?.price).map { String(Price.pounds($0.pence).dropFirst()) } ?? "",
+            period: (extras?.price ?? found?.price)?.period ?? .monthly, leadDays: extras?.leadDays, compareFirst: extras?.compareFirst,
             people: Set(extras?.people ?? []))
         opened = start
         _fields = State(initialValue: start)
@@ -368,6 +374,8 @@ struct BillForm: View {
     private var extras: DueExtras {
         var extras = subject.item?.extras ?? DueExtras(kind: fields.kind)
         extras.kind = fields.kind
+        // So the next statement's payment is known to be this.
+        if let found = subject.found { extras.onStatement = found.key }
         extras.leadDays = fields.leadDays
         extras.compareFirst = fields.compareFirst
         // In the profiles' own order, so saving again changes nothing.
@@ -378,6 +386,19 @@ struct BillForm: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let found = subject.found {
+                    Section {
+                        Text(found.payee).font(.headline)
+                        Text(found.text).foregroundStyle(Brand.inkMuted)
+                    } header: {
+                        SectionHeader("On your statement")
+                    } footer: {
+                        FooterText(found.isVague
+                            ? "Type what this one is, such as iCloud storage. Your receipts, or Subscriptions in your phone's Settings, will say."
+                            : "Change the name to whatever you call it.")
+                    }
+                    .lookRows()
+                }
                 Section {
                     Picker("Kind", selection: $fields.kind) {
                         ForEach(Self.kinds) { Text($0.label).tag($0) }
@@ -457,7 +478,7 @@ struct BillForm: View {
                 }
             }
             .lookPage()
-            .navigationTitle(subject.item == nil ? "New bill or renewal" : "Bill or renewal")
+            .navigationTitle(subject.found != nil ? "What is this?" : subject.item == nil ? "New bill or renewal" : "Bill or renewal")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

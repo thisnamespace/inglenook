@@ -276,7 +276,7 @@ extension AppModel {
              web: WebTurn(query: query, stage: .found(results), sent: search, answer: answer), spoken: spoken, sentTo: host)
     }
 
-    private func countSearches(_ searches: Int) {
+    func countSearches(_ searches: Int) {
         guard searches > 0, state == .unlocked else { return }
         update { $0.webSearch.count(searches, on: Date()) }
     }

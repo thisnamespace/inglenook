@@ -45,6 +45,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case ownDevices
     /// Drawing a sticker the pack hasn't got, with Claude on the user's own key (29 Dec 2026).
     case newStickers
+    /// What kind of place a name on a statement is, from Claude on the user's own key (29 Dec 2026).
+    case placeSorting
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -289,7 +291,14 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "In the vault: a drawing you tap Use it on, with the words that asked for it, to delete in What Inglenook knows",
             // One host, with a guard of its own (`Vault.newStickersGuard`). No brain is shown a chore, a
             // sticker or a child, and what comes back can only be plain shapes (`StickerDrawing`).
-            hosts: [StickerArtist.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
+            hosts: [StickerArtist.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .placeSorting, name: "Sort places",
+            reads: "Names of places from a statement you have open, that Inglenook couldn't tell the kind of. The list is on the screen before it goes. Never an amount, a day, an account or how often, and never a bank transfer or a place whose name says something about health, faith, politics, the law or a school",
+            writes: "Nothing by itself. Claude says what kind each place is, and you choose which to use. A choice is kept as any other you make, by a scrambled mark and not the name",
+            // One host, with a guard of its own (`Vault.placeSortingGuard`). What comes back can only be a number
+            // that was asked about and a kind from a fixed list (`PlaceSorter.read`).
+            hosts: [PlaceSorter.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
 
     /// Where a weather look-up goes, as the Sent log names it.

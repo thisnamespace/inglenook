@@ -76,6 +76,7 @@ struct ConnectionsView: View {
         if !manifest.isSwitchable { return nil }
         if manifest.id == .webSearch { return model.vault.webSearchOn ? "On" : "Off" }
         if manifest.id == .newStickers { return model.vault.newStickersOn ? "On" : "Off" }
+        if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
     }
 
@@ -120,6 +121,7 @@ struct ConnectionsView: View {
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
         case .newStickers: "paintbrush"
+        case .placeSorting: "tag"
         }
     }
 }
@@ -895,6 +897,8 @@ struct ConnectorView: View {
             FoodPhotosView()
         } else if manifest.id == .newStickers {
             NewStickersView()
+        } else if manifest.id == .placeSorting {
+            PlaceSortingView(places: [], payments: []) { _ in }
         } else {
             standard
         }

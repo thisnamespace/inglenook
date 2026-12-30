@@ -24,16 +24,30 @@ struct KeepingTotals {
 /// Under a statement just read: a name for the account, and one tap to keep the month's totals.
 struct KeepTotalsSection: View {
     @Environment(AppModel.self) private var model
-    let statement: Statement
+    /// One account's, oldest first.
+    let statements: [Statement]
+    /// The first one's place on the sheet.
     let index: Int
+    /// Nothing else is on the sheet, so there is no need to say whose this is.
+    let isOnly: Bool
     let corrections: [String: MoneyCategory]
     @Binding var keeping: KeepingTotals
     @Binding var sheet: MoneySheet?
 
     private var name: String { keeping.names[index] ?? "" }
 
+    /// "Card, 12 statements, January 2025 to December 2025".
+    private var whose: String {
+        let days = statements.compactMap(\.first) + statements.compactMap(\.last)
+        let count = statements.count == 1 ? "1 statement" : "\(statements.count) statements"
+        guard let first = days.min(), let last = days.max() else { return count }
+        let from = MoneyMonth(first).label, to = MoneyMonth(last).label
+        return (statements[0].isCard ? "Card, " : "Account, ") + count + ", " + (from == to ? from : "\(from) to \(to)")
+    }
+
     var body: some View {
         Section {
+            if !isOnly || statements.count > 1 { Text(whose).foregroundStyle(Brand.inkMuted) }
             if let kept = model.moneyMonths {
                 if let done = keeping.done[index] {
                     NoticeRow(done.text, kind: .done)
@@ -50,19 +64,25 @@ struct KeepTotalsSection: View {
                     ForEach(kept.accounts.filter { $0 != name }, id: \.self) { account in
                         Button("Use \(account)") { keeping.names[index] = account }
                     }
-                    if let notice = kept.notice(keeping: statement, as: name) { NoticeRow(notice, kind: .warning) }
+                    if statements.count == 1, let notice = kept.notice(keeping: statements[0], as: name) { NoticeRow(notice, kind: .warning) }
                     Button("Keep the monthly totals", systemImage: "tray.and.arrow.down", action: keep)
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("statement-keep-\(index)")
                 }
                 if let problem = keeping.problems[index] { NoticeRow(problem, kind: .problem) }
+                if !model.moneyLockIsOn {
+                    NavigationLink("Keep each payment too") { MoneyLockView() }
+                }
             } else {
                 Button("Unlock money to keep its totals", systemImage: "lock") { sheet = .unlock }
             }
         } header: {
-            SectionHeader(index == 0 ? "Keep the monthly totals" : "Keep statement \(index + 1)'s totals")
+            SectionHeader("Keep the monthly totals")
         } footer: {
-            FooterText("Keeps one figure for each category in each month, the name you give, the days it covers and a scrambled mark that knows this statement again. Never a payment, a shop, an account number or the file. Name an account as your statements write it, so money moved between your own isn't counted as spending.")
+            FooterText((model.moneyLockIsOn
+                ? "Keeps every payment and each month's totals behind the money lock, on this device only, so you can look into any month later. Never an account number or the file. "
+                : "Keeps one figure for each category in each month, the name you give, the days it covers and a scrambled mark that knows this statement again, and no payment. With the money lock on, each payment is kept too, so you can look into any month later. ")
+                + "Name an account as your statements write it, so money moved between your own isn't counted as spending.")
         }
         .lookRows()
     }
@@ -70,7 +90,7 @@ struct KeepTotalsSection: View {
     private func keep() {
         do {
             let others = keeping.names.filter { $0.key != index }.map(\.value)
-            let done = try model.changeMoneyMonths { try $0.keep(statement, as: name, beside: others, corrections: corrections) }
+            let done = try model.keepStatements(statements, as: name, beside: others, corrections: corrections)
             keeping.done[index] = KeepingTotals.Done(text: done.text, corrections: corrections)
             keeping.names[index] = done.account
             keeping.problems[index] = nil
@@ -111,12 +131,21 @@ struct MoneyMonthsView: View {
                 let month = chosen.flatMap { months.contains($0) ? $0 : nil } ?? kept.months.first ?? MoneyMonth(today)
                 let page = MoneyMonthPage(kept, month: month, today: today)
                 summary(page, months: months)
-                if !page.rows.isEmpty { categories(page) }
+                if let book = model.keptPayments, book.months.contains(month) {
+                    SpendingSections(month: month, book: book, kept: kept, bills: bills)
+                } else {
+                    if !page.rows.isEmpty { categories(page) }
+                    if !page.isEmpty { SpendingOffer() }
+                }
                 if !page.isEmpty { accounts(page) }
                 due(in: month)
                 adding(kept)
                 if !page.isEmpty { deleting(month) }
             }
+            Section {
+                NavigationLink { MoneySavingsView() } label: { Label("Where you could save", systemImage: "magnifyingglass") }
+            }
+            .lookRows()
             StatementReminderPicker()
         }
         .pushedTitle("Months and budgets")
@@ -216,7 +245,7 @@ struct MoneyMonthsView: View {
                 .confirmationDialog("Delete \(month.label)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) {
                         do {
-                            try model.changeMoneyMonths { $0.delete(month) }
+                            try model.deleteMoneyMonth(month)
                             chosen = nil
                             problem = nil
                         } catch {
@@ -224,7 +253,7 @@ struct MoneyMonthsView: View {
                         }
                     }
                 } message: {
-                    Text("Every account's totals for the month go. Your budgets stay, and you can read its statements again.")
+                    Text("Every account's totals and payments for the month go. Your budgets stay, and you can read its statements again.")
                 }
             if let problem { NoticeRow(problem, kind: .problem) }
         }
@@ -393,10 +422,24 @@ struct MoneyMonthsKnownSection: View {
                     }
                     .onDelete { offsets in
                         let months = offsets.map { kept.months[$0] }
-                        change { kept in months.forEach { kept.delete($0) } }
+                        do { try months.forEach(model.deleteMoneyMonth) } catch { problem = error.localizedDescription }
                     }
                     if !kept.budgeted.isEmpty {
                         NavigationLink { MoneyMonthsView() } label: { ValueRow("Budgets", value: "\(kept.budgeted.count)") }
+                    }
+                    if let book = model.keptPayments, !book.isEmpty {
+                        ValueRow("Payments kept", value: "\(book.payments.count)")
+                        Button("Delete every payment, and keep the totals", role: .destructive) {
+                            do { try model.deleteKeptPayments() } catch { problem = error.localizedDescription }
+                        }
+                    }
+                    if kept.sortedCount > 0 {
+                        ValueRow("Places you chose a category for", value: "\(kept.sortedCount)")
+                        Button("Forget those choices") { change { $0.forgetSorted() } }
+                    }
+                    if kept.settledCount > 0 {
+                        ValueRow("Payments you said aren't regular", value: "\(kept.settledCount)")
+                        Button("Ask about them again") { change { $0.forgetSettled() } }
                     }
                 } else {
                     NavigationLink("Unlock money to see monthly totals") { MoneyMonthsView() }
@@ -411,9 +454,12 @@ struct MoneyMonthsKnownSection: View {
                     ShareLink("Export as a spreadsheet", item: kept.exportCSV(today: StatementDay(Date(), calendar: .current)))
                     Button("Delete every month and budget", role: .destructive) { confirming = true }
                         .confirmationDialog("Delete every month and budget?", isPresented: $confirming, titleVisibility: .visible) {
-                            Button("Delete all", role: .destructive) { change { $0 = .empty } }
+                            Button("Delete all", role: .destructive) {
+                                change { $0 = .empty }
+                                if model.keptPayments != nil { do { try model.deleteKeptPayments() } catch { problem = error.localizedDescription } }
+                            }
                         } message: {
-                            Text("Every monthly total and budget goes and can't be brought back. Your bills stay.")
+                            Text("Every payment kept, monthly total and budget goes and can't be brought back. Your bills stay.")
                         }
                 }
                 if let problem { NoticeRow(problem, kind: .problem) }
@@ -422,7 +468,7 @@ struct MoneyMonthsKnownSection: View {
             } footer: {
                 FooterText(kept == nil
                     ? "Behind the money lock. The day of the reminder isn't, since it holds no money."
-                    : "One figure for each category in each month, from statements you chose to keep, with the name you gave each account, the days it covers and a scrambled mark so none counts twice. Never a payment. On this device only, and no AI sees these. An export holds all of it but the marks, and goes only where you send it.")
+                    : "One figure for each category in each month, from statements you chose to keep, with the name you gave each account, the days it covers and a scrambled mark so none counts twice. A payment you said isn't regular, and a place you chose a category for, are kept only as scrambled marks too. With the money lock on, every payment as well: its day, place and amount. On this device only, and no AI sees these. An export holds all of it but the marks, and goes only where you send it.")
             }
             .lookRows()
         }

@@ -25,6 +25,8 @@ enum SettingsScreen: Hashable {
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
+    /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
+    case savings
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -49,6 +51,7 @@ enum SettingsScreen: Hashable {
         case "calendars": self = .source(.calendar)
         case "bills": self = .bills
         case "months": self = .months
+        case "savings": self = .savings
         case "stars": self = .stars
         case "starshistory": self = .starsHistory
         case "stickers": self = .stickers
@@ -125,6 +128,7 @@ enum SettingsScreen: Hashable {
         case .source(let id): ConnectorView(manifest: ConnectorManifest.manifest(for: id))
         case .bills: BillsView()
         case .months: MoneyMonthsView()
+        case .savings: MoneySavingsView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
         case .stickers: ChildStickersView(person: "Pip")

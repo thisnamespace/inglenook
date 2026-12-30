@@ -503,6 +503,9 @@ final class AppModel {
             syncConnector()
             syncDevicesIfOn()
             await refresh()
+            #if DEBUG
+            await fillTestHouseholdIfAsked()
+            #endif
         } catch {
             state = .failed(error.localizedDescription)
         }

@@ -152,7 +152,7 @@ import Testing
         kept.setBudget(40_000, for: .groceries)
         let data = try JSONEncoder().encode(kept)
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(Set(object.keys) == ["parts", "budgets", "salts"])
+        #expect(Set(object.keys) == ["parts", "budgets", "salts", "settled", "sorted"])
         let parts = try #require(object["parts"] as? [[String: Any]])
         #expect(parts.count == 4)
         for part in parts {
@@ -424,9 +424,11 @@ import Testing
     /// a reason.
     @Test func onlyTheseFilesCanReachThem() throws {
         let allowed: Set<String> = [
-            "MoneyMonths.swift", "MoneyLock.swift", "Vault.swift", "VaultOpening.swift",
+            "MoneyMonths.swift", "MoneyLock.swift", "Savings.swift", "MoneyHabits.swift", "StatementWork.swift", "PaymentBook.swift", "SpendingMonth.swift", "MoneySpendingViews.swift", "Vault.swift", "VaultOpening.swift",
             "AppModel+Money.swift", "AppModel+Backup.swift", "MoneyMonthsSeed.swift", "AppModel+BoardSeed.swift",
-            "MoneyMonthsViews.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift"
+            // The invented family on a test simulator, in a debug build only.
+            "TestHousehold.swift",
+            "MoneyMonthsViews.swift", "MoneySavingsView.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift"
         ]
         let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
         let naming = files.filter { $0.source.contains("moneyMonths") || $0.source.contains("MoneyMonth") && !$0.path.hasSuffix("/MonthBreakdown.swift") }
@@ -436,7 +438,7 @@ import Testing
             #expect(allowed.contains(name), "\(file.path) can reach the monthly totals")
         }
         // Nor do their own files ask a brain, search the web or send anything.
-        for file in naming where file.path.contains("MoneyMonths") || file.path.hasSuffix("StatementView.swift") {
+        for file in naming where file.path.contains("MoneyMonths") || file.path.contains("Savings") || file.path.hasSuffix("StatementView.swift") {
             for word in ["BrainFeature", "InlineAsk", "ContextItem", "OnDeviceModel", "GuardedHTTP", "WebSearch", "UNUserNotification"] {
                 #expect(!file.source.contains(word), "\(file.path) mentions \(word)")
             }

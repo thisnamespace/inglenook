@@ -1770,10 +1770,11 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testMonthsAndBudgetsPassTheAudit() throws {
         var findings: [String] = []
-        for (seed, name) in [(["-InglenookSeedBills", "-InglenookSeedMonths"], "Months and budgets"), ([], "Months and budgets, empty")] {
+        for (screen, seed, name) in [("months", ["-InglenookSeedBills", "-InglenookSeedMonths"], "Months and budgets"), ("months", [], "Months and budgets, empty"),
+                                     ("savings", ["-InglenookSeedBills", "-InglenookSeedMonths"], "Where you could save"), ("savings", [], "Where you could save, empty")] {
             for large in [false, true] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", "months"] + seed
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", screen] + seed
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)

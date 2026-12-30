@@ -1,0 +1,18 @@
+Puffin Card - made-up statement for testing
+Statement 1 December 2026 to 28 December 2026
+Card number ending 1111
+
+
+Date      Description                           Amount
+Previous balance                                186.43
+01 Dec    NETFLIX                                14.99
+03 Dec    SPOTIFY                                11.99
+06 Dec    HARBOUR CAFE                           11.20
+09 Dec    CLOTHING STORE                         48.00
+10 Dec    CLOTHING STORE                         48.00
+13 Dec    MUSEUM TICKETS                         32.00
+19 Dec    PIZZA PARLOUR                          46.75
+24 Dec    PAYMENT RECEIVED - THANK YOU          186.43 CR
+28 Dec    CINEMA                                 27.50
+New balance                                     240.43
+

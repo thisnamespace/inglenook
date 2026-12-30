@@ -193,10 +193,17 @@ public struct DueExtras: Codable, Sendable, Hashable {
     public var people: [UUID]
     /// With the money lock on, where its amounts are in the locked store (`MoneyStore`). A random id.
     public var amountsID: UUID?
+    /// The words a statement uses for it, in plain form (`PaymentKey.payee`), once the person has said what a
+    /// payment on one is: "apple bill" for their iCloud storage. Never shown to a brain or outside the lock.
+    public var onStatement: String?
+    /// For a subscription: whether the person says it is used (`SubscriptionUse`). Nil until they say.
+    public var use: SubscriptionUse?
 
     public init(kind: DueKind, leadDays: Int? = nil, price: Price? = nil, service: String? = nil,
                 group: SubscriptionGroup? = nil, count: Int? = nil, people: [UUID] = [], was: Price? = nil,
-                compareFirst: Bool? = nil) {
+                compareFirst: Bool? = nil, onStatement: String? = nil, use: SubscriptionUse? = nil) {
+        self.onStatement = onStatement
+        self.use = use
         self.was = was
         self.compareFirst = compareFirst
         self.kind = kind
@@ -208,7 +215,7 @@ public struct DueExtras: Codable, Sendable, Hashable {
         self.people = people
     }
 
-    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count, people, was, compareFirst, amountsID }
+    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count, people, was, compareFirst, amountsID, onStatement, use }
 
     /// A kind from a newer build falls back to a plain renewal, so the item still shows.
     public init(from decoder: Decoder) throws {
@@ -223,6 +230,8 @@ public struct DueExtras: Codable, Sendable, Hashable {
         was = try? c.decodeIfPresent(Price.self, forKey: .was)
         compareFirst = try? c.decodeIfPresent(Bool.self, forKey: .compareFirst)
         amountsID = try? c.decodeIfPresent(UUID.self, forKey: .amountsID)
+        onStatement = try? c.decodeIfPresent(String.self, forKey: .onStatement)
+        use = try? c.decodeIfPresent(SubscriptionUse.self, forKey: .use)
     }
 }
 

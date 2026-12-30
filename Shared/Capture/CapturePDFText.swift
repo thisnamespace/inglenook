@@ -9,14 +9,22 @@ import UniformTypeIdentifiers
 /// is drawn page by page and read with Vision. No network, no brain. Held in memory only (rule 6).
 enum CapturePDFText {
     enum Failure: LocalizedError {
-        case unreadable
+        case unreadable, tooLong(Int)
 
-        var errorDescription: String? { "Inglenook couldn't open that PDF." }
+        var errorDescription: String? {
+            switch self {
+            case .unreadable: "Inglenook couldn't open that PDF."
+            case .tooLong(let most): "That PDF has more than \(most) pages, so it wasn't read. Your bank may give you a CSV file, or a shorter PDF."
+            }
+        }
     }
 
-    static func text(in pdf: Data) async throws -> String {
+    /// - Parameter wholeUpTo: for a statement, where a page left out would leave out payments: this many pages
+    ///   are read, and a longer PDF is refused. Nil reads the first few, as Capture does.
+    static func text(in pdf: Data, wholeUpTo most: Int? = nil) async throws -> String {
         guard let document = PDFDocument(data: pdf) else { throw Failure.unreadable }
-        let pages = (0..<min(document.pageCount, CaptureHandover.maxPDFPages)).compactMap { document.page(at: $0) }
+        if let most, document.pageCount > most { throw Failure.tooLong(most) }
+        let pages = (0..<min(document.pageCount, most ?? CaptureHandover.maxPDFPages)).compactMap { document.page(at: $0) }
         let layer = pages.compactMap(\.string).joined(separator: "\n")
         if layer.rangeOfCharacter(from: .alphanumerics) != nil { return layer }
 

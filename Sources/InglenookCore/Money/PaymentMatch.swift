@@ -49,11 +49,12 @@ public enum PaymentDedupe {
         guard start <= end else { return false }
         let inLeft = left.map(\.element).filter { (start...end).contains($0.day) }
         let inRight = right.map(\.element).filter { (start...end).contains($0.day) }
-        func alike(_ line: Payment, _ other: Payment) -> Bool {
-            line.key == other.key && (line.balance == nil || other.balance == nil || line.balance == other.balance)
-        }
+        // By key first: years of statements would take too long line against line.
         func mostlyOn(_ lines: [Payment], _ others: [Payment]) -> Bool {
-            !lines.isEmpty && lines.filter { line in others.contains { alike(line, $0) } }.count * 2 > lines.count
+            let byKey = Dictionary(grouping: others, by: \.key)
+            return !lines.isEmpty && lines.filter { line in
+                byKey[line.key]?.contains { line.balance == nil || $0.balance == nil || line.balance == $0.balance } == true
+            }.count * 2 > lines.count
         }
         return mostlyOn(inLeft, inRight) && mostlyOn(inRight, inLeft)
     }
@@ -112,7 +113,7 @@ public enum PaymentMatch {
         items.flatMap { item -> [Payment] in
             guard [.bill, .subscription].contains(item.kind), let price = item.extras.price, let due = item.due else { return [] }
             let anchor = StatementDay(due, calendar: calendar)
-            let payee = item.extras.service.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } ?? item.title
+            let payee = item.extras.onStatement ?? item.extras.service.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } ?? item.title
             return occurrences(of: anchor, every: price.period, from: first, to: last)
                 .map { Payment(origin: .bill(item.id), day: $0, payee: payee, pence: -price.pence, kind: .other) }
         }
@@ -182,9 +183,11 @@ public enum PaymentMatch {
 
     /// The payees share a word of three letters or more, once the words that say how it was paid
     /// are taken out: "Council tax" and "NORTHTOWN COUNCIL" do, "Streamly" and "STREAMLY.COM" do.
-    static func samePayee(_ left: Payment, _ right: Payment) -> Bool {
-        let ours = Set(PaymentKey.payee(left.payee).split(separator: " ").filter { $0.count >= 3 })
-        let theirs = Set(PaymentKey.payee(right.payee).split(separator: " ").filter { $0.count >= 3 })
+    static func samePayee(_ left: Payment, _ right: Payment) -> Bool { sharesAName(left.payee, right.payee) }
+
+    static func sharesAName(_ left: String, _ right: String) -> Bool {
+        let ours = Set(PaymentKey.payee(left).split(separator: " ").filter { $0.count >= 3 })
+        let theirs = Set(PaymentKey.payee(right).split(separator: " ").filter { $0.count >= 3 })
         return !ours.isDisjoint(with: theirs)
     }
 }

@@ -22,31 +22,74 @@ struct StatementView: View {
     @State private var reading = false
     @State private var notice: String?
     @State private var error: String?
+    @State private var naming: BillForm.Subject?
+    @State private var work = StatementWork.empty
 
-    /// Every statement's lines, each payment counted once, transfers between the family's own
-    /// accounts, by the names given to them, marked.
-    private var payments: [Payment] {
-        let accounts = (model.moneyMonths?.accounts ?? []) + keeping.names.values
-        return PaymentDedupe.merge(sitting.statements.map { MoneyMonths.markingOwn($0, accounts: accounts) }.flatMap(Payment.from))
+    /// The bills as they are now, so one just named here is known at once.
+    private var listed: [DueItem] {
+        let now = model.remindersOn ? DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes) : []
+        return now.isEmpty ? bills : now
+    }
+
+    /// What the screen shows is worked out from. A change to any of it works it out again.
+    private struct Asked: Hashable {
+        var read: Int
+        var names: [Int: String]
+        var corrections: [String: MoneyCategory]
+        var kept: MoneyMonths?
+        var bills: [DueItem]
+        var month: MoneyMonth?
+    }
+
+    /// Off the main thread, since years of statements are thousands of lines.
+    private func workOut(_ asked: Asked) async {
+        // A name being typed settles first.
+        if !work.payments.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+        guard !Task.isCancelled else { return }
+        let statements = sitting.statements
+        let made = await Task.detached(priority: .userInitiated) {
+            StatementWork(statements: statements, accounts: Array(asked.names.values), kept: asked.kept ?? .empty, corrections: asked.corrections,
+                          bills: asked.bills, month: asked.month, today: StatementDay(Date(), calendar: .current))
+        }.value
+        if !Task.isCancelled { work = made }
     }
 
     var body: some View {
-        let payments = payments
-        let months = MonthBreakdown.months(in: payments)
-        let shown = month.flatMap { months.contains($0) ? $0 : nil } ?? months.last
+        let asked = Asked(read: sitting.statements.count, names: keeping.names, corrections: corrections, kept: model.moneyMonths, bills: listed, month: month)
+        let accounts = StatementAccounts.grouped(sitting.statements)
         NavigationStack {
             List {
                 choosing
-                ForEach(Array(sitting.statements.enumerated()), id: \.offset) { index, statement in
-                    statementSection(statement, number: index + 1)
-                    KeepTotalsSection(statement: statement, index: index, corrections: corrections, keeping: $keeping, sheet: $moneySheet)
+                if sitting.statements.count <= 3 {
+                    ForEach(Array(sitting.statements.enumerated()), id: \.offset) { index, statement in
+                        statementSection(statement, number: index + 1)
+                    }
+                } else {
+                    readSection
                 }
-                if let shown {
-                    breakdown(MonthBreakdown.build(payments, month: shown, bills: bills, today: StatementDay(Date(), calendar: .current),
-                                                   corrections: corrections, calendar: .current),
-                              months: months, payments: payments)
+                ForEach(accounts, id: \.self) { places in
+                    KeepTotalsSection(statements: places.map { sitting.statements[$0] }, index: places[0], isOnly: accounts.count == 1,
+                                      corrections: work.categories, keeping: $keeping, sheet: $moneySheet)
                 }
+                RegularPaymentsSection(found: work.regular) { naming = BillForm.Subject(found: $0) }
+                if !work.unsorted.isEmpty {
+                    Section {
+                        ForEach(work.unsorted.prefix(12)) { PlaceRow(place: $0, sort: sort) }
+                        NavigationLink { PlaceSortingView(places: work.unsorted, payments: work.payments, use: sort) } label: {
+                            Label("Ask AI to suggest", systemImage: "sparkles")
+                        }
+                        .accessibilityIdentifier("places-suggest")
+                        if work.unsorted.count > 12 { Text("\(work.unsorted.count - 12) more, once these are done.").foregroundStyle(Brand.inkMuted) }
+                    } header: {
+                        SectionHeader("What kind of place is this?")
+                    } footer: {
+                        FooterText("Inglenook couldn't tell from the name, so these are in Other. Choose once and it knows the place from then on, in every month and on the next statement.")
+                    }
+                    .lookRows()
+                }
+                if let shown = work.month { breakdown(shown, months: work.months, payments: work.payments) }
             }
+            .task(id: asked) { await workOut(asked) }
             .lookPage()
             .navigationTitle("Bank statement")
             #if os(iOS)
@@ -55,6 +98,7 @@ struct StatementView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .sheet(item: $naming) { BillForm(subject: $0) }
             .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: true) { result in
                 Task { await read(result) }
             }
@@ -73,19 +117,47 @@ struct StatementView: View {
         Section {
             if sitting.isEmpty {
                 EmptyState(title: "No statement yet", systemImage: "doc.text.magnifyingglass",
-                           message: "Choose a statement your bank or card gave you, as a CSV file or a PDF.")
+                           message: "Choose what your bank or card gave you, as CSV files or PDFs. Choose as many at once as you like: the further back they go, the better Inglenook knows what is usual.")
             }
-            Button(sitting.isEmpty ? "Choose a statement" : "Add another statement", systemImage: "doc.badge.plus") {
+            Button(sitting.isEmpty ? "Choose statements" : "Add more statements", systemImage: "doc.badge.plus") {
                 importing = true
             }
             .disabled(reading)
-            if reading { NoticeRow("Reading the statement.") }
+            if reading { NoticeRow(sitting.isEmpty ? "Reading." : "Reading. \(sitting.statements.count) so far.") }
             if let notice { NoticeRow(notice, kind: .done) }
             if let error { NoticeRow(error, kind: .problem) }
         } footer: {
-            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only the monthly totals you choose to keep stay. Nothing is sent, and no AI sees it. Card numbers are cut to their last four digits.")
+            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only what you choose to keep stays. Nothing is sent, and no AI sees it unless you ask one what kind of place a name is. Card numbers are cut to their last four digits.")
         }
         .lookRows()
+    }
+
+    /// Many statements, a line each: the days it covers, and a warning where its balances don't add up.
+    private var readSection: some View {
+        Section {
+            Text("\(sitting.statements.count) statements read.")
+            ForEach(Array(sitting.statements.enumerated()), id: \.offset) { _, statement in
+                let check = StatementCheck.addsUp(statement)
+                if case .breaks = check {
+                    NoticeRow(MoneyText.span(statement) + " " + check.text, kind: .warning)
+                } else {
+                    Text(MoneyText.span(statement)).foregroundStyle(Brand.inkMuted)
+                }
+            }
+        } header: {
+            SectionHeader("Statements")
+        }
+        .lookRows()
+    }
+
+    /// Its category from now on, in every month read and on later statements (`MoneyMonths.sort`).
+    private func sort(_ place: String, as category: MoneyCategory) {
+        sort([place: category])
+    }
+
+    private func sort(_ places: [String: MoneyCategory]) {
+        corrections.merge(places) { $1 }
+        do { try model.sortPlaces(places, bills: listed) } catch { self.error = error.localizedDescription }
     }
 
     private func statementSection(_ statement: Statement, number: Int) -> some View {
@@ -124,7 +196,7 @@ struct StatementView: View {
             Section {
                 ForEach(month.categories) { total in
                     NavigationLink {
-                        CategoryPayments(category: total.category, month: month.month, payments: payments, corrections: $corrections)
+                        CategoryPayments(category: total.category, month: month.month, payments: payments, categories: work.categories, sort: sort)
                     } label: {
                         Text(total.text(previous: month.month.previous))
                     }
@@ -132,12 +204,24 @@ struct StatementView: View {
             } header: {
                 SectionHeader("By category")
             } footer: {
-                FooterText("Inglenook guesses each one from the shop's name. Open a category to change one; your change lasts until this closes.")
+                FooterText("Inglenook guesses each one from the shop's name. Open a category to change one, and it's remembered.")
             }
             .lookRows()
         }
 
-        let looks = worthALook(month)
+        if !work.places.isEmpty {
+            Section {
+                ForEach(work.places.prefix(5)) { place in ValueRow(place.payee, value: place.text) }
+                if work.places.count > 5 {
+                    NavigationLink("Every place") { PlacesView(month: month.month, places: work.places, sort: sort) }
+                }
+            } header: {
+                SectionHeader("Where it went")
+            }
+            .lookRows()
+        }
+
+        let looks = worthALook(month) + work.often.map(\.text)
         if !looks.isEmpty {
             Section {
                 ForEach(looks, id: \.self) { NoticeRow($0, kind: .warning) }
@@ -150,7 +234,7 @@ struct StatementView: View {
         if !month.bills.matched.isEmpty {
             Section {
                 ForEach(month.bills.matched) { match in
-                    Text("\(match.found.payee), \(MoneyText.day(match.found.day))")
+                    Text("\(title(match.expected)), \(MoneyText.day(match.found.day))")
                 }
             } header: {
                 SectionHeader("Bills found on the statement")
@@ -159,18 +243,18 @@ struct StatementView: View {
         }
     }
 
+    /// A bill by its own name, not the statement's words for it.
+    private func title(_ payment: Payment) -> String {
+        if case let .bill(id) = payment.origin, let item = listed.first(where: { $0.id == id }) { return item.title }
+        return payment.payee
+    }
+
     /// Rises, payments taken twice, and where the statement and Bills disagree.
     private func worthALook(_ month: MonthBreakdown) -> [String] {
-        func title(_ payment: Payment) -> String {
-            if case let .bill(id) = payment.origin, let item = bills.first(where: { $0.id == id }) { return item.title }
-            return payment.payee
-        }
         return month.rises.map(\.text)
             + month.doubles.map(\.text)
             + month.bills.unsure.map { "\(title($0.expected)) and \($0.found.payee) on \(MoneyText.day($0.found.day)): \($0.text)" }
             + month.bills.neverAppeared.map { "\(title($0)) was due around \(MoneyText.day($0.day)) and isn't on the statement." }
-            + month.bills.addedFromStatement.map { "\($0.payee) is a Direct Debit or standing order that isn't in Bills." }
-            + month.unlistedSubscriptions.map { "\($0.payee) looks like a subscription that isn't in Bills." }
     }
 
     // MARK: Reading
@@ -180,31 +264,37 @@ struct StatementView: View {
         notice = nil
         error = nil
         defer { reading = false }
+        var added = 0, again = 0
+        var unread: [String] = []
         do {
-            var added = 0, again = 0
             for url in try result.get() {
                 let opened = url.startAccessingSecurityScopedResource()
                 defer { if opened { url.stopAccessingSecurityScopedResource() } }
-                let data = try Data(contentsOf: url)
-                guard data.count <= CaptureHandover.maxFileBytes else { throw CaptureHandover.Problem.tooLarge }
-                let statement = try await Self.statement(from: data, isPDF: UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) == true
-                                                         || data.starts(with: Array("%PDF".utf8)))
-                if sitting.add(statement) { added += 1 } else { again += 1 }
+                do {
+                    let data = try Data(contentsOf: url)
+                    guard data.count <= CaptureHandover.maxFileBytes else { throw CaptureHandover.Problem.tooLarge }
+                    let statement = try await Self.statement(from: data, isPDF: UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) == true
+                                                             || data.starts(with: Array("%PDF".utf8)))
+                    if sitting.add(statement) { added += 1 } else { again += 1 }
+                } catch {
+                    // One that can't be read doesn't stop the others.
+                    let why = (error as? CaptureHandover.Problem)?.message ?? error.localizedDescription
+                    unread.append("\(url.lastPathComponent): \(why)")
+                }
             }
-            if again > 0 { notice = again == 1 ? "That statement was already read." : "\(again) statements were already read." }
-            if added > 0 { month = nil }
-        } catch let problem as CaptureHandover.Problem {
-            error = problem.message
         } catch {
             self.error = error.localizedDescription
         }
+        if again > 0 { notice = again == 1 ? "That statement was already read." : "\(again) statements were already read." }
+        if !unread.isEmpty { error = unread.joined(separator: "\n") }
+        if added > 0 { month = nil }
     }
 
     /// The statement in a file, read here: the text of a PDF by PDFKit on this device, or a CSV's text.
-    private static func statement(from data: Data, isPDF: Bool) async throws -> Statement {
+    static func statement(from data: Data, isPDF: Bool) async throws -> Statement {
         if isPDF {
             #if canImport(PDFKit)
-            return try StatementReader.read(pdfText: try await CapturePDFText.text(in: data))
+            return try StatementReader.read(pdfText: try await CapturePDFText.text(in: data, wholeUpTo: 60))
             #else
             throw StatementReader.Failure.noHeader
             #endif
@@ -220,10 +310,11 @@ private struct CategoryPayments: View {
     let category: MoneyCategory
     let month: MoneyMonth
     let payments: [Payment]
-    @Binding var corrections: [String: MoneyCategory]
+    let categories: [String: MoneyCategory]
+    let sort: (String, MoneyCategory) -> Void
 
     private func current(_ payment: Payment) -> MoneyCategory {
-        corrections[PaymentKey.payee(payment.payee)] ?? PayeeRules.guess(payment)
+        categories[PaymentKey.payee(payment.payee)] ?? PayeeRules.guess(payment)
     }
 
     var body: some View {
@@ -232,30 +323,69 @@ private struct CategoryPayments: View {
             Section {
                 if these.isEmpty { Text("None now.") }
                 ForEach(these) { payment in
-                    Menu {
-                        Picker("Category", selection: Binding(
-                            get: { current(payment) },
-                            set: { corrections[PaymentKey.payee(payment.payee)] = $0 })) {
-                            ForEach(MoneyCategory.allCases) { Text($0.label).tag($0) }
-                        }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(payment.payee).foregroundStyle(Color.primary)
-                            Text("\(MoneyText.payment(payment.pence)) · \(MoneyText.day(payment.day))")
-                                .font(.footnote)
-                                .foregroundStyle(Brand.inkMuted)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                    CategoryMenu(name: payment.payee, detail: "\(MoneyText.payment(payment.pence)) · \(MoneyText.day(payment.day))", category: current(payment)) {
+                        sort(PaymentKey.payee(payment.payee), $0)
                     }
-                    .accessibilityHint("Changes its category until the statement closes")
                 }
             } footer: {
-                FooterText("A change applies to every payment to the same place, and lasts until the statement closes.")
+                FooterText("A change applies to every payment to the same place, and is remembered for the next statement.")
             }
             .lookRows()
         }
         .lookPage()
         .pushedTitle(category.label)
+    }
+}
+
+/// Where a month's money went, the most first.
+private struct PlacesView: View {
+    let month: MoneyMonth
+    let places: [PlaceTotal]
+    let sort: (String, MoneyCategory) -> Void
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(places) { PlaceRow(place: $0, sort: sort) }
+            } footer: {
+                FooterText("Refunds are taken off. This list goes when the statements close: only the monthly totals stay.")
+            }
+            .lookRows()
+        }
+        .lookPage()
+        .pushedTitle(month.label)
+    }
+}
+
+/// One place, what went there and its category, to change.
+private struct PlaceRow: View {
+    let place: PlaceTotal
+    let sort: (String, MoneyCategory) -> Void
+
+    var body: some View {
+        CategoryMenu(name: place.payee, detail: "\(place.text) · \(place.category.label)", category: place.category) { sort(place.key, $0) }
+    }
+}
+
+private struct CategoryMenu: View {
+    let name: String
+    let detail: String
+    let category: MoneyCategory
+    let choose: (MoneyCategory) -> Void
+
+    var body: some View {
+        Menu {
+            Picker("Category", selection: Binding(get: { category }, set: { choose($0) })) {
+                ForEach(MoneyCategory.allCases) { Text($0.label).tag($0) }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).foregroundStyle(Color.primary)
+                Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityHint("Changes its category")
     }
 }

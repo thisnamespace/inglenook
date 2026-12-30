@@ -15,6 +15,13 @@ public enum PaymentOrigin: Sendable, Hashable {
     case statement(StatementFingerprint, line: Int)
     /// A bill or subscription in Bills and renewals, by its reminder's id: what is expected to be paid.
     case bill(String)
+    /// A payment kept in the locked store (`PaymentBook`), with the name of its account.
+    case kept(UUID, account: String)
+
+    public var account: String? {
+        if case let .kept(_, account) = self { return account }
+        return nil
+    }
 
     public var isStatement: Bool {
         if case .statement = self { return true }
@@ -48,6 +55,7 @@ public struct Payment: Sendable, Hashable, Identifiable {
         switch origin {
         case let .statement(fingerprint, line): "statement:\(fingerprint.value.prefix(16)):\(line)"
         case let .bill(id): "bill:\(id):\(day)"
+        case let .kept(id, _): "kept:\(id)"
         }
     }
 
