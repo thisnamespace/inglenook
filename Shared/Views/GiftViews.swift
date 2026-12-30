@@ -142,7 +142,7 @@ struct GiftDraftView: View {
                 }
                 Section {
                     TextField("Who it's for", text: $who)
-                    let family = isEmpty(who) ? model.vault.ownerChoices.filter { $0.id != model.vault.profiles.owner } : []
+                    let family = who.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? model.vault.ownerChoices.filter { $0.id != model.vault.profiles.owner } : []
                     if !family.isEmpty {
                         Menu("Someone in the family") {
                             ForEach(family) { person in Button(person.name) { who = person.name } }
