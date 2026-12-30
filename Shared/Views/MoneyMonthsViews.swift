@@ -152,6 +152,7 @@ struct MoneyMonthsView: View {
             .lookRows()
             StatementReminderPicker()
             SavePaymentsLink()
+            CompanyLogosLink()
         }
         .pushedTitle("Months and budgets")
         .moneySheet($sheet)
@@ -193,10 +194,12 @@ struct MoneyMonthsView: View {
     private func categories(_ page: MoneyMonthPage) -> some View {
         Section {
             ForEach(page.rows) { row in
-                VStack(alignment: .leading, spacing: 2) {
-                    ValueRow(row.category.label, value: page.amount(row))
-                    if let left = page.left(row) { Text(left).font(.footnote).foregroundStyle(Color.primary) }
-                    if let against = page.against(row) { Text(against).font(.footnote).foregroundStyle(Brand.inkMuted) }
+                Marked(PlaceFace(row.category)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ValueRow(row.category.label, value: page.amount(row))
+                        if let left = page.left(row) { Text(left).font(.footnote).foregroundStyle(Color.primary) }
+                        if let against = page.against(row) { Text(against).font(.footnote).foregroundStyle(Brand.inkMuted) }
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -208,8 +211,12 @@ struct MoneyMonthsView: View {
 
     private func accounts(_ page: MoneyMonthPage) -> some View {
         Section {
-            ForEach(page.accounts) { Text(page.text($0)) }
-            ForEach(page.missing, id: \.self) { Text("\($0), not in yet").foregroundStyle(Brand.inkMuted) }
+            ForEach(page.accounts) { account in
+                Marked(PlaceFace(account: account.name)) { Text(page.text(account)) }
+            }
+            ForEach(page.missing, id: \.self) { name in
+                Marked(PlaceFace(account: name)) { Text("\(name), not in yet").foregroundStyle(Brand.inkMuted) }
+            }
         } header: {
             SectionHeader("Accounts in")
         } footer: {
@@ -304,7 +311,7 @@ private struct MoneyBudgetsForm: View {
                     Section {
                         ForEach(Self.categories) { category in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(category.label)
+                                Marked(PlaceFace(category)) { Text(category.label) }
                                 TextField("No budget", text: Binding(get: { typed[category] ?? "" }, set: { typed[category] = $0 }))
                                     .accessibilityLabel("\(category.label), pounds a month")
                                     .accessibilityIdentifier("budget-\(category.rawValue)")

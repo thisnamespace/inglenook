@@ -62,10 +62,12 @@ struct MoneySavingsView: View {
                     Text("Not said").tag(SubscriptionUse?.none)
                     ForEach(SubscriptionUse.allCases) { Text($0.label).tag(SubscriptionUse?.some($0)) }
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                        if let price = item.extras.price {
-                            Text(SubscriptionReview.overAYear(price) ?? price.text).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    Marked(PlaceFace(item)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title)
+                            if let price = item.extras.price {
+                                Text(SubscriptionReview.overAYear(price) ?? price.text).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            }
                         }
                     }
                 }
@@ -94,7 +96,9 @@ struct MoneySavingsView: View {
     private func deals(_ paid: [DueItem]) -> some View {
         Section {
             ForEach(paid) { item in
-                NavigationLink { DealLookView(item: item) } label: { Text(item.title) }
+                NavigationLink { DealLookView(item: item) } label: {
+                    Marked(PlaceFace(item)) { Text(item.title) }
+                }
             }
         } header: {
             SectionHeader("Look for a better deal")
@@ -148,9 +152,11 @@ struct RegularPaymentsSection: View {
         if !found.isEmpty {
             Section {
                 ForEach(found) { regular in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(regular.payee)
-                        Text(regular.text).foregroundStyle(Brand.inkMuted)
+                    Marked(PlaceFace(payee: regular.payee)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(regular.payee)
+                            Text(regular.text).foregroundStyle(Brand.inkMuted)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     if model.canWriteReminders {

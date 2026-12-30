@@ -47,6 +47,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case newStickers
     /// What kind of place a name on a statement is, from Claude on the user's own key (29 Dec 2026).
     case placeSorting
+    /// The logos of a fixed list of well-known companies, from Logo.dev on the user's own key (30 Dec 2026).
+    case companyLogos
     /// The family's own Home Assistant, sent what its screen shows (29 Dec 2026). Planned, and hidden in
     /// this build (`HomeLink.inThisBuild`).
     case homeLink
@@ -308,6 +310,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // One host, with a guard of its own (`Vault.placeSortingGuard`). What comes back can only be a number
             // that was asked about and a kind from a fixed list (`PlaceSorter.read`).
             hosts: [PlaceSorter.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .companyLogos, name: "Company logos",
+            reads: "Nothing of yours. With it on, Inglenook asks Logo.dev for the logos of a fixed list of well-known UK companies: all of them, in the same order for every family, so it says nothing about where you spend. For a place that isn't on the list, only its name goes, and only when you tap Look up its logo",
+            writes: "Nothing in the vault but your Logo.dev key and when the list was got. The logos are sealed in a file of their own on this device, and one you looked up is behind the money lock. All of it is deleted when you switch this off",
+            // Two hosts, with a guard of its own (`Vault.companyLogosGuard`): where a logo is, then the picture. What
+            // is asked for never depends on a payment (`CompanyLogos.toAsk`), and no brain is shown any of it.
+            hosts: [CompanyLogos.host, CompanyLogos.pictureHost], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .homeLink, name: "Your home",
             reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap",

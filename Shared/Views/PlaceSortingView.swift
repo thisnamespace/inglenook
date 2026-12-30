@@ -37,9 +37,11 @@ struct PlaceSortingView: View {
     private var suggestions: some View {
         Section {
             ForEach(places.filter { suggested[$0.key] != nil }) { place in
-                Picker(place.payee, selection: Binding(get: { suggested[place.key] }, set: { suggested[place.key] = $0 })) {
+                Picker(selection: Binding(get: { suggested[place.key] }, set: { suggested[place.key] = $0 })) {
                     Text("Leave it").tag(MoneyCategory?.none)
-                    ForEach(MoneyCategory.allCases) { Text($0.label).tag(MoneyCategory?.some($0)) }
+                    ForEach(MoneyCategory.allCases) { Label($0.label, systemImage: $0.symbol).tag(MoneyCategory?.some($0)) }
+                } label: {
+                    Marked(PlaceFace(payee: place.payee, category: suggested[place.key])) { Text(place.name) }
                 }
                 .tint(Brand.inkMuted)
             }

@@ -91,7 +91,7 @@ struct MoneyLockView: View {
         .confirmationDialog("Turn the money lock off?", isPresented: $turningOff, titleVisibility: .visible) {
             Button("Turn off") { attempt { try model.unlockMoneyForGood() } }
         } message: {
-            Text("Prices, monthly totals and budgets go back with the rest of what Inglenook keeps, and show whenever Inglenook is open. Every payment kept is deleted, since only the money lock may hold them. You can read the statements again.")
+            Text("Prices, monthly totals and budgets go back with the rest of what Inglenook keeps, and show whenever Inglenook is open. Every payment kept is deleted, with any picture you chose for a place, since only the money lock may hold them. You can read the statements again.")
         }
         .confirmationDialog("Set the lock aside?", isPresented: $settingAside, titleVisibility: .visible) {
             Button("Set it aside") { Task { await model.setLockedMoneyAside() } }

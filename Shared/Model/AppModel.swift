@@ -344,6 +344,8 @@ final class AppModel {
             if arguments.contains("-InglenookSeedCloudBrain") { vault = Self.seededWithCloudBrain(vault) }
             // "-InglenookSeedHealthPlan" is a health plan under way, for whoever "-InglenookOwner" names.
             if arguments.contains("-InglenookSeedHealthPlan") { vault = Self.seededWithHealthPlan(vault) }
+            // "-InglenookSeedLogos" is Company logos on, with invented places' pictures (`CompanyLogosSeed`).
+            if CompanyLogosSeed.isOn { vault = CompanyLogosSeed.vault(vault) }
             // "-InglenookSeedSpent" is money locked, open, with payments saved as they were spent (`SpentSeed`).
             if SpentSeed.isOn { seedSpent() }
             if PantrySeed.isOn { vault = PantrySeed.vault(vault) }
@@ -562,6 +564,7 @@ final class AppModel {
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
         closeMoney()
+        companyLogoShelf.clear()
         leftForegroundAt = nil
         deletedEvent = nil
         deletedReminder = nil
@@ -804,6 +807,8 @@ final class AppModel {
         }
         // Capture on makes the inbox's key; Capture off deletes the key, the inbox and the private key.
         if id == .capture { syncCaptureInbox() }
+        // Company logos off deletes them, and the key to them.
+        if id == .companyLogos, grant.access == .off { forgetCompanyLogos() }
         await refresh()
     }
 
@@ -818,6 +823,7 @@ final class AppModel {
         eraseMoney()
         testPictures = [:]
         CollectionPictureStore().eraseAll()
+        eraseCompanyLogos()
     }
 
     /// The button in Settings. The phone's owner agrees first: whoever is holding an open Inglenook, such as

@@ -13,7 +13,12 @@ public struct PlaceTotal: Sendable, Hashable, Identifiable {
     public let pence: Int
     public let times: Int
     public let category: MoneyCategory
+    /// The company's own name, for a well-known place (`KnownPlaces`) with no other of that name in the list.
+    var knownAs: String?
     public var id: String { key }
+
+    /// "Tesco" for "TESCO STORES 3021", and what the statement says for the rest.
+    public var name: String { knownAs ?? payee }
 
     /// "£42.60, 7 times".
     public var text: String { MoneyText.pounds(pence) + (times == 1 ? ", once" : times == 2 ? ", twice" : ", \(times) times") }
@@ -62,7 +67,7 @@ public struct StatementWork: Sendable {
 
     /// Each place money was spent at, the most first.
     static func places(_ payments: [Payment], categories: [String: MoneyCategory]) -> [PlaceTotal] {
-        Dictionary(grouping: payments) { PaymentKey.payee($0.payee) }.compactMap { key, theirs -> PlaceTotal? in
+        let all = Dictionary(grouping: payments) { PaymentKey.payee($0.payee) }.compactMap { key, theirs -> PlaceTotal? in
             guard !key.isEmpty, let newest = theirs.max(by: { $0.day < $1.day }) else { return nil }
             // A refund and what it was for are one place, so the category is a purchase's where there is one.
             let category = categories[key] ?? PayeeRules.guess(theirs.last { $0.pence < 0 } ?? newest)
@@ -70,6 +75,15 @@ public struct StatementWork: Sendable {
             return PlaceTotal(key: key, payee: newest.payee, pence: theirs.reduce(0) { $0 - $1.pence }, times: theirs.count { $0.pence < 0 }, category: category)
         }
         .sorted { ($0.pence, $1.key) > ($1.pence, $0.key) }
+        // Two of one name would look the same, so each keeps the statement's words to be told apart by.
+        let known = all.map { KnownPlaces.find($0.payee)?.name }
+        let count = Dictionary(grouping: known.compactMap { $0 }) { $0 }.mapValues(\.count)
+        return zip(all, known).map { place, name -> PlaceTotal in
+            guard let name, count[name] == 1 else { return place }
+            var named = place
+            named.knownAs = name
+            return named
+        }
     }
 }
 
