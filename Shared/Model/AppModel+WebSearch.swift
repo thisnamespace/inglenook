@@ -67,7 +67,7 @@ extension AppModel {
     /// Why a search can't run now with Ask's brain, or nil when it can.
     var webSearchProblem: String? {
         let kind = brain(for: .ask).kind
-        return WebSearch.problem(vault.webSearch, brain: kind, on: vault.webSearchOn, hasKey: vault.brainKey(for: kind) != nil)
+        return WebSearch.problem(vault.searchLimits, brain: kind, on: vault.webSearchOn, hasKey: vault.brainKey(for: kind) != nil)
     }
 
     /// Answers a turn from the web when it is for the web, or answers "Shall I search the web?".
@@ -208,7 +208,7 @@ extension AppModel {
                         with offered: BrainKind? = nil, ownWords: Bool = false) async {
         let ask = brain(for: .ask)
         let kind = offered ?? ask.kind
-        let settings = vault.webSearch
+        let settings = vault.searchLimits
         let hasKey = vault.brainKey(for: kind) != nil
         if let problem = WebSearch.problem(settings, brain: kind, on: vault.webSearchOn, hasKey: hasKey) {
             // Ask's brain can't search: offer one that can, never switched without asking.
@@ -221,6 +221,11 @@ extension AppModel {
             }
             return
         }
+
+        // A spending limit, looked at before the words are even checked: nothing goes either way.
+        let searcher = kind == ask.kind ? ask : BrainSettings(kind: kind)
+        if holdsForCost(searcher, guess: CostEstimate.search(upTo: settings.allowance(on: Date())), turn: id,
+                        waiting: .search(query, cleaned: cleaned, brain: offered, ownWords: ownWords), spoken: spoken) { return }
 
         var search: CleanSearch
         if let cleaned {
@@ -254,7 +259,7 @@ extension AppModel {
         }
         guard stillOpen(mark) else { return }
 
-        let brainSettings = kind == ask.kind ? ask : BrainSettings(kind: kind)
+        let brainSettings = searcher
         let name = WebSearch.searcher(kind) ?? kind.name
         let now = Date()
         doing(.searching(name))
@@ -266,12 +271,15 @@ extension AppModel {
                 WebResult(shop: "John Lewis", what: "Kids' wellies", price: nil,
                           url: "https://www.johnlewis.com/kids-wellies/p0000002", seenAt: now)
             ]
+            let mark = CostMark(kind: kind, model: brainSettings.model, what: .webSearch, key: nil, request: nil)
             finish(search, with: kind, results: results, answer: nil, searches: 1, host: WebSearch.host(kind) ?? name,
-                   bytes: search.text.utf8.count, in: id, query: query, spoken: spoken)
+                   bytes: search.text.utf8.count, in: id, query: query, spoken: spoken,
+                   spent: count(AnswerUsage(input: 12_000, output: 600, searches: 1, model: brainSettings.model), from: mark))
             return
         }
         var host = WebSearch.host(kind) ?? name
         var searches = 0
+        var spent = CostSum()
         // Set once a request has started, which may have arrived even if it then failed.
         var started = false
         do {
@@ -282,7 +290,7 @@ extension AppModel {
                 // off stops the next send.
                 let request = try WebSearch.request(vault.webSearch, brain: brainSettings, on: vault.webSearchOn,
                                                     apiKey: vault.brainKey(for: kind), search: search,
-                                                    searches: max(vault.webSearch.allowance(on: Date()) - searches, 0),
+                                                    searches: max(vault.searchLimits.allowance(on: Date()) - searches, 0),
                                                     paused: paused)
                 host = request.url?.host ?? host
                 // In the Sent log before it goes, then marked with how it ended, as every other send is: one
@@ -291,8 +299,9 @@ extension AppModel {
                                         bytesSent: request.httpBody?.count ?? 0, sentText: search.text, removed: search.removed)
                 started = true
                 let sent = try await logged(line) {
-                    try await GuardedHTTP.send(request, networkGuard: vault.webSearchGuard(searchingWith: kind))
+                    try await counted(request, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .webSearch)
                 }
+                spent.add(sent.cost)
                 guard state == .unlocked else { return }
                 let read = try WebSearch.reply(from: sent.data, kind: kind)
                 searches += read.searches
@@ -303,7 +312,7 @@ extension AppModel {
             let results = reply.map { WebSearch.results(from: $0, seenAt: now) } ?? []
             let answer = reply.flatMap { WebSearch.answer(from: $0, seenAt: now) }
             finish(search, with: kind, results: results, answer: answer, searches: searches, host: host, bytes: nil, in: id,
-                   query: query, spoken: spoken)
+                   query: query, spoken: spoken, spent: spent)
         } catch let refusal as WebSearch.Refusal {
             countSearches(searches)
             tell(refusal == .noSearchesLeft ? (webSearchProblem ?? "That's today's web searches used.")
@@ -326,7 +335,7 @@ extension AppModel {
     }
 
     private func finish(_ search: CleanSearch, with kind: BrainKind, results: [WebResult], answer: WebAnswer?, searches: Int, host: String,
-                        bytes: Int?, in id: Exchange.ID, query: String, spoken: Bool) {
+                        bytes: Int?, in id: Exchange.ID, query: String, spoken: Bool, spent: CostSum) {
         if let bytes {
             // The UI-test stand-in logs the line a real search would, in its throwaway vault.
             update { $0.record(EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch], bytesSent: bytes,
@@ -336,7 +345,7 @@ extension AppModel {
         lastCleanSearch = search
         tell(WebSearch.reply(results, answer: answer, search: search.text), to: id,
              web: WebTurn(query: query, stage: .found(results), sent: search, searcher: kind, answer: answer), spoken: spoken, sentTo: host,
-             aloud: WebSearch.reply(results, answer: answer, search: search.text, aloud: true))
+             spent: spent, aloud: WebSearch.reply(results, answer: answer, search: search.text, aloud: true))
     }
 
     func countSearches(_ searches: Int) {
@@ -351,29 +360,24 @@ extension AppModel {
 
     /// Shows the words on the turn and reads them out when you spoke, or asked for answers aloud.
     /// - Parameter aloud: what is read out when it isn't what is shown.
-    private func tell(_ words: String, to id: Exchange.ID, web: WebTurn?, spoken: Bool, sentTo: String? = nil, aloud: String? = nil) {
+    private func tell(_ words: String, to id: Exchange.ID, web: WebTurn?, spoken: Bool, sentTo: String? = nil, spent: CostSum = CostSum(),
+                      aloud: String? = nil) {
         // Nothing went, so these are Inglenook's own words and no brain is named under them.
-        answer(id, reply: words, web: web, sentTo: sentTo, plainly: sentTo == nil)
+        answer(id, reply: words, web: web, sentTo: sentTo, plainly: sentTo == nil, spent: spent)
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(aloud ?? words, voice: vault.voice) }
     }
 
     // MARK: Switching it on
 
     /// Settings, Connections, Web search: switched on for Ask's brain, having read its screen.
-    func agreeToWebSearch(perQuestion: Int, perDay: Int) {
+    func agreeToWebSearch() {
         let kind = brain(for: .ask).kind
         guard WebSearch.supports(kind) else { return }
-        update { $0.agreeToWebSearch(kind, perQuestion: perQuestion, perDay: perDay) }
+        // The counts stand in until there is an amount for the month, and are whatever they were.
+        update { $0.agreeToWebSearch(kind, perQuestion: $0.webSearch.perQuestion, perDay: $0.webSearch.perDay) }
     }
 
     func switchOffWebSearch() {
         update { $0.switchOffWebSearch() }
-    }
-
-    func setWebSearchCaps(perQuestion: Int? = nil, perDay: Int? = nil) {
-        update {
-            if let perQuestion { $0.webSearch.perQuestion = perQuestion }
-            if let perDay { $0.webSearch.perDay = perDay }
-        }
     }
 }

@@ -660,8 +660,8 @@ struct FoodPhotoTests {
         #expect(using("\"type\": \"image\"") == ["FoodPhotoAsk.swift"])
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FoodPhotos.swift")
         let send = try #require(OutsideClearingSourceTests.body(of: "func sendFoodPhoto(", in: app))
-        #expect(send.components(separatedBy: "GuardedHTTP.send(").count == 2)
-        let line = try #require(send.range(of: "logged(EgressRecord(")), goes = try #require(send.range(of: "GuardedHTTP.send("))
+        #expect(send.components(separatedBy: "self.counted(request, networkGuard: networkGuard, for: .photos)").count == 2 && !send.contains("GuardedHTTP."))
+        let line = try #require(send.range(of: "logged(EgressRecord(")), goes = try #require(send.range(of: "self.counted("))
         #expect(line.lowerBound < goes.lowerBound)
         #expect(send.contains("vault.foodPhotoGuard"))
         // The picture sent is the one that was on the screen, checked again at the tap.

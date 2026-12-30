@@ -33,31 +33,28 @@ struct AnswerBadge: View {
         .accessibilityHint("Shows what was sent")
         .accessibilityIdentifier("what-was-sent")
         .sheet(isPresented: $showing) {
-            WhatWasSentSheet(sent: WhatWasSent(exchange, result)).talksInFront()
+            WhatWasSentSheet(sent: WhatWasSent(exchange, result, asker: model.vault.costAsker)).talksInFront()
         }
     }
 }
 
 extension WhatWasSent {
-    /// What went for one answer, from what the app saw happen.
-    @MainActor init(_ exchange: AppModel.Exchange, _ result: AppModel.AskResult) {
-        if let sent = exchange.web?.sent, let kind = exchange.web?.searcher {
-            self = .webSearch(sent, with: kind)
-        } else if result.sentTo == ConnectorManifest.appleWeatherDestination {
-            self = .weather(named: exchange.weather?.named == true)
-        } else if exchange.weather != nil, result.sentTo != nil {
-            self = .placeNotFound
-        } else if result.sentTo != nil, result.sawMail {
-            self = .mail
-        } else if AskAttribution.hasNoBrain(exchange) {
-            self = .plainly
-        } else if let brain = exchange.brain {
-            let sources = result.sentSources?.map { ConnectorManifest.manifest(for: $0).name }
-            self = .brain(AskFooterWords.words(.init(brain: brain.kind, outcome: .answered, sentTo: result.sentTo, hosts: brain.hosts, sources: sources)),
-                          removed: result.removed)
-        } else {
-            self = .plainly
-        }
+    /// What went for one answer, from what the app saw happen, and what it cost. A child isn't told of money.
+    @MainActor init(_ exchange: AppModel.Exchange, _ result: AppModel.AskResult, asker: CostAsker) {
+        var sent = Self.sent(for: exchange, result)
+        if asker != .child { sent.cost = CostWords.answer(result.spent) }
+        self = sent
+    }
+
+    @MainActor private static func sent(for exchange: AppModel.Exchange, _ result: AppModel.AskResult) -> WhatWasSent {
+        if let sent = exchange.web?.sent, let kind = exchange.web?.searcher { return .webSearch(sent, with: kind) }
+        if result.sentTo == ConnectorManifest.appleWeatherDestination { return .weather(named: exchange.weather?.named == true) }
+        if exchange.weather != nil, result.sentTo != nil { return .placeNotFound }
+        if result.sentTo != nil, result.sawMail { return .mail }
+        guard !AskAttribution.hasNoBrain(exchange), let brain = exchange.brain else { return .plainly }
+        let sources = result.sentSources?.map { ConnectorManifest.manifest(for: $0).name }
+        return .brain(AskFooterWords.words(.init(brain: brain.kind, outcome: .answered, sentTo: result.sentTo, hosts: brain.hosts, sources: sources)),
+                      removed: result.removed)
     }
 }
 
@@ -83,6 +80,15 @@ struct WhatWasSentSheet: View {
                     if sent.listedInSentLog { NavigationLink("Sent log") { LedgerView() } }
                 }
                 .lookRows()
+                if let cost = sent.cost {
+                    Section {
+                        Text(cost).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("answer-cost")
+                        NavigationLink("Spending") { SpendingView() }
+                    } header: {
+                        SectionHeader("What it cost")
+                    }
+                    .lookRows()
+                }
             }
             .lookPage()
             .navigationTitle("What was sent")

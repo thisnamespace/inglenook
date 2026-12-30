@@ -32,7 +32,16 @@ extension AppModel {
     func checkPricesIfDue() async {
         guard state == .unlocked, !isUITest, priceCheckProblem == nil,
               PriceCheck.isDue(vault.meals.priceChecks), !PriceCheck.wanted(in: vault.meals).isEmpty else { return }
+        // Nobody tapped for it, so it never goes past a spending limit. It stays due, and says it waits.
+        if let stop = costStop(CostJob(priceCheckBrain, guess: priceCheckGuess, byItself: true)) {
+            priceNote = CostWords.waiting(stop, asker: vault.costAsker)
+            return
+        }
         await checkPrices()
+    }
+
+    private var priceCheckGuess: CostEstimate.Guess {
+        CostEstimate.prices(searches: PriceCheck.wanted(in: vault.meals).reduce(0) { $0 + $1.shops.count })
     }
 
     private func runPriceCheck() async -> String {
@@ -68,6 +77,7 @@ extension AppModel {
         do {
             let settings = brain
             try await requireConsent(from: nil, settings: settings)
+            try await agreeCost(settings, priceCheckGuess)
             var text = ""
             var paused: [[String: Any]]?
             for _ in 0...PriceCheck.maxContinuations {
@@ -79,9 +89,9 @@ extension AppModel {
                 // locked meanwhile. Each web search the provider ran is kept on the line, word for word.
                 let line = beginSend(EgressRecord(host: request.url?.host ?? "", purpose: "Price check", sources: [.meals],
                                                   bytesSent: request.httpBody?.count ?? 0))
-                let sent: GuardedHTTP.Result
+                let sent: CountedAnswer
                 do {
-                    sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
+                    sent = try await counted(request, networkGuard: vault.networkGuard(sendingTo: settings), for: .prices)
                 } catch {
                     finishSend(line, SendOutcome.of(error))
                     throw error
@@ -95,6 +105,8 @@ extension AppModel {
                 if paused == nil { break }
             }
             return keep(PriceCheck.prices(from: text, queries: queries, at: now), asked: queries, at: now)
+        } catch let stopped as CostNotAgreed {
+            return stopped.localizedDescription
         } catch let error as ConsentError {
             return error.errorDescription ?? "Not sent."
         } catch is PriceCheck.Refusal {

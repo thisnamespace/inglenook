@@ -19,15 +19,19 @@ extension AppModel {
         if isUITest { return .kinds(names.first.map { [$0: .eatingOut] } ?? [:]) }
         let mark = openMark
         do {
+            try await agreeCost(BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil),
+                                CostEstimate.short(characters: names.reduce(0) { $0 + $1.count }))
             let request = try PlaceSorter.request(names, on: vault.placeSortingOn, apiKey: vault.brainKey(for: .claude),
                                                   model: vault.brain.kind == .claude ? vault.brain.model : nil)
             let networkGuard = vault.placeSortingGuard
             let sent = try await logged(EgressRecord(host: PlaceSorter.host, purpose: PlaceSorter.purpose, sources: [.placeSorting],
                                                      bytesSent: request.httpBody?.count ?? 0)) {
-                try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                try await counted(request, networkGuard: networkGuard, for: .places)
             }
             guard stillOpen(mark) else { return .problem("Locked before the answer came back.") }
             return .kinds(PlaceSorter.read(try BrainRequest.text(from: sent.data, kind: .claude), names: names))
+        } catch let stopped as CostNotAgreed {
+            return .problem(stopped.localizedDescription)
         } catch let refusal as PlaceSorter.Refusal {
             return .problem(refusal.message)
         } catch BrainError.provider(let status, _) {

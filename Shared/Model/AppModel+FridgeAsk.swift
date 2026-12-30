@@ -51,6 +51,9 @@ extension AppModel {
             guard let self else { return }
             let model = self.vault.foodPhotoModel
             do {
+                try await self.agreeCost(BrainSettings(kind: .claude, model: model), CostEstimate.photo)
+                // Locked or cancelled while that was asked: nothing goes.
+                guard self.state == .unlocked, session.isCurrent(turn) else { return }
                 // Built from the settings as they are now, so switching Fridge photos off stops it.
                 let request = try self.vault.fridgePhotoRequest(shown)
                 let networkGuard = self.vault.fridgePhotoGuard
@@ -64,7 +67,7 @@ extension AppModel {
                     // No network in UI tests: an invented answer, once the same guard has passed it.
                     if isUITest { return try FridgeAskSeed.answer(to: request, networkGuard: networkGuard) }
                     #endif
-                    return try await GuardedHTTP.send(request, networkGuard: networkGuard).data
+                    return try await self.counted(request, networkGuard: networkGuard, for: .photos).data
                 }
                 // Locked or cancelled by now: the answer is dropped unread.
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
@@ -74,7 +77,7 @@ extension AppModel {
                             : "Claude named \(added) more foods. Each counts once you tap It's in.")
             } catch {
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
-                session.say(FridgePhotoAsk.reason(error, model: model))
+                session.say(error is CostNotAgreed ? CostWords.notSent : FridgePhotoAsk.reason(error, model: model))
             }
         }
     }

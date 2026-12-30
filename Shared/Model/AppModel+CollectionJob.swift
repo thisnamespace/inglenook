@@ -219,6 +219,18 @@ extension AppModel {
 
     private func runCollectionJob(_ collection: ItemCollection, run: Int) async {
         let job = collectionJob
+        // Many searches, so roughly what it will cost is said first when that is more than one question may.
+        if webSearchProblem == nil {
+            do {
+                let things = job.kind == .fix ? collection.items.count : collection.items.count { $0.picture == nil }
+                try await agreeCost(brain(for: .ask), CostEstimate.collection(things: things, upTo: vault.searchLimits.allowance(on: Date())))
+            } catch {
+                guard isCurrent(run) else { return }
+                job.stage = .stopped(error.localizedDescription)
+                return
+            }
+            guard isCurrent(run) else { return }
+        }
         switch job.kind {
         case .fix: await findRange(of: collection, run: run)
         case .pictures(let only): job.review = CollectionReview(picturesFor: collection, only: only)
@@ -282,7 +294,7 @@ extension AppModel {
         let job = collectionJob, settings = brain(for: .ask)
         do {
             let result = try await ask(CollectionBuild.fixPrompt(collection), feature: .ask, using: settings, consentFrom: .inPlace,
-                                       mustConfirm: true, ownThreadSawOthers: false)
+                                       mustConfirm: true, ownThreadSawOthers: false, costing: .collections)
             guard isCurrent(run) else { return }
             let proposed = pending.filter { result.proposed.contains($0.id) }
             for item in proposed { skip(item) }
@@ -334,14 +346,16 @@ extension AppModel {
         for _ in 0...PriceCheck.maxContinuations {
             // Built afresh each time from the settings as they are now, so switching web search off stops the next send.
             var request = try WebSearch.request(vault.webSearch, brain: ask, on: vault.webSearchOn, apiKey: vault.brainKey(for: kind), search: search,
-                                                searches: max(vault.webSearch.allowance(on: Date()) - searches, 0), paused: paused,
+                                                searches: max(vault.searchLimits.allowance(on: Date()) - searches, 0), paused: paused,
                                                 instructions: instructions, maxTokens: maxTokens)
             // A range has many lines to write.
             request.timeoutInterval = 240
             let line = EgressRecord(host: request.url?.host ?? kind.name, purpose: CollectionSearch.purpose, sources: [.webSearch],
                                     bytesSent: request.httpBody?.count ?? 0, sentText: search.text)
             let ready = request
-            let sent = try await logged(line) { try await GuardedHTTP.send(ready, networkGuard: vault.webSearchGuard(searchingWith: kind)) }
+            let sent = try await logged(line) {
+                try await counted(ready, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .collections)
+            }
             guard stillOpen(mark) else { throw LockedMeanwhile() }
             let read = try WebSearch.reply(from: sent.data, kind: kind)
             searches += read.searches

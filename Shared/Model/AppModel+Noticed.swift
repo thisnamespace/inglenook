@@ -19,6 +19,9 @@ extension AppModel {
         let settings = noticingBrain
         try checkReady(settings)
         try await requireConsent(from: nil, settings: settings)
+        try await agreeCost(settings, CostEstimate.question(characters: shown.text.count))
+        // The switch or the level may have changed while that was asked.
+        if case .failure(let refusal) = learnedHistory() { throw refusal }
         let mark = openMark
         let request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: settings.kind),
                                             system: LearnedHistory.instructions, user: shown.text)
@@ -26,7 +29,7 @@ extension AppModel {
         let networkGuard = vault.networkGuard(sendingTo: settings)
         let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: "What have you noticed?",
                                                  sources: [.profiles, .daysOut], bytesSent: request.httpBody?.count ?? 0, removed: [.name])) {
-            try await GuardedHTTP.send(request, networkGuard: networkGuard)
+            try await counted(request, networkGuard: networkGuard, for: .noticed)
         }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         return shown.patterns(in: try BrainRequest.text(from: sent.data, kind: settings.kind))
