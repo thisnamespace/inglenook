@@ -84,6 +84,9 @@ struct PastConversationsView: View {
                 FooterText(shelf.tidying.mode.footer + " Kept for: \(model.vault.app.keepConversations.label.lowercased()). Change it in Settings, Keep conversations for.")
             }
             .lookRows()
+
+            // A shared one has a question of its own, so with any of those they go one at a time.
+            if query.isEmpty, !shelf.isEmpty, !shelf.hasFamily { DeletePastConversationsSection() }
         }
         .lookPage()
         .pushedTitle("Past conversations")
@@ -147,6 +150,25 @@ struct PastConversationsView: View {
         Button(conversation.pinned ? "Unpin" : "Pin", systemImage: conversation.pinned ? "pin.slash" : "pin") {
             model.update { $0.conversations.setPinned(!conversation.pinned, conversation.id) }
         }
+    }
+}
+
+/// Every past conversation at once, and those in Recently deleted (rule 6).
+private struct DeletePastConversationsSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirming = false
+
+    var body: some View {
+        Section {
+            Button("Delete all past conversations", role: .destructive) { confirming = true }
+                .alert("Delete all past conversations?", isPresented: $confirming) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Delete all", role: .destructive) { model.forgetPastConversations() }
+                } message: {
+                    Text("They go now, with those in Recently deleted and what tidying learned. The conversation you're in stays. This can't be undone.")
+                }
+        }
+        .lookRows()
     }
 }
 

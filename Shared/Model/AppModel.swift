@@ -1160,16 +1160,6 @@ final class AppModel {
                            readCodes: readCodes)
     }
 
-    /// Your Add tap on the Capture sheet is the confirm a capture always needs (rule 4).
-    /// The grant is checked here, as `confirm` does for anything waiting.
-    func addCaptured(_ draft: CaptureDraft) async -> (message: String, added: Bool) {
-        let action = draft.action
-        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .capture) {
-            return (reason, false)
-        }
-        do { return (try await performMarked(action, by: draft.readBy).message, true) } catch { return (error.localizedDescription, false) }
-    }
-
     /// True when Apple's model is Capture's brain and ready, so it reads each capture too.
     var captureReadsOnDevice: Bool { brain(for: .capture).kind == .onDevice && OnDeviceBrain.isAvailable }
 
