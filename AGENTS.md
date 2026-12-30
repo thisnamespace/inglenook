@@ -21,7 +21,7 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
 1. No Inglenook server, ever. Data leaves the device only through a channel the user switched on. There are four kinds:
    - **Apple's own services**, reached by the system and not by Inglenook: iCloud, device to device, Apple Maps, Apple Weather, Private Cloud Compute, Apple Health.
    - **A provider's own API**, with the user's key.
-   - **The user's home network**, at an address they typed, reached at home or over their own private network, such as Tailscale (Michael's decision, 26 Dec 2026).
+   - **The user's home network**, at an address they typed, or that their own home's code gave and they said yes to, reached at home or over their own private network, such as Tailscale (Michael's decision, 26 Dec 2026). An adult's linked phone may also control what the home lists for it (Michael's decision, 30 Dec 2026).
    - **A public look-up**: a named public service that is sent only the thing looked up, such as a barcode, and nothing about the user or the family.
 
    A channel passes only if it is one of these, starts off, is named in its source's row of the README's table ("What it reads, writes and sends"), and every send Inglenook starts is listed in the Sent log. `ConnectorManifest` and that table are the list of channels. Five notes:
@@ -37,6 +37,8 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
    - **Anything that leaves the device**: a message, an email, an invite, running a Shortcut.
    - **Anything built from words someone else wrote**: an email, a capture, a pasted answer, a phrase handed over by Siri or a Shortcut, a title from a shared list, and anything an AI app on the Mac proposes (rule 8). One exception (asked for by Michael, 29 Dec 2026): a photo of a shelf marks a thing already on the family's own collection list as owned when its name or number is a clear match, says how many it marked, and one Undo takes them all back. Anything less clear is asked about.
    - **Anything that changes what Inglenook does later by itself**: a new skill, or a change to when a check-in asks.
+
+   At home, lights, music, heating, blinds and scenes go when the person asks. Locks, garage doors and the alarm need a tap and Face ID every time, both ways. Automations always wait for a tap and never include those three. A cloud brain's suggestion always waits (Michael's decision, 30 Dec 2026).
 
    The user may let other actions run without asking, but only for Apple's on-device brain unless they choose otherwise for cloud brains, and Inglenook then tells them and offers undo.
 5. Skills are data. No downloaded or generated code, no `JavaScriptCore`, no dynamic loading. App Store guideline 2.5.2 forbids it, and it would break rule 4.
@@ -54,6 +56,8 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
    A family aim is kept in the vault only (health plan, H5, agreed by Michael 28 Dec 2026): what the family is doing together, who is taking part, how many times and by when, and the days it was done. A day counts once, on whichever device it was ticked. There is one total for the family: no figure for each person, nothing about who hasn't done it, and never an aim about weight, calories or eating less, which plain code refuses (`AimSafety`). It holds nothing from Apple Health: a workout may offer the tick to the adult whose device it is, off until they switch it on, and the tick that follows is the same as one made by hand. A child's part is only ever ticked by a person. It may be shared between linked adults, once each switches it on in Family (`FamilyRules.Content.familyAim`), and `FamilyShareGate` still refuses every health kind. No brain is shown one; a brain may suggest one, which always waits for a tap. See `AimBook`.
 
    What another adult shares in Steps together is kept in the vault, on that device only, until midnight (Michael's decision, 30 Dec 2026): their steps today, their goal, on how many days this week they reached it if they share that, and when it was read. It is deleted at midnight, or at the first unlock after it, and at once when they stop sharing and the two phones can reach each other. It is listed in Settings, What Inglenook knows, with Clear. Your own steps are still read live and never kept; only whom you share them with is. People are in the family's own order, never by steps, with no ranking, winner or streak, and nothing says who hasn't shared. It is never on the Board, a widget, a notification, the home's screens or another of your devices, never in an encrypted copy, and no brain is shown it. See `StepsTogether`.
+
+   One copy may leave: the home a person links may keep the week it is sent, until they unlink (Michael's decision, 26 Dec 2026).
 
    One exception to "never copied": an item added to a shopping list the user connected in Settings, Meals, Add by voice (a Reminders list they picked) is copied onto Inglenook's shopping list, since that is what connecting it is for. The Writes column of the README's table is the list of what is kept.
 
