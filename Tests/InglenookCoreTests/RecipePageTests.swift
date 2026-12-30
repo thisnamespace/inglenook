@@ -153,6 +153,18 @@ struct RecipePageTests {
         }
     }
 
+    /// Its words are the writer's, so what a brain proposes after them waits for a tap. The family's own don't make it wait.
+    @Test func aBrainIsToldThatACookeryBooksWordsAreSomebodyElses() throws {
+        var book = MealBook()
+        _ = book.save(Self.pages([Self.pie]).recipes(beside: book), from: "Sunday Pots", now: WhatToEatTests.now)
+        let pie = try #require(book.recipes.first)
+        book.recipes.append(Recipe(title: "Beans on toast"))
+        book.plan.add(Dish(recipeID: pie.id, title: pie.title, eaters: []), on: MealDay.stamp(WhatToEatTests.now, calendar: WhatToEatTests.calendar), at: .dinner)
+        let items = MealBrief.items(book, profiles: ProfileBook(), level: .full, now: WhatToEatTests.now, calendar: WhatToEatTests.calendar)
+        #expect(items.count == 3)
+        for item in items { #expect(item.fromOthers == item.title.contains(pie.title), "\(item.title)") }
+    }
+
     /// The pictures are read and let go: nothing here writes, keeps or sends one, and a lock clears the words.
     @Test func thePicturesAreNeverKeptOrSent() throws {
         for path in ["Shared/Capture/RecipePageText.swift", "Shared/Model/RecipePageSession.swift", "Shared/Views/RecipePageViews.swift"] {

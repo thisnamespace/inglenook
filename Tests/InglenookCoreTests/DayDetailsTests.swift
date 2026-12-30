@@ -116,6 +116,25 @@ struct DayDetailsTests {
         #expect(EventLines.adding(DayDetails(bring: ["towel"]), to: added, start: start, isAllDay: false, calendar: Self.calendar) == added)
     }
 
+    /// Whatever was read from an email or a letter says so on the event, so what a brain proposes after it waits (rule 4).
+    @Test func anEventSaysWhenItsWordsAreSomebodyElses() {
+        let email = "an email from office@riverside-school.example.com, 3 December", day = Self.date(2027, 1, 16)
+        for allDay in [true, false] {
+            let found = FoundDay(title: "Trip", start: day, end: day, isAllDay: allDay, details: DayDetails(bring: ["towel"]), source: email)
+            let made = EventMatcher.newDraft(EventDraft(title: "Trip", start: day, end: day, isAllDay: allDay), found: found, calendar: Self.calendar)
+            #expect(made.notes == "Bring: towel\n\(allDay ? "Read" : "Time") from \(email)")
+            #expect(Self.event("t", "Trip", day, notes: made.notes).contextItem().fromOthers)
+        }
+        // Said once, however often something is added, and in the line about the time where there is one.
+        func adding(_ notes: String) -> String {
+            EventLines.adding(DayDetails(bring: ["towel"]), readFrom: email, to: notes, start: day, isAllDay: true, calendar: Self.calendar)
+        }
+        let once = adding("Studio 2"), timed = "Bring: towel\nTime from an email from a@example.com, 1 December"
+        #expect(adding(once) == once && EventLines.source(in: once) == nil)
+        #expect(!adding(timed).contains("Read from") && EventLines.isFromOthers(timed))
+        for notes in ["Studio 2", "Read from page 4", "Bring: towel"] { #expect(!Self.event("t", "Trip", day, notes: notes).contextItem().fromOthers, "\(notes)") }
+    }
+
     @Test func anEventThatIsThereIsAddedToAndNotDoubled() throws {
         let ballet = Self.event("ballet", "Ballet", Self.date(2027, 1, 16, 16), notes: "Studio 2")
         let other = Self.event("swim", "Swimming", Self.date(2027, 1, 16, 9))
@@ -124,7 +143,7 @@ struct DayDetailsTests {
         let match = try #require(EventMatcher.match(found, in: [other, ballet], calendar: Self.calendar))
         #expect(match.event.id == "ballet" && match.differs.isEmpty && match.toAdd.wear == ["fairy outfit"])
         let draft = EventMatcher.draft(of: match, with: found, changing: true, calendar: Self.calendar)
-        #expect(draft.start == ballet.start && draft.title == "Ballet" && draft.notes == "Studio 2\nWear: fairy outfit")
+        #expect(draft.start == ballet.start && draft.title == "Ballet" && draft.notes == "Studio 2\nWear: fairy outfit\nRead from something shared with Inglenook, 4 January")
         #expect(EventMatcher.alreadyLine(match, calendar: Self.calendar) == "Already in your Family calendar: Ballet, Saturday 16 January, 16:00.")
         // Once it is on there, there is nothing left to add.
         var done = ballet

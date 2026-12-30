@@ -10,10 +10,14 @@ import Foundation
 //     Sign: consent form
 //     Be there by 09:45
 //     Time from an email from bookings@museum.example.com, 3 December
+//
+// Where the words gave no time, the last line is "Read from an email from ..." in its place. Either one says that some
+// of the event is somebody else's words (`isFromOthers`).
 
 public enum EventLines {
     static let beThere = "Be there by"
     static let timeFrom = "Time from"
+    static let readFrom = "Read from"
 
     /// The lines for an event's notes, or an empty string with nothing to say.
     /// - Parameter source: where the time came from: "an email from bookings@museum.example.com, 3 December".
@@ -29,18 +33,20 @@ public enum EventLines {
 
     /// An event's notes with these added: things join the line of their kind, each once, and a new time to be there
     /// or a new source takes the old one's place. Every other line stays as it was, in its order.
-    public static func adding(_ details: DayDetails, source: String? = nil, to notes: String?, start: Date, isAllDay: Bool,
+    /// - Parameter readFrom: where the words came from, for when they gave no time. A line about the time says it already.
+    public static func adding(_ details: DayDetails, source: String? = nil, readFrom: String? = nil, to notes: String?, start: Date, isAllDay: Bool,
                               calendar: Calendar) -> String {
         let before = read(notes, start: start, isAllDay: isAllDay, calendar: calendar)
         var merged = before
         for kind in DayDetails.Kind.allCases { merged.add(details.items(kind), to: kind) }
         merged.beThereBy = details.beThereBy ?? before.beThereBy
         let kept = (notes ?? "").components(separatedBy: .newlines).filter { line in
-            kindOf(line) == nil && !isBeThere(line) && !(source != nil && isSource(line))
+            kindOf(line) == nil && !isBeThere(line) && !(source != nil && isSource(line)) && !((source ?? readFrom) != nil && isReadFrom(line))
         }
         let added = text(merged, source: source, calendar: calendar)
         let rest = kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return [rest, added].filter { !$0.isEmpty }.joined(separator: "\n")
+        let words = source == nil && !kept.contains(where: { isSource($0) }) ? readFrom.map(oneLine) ?? "" : ""
+        return [rest, added, words.isEmpty ? "" : "\(Self.readFrom) \(words)"].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     /// Reads the lines back. Only a line that starts with one of the labels and a colon counts, so a note such as
@@ -71,6 +77,11 @@ public enum EventLines {
         return rest.isEmpty ? nil : rest
     }
 
+    /// Whether an event's notes say that some of it was read from an email, or from something shared with Inglenook.
+    public static func isFromOthers(_ notes: String?) -> Bool {
+        (notes ?? "").split(whereSeparator: \.isNewline).map(String.init).contains { isSource($0) || isReadFrom($0) }
+    }
+
     private static func kindOf(_ line: String) -> (DayDetails.Kind, String)? {
         guard let m = CaptureReader.match("^\\s*(wear|bring|pay|sign)\\s*:\\s*(.+?)\\s*$", in: line), let label = m.string(1)?.lowercased(),
               let kind = DayDetails.Kind(rawValue: label), let rest = m.string(2) else { return nil }
@@ -82,6 +93,8 @@ public enum EventLines {
     }
 
     private static func isSource(_ line: String) -> Bool { CaptureReader.match("^\\s*time from\\s*:?\\s+\\S", in: line) != nil }
+
+    private static func isReadFrom(_ line: String) -> Bool { CaptureReader.match("^\\s*read from\\s*:?\\s+(?:an email|something shared)\\b", in: line) != nil }
 
     private static func oneLine(_ text: String) -> String {
         String(text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces).prefix(160))

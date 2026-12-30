@@ -99,7 +99,7 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
             .filter { !$0.isEmpty }
             .joined(separator: "; ")
         return ContextItem(id: id, source: .calendar, title: title, when: when, detail: detail.isEmpty ? nil : detail,
-                           fromOthers: fromOthers)
+                           fromOthers: fromOthers || EventLines.isFromOthers(notes))
     }
 }
 
