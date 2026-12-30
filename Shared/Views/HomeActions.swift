@@ -140,7 +140,7 @@ struct HomeMoreMenu: View {
     @Environment(HomeDoor.self) private var door
 
     var body: some View {
-        // Only what this person has a hand with. The rest is in Settings, Find a setting, and there for the asking.
+        // Only what this person has a hand with. The rest is in Family, and there for the asking.
         let use = model.vault.whatIUse
         Menu {
             if model.vault.policy.allows(.read, on: .calendar) {

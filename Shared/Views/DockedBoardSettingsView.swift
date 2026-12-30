@@ -105,7 +105,7 @@ struct DockedBoardSettingsView: View {
 
     private static func shows(_ level: BriefingLevel) -> String {
         switch level {
-        case .off: "It shows only what Briefing allows outside the lock. "
+        case .off: "It shows only what Notifications allows outside the lock. "
         case .summary: "It shows the time and counts, such as 3 events today, with no titles or names. "
         case .details: "It shows the time, today and tomorrow for everyone, meals, chores and check-ins, and never an amount of money. "
         }

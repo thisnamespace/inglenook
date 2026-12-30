@@ -8,10 +8,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testADayOutSuitsWhoIsGoing() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
-        app.buttons["More"].firstMatch.tap()
-        let entry = app.buttons["Days out"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Today's More menu has no Days out.")
-        entry.tap()
+        open("Days out")
         XCTAssertTrue(app.navigationBars["Days out"].waitForExistence(timeout: 5))
         let on = app.buttons["Turn on Days out"].firstMatch
         XCTAssertTrue(find(on, swipes: 6), "Days out doesn't start off.")
@@ -25,15 +22,15 @@ final class FlowTests: FlowTestCase {
     }
 
     /// The home screen in Today's place (29 Dec 2026): the day first, everything Today's More menu had,
-    /// a new event, and the conversation one tap away. Every other flow here still walks the old tabs.
+    /// a new event, and the conversation one tap away.
     @MainActor
     func testHomeDoesWhatTodayDid() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedExtras"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedExtras"])
         let more = app.buttons["home-more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         snap("Home")
         more.tap()
-        for entry in ["Find a time", "Days out", "Share the day", "Open Today in full"] {
+        for entry in ["Find a time", "Days out", "Share the day", "Edit home"] {
             XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 5), "Home's More menu has no \(entry).")
         }
         app.buttons["Share the day"].firstMatch.tap()
@@ -52,18 +49,18 @@ final class FlowTests: FlowTestCase {
             snap("The day and the conversation")
             return
         }
-        XCTAssertTrue(app.buttons["home-talk"].firstMatch.exists, "The day has no button to talk with.")
+        XCTAssertEqual(app.buttons["home-conversation"].firstMatch.label, "Quick add", "The day has no bar.")
         app.buttons["home-conversation"].firstMatch.tap()
         XCTAssertTrue(more.waitForNonExistence(timeout: 5), "The conversation doesn't take the screen.")
         snap("The conversation")
     }
 
     /// A day with nothing on is a short screen, only a little taller than the phone. Its last tile has to
-    /// come clear of the Talk button, and the date has to be there at the top.
+    /// come clear of the bar, and the date has to be there at the top.
     @MainActor
     func testAQuietDayScrollsToItsEnd() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedExtras"])
-        let talk = app.buttons["home-talk"].firstMatch
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedExtras"])
+        let talk = app.buttons["home-conversation"].firstMatch
         XCTAssertTrue(talk.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         let bar = app.navigationBars.firstMatch
         let date = app.descendants(matching: .any)
@@ -81,7 +78,7 @@ final class FlowTests: FlowTestCase {
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertGreaterThan(tiles.count, 0, "Around the house has no tiles.")
         let lowest = tiles.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
-        XCTAssertLessThanOrEqual(lowest, talk.frame.minY + 1, "The last tile stops under the Talk button.")
+        XCTAssertLessThanOrEqual(lowest, talk.frame.minY + 1, "The last tile stops under the bar.")
         snap("The end of a quiet day")
     }
 
@@ -89,7 +86,7 @@ final class FlowTests: FlowTestCase {
     /// card, and Undo.
     @MainActor
     func testHomeIsArranged() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard"])
+        try launch(arguments: ["-InglenookSeedBoard"])
         let main = app.buttons["home-main-event"].firstMatch
         XCTAssertTrue(main.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         let strip = app.buttons["day-0"].firstMatch
@@ -139,9 +136,9 @@ final class FlowTests: FlowTestCase {
     func testAnArrangedHomeOnAFullAndAQuietDay() throws {
         for quiet in [false, true] {
             let day = quiet ? "a quiet day" : "a full day"
-            try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedHomeEdited"]
+            try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedHomeEdited"]
                        + (quiet ? ["-InglenookSeedQuiet"] : []))
-            let talk = app.buttons["home-talk"].firstMatch
+            let talk = app.buttons["home-conversation"].firstMatch
             XCTAssertTrue(talk.waitForExistence(timeout: 8), "Home doesn't open on \(day).")
             XCTAssertFalse(app.buttons["day-0"].firstMatch.exists, "The week is on home on \(day).")
             let toDo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All' AND label ENDSWITH ', To do'")).firstMatch
@@ -157,7 +154,7 @@ final class FlowTests: FlowTestCase {
             let kept = app.buttons["home-tile-daysOut"].firstMatch
             XCTAssertTrue(kept.exists, "Days out isn't kept on home on \(day).")
             XCTAssertTrue(kept.label.contains("Find somewhere to go"), "An empty tile doesn't say what a tap does.")
-            XCTAssertLessThanOrEqual(kept.frame.maxY, talk.frame.minY + 1, "The last tile stops under the Talk button.")
+            XCTAssertLessThanOrEqual(kept.frame.maxY, talk.frame.minY + 1, "The last tile stops under the bar.")
             XCTAssertFalse(app.descendants(matching: .any)["home-tile-gifts"].exists, "Gift ideas is on home on \(day).")
             snap("The end of an arranged home on \(day)")
             app.terminate()
@@ -185,43 +182,54 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "Done doesn't close Edit home.")
     }
 
-    /// The Board and To do have home's foot, with the conversation in a sheet over them.
+    /// One bar on all four tabs, with the same words and a microphone, and the conversation in a sheet over the others.
     @MainActor
-    func testTheBoardAndToDoHaveTheSameFootAsHome() throws {
-        try launch(brain: .scripted, arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard"])
-        for tab in ["Home", "Board", "To do"] {
-            if tab != "Home" { open(tab) }
-            let talk = app.buttons["home-talk"].firstMatch
-            XCTAssertTrue(talk.waitForExistence(timeout: 8), "\(tab) has no button to talk with.")
+    func testEveryTabHasTheSameBar() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedBoard"])
+        for tab in ["Home", "Calendar", "Family", "Settings"] {
+            openTab(tab)
+            // An iPad has the conversation beside the day on Home, with a box of its own.
+            if tab == "Home", UIDevice.current.userInterfaceIdiom == .pad { continue }
+            let words = app.buttons["home-conversation"].firstMatch, talk = app.buttons["home-talk"].firstMatch
+            XCTAssertTrue(words.waitForExistence(timeout: 8), "\(tab) has no bar.")
+            XCTAssertEqual(words.label, "Ask or tell Inglenook")
+            XCTAssertTrue(talk.exists, "\(tab) has no microphone.")
             XCTAssertEqual(talk.label, "Talk to Inglenook")
-            snap("The foot of \(tab)")
+            snap("The bar on \(tab)")
             guard tab != "Home" else { continue }
-            app.buttons["home-conversation"].firstMatch.tap()
+            words.tap()
             let done = app.buttons["Done"].firstMatch
-            XCTAssertTrue(done.waitForExistence(timeout: 5), "\(tab)'s conversation button opens nothing.")
+            XCTAssertTrue(done.waitForExistence(timeout: 5), "\(tab)'s bar opens nothing.")
             snap("The conversation over \(tab)")
             done.tap()
             XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Done doesn't close the conversation over \(tab).")
         }
+        // And on a page opened from one, and one opened from that.
+        open("To do")
+        XCTAssertTrue(app.buttons["home-conversation"].firstMatch.isHittable, "A page inside Family has no bar.")
+        reach(app.buttons["todo-check-ins"].firstMatch)
+        XCTAssertTrue(app.buttons["home-conversation"].firstMatch.waitForExistence(timeout: 5), "A page two deep has no bar.")
+        snap("The bar two pages deep")
     }
 
-    /// With no brain there is nobody to talk to, and the Board and To do have buttons of their own to add with.
+    /// With no brain there is nobody to talk to, so the bar is Quick add, on every tab alike, with no microphone.
     @MainActor
-    func testWithNoBrainOnlyHomeHasAFoot() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard"])
-        let foot = app.buttons["home-talk"].firstMatch
-        XCTAssertTrue(foot.waitForExistence(timeout: 8), "Home has no foot.")
-        XCTAssertEqual(foot.label, "Quick add")
-        for tab in ["Board", "To do"] {
-            open(tab)
-            XCTAssertFalse(foot.exists, "\(tab) has a foot with no brain to talk to.")
+    func testWithNoBrainEveryTabHasQuickAdd() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        for tab in ["Home", "Calendar", "Family", "Settings"] {
+            openTab(tab)
+            if tab == "Home", UIDevice.current.userInterfaceIdiom == .pad { continue }
+            let words = app.buttons["home-conversation"].firstMatch
+            XCTAssertTrue(words.waitForExistence(timeout: 8), "\(tab) has no bar.")
+            XCTAssertEqual(words.label, "Quick add")
+            XCTAssertFalse(app.buttons["home-talk"].exists, "\(tab) has a microphone with no brain to talk to.")
         }
     }
 
     /// A first run with the home screen opens the short set-up over it (`HomeCalmFlowTests` goes through it).
     @MainActor
     func testAFirstRunOpensTheWelcomeOverHome() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookShowSetup", "-InglenookShowWelcome"])
+        try launch(arguments: ["-InglenookShowSetup", "-InglenookShowWelcome"])
         XCTAssertTrue(app.buttons["use-skip"].firstMatch.waitForExistence(timeout: 8), "The set-up doesn't open.")
         snap("Set-up over home")
     }
@@ -230,10 +238,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAGiftIdeaIsKeptAndBought() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
-        app.buttons["More"].firstMatch.tap()
-        let entry = app.buttons["Gift ideas"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Today's More menu has no Gift ideas.")
-        entry.tap()
+        openPage("gifts", typing: "presents")
         XCTAssertTrue(app.navigationBars["Gift ideas"].waitForExistence(timeout: 5))
         let field = app.descendants(matching: .any)["A gift idea"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -263,20 +268,107 @@ final class FlowTests: FlowTestCase {
         snap("Gift bought")
     }
 
-    /// The Board's week: a summary, today marked, and the way to the week after.
+    /// Calendar's three: it opens on the week, with a way to the week after, then everyone, then one day.
     @MainActor
-    func testTheBoardShowsAWeek() throws {
+    func testCalendarShowsADayAWeekAndEveryone() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
-        open("Board")
-        let week = app.buttons["Week"].firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: 5), "The Board has no way to its week.")
-        week.tap()
-        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5))
+        openTab("Calendar")
+        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5), "Calendar doesn't open on the week.")
         snap("The week")
         app.buttons["Next week"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["This week"].exists)
-        app.buttons["Day"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["On now"].waitForExistence(timeout: 5), "The Board didn't go back to the day.")
+        open("Everyone")
+        XCTAssertTrue(app.staticTexts["On now"].waitForExistence(timeout: 5), "Everyone doesn't show the day.")
+        snap("Everyone")
+        open("Today")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Day has no week strip.")
+        snap("One day")
+        // What it has besides: in its menu, on all three.
+        app.buttons["calendar-menu"].firstMatch.tap()
+        for entry in ["Find a time", "Share the day", "Go to date", "Week names"] {
+            XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 5), "Calendar's menu has no \(entry).")
+        }
+        snap("Calendar's menu")
+        app.buttons["Week names"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Week names"].waitForExistence(timeout: 5), "Week names doesn't open.")
+    }
+
+    /// Family: its nine places in their usual order, a face that opens that person's page, and one search for all of it,
+    /// a setting included.
+    @MainActor
+    func testFamilyHasEveryonePlacesAndASearch() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        openFamily()
+        snap("Family")
+        var last: CGFloat = 0
+        for id in ["toDo", "shopping", "meals", "house", "daysOut", "money", "health", "stories", "tidyUp"] {
+            let row = app.buttons["family-\(id)"].firstMatch
+            XCTAssertTrue(find(row), "Family has no \(id).")
+            // Scrolling moves them all, so the order is only read between two that are on screen together.
+            if last > 0, row.frame.minY < last { snap("Family, further down") }
+            last = row.frame.minY
+        }
+        let percy = app.buttons["face-Percy"].firstMatch
+        XCTAssertTrue(findAbove(percy), "Percy has no face in Family.")
+        percy.tap()
+        XCTAssertTrue(app.buttons["person-food"].firstMatch.waitForExistence(timeout: 5), "A face doesn't open their page.")
+        snap("Percy's page")
+        for id in ["person-calendar", "person-stars", "person-presents", "person-collections"] {
+            XCTAssertTrue(find(app.buttons[id].firstMatch), "Percy's page has no \(id).")
+        }
+        XCTAssertTrue(app.buttons["person-edit"].firstMatch.exists, "Percy's page has no Edit.")
+
+        openPage("briefing", typing: "quiet")
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5), "Looking for quiet doesn't open Notifications.")
+        openPage("bills", typing: "bills")
+        XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 5), "Looking for bills doesn't open them.")
+    }
+
+    /// Settings is how the household is set up, in rows that fit on one screen, and each opens its page.
+    @MainActor
+    func testSettingsHasOneRowForEachThing() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        let pages = [("connections", "Connections"), ("ai", "AI"), ("screens", "Screens"), ("privacy", "Privacy"),
+                     ("backup", "Backup"), ("help", "Help")]
+        openSettings()
+        snap("Settings")
+        XCTAssertTrue(app.buttons["settings-people"].firstMatch.exists, "Settings has no People and invites.")
+        XCTAssertFalse(app.buttons["settings-home"].exists, "Home Assistant shows in a build without it.")
+        for (row, title) in pages {
+            openSettings(row)
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "\(title) doesn't open.")
+            snap("Settings, \(title)")
+        }
+    }
+
+    /// You: what only changes things for you, and the way to your own page in Family.
+    @MainActor
+    func testYouHasWhatIsOnlyForYou() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookOpenTab", "You"])
+        for id in ["notifications", "home", "look", "travel", "health", "private", "lock"] {
+            XCTAssertTrue(find(app.buttons["you-\(id)"].firstMatch), "You has no \(id).")
+        }
+        snap("You")
+        let lock = app.buttons["you-lock"].firstMatch
+        lock.tap()
+        XCTAssertTrue(app.navigationBars["Lock"].waitForExistence(timeout: 5), "Lock doesn't open.")
+        goBack()
+        reach(app.buttons["you-page"].firstMatch)
+        XCTAssertTrue(app.buttons["person-books"].firstMatch.waitForExistence(timeout: 5), "Your page in Family doesn't open.")
+        XCTAssertTrue(app.tab("Family").isSelected, "Your page isn't in Family.")
+        snap("Your page")
+    }
+
+    /// The names the tabs had before still open what they were.
+    @MainActor
+    func testTheOldTabNamesStillOpenTheirPlace() throws {
+        for (name, tab, seen) in [("Today", "Calendar", "day-0"), ("Board", "Calendar", "calendar-menu"), ("To do", "Family", "todo-aims"),
+                                  ("Ask", "Home", "")] {
+            try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenTab", name])
+            XCTAssertTrue(app.tab(tab).isSelected, "\(name) doesn't open in \(tab).")
+            if !seen.isEmpty { XCTAssertTrue(find(app.buttons[seen].firstMatch, swipes: 12), "\(name) doesn't open its own page.") }
+            app.terminate()
+        }
     }
 
     /// What is taken out before a brain off the device is asked: the list in Settings, with a word
@@ -284,10 +376,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAWordOfTheFamilysOwnIsTakenOut() throws {
         try launch()
-        open("Settings")
-        let brain = button(startingWith: "Brain")
-        XCTAssertTrue(find(brain, swipes: 8))
-        brain.tap()
+        openSettings("ai")
         let rules = button(startingWith: "What is taken out first")
         XCTAssertTrue(find(rules, swipes: 8), "Settings, AI has no way to what is taken out.")
         rules.tap()
@@ -307,18 +396,18 @@ final class FlowTests: FlowTestCase {
         snap("A word of the family's own")
     }
 
-    /// Bills and renewals, from Today and from To do: by date, the next one first, a price that went
+    /// Bills and renewals, from Home and from Money: by date, the next one first, a price that went
     /// up, and a form that opens on one.
     @MainActor
     func testBillsAreListedByDate() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
         let coming = button(startingWith: "Council tax is due in 2 days")
-        XCTAssertTrue(find(coming, swipes: 10), "Today doesn't say Council tax is coming up.")
-        XCTAssertFalse(text(containing: "£182.50").exists, "Today shows an amount.")
-        snap("Coming up on Today")
-        open("To do")
+        XCTAssertTrue(find(coming, swipes: 10), "Home doesn't say Council tax is coming up.")
+        XCTAssertFalse(text(containing: "£182.50").exists, "Home shows an amount.")
+        snap("Coming up on Home")
+        open("Money")
         let row = button(startingWith: "Bills and renewals")
-        XCTAssertTrue(find(row, swipes: 10), "To do has no way into Bills and renewals.")
+        XCTAssertTrue(find(row, swipes: 10), "Money has no way into Bills and renewals.")
         row.tap()
         XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 5))
         XCTAssertTrue(text(containing: "£182.50 a month").waitForExistence(timeout: 5))
@@ -334,7 +423,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testTheMoneyLockHidesPrices() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
-        openSettings()
+        open("Money")
         reach(button(startingWith: "Money lock"))
         // At the largest text size the card above it fills more than the screen (28 Dec 2026).
         XCTAssertTrue(find(app.buttons["Set up the lock"].firstMatch, swipes: 8), "Money lock has no Set up the lock.")
@@ -357,7 +446,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(app.buttons["Unlock"].firstMatch, swipes: 8), "Money lock doesn't offer Unlock once locked.")
         snap("Money locked")
 
-        open("To do")
+        open("Money")
         reach(button(startingWith: "Bills and renewals"))
         let unlock = app.buttons["money-unlock"].firstMatch
         XCTAssertTrue(unlock.waitForExistence(timeout: 5) && find(unlock), "Bills doesn't say prices are locked.")
@@ -391,8 +480,7 @@ final class FlowTests: FlowTestCase {
         snap("Budgets")
         app.buttons["Cancel"].firstMatch.tap()
 
-        openSettings()
-        reach(button(startingWith: "What Inglenook knows"))
+        openPrivacy("What Inglenook knows")
         let all = app.buttons["Delete every month and budget"].firstMatch
         XCTAssertTrue(find(all, swipes: 20), "What Inglenook knows doesn't list the monthly totals.")
         snap("Monthly totals in What Inglenook knows")
@@ -401,17 +489,16 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(all.waitForNonExistence(timeout: 5), "The totals are still listed after Delete all.")
     }
 
-    /// Money has a way in from Settings and from home, and says the latest month.
+    /// Money has a way in from Family and from home, and says the latest month.
     @MainActor
     func testMoneyHasItsOwnWayIn() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedMonths"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedMonths"])
         let tile = app.buttons["home-tile-money"].firstMatch
         XCTAssertTrue(find(tile, swipes: 10), "Home has no Money card with a month kept.")
         XCTAssertFalse(tile.label.contains("£"), "Home says an amount.")
         snap("Money on home")
-        openSettings()
-        reach(app.buttons["Money"].firstMatch)
-        XCTAssertTrue(app.navigationBars["Money"].waitForExistence(timeout: 5), "Settings has no way into Money.")
+        open("Money")
+        XCTAssertTrue(app.navigationBars["Money"].waitForExistence(timeout: 5), "Family has no way into Money.")
         XCTAssertTrue(app.buttons["money-latest"].firstMatch.label.contains("£"), "Money doesn't say the latest month.")
         snap("Money")
         // Capture is off, so reading a statement says what it needs, with the switch beside it.
@@ -533,15 +620,14 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.buttons["place-look-photo"].firstMatch.waitForNonExistence(timeout: 5), "Photos are still offered with the switch off.")
     }
 
-    /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
+    /// A child's own screen, from their page in Family: today's chores, and stars traded for a reward the
     /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
     @MainActor
     func testAChildTradesStarsForAReward() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
-        open("Board")
-        let link = app.buttons["Percy's chores and rewards"].firstMatch
-        XCTAssertTrue(find(link, swipes: 12), "The Board has no way into Percy's chores and rewards.")
-        link.tap()
+        openFamily()
+        app.buttons["face-Percy"].firstMatch.tap()
+        reach(app.buttons["person-stars"].firstMatch)
         XCTAssertTrue(app.navigationBars["Percy's stars"].waitForExistence(timeout: 5), "Percy's screen didn't open.")
         XCTAssertTrue(text(containing: "17 stars").waitForExistence(timeout: 5), "Percy's stars aren't at the top.")
         XCTAssertTrue(find(text(containing: "Feed the fish")), "Today's chore isn't on Percy's screen.")
@@ -883,7 +969,7 @@ final class FlowTests: FlowTestCase {
         turnOn("Calendars")
         let title = unique("Dentist")
         addEvent(title)
-        snap("Event on Today")
+        snap("Event in Calendar")
 
         // Change it: the form opens on the event, and Save puts the new title on the row.
         eventRow(title).swipeLeft()
@@ -895,7 +981,7 @@ final class FlowTests: FlowTestCase {
         editing.typeText(" moved")
         app.buttons["Save"].firstMatch.tap()
         let moved = eventRow("\(title) moved")
-        XCTAssertTrue(find(moved), "The changed title is not on Today.")
+        XCTAssertTrue(find(moved), "The changed title is not in Calendar.")
         snap("Event changed")
 
         // A tap on the row opens it to read, as Mail opens a message: nothing there to type in.
@@ -923,7 +1009,7 @@ final class FlowTests: FlowTestCase {
         snap("Delete asks first")
         confirm.tap()
         dismissResult()
-        XCTAssertTrue(moved.waitForNonExistence(timeout: 5), "The event is still on Today after Delete.")
+        XCTAssertTrue(moved.waitForNonExistence(timeout: 5), "The event is still in Calendar after Delete.")
         snap("Event deleted")
     }
 
@@ -952,7 +1038,7 @@ final class FlowTests: FlowTestCase {
         snap("Reminder deleted")
     }
 
-    /// A timer started on a to-do shows at the top of To do and of Today, passes the audit, and
+    /// A timer started on a to-do shows at the top of To do and on Home, passes the audit, and
     /// stops. In test mode nothing is handed to iOS, so no notification or Live Activity appears.
     @MainActor
     func testStartAndStopATimerOnAToDo() throws {
@@ -992,9 +1078,9 @@ final class FlowTests: FlowTestCase {
         }
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on the timer:\n" + findings.joined(separator: "\n"))
 
-        open("Today")
-        XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5), "The timer is not on Today.")
-        snap("Timer running on Today")
+        open("Home")
+        XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5), "The timer is not on Home.")
+        snap("Timer running on Home")
         app.buttons["Stop the timer"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForNonExistence(timeout: 5), "The timer is still showing after Stop.")
 
@@ -1092,14 +1178,13 @@ final class FlowTests: FlowTestCase {
                       "Grouped by person, lists that are no one's are not under Everyone.")
     }
 
-    /// Two events at once for the same person show as a clash on Today and on the Board. The person
-    /// comes from the name given to their calendar in Settings, People.
+    /// Two events at once for the same person show as a clash in Calendar's day and for everyone. The person
+    /// comes from the name given to their calendar in Settings, People and invites.
     @MainActor
-    func testAClashShowsOnTodayAndTheBoard() throws {
+    func testAClashShowsOnTheDayAndForEveryone() throws {
         try launch()
         turnOn("Calendars")
-        openSettings()
-        reach(app.buttons["People"].firstMatch)
+        openSettings("people")
         // The simulator's own calendar, which new events go to.
         let whose = app.textFields.matching(NSPredicate(
             format: "placeholderValue == 'Who is Calendar for?' OR label == 'Calendar'")).firstMatch
@@ -1114,34 +1199,34 @@ final class FlowTests: FlowTestCase {
         addEvent(first)
         addEvent(second)
         open("Today")
-        // A clash is said once on a screen. On Today that is on the rows of its own events: each
+        // A clash is said once on a screen. On the day that is on the rows of its own events: each
         // says whose it is and what it clashes with, in words.
         let row = eventRow(first)
-        XCTAssertTrue(find(row) || findAbove(row), "\(first) is not on Today.")
-        // The Board's row says "In 34 minutes" between the two when the event is within the hour.
+        XCTAssertTrue(find(row) || findAbove(row), "\(first) is not in Calendar.")
+        // Everyone's row says "In 34 minutes" between the two when the event is within the hour.
         // Another test's event at the same hour may be named in the clash too.
         XCTAssertTrue(row.label.contains(", Robin, ") && row.label.contains("Clashes with ") && row.label.contains(second),
                       "The row doesn't name Robin and the clash: \(row.label)")
         // Both events are on show, so no list of clashes says it again.
         let summary = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' overlaps '")).firstMatch
-        XCTAssertFalse(summary.exists, "Today says the clash again in a list: \(summary.exists ? summary.label : "")")
+        XCTAssertFalse(summary.exists, "The day says the clash again in a list: \(summary.exists ? summary.label : "")")
         snap("Clash on the event's row")
         // The clash line is EmberInk, #9A3410 on white (7.3 to 1) and #FFA27C on the dark row: the
         // audit fails it now and then once leftover events make it several lines long.
-        try auditElements(labelled: [first, second], on: "Today's event rows", contrastMeasuredOn: ["Clashes with "])
+        try auditElements(labelled: [first, second], on: "the day's event rows", contrastMeasuredOn: ["Clashes with "])
 
-        // On the Board it is on the events' lines in the day's list, and not in a card as well.
-        open("Board")
-        // As on Today, another test's event at the same hour may be named in the clash too.
+        // For everyone it is on the events' lines in the day's list, and not in a card as well.
+        open("Everyone")
+        // As on the day, another test's event at the same hour may be named in the clash too.
         let boardClash = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Clashes with ' AND label CONTAINS %@", second)).firstMatch
-        XCTAssertTrue(boardClash.waitForExistence(timeout: 5), "The Board doesn't say the clash beside the event.")
-        XCTAssertFalse(text(containing: "Robin: ").exists, "The Board says the clash again in a card.")
-        snap("Clash on the Board")
-        try auditElements(labelled: [first, second, "Robin"], on: "the Board")
+        XCTAssertTrue(boardClash.waitForExistence(timeout: 5), "Everyone doesn't say the clash beside the event.")
+        XCTAssertFalse(text(containing: "Robin: ").exists, "Everyone says the clash again in a card.")
+        snap("Clash, for everyone")
+        try auditElements(labelled: [first, second, "Robin"], on: "Everyone")
 
         deleteEvent(first)
         let left = eventRow(second)
-        XCTAssertTrue(find(left) || findAbove(left), "\(second) is not on Today.")
+        XCTAssertTrue(find(left) || findAbove(left), "\(second) is not in Calendar.")
         // Another test's event at the same hour may still clash with it, so only the one deleted
         // must be gone from the row.
         let quiet = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label CONTAINS %@", first), object: left)
@@ -1183,15 +1268,15 @@ final class FlowTests: FlowTestCase {
         app.buttons["Cancel"].firstMatch.tap()
     }
 
-    /// Today reaches any day: a week on by a swipe, a week back from the title's menu, and any
+    /// Calendar's day reaches any day: a week on by a swipe, a week back from the title's menu, and any
     /// date, and the day on show is the one picked. Invented events, seeded in test mode (rule 7).
     @MainActor
-    func testTodayPagesByWeekAndGoesToADate() throws {
+    func testTheDayPagesByWeekAndGoesToADate() throws {
         try launch(arguments: ["-InglenookSeedToday"])
         open("Today")
         let back = app.buttons["today.back"].firstMatch
-        XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Today has no week strip.")
-        XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Today doesn't open on today.")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "The day has no week strip.")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "The day doesn't open on today.")
         XCTAssertFalse(back.exists, "The way back to today shows on today.")
 
         // Tomorrow, from the strip: the day picked is the one on show.
@@ -1227,12 +1312,12 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Go to date's Today didn't show today.")
     }
 
-    /// Opens the menu on Today's title, the date, which holds Go to date and the weeks.
+    /// Opens the menu on the day's title, the date, which holds Go to date and the weeks.
     @MainActor
     private func openTitleMenu(file: StaticString = #filePath, line: UInt = #line) {
         let bar = app.navigationBars.firstMatch
         let menu = bar.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", bar.identifier)).firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "Today's title has no menu.", file: file, line: line)
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "The day's title has no menu.", file: file, line: line)
         menu.tap()
     }
 
@@ -1240,15 +1325,13 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testBriefingPreviewFollowsCalendarsAndLevel() throws {
         try launch()
-        openSettings()
-        reach(button(startingWith: "Briefing"))
+        openPage("briefing", typing: "notifications")
         XCTAssertTrue(find(text(containing: "Calendars are off in Settings, Connections")),
                       "The briefing doesn't say why it has nothing to show.")
         snap("Briefing with Calendars off")
 
         turnOn("Calendars", to: "Read only")
-        openSettings()
-        reach(button(startingWith: "Briefing"))
+        openPage("briefing", typing: "notifications")
         choose("Counts only", for: "Show")
         // In the order they are on the page: `find` only scrolls down, and the words are under Show.
         XCTAssertTrue(find(text(containing: "No titles or names")), "Counts only doesn't say what it leaves out.")
@@ -1256,12 +1339,12 @@ final class FlowTests: FlowTestCase {
         snap("Briefing at Counts only")
     }
 
-    /// A check-in is asked on Today from the day it is added, and goes when it is deleted in Settings.
+    /// A check-in, added from To do, is asked on Home from the day it is added, and goes when it is deleted.
     @MainActor
     func testACheckInIsAskedThenDeleted() throws {
         try launch()
-        openSettings()
-        reach(button(startingWith: "Check-ins"))
+        open("To do")
+        reach(app.buttons["todo-check-ins"].firstMatch)
         XCTAssertTrue(app.staticTexts["No check-ins"].waitForExistence(timeout: 5))
         app.buttons["Add a check-in"].firstMatch.tap()
         let question = "Have you fed the fish?"
@@ -1275,12 +1358,12 @@ final class FlowTests: FlowTestCase {
         XCTAssertEqual(alarm.value as? String, "0", "The alarm isn't off to start with.")
         snap("Finish with an alarm, off")
         app.buttons["Save"].firstMatch.tap()
-        XCTAssertTrue(button(startingWith: question).waitForExistence(timeout: 5), "The check-in is not listed in Settings.")
+        XCTAssertTrue(button(startingWith: question).waitForExistence(timeout: 5), "The check-in is not listed.")
 
-        open("Today")
+        open("Home")
         let row = button(startingWith: question)
-        XCTAssertTrue(find(row), "The check-in is not on Today.")
-        snap("Check-in on Today")
+        XCTAssertTrue(find(row), "The check-in is not on Home.")
+        snap("Check-in on Home")
         // Done is only offered while the check-in is waiting, which depends on the time of day.
         let done = app.buttons["Done: \(question)"].firstMatch
         if done.exists {
@@ -1289,13 +1372,13 @@ final class FlowTests: FlowTestCase {
             snap("Check-in done")
         }
 
-        openSettings()
-        reach(button(startingWith: "Check-ins"))
+        open("To do")
+        reach(app.buttons["todo-check-ins"].firstMatch)
         button(startingWith: question).swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["No check-ins"].waitForExistence(timeout: 5), "The check-in is still listed after Delete.")
-        open("Today")
-        XCTAssertFalse(button(startingWith: question).exists, "A deleted check-in is still on Today.")
+        open("Home")
+        XCTAssertFalse(button(startingWith: question).exists, "A deleted check-in is still on Home.")
     }
 
     /// "Rough day?" moves a to-do due today to tomorrow.
@@ -1308,7 +1391,7 @@ final class FlowTests: FlowTestCase {
         let title = unique("Renew the library books")
         addReminder(title) { switchOn("Due date") }
 
-        open("Today")
+        open("Home")
         reach(button(startingWith: "Rough day?"))
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "Rough day doesn't offer to move the to-do.")
         snap("Rough day sheet")
@@ -1331,15 +1414,15 @@ final class FlowTests: FlowTestCase {
         try launch()
         turnOn("Capture", to: "Read only")
         turnOn("Calendars")
-        open("Today")
+        open("Home")
 
         let title = unique("School trip")
         UIPasteboard.general.string = "\(title) on \(britishDate(daysFromNow: 2)) at 9am. Bring a packed lunch."
-        // Capture is in Today's More menu.
+        // Capture is in Home's More menu.
         app.buttons["More"].firstMatch.tap()
         app.buttons["Capture"].firstMatch.tap()
         reach(app.buttons["Paste"].firstMatch)
-        // Today's own Add event button is still in the tree behind the sheet; the draft's is the last.
+        // Home's own Add event button is still in the tree behind the sheet; the draft's is the last.
         XCTAssertTrue(app.staticTexts["Found"].waitForExistence(timeout: 10), "Capture found no date in the pasted text.")
         let adds = app.buttons.matching(identifier: "Add event")
         let add = adds.element(boundBy: adds.count - 1)
@@ -1356,9 +1439,10 @@ final class FlowTests: FlowTestCase {
         app.buttons["Close"].firstMatch.tap()
 
         // It is two days from now, so it is on that day in the week strip.
+        open("Today")
         showDay(2)
-        XCTAssertTrue(find(eventRow(title)), "The captured event is not on Today.")
-        snap("Captured event on Today")
+        XCTAssertTrue(find(eventRow(title)), "The captured event is not in Calendar.")
+        snap("Captured event in Calendar")
         deleteEvent(title)
     }
 
@@ -1366,8 +1450,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testRememberAndForgetAFact() throws {
         try launch()
-        openSettings()
-        reach(app.buttons["What Inglenook knows"].firstMatch)
+        openPrivacy("What Inglenook knows")
 
         let fact = "Robin drives on Tuesdays"
         let field = app.textFields["Add a fact"].firstMatch
@@ -1418,8 +1501,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.staticTexts["sesame"].waitForExistence(timeout: 5), "The allergy isn't in the profile.")
         snap("Profile with an allergy")
 
-        openSettings()
-        reach(app.buttons["What Inglenook knows"].firstMatch)
+        openPrivacy("What Inglenook knows")
         let row = button(startingWith: "Percy")
         XCTAssertTrue(find(row), "The profile isn't in What Inglenook knows.")
         snap("Profile in What Inglenook knows")
@@ -1438,19 +1520,19 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(button(startingWith: "Percy").waitForExistence(timeout: 5), "Undo didn't put the profile back.")
     }
 
-    /// The line at the top of Today says what matters, and each part opens what it names. The
+    /// The line at the top of Calendar's day says what matters, and each part opens what it names. The
     /// seeded day has Ella's piano lesson and the vet at the same time: the clash in the line opens
     /// one of them. Invented events, seeded in test mode (rule 7). A clash is two events for the
     /// same person, so two events added by hand with no one's calendar wouldn't do.
     @MainActor
-    func testTodaysSummarySaysAClashAndOpensIt() throws {
+    func testTheDaysSummarySaysAClashAndOpensIt() throws {
         try launch(arguments: ["-InglenookSeedToday"])
         open("Today")
         let count = app.links.matching(NSPredicate(format: "label ENDSWITH 'things on.'")).firstMatch
         XCTAssertTrue(count.waitForExistence(timeout: 5), "The summary doesn't say how many things are on.")
         let clash = app.links.matching(NSPredicate(format: "label CONTAINS 'Piano lesson' AND label CONTAINS 'clash'")).firstMatch
         XCTAssertTrue(clash.exists, "The summary doesn't say the piano lesson clashes.")
-        snap("Today's summary with a clash")
+        snap("The day's summary with a clash")
         clash.tap()
         XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "The clash in the summary didn't open the event.")
     }
@@ -1463,8 +1545,7 @@ final class FlowTests: FlowTestCase {
     func testAnEventWithAPlaceSaysWhenToLeaveAndOffersDirections() throws {
         try launch()
         turnOn("Calendars")
-        openSettings()
-        reach(button(startingWith: "Travel"))
+        openPage("travel", typing: "travel")
         // Below the Travel times footer, so off screen on an iPhone until the list is scrolled.
         let home = app.textFields["Home address"].firstMatch
         XCTAssertTrue(find(home), "Travel has no field for a home address.")
@@ -1484,7 +1565,7 @@ final class FlowTests: FlowTestCase {
         type("Leisure Centre, London", into: app.textFields["Location"].firstMatch)
         app.buttons["Add"].firstMatch.tap()
         let row = eventRow(title)
-        XCTAssertTrue(find(row), "\(title) is not on Today.")
+        XCTAssertTrue(find(row), "\(title) is not in Calendar.")
         let leaving = app.descendants(matching: .any).matching(NSPredicate(
             format: "label CONTAINS %@ AND label CONTAINS 'Leave by '", title)).firstMatch
         XCTAssertTrue(leaving.waitForExistence(timeout: 10), "The row doesn't say when to leave: \(row.label)")
@@ -1507,8 +1588,7 @@ final class FlowTests: FlowTestCase {
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Event"].waitForNonExistence(timeout: 5), "The event didn't close.")
 
-        openSettings()
-        reach(app.buttons["Sent log"].firstMatch)
+        openPrivacy("Sent log")
         XCTAssertTrue(find(text(containing: "Apple Maps")), "The Sent log doesn't list Apple Maps.")
         XCTAssertFalse(text(containing: "Leisure Centre").exists, "The Sent log names the place.")
         XCTAssertFalse(text(containing: "Sample Street").exists, "The Sent log names home.")
@@ -1598,11 +1678,11 @@ final class FlowTests: FlowTestCase {
         return formatter.string(from: Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date())
     }
 
-    /// Home's card: a walk in Apple Health, invented in test mode, is offered and counts only with a yes. Then the
-    /// Board's one line has the family's total.
+    /// Home's card: a walk in Apple Health, invented in test mode, is offered and counts only with a yes. Then
+    /// Calendar's one line, for everyone, has the family's total.
     @MainActor
-    func testAWalkIsOfferedOnHomeAndTheBoardHasTheTotal() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedAims"])
+    func testAWalkIsOfferedOnHomeAndCalendarHasTheTotal() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedAims"])
         XCTAssertTrue(find(button(startingWith: "Family walks, 3 of 5")), "The aim isn't on home.")
         let yes = app.buttons["aim-offer-yes"].firstMatch
         XCTAssertTrue(find(yes), "The walk isn't offered.")
@@ -1611,22 +1691,21 @@ final class FlowTests: FlowTestCase {
         yes.tap()
         XCTAssertTrue(button(startingWith: "Family walks, 4 of 5").waitForExistence(timeout: 5), "A yes didn't count it.")
         XCTAssertTrue(yes.waitForNonExistence(timeout: 5), "It is offered again.")
-        open("Board")
-        XCTAssertTrue(find(text(containing: "Family walks: 4 of 5")), "The Board has no line for it.")
-        snap("The Board with the family's total")
+        open("Everyone")
+        XCTAssertTrue(find(text(containing: "Family walks: 4 of 5")), "Everyone has no line for it.")
+        snap("Everyone, with the family's total")
     }
 
     // MARK: One control for talking, and conversations of their own (30 Dec 2026)
 
-    /// While an answer is read aloud on home, To do and the Board, the bar at the foot says so and stops it, and
-    /// nothing floats over them. Settings has no bar, so the tile is there, with a Stop of its own.
+    /// While an answer is read aloud, the bar on every tab says so and stops it, and nothing floats over any of them.
     @MainActor
-    func testNothingFloatsOverHomeWhileItSpeaks() throws {
-        try launch(brain: .scripted, arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedSpeaking"])
+    func testNothingFloatsOverATabWhileItSpeaks() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookSeedSpeaking"])
         let talk = app.buttons["home-talk"].firstMatch
         let mark = app.descendants(matching: .any).matching(identifier: "speaking-mark").firstMatch
-        for tab in ["Home", "To do", "Board"] {
-            if tab != "Home" { open(tab) }
+        for tab in ["Home", "Calendar", "Family", "Settings"] {
+            openTab(tab)
             // An iPad has the conversation beside the day, with its own Stop reading.
             if tab == "Home", UIDevice.current.userInterfaceIdiom == .pad {
                 XCTAssertTrue(app.buttons["Stop reading aloud"].firstMatch.waitForExistence(timeout: 8), "Home says nothing while it speaks.")
@@ -1637,15 +1716,10 @@ final class FlowTests: FlowTestCase {
             XCTAssertFalse(mark.exists, "The tile floats over \(tab).")
             snap("\(tab) while it speaks")
         }
-        open("Settings")
-        XCTAssertTrue(mark.waitForExistence(timeout: 5), "Settings has no way to stop it.")
-        XCTAssertFalse(talk.exists)
-        snap("Settings while it speaks")
-        app.buttons["speaking-mark-stop"].firstMatch.tap()
-        open("Board")
+        talk.tap()
         let quiet = NSPredicate(format: "label == %@", "Talk to Inglenook")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: quiet, object: talk)], timeout: 5), .completed,
-                       "The tile's Stop didn't stop it.")
+                       "Settings' bar didn't stop it.")
     }
 
     /// Said to Talk an hour after the last message, a question starts a conversation of its own. The change that
@@ -1653,7 +1727,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testTalkAnHourLaterStartsANewConversation() throws {
         try launch(brain: .scripted, script: ["bins": ["reply": "The bins go out on Tuesday."]],
-                   arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedAskThread", "-InglenookAskThreadAge", "60",
+                   arguments: ["-InglenookSeedAskThread", "-InglenookAskThreadAge", "60",
                                "-InglenookSaysToTalk", "When do the bins go out?"])
         let said = answer("The bins go out on Tuesday."), conversation = app.buttons["home-conversation"].firstMatch
         // Answered out loud, the day may still be on show, with the words one tap away.
@@ -1724,7 +1798,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAYesInWordsTakesUpAnOffer() throws {
         try launch(brain: .scripted, script: ["choir": ["reply": "Ella asked for blue ones."]],
-                   arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedAskThread", "-InglenookAskThreadAge", "60",
+                   arguments: ["-InglenookSeedAskThread", "-InglenookAskThreadAge", "60",
                                "-InglenookSaysToTalk", "What about those choir folders?"])
         let words = answer("Ella asked for blue ones."), conversation = app.buttons["home-conversation"].firstMatch
         if !words.waitForExistence(timeout: 8), conversation.exists { conversation.tap() }

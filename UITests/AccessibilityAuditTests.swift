@@ -23,7 +23,8 @@ final class AccessibilityAuditTests: XCTestCase {
         // Collects every finding on every tab, so one run shows the whole list.
         var findings: [String] = []
         var toMeasure: [TextToMeasure] = []
-        let tabs = ["Today", "To do", "Board", "Ask", "Settings"]
+        // The four, Calendar's other two ways, the conversation, and To do, a tab until 30 Dec 2026.
+        let tabs = ["Home", "Week", "Today", "Everyone", "Family", "To do", "Ask", "Settings"], tabCount = 4
         for tab in tabs {
             open(tab, in: app)
             let before = findings.count
@@ -37,14 +38,14 @@ final class AccessibilityAuditTests: XCTestCase {
             }
             // iPadOS draws the tab bar, and the audit reports one Dynamic Type finding per tab button
             // there, with no element attached (issue #2: removing a tab removed one per screen).
-            // Inglenook can't change those, so up to one per tab is allowed; any more still fails.
+            // Inglenook can't change those, so up to one per tab in the bar is allowed; any more still fails.
             var tabBarFindings = 0
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
                 if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
                 // Clipped text with no element can't be found or acted on, as in auditOnce.
                 if issue.auditType == .textClipped, issue.element == nil { return true }
-                if issue.auditType == .dynamicType, issue.element == nil, tabBarFindings < tabs.count {
+                if issue.auditType == .dynamicType, issue.element == nil, tabBarFindings < tabCount {
                     tabBarFindings += 1
                     return true
                 }
@@ -196,8 +197,8 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
     }
 
-    /// True when a row has scrolled under the bar with Talk at the foot of home, Today, To do or the
-    /// Board. The row is behind the bar, so the audit samples the bar as the row's background, as it
+    /// True when a row has scrolled under the bar with Talk at the foot of the four tabs and the
+    /// pages inside them. The row is behind the bar, so the audit samples the bar as the row's background, as it
     /// does under the tab bar: that is where the list is scrolled to, not the row's colours. "Today,
     /// with meals" and "Board, with meals" hit it on an iPad mini (25 Dec 2026). The bar runs from 10
     /// points above its buttons to the foot of the window. Its own buttons are never let off.
@@ -209,7 +210,8 @@ final class AccessibilityAuditTests: XCTestCase {
         let field = (app.textViews.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex)
             .first { $0.exists && $0.frame.minY > window.midY && $0.frame.width > 120 }
         if ["home-talk", "home-conversation"].contains(element.identifier) { return false }
-        let button = app.buttons["home-talk"].firstMatch
+        // The words are always there, and the microphone only with a brain.
+        let button = app.buttons["home-conversation"].firstMatch
         let bar: XCUIElement
         if button.exists { bar = button } else if let field { bar = field } else { return false }
         let area = CGRect(x: window.minX, y: bar.frame.minY - 10, width: window.width, height: window.maxY - bar.frame.minY + 10)
@@ -248,6 +250,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launchArguments = ["-InglenookUITestMode"]
         app.launch()
         open("Settings", in: app)
+        app.buttons["settings-privacy"].firstMatch.tap()
         // The line sits below the fold on iPhone, and list rows off screen aren't in the tree yet.
         let line = app.staticTexts["Inglenook may not contact any server right now."]
         var swipes = 0
@@ -258,7 +261,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(line.exists)
     }
 
-    /// The Extra support add-on: the setup question on Today, then Settings, Extra support with its
+    /// The Extra support add-on: the setup question on Home, then Extra support with its
     /// switches. Run at an accessibility text size, so clipped text shows. Also checks that a
     /// feature is absent until switched on, and absent again once switched off.
     @MainActor
@@ -270,24 +273,22 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         func audit(_ screen: String) throws { try auditAtLargeText(app, screen, into: &findings) }
 
-        open("Today", in: app)
+        open("Home", in: app)
         let yes = app.buttons["Yes, switch it on"].firstMatch
-        // Below the calendar choice, which comes first on Today now, so further down at this size.
+        // Below the calendar choice, which comes first on Home, so further down at this size.
         var down = 0
         while !yes.waitForExistence(timeout: 2) && down < 8 {
             app.swipeUp()
             down += 1
         }
         XCTAssertTrue(yes.exists)
-        XCTAssertFalse(app.buttons["Now"].exists, "The Now view is absent until Extra support is on")
-        try audit("Today with the question")
+        XCTAssertFalse(offersNow(in: app), "The Now view is absent until Extra support is on")
+        try audit("Home with the question")
         tapWhenVisible(yes, in: app)
-        XCTAssertTrue(app.buttons["Now"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(offersNow(in: app), "The Now view is on, and Home has no way to it")
         XCTAssertFalse(yes.exists, "The question is asked once")
 
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Extra support")).firstMatch, in: app)
-        settle(app)
+        find("extraSupport", typing: "extra", in: app)
         try audit("Extra support")
         let nowSwitch = app.switches["Now view"].firstMatch
         tapWhenVisible(nowSwitch, in: app)
@@ -295,9 +296,20 @@ final class AccessibilityAuditTests: XCTestCase {
         if nowSwitch.value as? String == "1" { nowSwitch.switches.firstMatch.tap() }
         XCTAssertEqual(nowSwitch.value as? String, "0")
 
-        open("Today", in: app)
-        XCTAssertFalse(app.buttons["Now"].waitForExistence(timeout: 2), "Switched off, the Now view is absent")
+        open("Home", in: app)
+        XCTAssertFalse(offersNow(in: app), "Switched off, the Now view is absent")
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Whether Home's More menu has Now. The menu is closed again.
+    @MainActor
+    private func offersNow(in app: XCUIApplication) -> Bool {
+        tapWhenVisible(app.buttons["home-more"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["Edit home"].firstMatch.waitForExistence(timeout: 5), "Home's More menu didn't open.")
+        let offered = app.buttons["Now"].firstMatch.exists
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
+        settle(app)
+        return offered
     }
 
     /// The set-up guide gone through, from the promise through its six questions to the list of answers. At an
@@ -344,7 +356,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// The list on Today for someone who left the set-up guide after its first question, when it opened a first run, and
+    /// The list on Home for someone who left the set-up guide after its first question, when it opened a first run, and
     /// Put this list away. At an accessibility text size.
     @MainActor
     func testWhatWasLeftOfTheGuidePassesTheAudit() throws {
@@ -401,8 +413,8 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check-ins")).firstMatch, in: app)
+        open("To do", in: app)
+        tapWhenVisible(app.buttons["todo-check-ins"].firstMatch, in: app, reach: 20)
         settle(app)
         app.buttons["Add a check-in"].firstMatch.tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3))
@@ -428,7 +440,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Sit with me, from Today: setting a session up, the countdown, "Done?", and the session kept.
+    /// Sit with me, from Home: setting a session up, the countdown, "Done?", and the session kept.
     /// At an accessibility text size. Invented wording only (rule 7).
     @MainActor
     func testSitWithMePassesTheAudit() throws {
@@ -436,7 +448,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
-        open("Today", in: app)
+        open("Home", in: app)
         tapWhenVisible(app.buttons["Sit with me"].firstMatch, in: app)
         let task = app.textFields.firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 5))
@@ -497,7 +509,7 @@ final class AccessibilityAuditTests: XCTestCase {
             app.launchEnvironment["InglenookUITestBrain"] = "scripted"
             app.launchEnvironment["InglenookUITestBrainScript"] = script
             app.launch()
-            open("Today", in: app)
+            open("Home", in: app)
             tapWhenVisible(app.buttons["Sit with me"].firstMatch, in: app)
             let task = app.textFields.firstMatch
             XCTAssertTrue(task.waitForExistence(timeout: 5))
@@ -552,7 +564,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         let anything = app.descendants(matching: .any)
 
-        open("Today", in: app)
+        open("Home", in: app)
         tapWhenVisible(app.buttons["Sit with me"].firstMatch, in: app)
         let task = app.textFields.firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 5))
@@ -638,7 +650,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         let anything = app.descendants(matching: .any)
 
-        open("Today", in: app)
+        open("Home", in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "watered the plants")).firstMatch, in: app)
         settle(app)
         let history = app.buttons["History"].firstMatch
@@ -668,6 +680,7 @@ final class AccessibilityAuditTests: XCTestCase {
         knows.launchArguments = app.launchArguments
         knows.launch()
         open("Settings", in: knows)
+        tapWhenVisible(knows.buttons["settings-privacy"].firstMatch, in: knows)
         tapWhenVisible(knows.buttons["What Inglenook knows"].firstMatch, in: knows)
         settle(knows)
         let fish = knows.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Have you fed the fish?")).firstMatch
@@ -693,7 +706,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
 
         open("Settings", in: app)
-        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
         let field = app.textFields["Name"].firstMatch
         tapWhenVisible(field, in: app)
@@ -705,26 +718,14 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Profile", into: &findings)
 
         open("Settings", in: app)
-        var steps = 0
-        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
-            app.navigationBars.buttons.firstMatch.tap()
-            steps += 1
-        }
-        // Settings keeps where it was scrolled to (People, further down), and Connections is above that.
-        let connections = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch
-        var swipes = 0
-        while !(connections.waitForExistence(timeout: 1) && connections.isHittable) && swipes < 8 {
-            app.swipeDown()
-            swipes += 1
-        }
-        tapWhenVisible(connections, in: app)
+        tapWhenVisible(app.buttons["settings-connections"].firstMatch, in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Profiles'")).firstMatch, in: app)
         settle(app)
         try auditAtLargeText(app, "Connections, Profiles", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Settings, Meals: the recipe book empty, a recipe being typed with its lines read back, and
+    /// Meals: its choices, adding by voice, the recipe book empty, a recipe being typed with its lines read back, and
     /// the book with the recipe saved. An invented recipe (rule 7).
     @MainActor
     func testRecipesPassTheAudit() throws {
@@ -733,12 +734,11 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
 
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
-        settle(app)
-        try auditAtLargeText(app, "Meals", into: &findings)
+        open("Recipes and choices", in: app)
+        try auditAtLargeText(app, "Recipes and choices", into: &findings)
+        open("Shopping list", in: app)
         // Add by voice is off until a list is picked, and says what it needs first.
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add by voice'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["shopping-by-voice"].firstMatch, in: app, reach: 20)
         settle(app)
         XCTAssertTrue(app.navigationBars["Add by voice"].waitForExistence(timeout: 5))
         // Seen whole in the audit's own screenshot on an iPhone 17 Pro at this size (27 Dec 2026): the audit
@@ -761,8 +761,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Add by voice, Home Assistant connected", into: &findings) {
             $0 != "Address, homeassistant.local:8123"
         }
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
+        open("Recipes and choices", in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
         settle(app)
         // The empty state reads as one element: its title, then its sentence.
@@ -801,7 +800,7 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// The week of meals: two invented people, a dinner for both of them today, and that dinner on
-    /// Today with who it is for (rule 7).
+    /// Home with who it is for (rule 7).
     @MainActor
     func testMealWeekPassesTheAudit() throws {
         let app = XCUIApplication()
@@ -810,7 +809,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
 
         open("Settings", in: app)
-        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
         for person in ["Percy", "Kit"] {
             let field = app.textFields["Name"].firstMatch
@@ -819,24 +818,9 @@ final class AccessibilityAuditTests: XCTestCase {
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", person)).firstMatch.waitForExistence(timeout: 5))
         }
 
-        open("Settings", in: app)
-        var steps = 0
-        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
-            app.navigationBars.buttons.firstMatch.tap()
-            steps += 1
-        }
-        // Settings keeps where it was scrolled to (People, further down), and Meals is above that.
-        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
-        var swipes = 0
-        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
-            app.swipeDown()
-            swipes += 1
-        }
-        tapWhenVisible(meals, in: app)
-        settle(app)
-        try auditAtLargeText(app, "Meals, with people", into: &findings)
-        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
-        settle(app)
+        open("Recipes and choices", in: app)
+        try auditAtLargeText(app, "Recipes and choices, with people", into: &findings)
+        open("Meals", in: app)
         // Seen whole in the audit's own screenshot on an iPhone 17 Pro at this size (27 Dec 2026): the audit
         // steps the text size and calls it clipped before its row catches up.
         try auditAtLargeText(app, "The week, empty", into: &findings) { $0 != "This week" }
@@ -869,18 +853,18 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.buttons["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5), "The dish is in its slot, for both people")
         try auditAtLargeText(app, "A slot, with a dish", into: &findings)
 
-        open("Today", in: app)
+        open("Home", in: app)
         // Tonight's dish is on Meals' row, in Around the house, since the design pass (26 Dec 2026).
         XCTAssertTrue(reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals' AND label CONTAINS 'Takeaway'")).firstMatch,
                              in: app, below: true),
-                      "Today shows tonight's meal")
-        try auditAtLargeText(app, "Today, with meals", into: &findings)
+                      "Home shows tonight's meal")
+        try auditAtLargeText(app, "Home, with meals", into: &findings)
 
-        // The Board is the family's, so the dish says who it is for.
-        open("Board", in: app)
+        // Everyone is the family's, so the dish says who it is for.
+        open("Everyone", in: app)
         XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
-                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "The Board shows the day's meals")
-        try auditAtLargeText(app, "Board, with meals", into: &findings)
+                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "Everyone shows the day's meals")
+        try auditAtLargeText(app, "Everyone, with meals", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -893,9 +877,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
 
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
-        settle(app)
+        open("Recipes and choices", in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
         settle(app)
@@ -909,12 +891,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
 
         open("Settings", in: app)
-        var steps = 0
-        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
-            app.navigationBars.buttons.firstMatch.tap()
-            steps += 1
-        }
-        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
@@ -926,21 +903,7 @@ final class AccessibilityAuditTests: XCTestCase {
         allergy.typeText("nuts\n")
         XCTAssertTrue(app.staticTexts["nuts"].waitForExistence(timeout: 5), "The allergy is on the profile")
 
-        open("Settings", in: app)
-        steps = 0
-        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
-            app.navigationBars.buttons.firstMatch.tap()
-            steps += 1
-        }
-        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
-        var swipes = 0
-        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
-            app.swipeDown()
-            swipes += 1
-        }
-        tapWhenVisible(meals, in: app)
-        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
-        settle(app)
+        open("Meals", in: app)
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
         let slot = "meal-\(stamp.string(from: Date()))-dinner"
@@ -983,7 +946,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
 
         open("Settings", in: app)
-        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
@@ -997,20 +960,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Child"].firstMatch, in: app)
         settle(app)
 
-        open("Settings", in: app)
-        var steps = 0
-        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
-            app.navigationBars.buttons.firstMatch.tap()
-            steps += 1
-        }
-        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
-        var swipes = 0
-        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
-            app.swipeDown()
-            swipes += 1
-        }
-        tapWhenVisible(meals, in: app)
-        settle(app)
+        open("Recipes and choices", in: app)
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
@@ -1023,10 +973,9 @@ final class AccessibilityAuditTests: XCTestCase {
         ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
 
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracking'")).firstMatch, in: app)
+        open("Health", in: app)
+        tapWhenVisible(app.buttons["health-tracking"].firstMatch, in: app, reach: 20)
         settle(app)
         try auditAtLargeText(app, "Tracking, off", into: &findings)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch, in: app)
@@ -1039,13 +988,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.switches["Iron"].firstMatch.switches.firstMatch.exists ? app.switches["Iron"].firstMatch.switches.firstMatch : app.switches["Iron"].firstMatch, in: app)
         settle(app)
         try auditAtLargeText(app, "Tracking for a child", into: &findings)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
-
-        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
-        settle(app)
+        open("Meals", in: app)
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
         tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
@@ -1056,9 +999,9 @@ final class AccessibilityAuditTests: XCTestCase {
         // The new dish is a sheet, which closes back onto the week.
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
-        // Under this week and next week, so a long way down an iPhone at this size.
         // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
-        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app, reach: 20)
+        open("Health", in: app)
+        tapWhenVisible(app.descendants(matching: .any)["health-tracking-week"].firstMatch, in: app, reach: 20)
         settle(app)
         // At this size on an iPhone the row is one text, "Different fruit, veg and pulses, 3" (`ValueRow`).
         XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Different fruit, veg and pulses'")).firstMatch,
@@ -1078,27 +1021,8 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
 
-        func backToSettings() {
-            open("Settings", in: app)
-            var steps = 0
-            while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
-                app.navigationBars.buttons.firstMatch.tap()
-                steps += 1
-            }
-        }
-        func openFromSettings(_ start: String) {
-            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
-            var swipes = 0
-            while !(row.waitForExistence(timeout: 1) && row.isHittable) && swipes < 8 {
-                app.swipeDown()
-                swipes += 1
-            }
-            tapWhenVisible(row, in: app)
-            settle(app)
-        }
-
         open("Settings", in: app)
-        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
@@ -1109,8 +1033,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Robin"].firstMatch, in: app)
         settle(app)
 
-        backToSettings()
-        openFromSettings("Meals")
+        open("Recipes and choices", in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals to show'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Robin's"].firstMatch, in: app)
         settle(app)
@@ -1125,9 +1048,8 @@ final class AccessibilityAuditTests: XCTestCase {
         ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracking'")).firstMatch, in: app)
+        open("Health", in: app)
+        tapWhenVisible(app.buttons["health-tracking"].firstMatch, in: app, reach: 20)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch, in: app)
         settle(app)
@@ -1138,8 +1060,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertEqual(calories.value as? String, "1", "Calories is switched on")
         settle(app)
 
-        backToSettings()
-        openFromSettings("Connections")
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["settings-connections"].firstMatch, in: app)
+        settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Health'")).firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
@@ -1149,10 +1072,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(reveal(app.staticTexts["For Robin, on this device"], in: app))
         try auditAtLargeText(app, "Apple Health, read and write", into: &findings)
 
-        backToSettings()
-        openFromSettings("Meals")
-        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
-        settle(app)
+        open("Meals", in: app)
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
         tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
@@ -1164,7 +1084,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
-        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app, reach: 20)
+        open("Health", in: app)
+        tapWhenVisible(app.descendants(matching: .any)["health-tracking-week"].firstMatch, in: app, reach: 20)
         settle(app)
         let ate = app.switches["I ate Cottage pie"].firstMatch
         tapWhenVisible(ate.switches.firstMatch.exists ? ate.switches.firstMatch : ate, in: app)
@@ -1589,10 +1510,8 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
 
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
-        settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Food labels'")).firstMatch, in: app)
+        open("Shopping list", in: app)
+        tapWhenVisible(app.buttons["shopping-labels"].firstMatch, in: app, reach: 20)
         settle(app)
         try auditAtLargeText(app, "Food labels, off", into: &findings)
 
@@ -1643,9 +1562,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
 
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
-        settle(app)
+        open("Recipes and choices", in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
         settle(app)
@@ -1657,11 +1574,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ingredients.typeText("500g mince\n2 onions")
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
-
-        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
-        settle(app)
+        open("Meals", in: app)
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
         tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
@@ -1681,11 +1594,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "From the meals", into: &findings) { $0 != "Next week" }
         tapWhenVisible(app.buttons["Add 2 items"].firstMatch, in: app)
         settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
-
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
-        settle(app)
+        open("Shopping list", in: app)
         // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
         // text size and calls it clipped before its row catches up.
         try auditAtLargeText(app, "Shopping list", into: &findings) { $0 != "Item to add" }
@@ -1716,10 +1625,8 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
 
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
-        settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shops'")).firstMatch, in: app)
+        open("Shopping list", in: app)
+        tapWhenVisible(app.buttons["shopping-shops"].firstMatch, in: app, reach: 20)
         settle(app)
         try auditAtLargeText(app, "Shops, none chosen", into: &findings)
         for shop in ["Tesco", "Waitrose"] {
@@ -1733,11 +1640,7 @@ final class AccessibilityAuditTests: XCTestCase {
         pickFromMenu(app.buttons["Waitrose"].firstMatch)
         settle(app)
         try auditAtLargeText(app, "Shops, with rules", into: &findings)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
-
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
-        settle(app)
+        open("Shopping list", in: app)
         for item in ["Carrots", "Rice"] {
             let field = app.textFields["Item to add"].firstMatch
             tapWhenVisible(field, in: app)
@@ -1780,10 +1683,8 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
 
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
-        settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shops'")).firstMatch, in: app)
+        open("Shopping list", in: app)
+        tapWhenVisible(app.buttons["shopping-shops"].firstMatch, in: app, reach: 20)
         settle(app)
         for shop in ["Tesco", "Asda"] {
             let toggle = app.switches[shop].firstMatch
@@ -1801,11 +1702,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         app.swipeUp()
         try auditAtLargeText(app, "Shops, price checks on", into: &findings)
-        app.navigationBars.buttons.firstMatch.tap()
-        settle(app)
-
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
-        settle(app)
+        open("Shopping list", in: app)
         let field = app.textFields["Item to add"].firstMatch
         tapWhenVisible(field, in: app)
         field.typeText("Beans\n")
@@ -1849,7 +1746,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
+    /// Find a time, from Calendar. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testFindATimePassesTheAudit() throws {
         let app = XCUIApplication()
@@ -1864,15 +1761,13 @@ final class AccessibilityAuditTests: XCTestCase {
         if allow.waitForExistence(timeout: 15) { allow.tap() }
 
         open("Today", in: app)
-        // Find a time is in Today's More menu.
-        let more = app.buttons["More"].firstMatch
-        guard more.waitForExistence(timeout: 10) else {
-            throw XCTSkip("iOS didn't allow Calendars here, so Today has no More menu.")
-        }
+        // Find a time is in Calendar's menu.
+        let more = app.buttons["calendar-menu"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "Calendar has no menu.")
         more.tap()
         let find = app.buttons["Find a time"].firstMatch
         guard find.waitForExistence(timeout: 10) else {
-            throw XCTSkip("iOS didn't allow Calendars here, so Today has no Find a time.")
+            throw XCTSkip("iOS didn't allow Calendars here, so Calendar has no Find a time.")
         }
         find.tap()
         XCTAssertTrue(app.navigationBars["Find a time"].waitForExistence(timeout: 5))
@@ -1883,7 +1778,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Share the day, from Today. It needs Calendars on, so iOS is allowed when it asks.
+    /// Share the day, from Calendar. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testShareTheDayPassesTheAudit() throws {
         let app = XCUIApplication()
@@ -1898,15 +1793,13 @@ final class AccessibilityAuditTests: XCTestCase {
         if allow.waitForExistence(timeout: 15) { allow.tap() }
 
         open("Today", in: app)
-        // Share the day is in Today's More menu.
-        let more = app.buttons["More"].firstMatch
-        guard more.waitForExistence(timeout: 10) else {
-            throw XCTSkip("iOS didn't allow Calendars here, so Today has no More menu.")
-        }
+        // Share the day is in Calendar's menu.
+        let more = app.buttons["calendar-menu"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "Calendar has no menu.")
         more.tap()
         let share = app.buttons["Share the day"].firstMatch
         guard share.waitForExistence(timeout: 5) else {
-            throw XCTSkip("iOS didn't allow Calendars here, so Today has no Share the day.")
+            throw XCTSkip("iOS didn't allow Calendars here, so Calendar has no Share the day.")
         }
         share.tap()
         XCTAssertTrue(app.navigationBars["Share the day"].waitForExistence(timeout: 5))
@@ -1918,16 +1811,14 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Settings, Travel, with Travel times on, and the Travel times source.
+    /// Home, work and travel, with leave-by times on, and the Travel times source.
     @MainActor
     func testTravelPassesTheAudit() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Travel'")).firstMatch, in: app)
-        settle(app)
+        find("travel", typing: "travel", in: app)
         try auditAtLargeText(app, "Travel", into: &findings)
         let toggle = app.switches["Leave-by times"].firstMatch
         tapWhenVisible(toggle, in: app)
@@ -1959,16 +1850,15 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// One control for talking (30 Dec 2026): home, To do and the Board while an answer is read, Settings with the
-    /// tile, the offer to split a long conversation, and a look through the calendar, at both sizes.
+    /// One control for talking (30 Dec 2026): every tab while an answer is read, and To do inside one, the offer to split a long conversation, and a look through the calendar, at both sizes.
     @MainActor
     func testOneBarAndConversationsPassTheAudit() throws {
         var findings: [String] = []
-        let home = ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedSpeaking"]
+        let home = ["-InglenookSeedBoard", "-InglenookSeedSpeaking"]
         let ask = ["-InglenookOpenTab", "Ask"]
         let screens: [(name: String, arguments: [String])] = [
             ("Home while it speaks", home), ("To do while it speaks", home + ["-InglenookOpenTab", "To do"]),
-            ("The Board while it speaks", home + ["-InglenookOpenTab", "Board"]), ("Settings while it speaks", home + ["-InglenookOpenTab", "Settings"]),
+            ("Everyone while it speaks", home + ["-InglenookOpenTab", "Everyone"]), ("Family while it speaks", home + ["-InglenookOpenTab", "Family"]), ("Settings while it speaks", home + ["-InglenookOpenTab", "Settings"]),
             ("The offer to split", ["-InglenookSeedLongThread"] + ask),
             ("A look through the calendar", ["-InglenookSeedCalendarCheck", "-InglenookSaysToTalk", "Can you fix my calendar?"] + ask),
             ("A tidy calendar", ["-InglenookSeedCalendarCheck", "-InglenookSeedQuiet", "-InglenookSaysToTalk", "Any clashes?"] + ask)
@@ -2021,10 +1911,9 @@ final class AccessibilityAuditTests: XCTestCase {
                 app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookOpenSettings", screen]
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
-                // The asked screen opens Settings itself. Tapping Settings again on an iPad went
-                // back to its first page, so the audit read Settings, not the collection (29 Dec 2026).
+                // The asked screen opens its own tab. Tapping the tab again on an iPad went back to its
+                // first page, so the audit read that and not the collection (29 Dec 2026).
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2061,8 +1950,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 if let file { app.launchEnvironment[file.0] = file.1.base64EncodedString() }
                 app.launch()
                 settle(app)
-                // A sheet over the tabs opened with the screen, so Settings is showing already.
-                if file == nil, !app.tab("Settings").isSelected { open("Settings", in: app) }
+                // A sheet over the tabs opened with the screen, so there is nothing to open.
                 XCTAssertTrue(app.descendants(matching: .any)[waitsFor].firstMatch.waitForExistence(timeout: 40), "\(name) didn't open.")
                 if file == nil { closeSidebarOverContent(app) }
                 // "Added 2, with 1 picture" floats over the tiles until it goes, and the tiles under its
@@ -2096,12 +1984,69 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                // A sheet over the tabs opened with the screen, so Settings is showing already.
-                if screen == "productpictures", !app.tab("Settings").isSelected { open("Settings", in: app) }
+                // A sheet over the tabs opened with the screen, so there is nothing to open.
                 XCTAssertTrue(app.descendants(matching: .any)[waitsFor].firstMatch.waitForExistence(timeout: 30), "\(name) didn't open.")
                 if screen == "productpictures" { closeSidebarOverContent(app) }
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The four places (30 Dec 2026): Calendar's three ways, Family's front and its search, a person's page, a grown-up's
+    /// and yours, Settings and each of its new pages, and You, with something in them and with nothing, at both sizes.
+    @MainActor
+    func testTheFourPlacesPassTheAudit() throws {
+        func page(_ name: String) -> [String] { ["-InglenookOpenSettings", name] }
+        func tab(_ name: String) -> [String] { ["-InglenookOpenTab", name] }
+        let extras = ["-InglenookSeedExtras", "-InglenookSeedFirsts", "-InglenookSeedHouse"], linked = ["-InglenookHomeLink", "YES", "-InglenookSeedHomeLink"]
+        try auditSeeded([
+            ("Calendar, a week", tab("Calendar"), true),
+            ("Calendar, a day", tab("Day"), true),
+            ("Calendar, everyone", tab("Everyone"), true),
+            ("Family", extras + tab("Family"), true),
+            ("Health in Family", page("healthhome"), true),
+            ("Tidy up", page("tidyup"), true),
+            ("A child's page", extras + page("person"), true),
+            ("Settings", tab("Settings"), true),
+            ("Settings, with a home linked", linked + tab("Settings"), true),
+            ("Screens", page("screens"), true),
+            ("Privacy", page("privacy"), true),
+            ("Help", page("help"), true),
+            ("You", tab("You"), false),
+            ("Your health", page("yourhealth"), true),
+            ("Lock", page("device"), true)
+        ])
+        // With nobody and nothing in them yet, and the search with words that find something and words that don't.
+        var findings: [String] = []
+        for large in [false, true] {
+            let suffix = large ? ", large text" : "", size = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [String]()
+            for (name, arguments) in [("Calendar", tab("Calendar")), ("Everyone", tab("Everyone")), ("Family", tab("Family")), ("Health in Family", page("healthhome")),
+                                      ("Tidy up", page("tidyup")), ("You", tab("You"))] {
+                let empty = XCUIApplication()
+                empty.launchArguments = ["-InglenookUITestMode"] + arguments + size
+                empty.launch()
+                settle(empty)
+                closeSidebarOverContent(empty)
+                try auditAtLargeText(empty, name + ", nothing yet" + suffix, into: &findings)
+                empty.terminate()
+            }
+            for (words, found) in [("quiet", "Notifications"), ("xylophone", "Nothing by that name")] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + tab("Family") + size
+                app.launch()
+                settle(app)
+                closeSidebarOverContent(app)
+                let search = app.searchFields.firstMatch
+                XCTAssertTrue(search.waitForExistence(timeout: 5), "Family has no search.")
+                search.tap()
+                search.typeText(words)
+                let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", found)).firstMatch
+                XCTAssertTrue(row.waitForExistence(timeout: 5), "Looking for \(words) doesn't say \(found).")
+                settle(app)
+                try auditAtLargeText(app, "Looking for \(words)" + suffix, into: &findings)
                 app.terminate()
             }
         }
@@ -2119,7 +2064,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2138,14 +2082,13 @@ final class AccessibilityAuditTests: XCTestCase {
         for (extra, name) in [(["-InglenookSeedMail", "days", "-InglenookOpenSettings", "maildates"], "Dates held against the calendar"),
                               (["-InglenookOpenSettings", "evenings"], "Mornings and evenings"), (["-InglenookOpenSettings", "sitter"], "Sitter's sheet"),
                               (["-InglenookTodayDay", "2", "-InglenookOpenEvent"], "An event the family sees as Doctor"),
-                              (["-InglenookConversationFirst", "YES"], "Home with days that matter")] {
+                              ([], "Home with days that matter")] {
             for large in [false, true] {
                 let app = XCUIApplication()
                 app.launchArguments = seed + extra + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
                 if extra.contains("-InglenookOpenSettings") {
-                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
                     closeSidebarOverContent(app)
                     settle(app)
                 }
@@ -2300,7 +2243,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2321,7 +2263,6 @@ final class AccessibilityAuditTests: XCTestCase {
             app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedDayOut", "-InglenookOpenSettings", "daysout"] + size
             app.launch()
             settle(app)
-            if !app.tab("Settings").isSelected { open("Settings", in: app) }
             closeSidebarOverContent(app)
             settle(app)
             try auditAtLargeText(app, "Days out" + suffix, into: &findings)
@@ -2334,7 +2275,7 @@ final class AccessibilityAuditTests: XCTestCase {
             settle(app)
             try auditAtLargeText(app, "A whole day out" + suffix, into: &findings)
             app.terminate()
-            for (arguments, name) in [(["-InglenookConversationFirst", "YES", "-InglenookSeedDayOut", "evening"], "Home the evening before"),
+            for (arguments, name) in [(["-InglenookSeedDayOut", "evening"], "Home the evening before"),
                                       (["-InglenookSeedDayOut", "evening", "-InglenookOpenSettings", "outings"], "Days out so far"),
                                       (["-InglenookSeedDayOut", "-InglenookOpenSettings", "crafts"], "Things to make"),
                                       (["-InglenookOpenSettings", "crafts"], "Things to make, nothing ticked"),
@@ -2384,7 +2325,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2413,7 +2353,6 @@ final class AccessibilityAuditTests: XCTestCase {
                         XCTAssertTrue(app.buttons["money-cover-unlock"].firstMatch.waitForExistence(timeout: 15), "Nothing covers the statement.")
                     }
                 } else {
-                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
                     closeSidebarOverContent(app)
                 }
                 settle(app)
@@ -2439,7 +2378,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2470,7 +2408,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2498,7 +2435,6 @@ final class AccessibilityAuditTests: XCTestCase {
                 if screen == "stickersheet" {
                     XCTAssertTrue(app.buttons["Not now"].firstMatch.waitForExistence(timeout: 5), "The sheet didn't open.")
                 } else {
-                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
                     closeSidebarOverContent(app)
                 }
                 settle(app)
@@ -2510,18 +2446,18 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Family aims (30 Dec 2026): the list, one aim with its tick and its offer, the form, home with its card and
-    /// the Board with its line, at both sizes, then with nothing done yet, and the list with none.
+    /// Everyone with its line, at both sizes, then with nothing done yet, and the list with none.
     @MainActor
     func testFamilyAimsPassTheAudit() throws {
         var findings: [String] = []
         let seeded = ["-InglenookSeedAims"], quiet = ["-InglenookSeedAims", "-InglenookSeedQuiet"]
-        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let home = ["-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
         let screens: [(name: String, arguments: [String], inSettings: Bool)] = [
             ("Family aims", seeded + ["-InglenookOpenSettings", "aims"], true),
             ("One aim", seeded + ["-InglenookOpenSettings", "aim"], true),
             ("A new aim", seeded + ["-InglenookOpenSettings", "newaim"], false),
             ("Home with aims", seeded + home, false),
-            ("The Board with aims", seeded + ["-InglenookOpenTab", "Board"], false),
+            ("Everyone with aims", seeded + ["-InglenookOpenTab", "Everyone"], false),
             ("One aim, nothing done yet", quiet + ["-InglenookOpenSettings", "aim"], true),
             ("Home with an aim, a quiet day", quiet + home, false),
             ("Family aims, none", ["-InglenookOpenSettings", "aims"], true),
@@ -2539,7 +2475,6 @@ final class AccessibilityAuditTests: XCTestCase {
                 app.launch()
                 settle(app)
                 if screen.inSettings {
-                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
                     closeSidebarOverContent(app)
                 }
                 settle(app)
@@ -2555,7 +2490,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testTheHousePassesTheAudit() throws {
         let seeded = ["-InglenookSeedHouse"]
-        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let home = ["-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
         try auditSeeded([
             ("The house", seeded + ["-InglenookOpenSettings", "house"], true),
             ("The washing", seeded + ["-InglenookOpenSettings", "laundry"], true),
@@ -2585,7 +2520,6 @@ final class AccessibilityAuditTests: XCTestCase {
                 + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
             app.launch()
             settle(app)
-            if !app.tab("Settings").isSelected { open("Settings", in: app) }
             closeSidebarOverContent(app)
             tapWhenVisible(app.buttons["family-invite"].firstMatch, in: app, reach: 30)
             let why = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Open Settings and tap your name")).firstMatch
@@ -2602,7 +2536,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testFirstsAndQuestionsPassTheAudit() throws {
         let seeded = ["-InglenookSeedFirsts"], quiet = ["-InglenookSeedFirsts", "-InglenookSeedQuiet"]
-        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let home = ["-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
         try auditSeeded([
             ("Firsts and questions", seeded + ["-InglenookOpenSettings", "firsts"], true),
             ("One child's firsts", seeded + ["-InglenookOpenSettings", "childfirsts"], true),
@@ -2647,7 +2581,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testStoriesPassTheAudit() throws {
         let seeded = ["-InglenookSeedStories"], quiet = ["-InglenookSeedStories", "-InglenookSeedQuiet"]
-        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let home = ["-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
         try auditSeeded([
             ("Stories", seeded + ["-InglenookOpenSettings", "stories"], true),
             ("A story", seeded + ["-InglenookOpenSettings", "story"], true),
@@ -2693,7 +2627,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testOneQuestionAWeekPassesTheAudit() throws {
         let seeded = ["-InglenookSeedNextWeek"], helped = ["-InglenookSeedNextWeek", "-InglenookSeedNextWeekHelped"]
-        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let home = ["-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
         try auditSeeded([
             ("One question a week", helped + ["-InglenookOpenSettings", "nextweek"], true),
             ("The question about next week", seeded + ["-InglenookOpenSettings", "nextweekask"], false),
@@ -2707,12 +2641,12 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Home, calmer (30 Dec 2026), as a person finds it: a full day, a quiet one, an evening, and once it is quiet, then
-    /// with only some of it in use, and its offer. Then the short set-up and Find a setting, at both sizes.
+    /// with only some of it in use, and its offer. Then the short set-up and Family, whose search finds every setting, at both sizes.
     @MainActor
     func testACalmerHomePassesTheAudit() throws {
         let full = ["-InglenookSeedBills", "-InglenookSeedExtras", "-InglenookSeedHouse", "-InglenookSeedAims"]
         func home(_ moment: String) -> [String] {
-            ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all", "-InglenookHomeCalm", moment]
+            ["-InglenookStageShow", "today", "-InglenookStageSplit", "all", "-InglenookHomeCalm", moment]
         }
         try auditSeeded([
             ("A calm home, a full day", full + home("day"), false),
@@ -2724,7 +2658,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("A calm home, buttons offered", ["-InglenookSeedQuiet", "-InglenookOfferSupports"] + home("day"), false),
             ("What a choice switches on", ["-InglenookSeedUse", "days,meals", "-InglenookExtraSupportUnasked", "-InglenookOpenSettings", "whatiuse"], false),
             ("What would you like a hand with", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "whatiuse"], false),
-            ("Find a setting", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "findsetting"], true),
+            ("Family, with some of it in use", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "findsetting"], true),
             ("Known, with what is used", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "knows"], true)
         ])
     }
@@ -2734,7 +2668,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testHowWeGetTherePassesTheAudit() throws {
         let seeded = ["-InglenookSeedWays"]
-        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let home = ["-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
         try auditSeeded([
             ("How we get there", seeded + ["-InglenookOpenSettings", "ways"], true),
             ("One way", seeded + ["-InglenookOpenSettings", "way"], true),
@@ -2760,7 +2694,6 @@ final class AccessibilityAuditTests: XCTestCase {
                 app.launch()
                 settle(app)
                 if screen.inSettings {
-                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
                     closeSidebarOverContent(app)
                 }
                 settle(app)
@@ -2781,8 +2714,8 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Emails that matter", settings("emails", "-InglenookSeedEmails"), true),
             ("What the emails had in them", settings("emailsfound", "-InglenookSeedEmails", "-InglenookSeedSpent", "-InglenookSeedBills"), false),
             ("What the emails had in them, no bills or payments kept", settings("emailsfound", "-InglenookSeedEmails"), false),
-            ("Home with emails waiting", ["-InglenookSeedEmails", "-InglenookConversationFirst", "YES"], false),
-            ("Home with details from Siri waiting", ["-InglenookSeedDetails", "-InglenookConversationFirst", "YES"], false),
+            ("Home with emails waiting", ["-InglenookSeedEmails"], false),
+            ("Home with details from Siri waiting", ["-InglenookSeedDetails"], false),
             ("News headlines, off", settings("newsheadlines", "-InglenookSeedNews", "off"), true),
             ("News headlines", settings("newsheadlines", "-InglenookSeedNews"), true),
             ("Then play, empty", settings("thenplay", "-InglenookSeedNews", "off"), true),
@@ -2808,7 +2741,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 if seed.contains("-InglenookSeedHomeOffer") {
                     tapWhenVisible(app.buttons["Use this code"].firstMatch, in: app)
@@ -2841,7 +2773,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2870,7 +2801,6 @@ final class AccessibilityAuditTests: XCTestCase {
                 if seed.contains("-InglenookSeedPin") {
                     XCTAssertTrue(app.navigationBars["Pin a picture"].waitForExistence(timeout: 10), "The sheet didn't open.")
                 } else {
-                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
                     closeSidebarOverContent(app)
                 }
                 settle(app)
@@ -2904,7 +2834,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 if screen == "fromhomeread" {
@@ -2936,7 +2865,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2962,7 +2890,7 @@ final class AccessibilityAuditTests: XCTestCase {
         for large in [false, true] {
             let app = XCUIApplication()
             app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedExtras",
-                                   "-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+                                   "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
                 + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
             app.launch()
             settle(app)
@@ -2980,7 +2908,7 @@ final class AccessibilityAuditTests: XCTestCase {
             let size = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : []
             let over = XCUIApplication()
             over.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited",
-                                    "-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"] + size
+                                    "-InglenookStageShow", "today", "-InglenookStageSplit", "all"] + size
             over.launch()
             settle(over)
             over.buttons["home-more"].firstMatch.tap()
@@ -2994,7 +2922,6 @@ final class AccessibilityAuditTests: XCTestCase {
             page.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited", "-InglenookOpenSettings", "edithome"] + size
             page.launch()
             settle(page)
-            if !page.tab("Settings").isSelected { open("Settings", in: page) }
             closeSidebarOverContent(page)
             settle(page)
             // Its end, with More to add, Reset and what always shows.
@@ -3014,7 +2941,7 @@ final class AccessibilityAuditTests: XCTestCase {
             for large in [false, true] {
                 let app = XCUIApplication()
                 app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited",
-                                       "-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+                                       "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
                     + seed + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
@@ -3025,15 +2952,16 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Settings, Week names, off and then with the names showing.
+    /// Calendar, Week names, off and then with the names showing.
     @MainActor
     func testWeekNamesPassesTheAudit() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Week names'")).firstMatch, in: app)
+        open("Calendar", in: app)
+        tapWhenVisible(app.buttons["calendar-menu"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Week names"].firstMatch)
         settle(app)
         try auditAtLargeText(app, "Week names", into: &findings)
         let toggle = app.switches["Week names"].firstMatch
@@ -3045,7 +2973,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Settings, Brain, with a brain for each feature: the Standard brain, a key added under Other
+    /// Settings, AI, with a brain for each feature: the Standard brain, a key added under Other
     /// keys, a feature set to that brain, and the key screen. Invented key only (rule 7).
     @MainActor
     func testBrainForEachFeaturePassesTheAudit() throws {
@@ -3054,12 +2982,12 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         var findings: [String] = []
         open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brain'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["settings-ai"].firstMatch, in: app)
         settle(app)
         // At this size the brains are rows that wrap: a menu cut the name to "Apple…brain".
         XCTAssertTrue(app.buttons["Apple's on-device brain"].firstMatch.waitForExistence(timeout: 5),
                       "The Standard brain is not offered as rows at an accessibility size.")
-        try auditAtLargeText(app, "Brain", into: &findings)
+        try auditAtLargeText(app, "AI", into: &findings)
 
         // Under Other keys, not the Standard brain's row of the same name.
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ChatGPT (OpenAI),'")).firstMatch, in: app)
@@ -3095,16 +3023,15 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Settings, People, Chore stars, off and on, and Stars earned.
+    /// To do, Chore stars and rewards, off and on, and Stars earned.
     @MainActor
     func testChoreStarsPassesTheAudit() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'People'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chore stars'")).firstMatch, in: app)
+        open("To do", in: app)
+        tapWhenVisible(app.buttons["todo-stars"].firstMatch, in: app, reach: 20)
         settle(app)
         try auditAtLargeText(app, "Chore stars", into: &findings)
         let toggle = app.switches["Chore stars"].firstMatch
@@ -3231,7 +3158,7 @@ final class AccessibilityAuditTests: XCTestCase {
         return found
     }
 
-    /// Adds a check-in in Settings, then audits it on Today, in its sheet and in its History.
+    /// Adds a check-in in To do, then audits it on Home, in its sheet and in its History.
     /// Invented wording only (rule 7).
     @MainActor
     func testCheckInScreensPassTheAudit() throws {
@@ -3366,7 +3293,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 settle(app)
                 XCTAssertTrue(app.switches["Show Inglenook on my watch"].waitForExistence(timeout: 8), "The page doesn't open, \(level).")
                 try auditAtLargeText(app, "Apple Watch, \(level)" + (large ? ", large text" : ""), into: &findings)
@@ -3404,7 +3330,6 @@ final class AccessibilityAuditTests: XCTestCase {
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                if !app.tab("Settings").isSelected { open("Settings", in: app) }
                 closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, "Board as a screen, \(level)" + (large ? ", large text" : ""), into: &findings)
@@ -3420,16 +3345,15 @@ final class AccessibilityAuditTests: XCTestCase {
     func testLeavingTheDockedBoardAsksToUnlock() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad shows the Board as a screen")
         let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenTab", "Board", "-InglenookDockedLevel", "details"]
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookDockedLevel", "details"]
         app.launch()
-        let offer = app.buttons["Show the Board as a screen"].firstMatch
-        XCTAssertTrue(offer.waitForExistence(timeout: 8), "The Board has no button for it.")
-        offer.tap()
-        XCTAssertTrue(app.navigationBars["Board as a screen"].waitForExistence(timeout: 5), "Its sheet doesn't open.")
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["settings-screens"].firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Board as a screen")).firstMatch, in: app)
+        XCTAssertTrue(app.navigationBars["Board as a screen"].waitForExistence(timeout: 5), "Screens has no way to the Board as a screen.")
         settle(app)
-        // The sheet's own button: the Board's, behind it, has the same words.
-        let show = app.collectionViews.buttons["Show the Board as a screen"].firstMatch
-        XCTAssertTrue(show.waitForExistence(timeout: 5), "The sheet has no button to put the Board up.")
+        let show = app.buttons["Show the Board as a screen"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 5), "There is no button to put the Board up.")
         show.tap()
 
         let leave = app.buttons["docked-open"].firstMatch
@@ -3466,26 +3390,24 @@ final class AccessibilityAuditTests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         let settings = app.navigationBars.buttons["Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 5), "Today has no Settings button at this size")
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "Calendar has no Settings button at this size")
         settings.tap()
-        let checkIns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check-ins")).firstMatch
-        tapWhenVisible(checkIns, in: app)
+        tapWhenVisible(app.buttons["settings-help"].firstMatch, in: app)
         settle(app)
-        let add = app.buttons["Add a check-in"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 3), "Family, To do, Check-ins doesn't open")
-        add.tap()
-        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3), "Add a check-in doesn't open its form")
+        tapWhenVisible(app.buttons["settings-what-i-use"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["use-days"].firstMatch.waitForExistence(timeout: 5), "A sheet doesn't open from a page in Settings")
+        settle(app)
         var findings: [String] = []
-        try auditAtLargeText(app, "New check-in, from the Settings button", into: &findings)
+        try auditAtLargeText(app, "What I use, from the Settings button", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Settings, Check-ins; a new check-in; Today with it; Now; its sheet; its History. Calls `visit` on each
+    /// To do, Check-ins; a new check-in; Home with it; Now; its sheet; its History. Calls `visit` on each
     /// once it has settled, since a sheet still sliding in is half transparent and fails contrast.
     @MainActor
     private func walkCheckIn(_ app: XCUIApplication, visit: (String) -> Void) {
-        open("Settings", in: app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check-ins")).firstMatch, in: app)
+        open("To do", in: app)
+        tapWhenVisible(app.buttons["todo-check-ins"].firstMatch, in: app, reach: 20)
         settle(app)
         visit("Check-ins")
 
@@ -3499,16 +3421,17 @@ final class AccessibilityAuditTests: XCTestCase {
         question.typeText("Have you fed the fish?")
         app.buttons["Save"].firstMatch.tap()
 
-        open("Today", in: app)
+        open("Home", in: app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Have you fed the fish?")).firstMatch
         // On an iPhone at this size the calendars-off card fills the screen, so the row is below it.
         XCTAssertTrue(reveal(row, in: app, below: true), "The check-in should show under Still to do today")
         settle(app)
-        visit("Today with a check-in")
+        visit("Home with a check-in")
 
         // Now: only what is on, the one thing to do and what is next.
-        app.buttons["Now"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 3), "Now should open from Today")
+        tapWhenVisible(app.buttons["home-more"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Now"].firstMatch)
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 3), "Now should open from Home")
         settle(app)
         visit("Now")
         app.buttons["Close"].firstMatch.tap()
@@ -3632,9 +3555,68 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
     @MainActor
-    private func open(_ tab: String, in app: XCUIApplication) {
-        app.tab(tab).tap()
-        closeSidebarOverContent(app)
+    private func open(_ place: String, in app: XCUIApplication) {
+        func tab(_ name: String) {
+            app.tab(name).tap()
+            closeSidebarOverContent(app)
+        }
+        switch place {
+        case "Today": tab("Calendar"); show("Day", in: app)
+        case "Week", "Everyone": tab("Calendar"); show(place, in: app)
+        case "Ask":
+            tab("Home")
+            let bar = app.buttons["home-conversation"].firstMatch
+            if bar.waitForExistence(timeout: 3), Self.canTap(bar) { bar.tap() }
+        case "Settings":
+            tab(place)
+            backTo("Settings", in: app)
+        case "Family":
+            tab(place)
+            backTo("Family", in: app)
+        case "Recipes and choices":
+            open("Meals", in: app)
+            tapWhenVisible(app.buttons["meals-choices"].firstMatch, in: app)
+        default:
+            guard let id = FlowTestCase.familyPlaces[place] else { return tab(place) }
+            open("Family", in: app)
+            let row = app.buttons["family-\(id)"].firstMatch
+            // A list keeps where it was scrolled to, so look back up before looking down.
+            for _ in 0..<4 where !row.waitForExistence(timeout: 1) { app.swipeDown() }
+            tapWhenVisible(row, in: app, reach: 20)
+        }
+        settle(app)
+    }
+
+    /// Opens a page or a setting by looking for it in Family.
+    @MainActor
+    private func find(_ id: String, typing words: String, in app: XCUIApplication) {
+        open("Family", in: app)
+        let search = app.searchFields.firstMatch
+        for _ in 0..<4 where !(search.waitForExistence(timeout: 2) && Self.canTap(search)) { app.swipeDown() }
+        search.tap()
+        search.typeText(words)
+        tapWhenVisible(app.buttons["find-\(id)"].firstMatch, in: app)
+        settle(app)
+    }
+
+    /// Steps back until a tab is at its first screen, at the top of its list.
+    @MainActor
+    private func backTo(_ title: String, in app: XCUIApplication) {
+        var steps = 0
+        while !app.navigationBars[title].waitForExistence(timeout: 2) && steps < 5 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        for _ in 0..<2 { app.swipeDown() }
+    }
+
+    /// Calendar's Day, Week or Everyone. At an accessibility size the three are a menu.
+    @MainActor
+    private func show(_ shows: String, in app: XCUIApplication) {
+        let segment = app.segmentedControls.buttons[shows].firstMatch
+        if segment.waitForExistence(timeout: 3) { return segment.tap() }
+        tapWhenVisible(app.buttons["calendar-show"].firstMatch, in: app)
+        pickFromMenu(app.buttons[shows].firstMatch)
     }
 
     /// On an iPad in portrait at an accessibility size the tabs are a sidebar that opens over the
@@ -3658,7 +3640,7 @@ final class AccessibilityAuditTests: XCTestCase {
         for large in [false, true] {
             let suffix = large ? ", large text" : ""
             let app = XCUIApplication()
-            app.launchArguments = ["-InglenookUITestMode", "-InglenookConversationFirst", "YES", "-InglenookHomeCalm", "day", "-InglenookShowSetup", "-InglenookShowWelcome"]
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookHomeCalm", "day", "-InglenookShowSetup", "-InglenookShowWelcome"]
                 + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
             app.launch()
             let days = app.buttons["use-days"].firstMatch

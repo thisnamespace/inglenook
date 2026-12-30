@@ -4,7 +4,7 @@ import XCTest
 /// they want a hand with. "-InglenookHomeCalm" is the part of the day; without it a UI test's Home is daytime with the
 /// rest open, as the flows written before it expect.
 extension FlowTests {
-    private static let calm = ["-InglenookConversationFirst", "YES", "-InglenookHomeCalm"]
+    private static let calm = ["-InglenookHomeCalm"]
     private static let fullDay = ["-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedExtras", "-InglenookSeedHouse", "-InglenookSeedAims"]
 
     @MainActor private var moreLine: XCUIElement { app.buttons["home-more-line"].firstMatch }
@@ -67,13 +67,10 @@ extension FlowTests {
         XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
         snap("Home for a new person")
 
-        openSettings()
-        XCTAssertTrue(find(button(startingWith: "Meals"), swipes: 6), "Something chosen isn't in Settings.")
-        XCTAssertFalse(button(startingWith: "Extra support").exists, "Something not chosen is on Settings' front page.")
-        reach(app.buttons["Find a setting"].firstMatch)
-        type("extra", into: app.searchFields.firstMatch)
-        XCTAssertTrue(app.buttons["find-extraSupport"].firstMatch.waitForExistence(timeout: 5), "What isn't chosen can't be found.")
-        snap("Find a setting")
+        openFamily()
+        for id in ["meals", "money"] { XCTAssertTrue(find(app.buttons["family-\(id)"].firstMatch), "Family has no \(id): its places are always there.") }
+        openPage("extraSupport", typing: "extra")
+        snap("Something not chosen, found in Family")
     }
 
     /// Two of the choices switch a button or two on, and say so before they are made.
@@ -90,8 +87,7 @@ extension FlowTests {
         reach(app.buttons["use-done"].firstMatch)
         XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
 
-        openSettings()
-        reach(button(startingWith: "Extra support"))
+        openPage("extraSupport", typing: "extra support")
         let sit = app.switches["Sit with me"].firstMatch
         XCTAssertTrue(find(sit), "Extra support is off.")
         XCTAssertEqual(sit.value as? String, "1", "Sit with me is off.")
@@ -104,7 +100,7 @@ extension FlowTests {
     /// Someone who had chosen them already is offered their buttons once.
     @MainActor
     func testTheButtonsAreOfferedOnceToSomeoneWhoHadChosen() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookOfferSupports"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookOfferSupports"])
         let yes = app.buttons["home-supports-on"].firstMatch
         XCTAssertTrue(find(yes, swipes: 8), "Home doesn't offer them.")
         snap("Buttons offered once")
@@ -116,7 +112,7 @@ extension FlowTests {
     /// Someone who had Inglenook already is offered it once, and a no is the end of it.
     @MainActor
     func testItIsOfferedOnceToSomeoneWhoHadInglenook() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookOfferUse"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookOfferUse"])
         let offer = app.buttons["home-what-i-use"].firstMatch
         XCTAssertTrue(find(offer, swipes: 8), "Home doesn't offer it.")
         snap("Offered once")

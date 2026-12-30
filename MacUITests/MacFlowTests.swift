@@ -19,13 +19,15 @@ final class MacFlowTests: XCTestCase {
 
     // MARK: Flows
 
-    /// Each place opens from the Go menu's shortcuts, Command-1 to Command-5.
+    /// Each place opens from the Go menu's shortcuts, Command-1 to Command-4.
     @MainActor
     func testEveryPlaceOpensFromTheGoMenu() throws {
         launch()
-        for (index, place) in ["Today", "To do", "Board", "Ask", "Settings"].enumerated() {
+        for (index, place) in ["Home", "Calendar", "Family", "Settings"].enumerated() {
             app.typeKey(String(index + 1), modifierFlags: .command)
-            XCTAssertTrue(window(titled: place).waitForExistence(timeout: 10), "Command-\(index + 1) didn't open \(place).")
+            // Home's window is named after the day, and has the conversation beside it.
+            let opened = place == "Home" ? app.staticTexts["Quick add"].firstMatch : window(titled: place)
+            XCTAssertTrue(opened.waitForExistence(timeout: 10), "Command-\(index + 1) didn't open \(place).")
             snap(place)
         }
     }
@@ -36,11 +38,12 @@ final class MacFlowTests: XCTestCase {
     @MainActor
     func testTheConnectorForAIAppsIsOffUntilTurnedOn() throws {
         launch()
-        app.typeKey("5", modifierFlags: .command)
+        app.typeKey("4", modifierFlags: .command)
+        openAI()
         let connector = toggle("Let AI apps on this Mac use Inglenook")
-        XCTAssertTrue(connector.waitForExistence(timeout: 10), "Settings has no switch for AI apps on this Mac.")
+        XCTAssertTrue(connector.waitForExistence(timeout: 10), "Settings, AI has no switch for AI apps on this Mac.")
         XCTAssertEqual(connector.value as? Int, 0, "AI apps on this Mac may use Inglenook before it was turned on.")
-        XCTAssertTrue(app.staticTexts["Off"].exists, "Settings doesn't say the connector is off.")
+        XCTAssertTrue(app.staticTexts["Off"].exists, "Settings, AI doesn't say the connector is off.")
         snap("Connector off")
 
         connector.click()
@@ -57,7 +60,7 @@ final class MacFlowTests: XCTestCase {
     @MainActor
     func testAskWithNoBrainIsQuickAdd() throws {
         launch()
-        app.typeKey("4", modifierFlags: .command)
+        app.typeKey("1", modifierFlags: .command)
         // A Mac form puts the example beside the field as its label, not inside it.
         XCTAssertTrue(app.staticTexts["Quick add"].waitForExistence(timeout: 10), "Ask without a brain isn't Quick add.")
         XCTAssertTrue(text(containing: "For example: Swimming").exists, "Quick add doesn't show an example.")
@@ -73,7 +76,7 @@ final class MacFlowTests: XCTestCase {
             "swimming": ["reply": "Swimming is at half past five."],
             "remember": ["reply": "I'll keep that.", "actions": [["tool": "memory.save", "arguments": ["text": "Sam swims on Tuesdays"]]]]
         ])
-        app.typeKey("4", modifierFlags: .command)
+        app.typeKey("1", modifierFlags: .command)
         ask("When is swimming?", expecting: "Swimming is at half past five.")
         snap("Answer in Ask")
 
@@ -90,7 +93,7 @@ final class MacFlowTests: XCTestCase {
     @MainActor
     func testAnAnswerCanBeReadAloudByVoiceOver() throws {
         try launch(script: ["swimming": ["reply": "Swimming is at half past five on Tuesday."]])
-        app.typeKey("4", modifierFlags: .command)
+        app.typeKey("1", modifierFlags: .command)
         ask("When is swimming?", expecting: "Swimming is at half past five on Tuesday.")
         // On the Mac the answer's words can come back as its value rather than its label, as in ask().
         let answer = ": Swimming is at half past five on Tuesday."
@@ -104,12 +107,12 @@ final class MacFlowTests: XCTestCase {
         snap("Answer read by VoiceOver")
     }
 
-    /// Command-F, from any place, opens To do with the cursor in its search field.
+    /// Command-F, from any place, opens To do in Family with the cursor in its search field.
     @MainActor
     func testCommandFFindsInToDo() throws {
         launch()
-        app.typeKey("1", modifierFlags: .command)
-        XCTAssertTrue(window(titled: "Today").waitForExistence(timeout: 10))
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertTrue(window(titled: "Calendar").waitForExistence(timeout: 10))
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(window(titled: "To do").waitForExistence(timeout: 10), "Command-F didn't open To do.")
         // Search shows only once Reminders is on. Turning it on asks macOS for access,
@@ -132,16 +135,16 @@ final class MacFlowTests: XCTestCase {
     func testSettingsOpensInItsOwnWindow() throws {
         launch()
         app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(toggle("Let AI apps on this Mac use Inglenook").waitForExistence(timeout: 10),
+        XCTAssertTrue(app.descendants(matching: .any)["settings-ai"].firstMatch.waitForExistence(timeout: 10),
                       "Command-comma didn't open Settings.")
         snap("Settings window")
     }
 
-    /// The conversation-first home screen (stage 5, debug only), with a seeded conversation: the
+    /// Home with a seeded conversation: the
     /// overview beside the conversation, saved from Inglenook's own window for the design review.
     @MainActor
     func testTheHomeScreenShowsTheOverviewBesideTheConversation() throws {
-        try launch(script: [:], extra: ["-InglenookConversationFirst", "YES", "-InglenookSeedToday", "-InglenookSeedToDo",
+        try launch(script: [:], extra: ["-InglenookSeedToday", "-InglenookSeedToDo",
                                         "-InglenookSeedAskThread"])
         XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForExistence(timeout: 15),
                       "The seeded change's Confirm isn't in the conversation.")
@@ -149,6 +152,18 @@ final class MacFlowTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Settings, AI, with its foot in view: the switch for AI apps is below the brains.
+    @MainActor
+    private func openAI() {
+        let row = app.descendants(matching: .any)["settings-ai"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Settings has no AI.")
+        row.click()
+        let connector = toggle("Let AI apps on this Mac use Inglenook")
+        for _ in 0..<10 where !(connector.waitForExistence(timeout: 1) && connector.isHittable) {
+            app.windows.firstMatch.scroll(byDeltaX: 0, deltaY: -400)
+        }
+    }
 
     @MainActor
     private func launch() {
@@ -183,7 +198,7 @@ final class MacFlowTests: XCTestCase {
 
     @MainActor
     private func window(titled title: String) -> XCUIElement {
-        // Today's window carries the day as a subtitle, which macOS may read out as part of the
+        // A window may carry a subtitle, such as the week's name, which macOS may read out as part of the
         // title, so a title that starts with the place's name counts too.
         app.windows.matching(NSPredicate(format: "title == %@ OR title BEGINSWITH %@", title, title + " ")).firstMatch
     }

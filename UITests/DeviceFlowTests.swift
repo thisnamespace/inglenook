@@ -29,9 +29,9 @@ final class DeviceFlowTests: FlowTestCase {
         let copies = app.descendants(matching: .any).matching(NSPredicate(
             format: "(elementType == %lu OR elementType == %lu) AND label CONTAINS %@ AND NOT label CONTAINS ' overlaps '",
             XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)"))
-        XCTAssertTrue(find(copies.firstMatch), "Today doesn't show the event.")
+        XCTAssertTrue(find(copies.firstMatch), "Calendar doesn't show the event.")
         // The same event twice is shown once (SameEvent), and its own screen says where the extra is.
-        XCTAssertEqual(copies.count, 1, "Today shows the same event twice.")
+        XCTAssertEqual(copies.count, 1, "Calendar shows the same event twice.")
         copies.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
         XCTAssertTrue(find(text(containing: " twice, so Inglenook shows it once")),
@@ -75,7 +75,7 @@ final class DeviceFlowTests: FlowTestCase {
 
         open("Today")
         XCTAssertTrue(find(eventRow(title)), "Tidy deleted both copies.")
-        XCTAssertEqual(copies.count, 1, "Today shows the event more than once.")
+        XCTAssertEqual(copies.count, 1, "Calendar shows the event more than once.")
         // One left: its own screen no longer speaks of copies.
         eventRow(title).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
@@ -207,13 +207,11 @@ final class DeviceFlowTests: FlowTestCase {
 
     // MARK: Voice
 
-    /// Settings, Voice: answers can be read aloud, in the voice chosen, and a sample plays.
+    /// Look and voice, Voice: answers can be read aloud, in the voice chosen, and a sample plays.
     @MainActor
     func testVoiceSettingsReadAnswersAloud() throws {
         try launch(brain: .scripted, script: ["swimming": ["reply": "Swimming is at half past five."]])
-        openSettings()
-        // Voice has its own screen, under This device.
-        reach(button(startingWith: "Voice"))
+        openPage("voice", typing: "voice")
         switchOn("Read answers aloud")
         reach(button(startingWith: "Voice"))
         let best = button(startingWith: "Best on this device")

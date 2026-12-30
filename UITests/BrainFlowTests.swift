@@ -23,25 +23,26 @@ final class BrainFlowTests: FlowTestCase {
         snap("Proposal waiting in Ask")
         try auditElements(labelled: [title, "Confirm", "Skip"], on: "the card in Ask")
 
+        // The event would be tomorrow's, so look there, then at what is waiting.
         open("Today")
-        XCTAssertTrue(app.staticTexts["Waiting for you"].waitForExistence(timeout: 5), "Today doesn't show what is waiting.")
-        // The event would be tomorrow's, so look there, then come back to what is waiting.
         showDay(1)
         XCTAssertFalse(eventRow(title).exists, "The event was added before Confirm.")
-        showDay(0)
+        // Home was left on the conversation. A new day opens on it (iPhone); an iPad has both.
+        open("Ask")
+        XCTAssertTrue(find(app.buttons["Confirm"].firstMatch), "Home doesn't show what is waiting.")
         // Confirm and Skip side by side at the same width, Confirm first.
         let confirmButton = app.buttons["Confirm"].firstMatch, skipButton = app.buttons["Skip"].firstMatch
         XCTAssertLessThan(confirmButton.frame.minX, skipButton.frame.minX, "Confirm is not on the left.")
         XCTAssertEqual(confirmButton.frame.width, skipButton.frame.width, accuracy: 1, "Confirm and Skip differ in width.")
-        snap("Proposal waiting on Today")
-        try auditElements(labelled: [title, "Confirm", "Skip"], on: "Today's Waiting for you")
+        snap("Proposal still waiting on Home")
 
         app.buttons["Confirm"].firstMatch.tap()
-        XCTAssertTrue(dismissResult().contains(title), "Confirm didn't say what it added.")
-        XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "The proposal is still waiting after Confirm.")
+        XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForNonExistence(timeout: 5), "The proposal is still waiting after Confirm.")
+        XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5), "Confirm didn't say what it added.")
+        open("Today")
         showDay(1)
-        XCTAssertTrue(find(eventRow(title)), "The confirmed event is not on Today.")
-        snap("Confirmed event on Today")
+        XCTAssertTrue(find(eventRow(title)), "The confirmed event is not in Calendar.")
+        snap("Confirmed event in Calendar")
 
         deleteEvent(title)
     }
@@ -65,7 +66,6 @@ final class BrainFlowTests: FlowTestCase {
         snap("Skipped in Ask")
 
         open("Today")
-        XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "A skipped proposal is still waiting on Today.")
         showDay(1)
         XCTAssertFalse(eventRow(title).exists, "A skipped proposal was added.")
     }
@@ -139,7 +139,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForNonExistence(timeout: 5))
         snap("Delete confirmed")
         open("Today")
-        XCTAssertTrue(eventRow(title).waitForNonExistence(timeout: 5), "The event is still on Today after the delete was confirmed.")
+        XCTAssertTrue(eventRow(title).waitForNonExistence(timeout: 5), "The event is still in Calendar after the delete was confirmed.")
     }
 
     /// Allow and tell me: the change is made straight away, shown with Undo, and logged. Undo takes it back.
@@ -165,8 +165,7 @@ final class BrainFlowTests: FlowTestCase {
 
         open("To do")
         XCTAssertTrue(find(app.buttons["Mark \(title) as done"].firstMatch), "The reminder is not on To do.")
-        openSettings()
-        reach(app.buttons["Done without asking"].firstMatch)
+        openPrivacy("Done without asking")
         XCTAssertFalse(app.staticTexts["Nothing yet"].waitForExistence(timeout: 2), "The change is not in the log.")
         snap("Logged under Done without asking")
         goBack()
@@ -198,8 +197,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertEqual(cloudMayToo.value as? String, "0", "Cloud brains may act without asking before anyone chose it.")
 
         // Claude on an invented key, as Ask's brain.
-        openSettings()
-        reach(button(startingWith: "Brain"))
+        openSettings("ai")
         choose("Claude (Anthropic)", for: "Brain")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
@@ -281,8 +279,7 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons["Confirm"].firstMatch)
         XCTAssertTrue(text(containing: "Remembered: \(fact)").waitForExistence(timeout: 5))
 
-        openSettings()
-        reach(app.buttons["What Inglenook knows"].firstMatch)
+        openPrivacy("What Inglenook knows")
         XCTAssertTrue(app.staticTexts[fact].waitForExistence(timeout: 5), "The fact is not in What Inglenook knows.")
         XCTAssertTrue(text(containing: "Learned from a question in the conversation").exists, "The fact doesn't say where it was learned.")
         snap("Fact listed as the brain's")
@@ -297,9 +294,7 @@ final class BrainFlowTests: FlowTestCase {
                           "actions": [["tool": "profiles.build", "arguments": ["name": "Percy", "stage": "child", "likes": "dinosaurs"]]]]
         ])
         turnOn("Profiles")
-        open("Today")
-        openSettings()
-        reach(app.buttons["People"].firstMatch)
+        openSettings("people")
         let field = app.descendants(matching: .any).matching(identifier: "ask-to-build-words").firstMatch
         XCTAssertTrue(find(field), "People has no Ask AI to build it.")
         type("Percy, a child who loves dinosaurs", into: field)
@@ -331,7 +326,7 @@ final class BrainFlowTests: FlowTestCase {
         ], arguments: ["-InglenookSeedLearning"])
         turnOn("Check-ins")
 
-        open("Today")
+        open("Home")
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch)
         let history = app.buttons["History"].firstMatch
         reach(history)
@@ -376,14 +371,13 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons["Confirm"].firstMatch)
         XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5))
 
-        openSettings()
-        reach(app.buttons["What Inglenook knows"].firstMatch)
+        openPrivacy("What Inglenook knows")
         XCTAssertTrue(find(text(containing: "Robin, likes: museums")), "The learned like is not in What Inglenook knows.")
         XCTAssertTrue(text(containing: "Learned from a question in the conversation").exists, "The like doesn't say where it was learned.")
         snap("Profile change listed as the brain's")
     }
 
-    /// A skill the brain proposes does nothing until it is approved in Settings (rule 5: skills are data).
+    /// A skill the brain proposes does nothing until it is approved in Settings, AI (rule 5: skills are data).
     @MainActor
     func testAProposedSkillWaitsForApproval() throws {
         try launch(brain: .scripted, script: [
@@ -394,10 +388,11 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "1 new skill proposed").waitForExistence(timeout: 5), "Ask doesn't say a skill was proposed.")
         snap("Skill proposed in Ask")
 
-        openSettings()
-        XCTAssertTrue(button(startingWith: "Skills").label.contains("1 waiting for approval"),
-                      "Settings doesn't say a skill is waiting.")
-        reach(button(startingWith: "Skills"))
+        openSettings("ai")
+        let skills = app.buttons["ai-skills"].firstMatch
+        XCTAssertTrue(find(skills, swipes: 12), "AI has no way to Skills.")
+        XCTAssertTrue(skills.label.contains("1 waiting for approval"), "AI doesn't say a skill is waiting.")
+        skills.tap()
         XCTAssertTrue(app.staticTexts["Sunday plan"].waitForExistence(timeout: 5), "The proposed skill is not listed.")
         snap("Skill waiting for approval")
         reach(app.buttons["Approve"].firstMatch)
@@ -407,10 +402,10 @@ final class BrainFlowTests: FlowTestCase {
 
     // MARK: Sit with me
 
-    /// Starts a Sit with me session from Today at the level that talks to the brain.
+    /// Starts a Sit with me session from Home at the level that talks to the brain.
     @MainActor
     func startSittingWithTheBrain(_ task: String) {
-        open("Today")
+        open("Home")
         reach(app.buttons["Sit with me"].firstMatch)
         type(task, into: app.textFields.firstMatch)
         hideKeyboard()
@@ -467,8 +462,7 @@ final class BrainFlowTests: FlowTestCase {
     @MainActor
     func testAFeaturesBrainThatCantAnswerOffersTheOthers() throws {
         try launch(brain: .scripted, script: ["week": ["reply": "A quiet week."]])
-        openSettings()
-        reach(button(startingWith: "Brain"))
+        openSettings("ai")
         // A key for Claude under Other keys, with Standard left on this device.
         reach(button(startingWith: "Claude (Anthropic)"))
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
@@ -521,13 +515,11 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertFalse(other.exists, "The brains are still offered after one was tapped.")
 
         // Ask's choice is still Claude: nothing was switched for it.
-        openSettings()
-        reach(button(startingWith: "Brain"))
+        openSettings("ai")
         XCTAssertTrue(find(askRow))
         XCTAssertTrue(askRow.label.contains("Claude"), "Ask's brain was switched without asking.")
 
-        openSettings()
-        reach(app.buttons["Sent log"].firstMatch)
+        openPrivacy("Sent log")
         XCTAssertTrue(app.staticTexts["Nothing sent"].waitForExistence(timeout: 5), "Something was sent to a brain with no key.")
     }
 }

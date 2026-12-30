@@ -34,7 +34,7 @@ struct CopySecretButton: View {
     }
 }
 
-/// Settings, Encrypted copy: make a copy of what Inglenook has stored, sealed with a passphrase,
+/// Settings, Backup: make a copy of what Inglenook has stored, sealed with a passphrase,
 /// and restore from one. For moving to a new phone, since the vault is in no backup.
 struct BackupView: View {
     @Environment(AppModel.self) private var model
@@ -149,7 +149,7 @@ struct BackupView: View {
             }
             .lookRows()
         }
-        .pushedTitle("Encrypted copy")
+        .pushedTitle("Backup")
         // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
         .alert("Replace what Inglenook has stored on this device?", isPresented: $confirmRestore) {
             Button("Cancel", role: .cancel) {}

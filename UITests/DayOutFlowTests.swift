@@ -5,7 +5,7 @@ final class DayOutFlowTests: FlowTestCase {
     /// One tap on Home finds the days; prices are added up here; one tap goes with one, and one Undo takes it back.
     @MainActor
     func testAWholeDayIsPlannedAndTakenBack() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedDayOut"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut"])
         let more = app.buttons["home-more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 8))
         more.tap()
@@ -65,7 +65,7 @@ final class DayOutFlowTests: FlowTestCase {
         say("Yes please", expecting: "Added glue to the shopping list.")
         app.terminate()
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut", "-InglenookOpenSettings", "crafts"])
-        if !app.tab("Settings").isSelected { open("Settings") }
+        if !app.tab("Family").isSelected { openTab("Family") }
         let make = app.buttons["craft-make"].firstMatch
         XCTAssertTrue(find(make, swipes: 6), "There is nothing to make.")
         make.tap()
@@ -78,7 +78,7 @@ final class DayOutFlowTests: FlowTestCase {
 
     @MainActor
     func testTheEveningBeforeHasTheBag() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedDayOut", "evening"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut", "evening"])
         let cards = app.buttons["Membership cards"].firstMatch
         XCTAssertTrue(find(cards, swipes: 8), "Home doesn't say what to take.")
         cards.tap()
