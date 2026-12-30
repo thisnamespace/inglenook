@@ -69,6 +69,8 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
     var isOfTheDay: Bool { self == .week || self == .today || self == .coming }
     /// Parts that go across both columns while they are first.
     var goesAcross: Bool { self == .week || self == .checkIns }
+    /// Whether it can be kept on home whatever else there is. The day is always there, so its parts have no need.
+    public var canBePinned: Bool { !isOfTheDay }
 }
 
 extension HouseFeature {
@@ -114,7 +116,8 @@ public struct HomeColumns: Equatable, Sendable {
     public let right: [HomeBlock]
 }
 
-/// Which parts are on home, in what order, and which tiles are kept there when empty.
+/// Which parts are on home, in what order, and which are kept there. A tile kept there shows when it is empty too, and
+/// a card once it has something to say (`HomeDeck` has the rest).
 ///
 /// Kept as names, so a part from a newer version keeps its place through an older one. A part this version
 /// added since goes where it is in `HomePart`, after the part it follows there, and is shown.
@@ -169,8 +172,11 @@ public struct HomeLayout: Codable, Sendable, Equatable {
     public var removed: [HomePart] { HomePart.allCases.filter { !isShown($0) } }
 
     public func isShown(_ part: HomePart) -> Bool { !hidden.contains(part.rawValue) }
-    /// Whether a tile is kept on home when it is empty.
-    public func isPinned(_ part: HomePart) -> Bool { part.isTile && pinned.contains(part.rawValue) }
+    /// Whether a part is always on home.
+    public func isPinned(_ part: HomePart) -> Bool { part.canBePinned && pinned.contains(part.rawValue) }
+    /// The parts kept on home, and those of them moved over today.
+    public var kept: Set<HomePart> { Set(shown.filter(isPinned)) }
+    public var keptAboveToday: Set<HomePart> { Set(shown.prefix(while: { $0 != .today }).filter(isPinned)) }
 
     /// The stored names, each once, with every part this version knows.
     private static func complete(_ stored: [String]) -> [String] {
@@ -193,8 +199,9 @@ public struct HomeLayout: Codable, Sendable, Equatable {
 
     /// Moves parts among those on home, as a list's drag gives them: `destination` is counted before they
     /// are lifted out. A hidden part stays where it was, to come back to.
-    public mutating func move(fromOffsets source: IndexSet, toOffset destination: Int) {
-        let now = shown
+    /// - Parameter unseen: parts that are on home and weren't in the list, such as those not in use. They stay put too.
+    public mutating func move(fromOffsets source: IndexSet, toOffset destination: Int, leaving unseen: Set<HomePart> = []) {
+        let now = shown.filter { !unseen.contains($0) }
         let lifted = source.filter { now.indices.contains($0) }.map { now[$0] }
         guard !lifted.isEmpty else { return }
         let to = min(max(destination, 0), now.count)
@@ -204,9 +211,9 @@ public struct HomeLayout: Codable, Sendable, Equatable {
     }
 
     /// Moves a part on home to a place, from 0 at the top.
-    public mutating func move(_ part: HomePart, to place: Int) {
-        guard let from = shown.firstIndex(of: part) else { return }
-        move(fromOffsets: IndexSet(integer: from), toOffset: place > from ? place + 1 : place)
+    public mutating func move(_ part: HomePart, to place: Int, leaving unseen: Set<HomePart> = []) {
+        guard let from = shown.filter({ !unseen.contains($0) }).firstIndex(of: part) else { return }
+        move(fromOffsets: IndexSet(integer: from), toOffset: place > from ? place + 1 : place, leaving: unseen)
     }
 
     /// Takes a part off home. It keeps its place, and whether it was kept when empty.
@@ -218,12 +225,12 @@ public struct HomeLayout: Codable, Sendable, Equatable {
     /// Puts it back from More to add. An empty tile is kept on home, or adding it would show nothing.
     public mutating func add(_ part: HomePart, isEmpty: Bool) {
         show(part)
-        if isEmpty { pin(part, true) }
+        if isEmpty, part.isTile { pin(part, true) }
     }
 
-    /// Keeps a tile on home when it is empty. Only a tile: an empty card has nothing to say.
+    /// Keeps a part on home.
     public mutating func pin(_ part: HomePart, _ on: Bool) {
-        guard part.isTile else { return }
+        guard part.canBePinned else { return }
         if on { pinned.insert(part.rawValue) } else { pinned.remove(part.rawValue) }
     }
 
@@ -231,11 +238,16 @@ public struct HomeLayout: Codable, Sendable, Equatable {
 
     /// The parts home draws now: those on it with something to show, the tiles kept there, and while no
     /// tile has anything in it, four to start with.
-    /// - Parameter something: every part with something to show, on home or not.
-    public func drawn(with something: Set<HomePart>) -> Set<HomePart> {
+    /// - Parameters:
+    ///   - something: every part with something to show, on home or not.
+    ///   - use: what this person has a hand with. The rest is out of sight, but for what they pinned themselves.
+    public func drawn(with something: Set<HomePart>, using use: WhatIUse = .everything) -> Set<HomePart> {
         let isNew = !something.contains(where: \.isTile)
-        let starters: [HomePart] = isNew ? [.meals, .shopping, .bills, .chores] : []
-        return Set(shown.filter { something.contains($0) || isPinned($0) || starters.contains($0) })
+        // Whoever has said what they want starts with a tile for each of those, and nobody else's four.
+        let usual: [HomePart] = use.chosen == nil ? [.meals, .shopping, .bills, .chores] : HomePart.allCases.filter(\.isTile)
+        let starters = isNew ? usual : []
+        return Set(shown.filter { something.contains($0) || ($0.isTile && isPinned($0)) || starters.contains($0) }
+            .filter { isPinned($0) || use.uses(anyOf: $0.areas) })
     }
 
     /// The to-dos with a row on home. A change waiting on any other goes to the top, never out of sight.
