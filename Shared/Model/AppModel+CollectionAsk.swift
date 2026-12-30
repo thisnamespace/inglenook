@@ -35,10 +35,8 @@ extension AppModel {
         }
         switch ask.job {
         case .pictures:
-            // JOIN: find pictures. Start the search for `collection` here, and answer this turn from it.
-            tellCollection(CollectionAsk.picturesByHand(collection), ask, to: id, spoken: spoken)
+            tellCollection(CollectionAsk.picturesFromHere(collection), ask, to: id, spoken: spoken)
         case .fix:
-            // JOIN: fix a collection. Start the one job for `collection` here, and answer this turn from it.
             tellCollection(CollectionAsk.fixFromHere(collection), ask, to: id, spoken: spoken)
         }
         return true

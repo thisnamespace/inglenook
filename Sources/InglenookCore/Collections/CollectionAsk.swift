@@ -166,11 +166,15 @@ public struct CollectionAsk: Sendable, Hashable {
     }
 
     /// Until pictures can be found from here: what can be done, and where.
-    public static func picturesByHand(_ collection: ItemCollection) -> String {
-        "I can't fetch pictures from the web yet. Open \(collection.name) to add them with the camera or from your photos, or all at once from the maker's catalogue."
+    /// Said over the button that starts it (`CollectionTurnRows`).
+    public static func picturesFromHere(_ collection: ItemCollection) -> String {
+        let bare = collection.items.count { $0.picture == nil }
+        guard !collection.items.isEmpty else { return "There's nothing in \(title(collection)) yet. Fix can fill it in, pictures and all." }
+        guard bare > 0 else { return "Everything in \(title(collection)) has a picture already." }
+        return "I can look for \(bare == 1 ? "the one that's missing" : "all \(bare) that are missing") in \(title(collection)). You look through them before any are added."
     }
 
     public static func fixFromHere(_ collection: ItemCollection) -> String {
-        "Fix does that. It puts right the names in \(title(collection)) and adds the rest of the range, for you to check before anything changes."
+        "Fix does that. It looks the range up, puts right the names in \(title(collection)), adds the rest and finds pictures, for you to check before anything changes."
     }
 }
