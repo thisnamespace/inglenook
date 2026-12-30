@@ -1,16 +1,16 @@
 import Foundation
 
-// What the walk-through's answers already decide, so no tab asks again or sends the person to
+// What the set-up guide's answers already decide, so no tab asks again or sends the person to
 // Settings for it. Plain code: nothing here switches anything on (rules 1 and 3).
 
 extension AppSettings {
-    /// True once the person has answered this question: in the walk-through, by choosing or by
+    /// True once the person has answered this question: in the set-up guide, by choosing or by
     /// tapping Continue past what was ticked, or by making the same choice on its own screen.
     public func hasAnswered(_ step: OnboardingStep) -> Bool {
         answered.contains(step.rawValue)
     }
 
-    /// Records that a question was answered. The welcome and the summary ask nothing.
+    /// Records that a question was answered. The welcome and the list of answers ask nothing.
     public mutating func markAnswered(_ step: OnboardingStep) {
         guard OnboardingStep.questions.contains(step) else { return }
         answered.insert(step.rawValue)
@@ -18,7 +18,7 @@ extension AppSettings {
 }
 
 extension OnboardingStep {
-    /// The question that decides whether Inglenook may use this source, if the walk-through has one.
+    /// The question that decides whether Inglenook may use this source, if the set-up guide has one.
     public static func question(for source: ConnectorID) -> OnboardingStep? {
         switch source {
         case .calendar: .calendars
@@ -29,7 +29,7 @@ extension OnboardingStep {
 }
 
 extension SetupStep {
-    /// The walk-through's question for this step of the first-run list.
+    /// The set-up guide's question for this step.
     public var question: OnboardingStep {
         switch self {
         case .calendars: .calendars
@@ -39,12 +39,21 @@ extension SetupStep {
         }
     }
 
-    /// The steps still to decide: the ones the walk-through was closed before. An answered step is
+    /// The steps still to decide: the ones the set-up guide was closed before. An answered step is
     /// not listed again, whatever was chosen. A brain is optional and Inglenook starts with one,
     /// so with only that step left there is nothing left.
     public static func left(in vault: Vault) -> [SetupStep] {
         let left = allCases.filter { !vault.app.hasAnswered($0.question) }
         return left == [.brain] ? [] : left
+    }
+
+    /// What Home lists for someone who answered some of the guide's questions while it still opened a first run, and
+    /// neither finished it nor put the list away. Nobody new meets it: their first run is the short set-up. The guide's
+    /// first question is answered nowhere else.
+    public static func toCarryOn(in vault: Vault) -> [SetupStep] {
+        guard !vault.app.setupHidden, vault.app.hasAnswered(OnboardingStep.people),
+              vault.whatIUse.stage == nil, vault.whatIUse.chosen == nil else { return [] }
+        return left(in: vault)
     }
 }
 
@@ -80,7 +89,7 @@ extension Vault {
     }
 }
 
-/// Matches the names given in the walk-through to calendars and lists by their titles, so a
+/// Matches the names given in the set-up guide to calendars and lists by their titles, so a
 /// calendar called "Sam" or "Sam's swimming" needn't be named again in Settings, People. Only the
 /// name is kept, against the calendar's identifier, as when it is typed there (rule 6).
 public enum PersonTagMatcher {
@@ -111,7 +120,7 @@ public enum PersonTagMatcher {
     }
 }
 
-/// Whose each calendar or list is, as the walk-through holds it while its step is on screen. A
+/// Whose each calendar or list is, as the set-up guide holds it while its step is on screen. A
 /// calendar named after one person is offered as theirs, labelled as a suggestion; the person may
 /// change any of them. Nothing here is in the vault until `applied(to:)` is saved, which Continue
 /// does and no other way out of the step does (Michael's decision, 24 Dec 2026).
@@ -173,7 +182,7 @@ extension Vault {
         profiles.people.filter { !ProfileBook.isUntouchedPlaceholder($0) }
     }
 
-    /// Whether the walk-through ticks what is set for a question. It ticks nothing in advance
+    /// Whether the set-up guide ticks what is set for a question. It ticks nothing in advance
     /// (Michael's decision, 24 Dec 2026): a tick shows once the person has answered, here or on
     /// the choice's own screen, or has moved the setting from where a new install starts.
     public func showsChoice(for step: OnboardingStep) -> Bool {
@@ -188,7 +197,7 @@ extension Vault {
     }
 }
 
-// The walk-through's own words. Fixed text: nothing here is read from the family's data.
+// The set-up guide's own words. Fixed text: nothing here is read from the family's data.
 extension OnboardingStep {
     /// The question in two or three words, for the largest text sizes, where the full question
     /// filled the screen and hid the choices under it.
@@ -215,7 +224,7 @@ extension OnboardingStep {
         }
     }
 
-    /// What each access level lets the person do, said under the choice in the walk-through. It
+    /// What each access level lets the person do, said under the choice in the set-up guide. It
     /// recommends neither. Whether a brain's change waits for a tap is read from the grant as it
     /// stands, so the line is true at that moment (rule 4).
     public static func choiceLine(_ access: AccessLevel, reminders: Bool, grant: Grant) -> String {
@@ -273,7 +282,7 @@ extension OnboardingStep {
 }
 
 extension SetupStep {
-    /// What tapping the step's row on Today does, as the row's last line: "Switch on", or
+    /// What tapping the step's row on Home does, as the row's last line: "Switch on", or
     /// "Change" for one that is on already.
     public func actionLabel(in vault: Vault) -> String {
         isDone(in: vault) ? "Change" : "Switch on"

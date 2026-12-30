@@ -54,18 +54,16 @@ struct HiddenCalendarsNote: View {
     }
 }
 
-/// The first-run list on Today: what the walk-through didn't get to, calendars first. Each row
+/// What was left of the set-up guide by someone it opened a first run for, calendars first. Each row
 /// says what tapping it does, "Switch on", and opens that source's own screen, which says what it
 /// reads, writes and sends before anything is switched on. It stays until the person puts it away.
-/// The promise itself is in `OnboardingView`.
 struct SetupSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        // Only what the walk-through was closed before: an answered question isn't listed again,
-        // and with none left there is no list.
-        let left = SetupStep.left(in: model.vault)
-        if !model.vault.app.setupHidden, !left.isEmpty {
+        // An answered question isn't listed again, and with none left there is no list.
+        let left = SetupStep.toCarryOn(in: model.vault)
+        if !left.isEmpty {
             Section {
                 ForEach(left) { step in
                     let done = step.isDone(in: model.vault)
@@ -127,5 +125,20 @@ struct AskShortcutRow: View {
                 }
             }
         }
+    }
+}
+
+/// The set-up guide as the sheet it is, for a shot and for a test.
+struct SetUpGuideShot: View {
+    @State private var showing = false
+
+    var body: some View {
+        FindSettingView()
+            .task {
+                // A sheet opened as the tabs appear is sometimes dropped.
+                try? await Task.sleep(for: .seconds(0.7))
+                showing = true
+            }
+            .sheet(isPresented: $showing) { OnboardingView().talksInFront() }
     }
 }

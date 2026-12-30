@@ -396,6 +396,7 @@ final class AppModel {
             // The welcome that opens over Today is taken as seen, unless a test asks for it.
             vault.app.welcomeSeen = !ProcessInfo.processInfo.arguments.contains("-InglenookShowWelcome")
             vault.whatIUse = WhatIUseSeed.start()
+            vault = WhatIUseSeed.beforeSupports(vault)
             // Show tips switched off, to look at the quieter screens.
             if ProcessInfo.processInfo.arguments.contains("-InglenookHideTips") { vault.app.showTips = false }
             // "-InglenookOpenTab Board" opens on that tab, so a screenshot of it needs no taps.
@@ -406,7 +407,7 @@ final class AppModel {
             }
             // "-InglenookOpenSettings sent" opens that screen in Settings (see `SettingsScreen`).
             if SettingsScreen.asked != nil { selectedTab = .settings }
-            // "-InglenookSeedSetUp" is a walk-through gone through: three invented people, calendars
+            // "-InglenookSeedSetUp" is the set-up guide gone through: three invented people, calendars
             // and reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }
             // "-InglenookSeedCloudBrain" is Claude as the brain with calendars and Memory shown to
@@ -426,8 +427,8 @@ final class AppModel {
             // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
             if CostSeed.isOn { vault = CostSeed.vault(vault) }
             if SizeSeed.isOn { vault = SizeSeed.vault(vault) }
-            // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
-            // answered with what is set, to see a tab as it is after the walk-through.
+            // "-InglenookAnswered calendars,reminders" takes those of the set-up guide's questions as
+            // answered with what is set, to see a tab as it is after them.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
                 for name in arguments[flag + 1].split(separator: ",") {
                     if let step = OnboardingStep(rawValue: String(name)) { vault.app.markAnswered(step) }
@@ -520,8 +521,8 @@ final class AppModel {
     /// shown as a free day.
     private(set) var systemRefusesCalendars = false
     private(set) var systemRefusesReminders = false
-    /// Where the walk-through was when Inglenook locked, for it to open on again. In memory only.
-    var reopenSetUp: SetUpPlace?
+    /// The set-up guide was open in Settings when Inglenook locked, so it opens again there. In memory only.
+    var reopenSetUp = false
     /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
     /// ask for Face ID at once and open again.
     var staysLocked = false
@@ -905,7 +906,7 @@ final class AppModel {
         guard stillOpen(mark) else { return }
         update {
             $0.policy.set(grant, for: id)
-            // The person's own choice answers the walk-through's question, so no tab asks it again.
+            // The person's own choice answers the set-up guide's question, so no tab asks it again.
             // Not when iOS refused: then the choice wasn't taken, and the tab still offers it.
             if grant.access == asked, let question = OnboardingStep.question(for: id) { $0.app.markAnswered(question) }
         }
@@ -989,7 +990,7 @@ final class AppModel {
         reopenScreen = nil
         reopenSheet = nil
         reopenCapture = nil
-        reopenSetUp = nil
+        reopenSetUp = false
         forgetTravel()
         forgetWeather()
         weatherAreaFound = nil
@@ -1526,7 +1527,7 @@ final class AppModel {
         let sitter: SitterSheet
     }
 
-    /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
+    /// Deletes a profile, after the person's own second tap and `mayDeleteProfile`. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
         let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
@@ -3280,6 +3281,9 @@ final class AppModel {
                 }
             case .putHomeBack(let commands): try await putHomeBack(commands)
             case .restoreProfile(let id, let before):
+                // Taking back your own profile, or whether it is an adult's, changes who you are.
+                let mayGo = if let before { await mayMake(id, before.stage) } else { await mayDeleteProfile(id) }
+                guard mayGo else { return OwnerChange.refused }
                 update { vault in
                     if let before {
                         if let index = vault.profiles.people.firstIndex(where: { $0.id == id }) { vault.profiles.people[index] = before }

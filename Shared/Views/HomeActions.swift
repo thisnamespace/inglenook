@@ -3,7 +3,7 @@ import SwiftUI
 
 // What Today's own screen could do and the home screen couldn't, so that home can take its place for
 // everyone (Michael, 29 Dec 2026: "remove the switch for new home just make it the default"): the
-// walk-through on a first run, what Siri or a Shortcut hands over, adding an event, and the More menu.
+// short set-up on a first run, what Siri or a Shortcut hands over, adding an event, and the More menu.
 // The sheets hang from the whole home screen and not from the stage, which an iPhone doesn't always draw.
 
 /// A sheet over the home screen, asked for by a button on the stage.
@@ -48,7 +48,7 @@ final class HomeDoor {
     var removed: HomePart?
 }
 
-/// The home screen's sheets, the first run's walk-through, and what is handed over from outside.
+/// The home screen's sheets, the first run's short set-up, and what is handed over from outside.
 struct HomeSheets: ViewModifier {
     @Environment(AppModel.self) private var model
     @Bindable var door: HomeDoor

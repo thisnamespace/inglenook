@@ -394,8 +394,10 @@ extension AppModel {
         eraseMoney()
     }
 
-    private func ownerAgrees(to reason: String) async -> Bool {
-        if isUITest { return true }
+    /// Face ID, Touch ID or the passcode, for the money lock and for changing who you are (`AppModel+OwnerChange.swift`).
+    /// A UI test is agreed to, unless "-InglenookOwnerSaysNo" has it refused.
+    func ownerAgrees(to reason: String) async -> Bool {
+        if isUITest { return !ProcessInfo.processInfo.arguments.contains("-InglenookOwnerSaysNo") }
         return await KeyVault.ownerAgrees(to: reason)
     }
 

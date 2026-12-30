@@ -115,8 +115,9 @@ public enum AskSourcesOff {
     }
 }
 
-/// The first-run list on Today: what to switch on, in order, each with what the manifest says it
-/// reads. Every source still starts off; a step only opens that source's own screen.
+/// What to switch on, in order, each with what the manifest says it reads. Home lists what is left of them for someone
+/// who went part-way through the set-up guide when it opened a first run (`SetupStep.toCarryOn`).
+/// Every source still starts off; a step only opens that source's own screen.
 public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
     case calendars
     case reminders
@@ -167,21 +168,21 @@ public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// The promise, as the welcome's opening lines.
+    /// The promise, as the set-up guide's opening lines.
     public static let promise = [
         "Nothing goes to us. There is no Inglenook server.",
         "Every source starts switched off. You choose what Inglenook may read and change.",
         "A brain only proposes. Deletes and anything that leaves the house wait for your tap."
     ]
 
-    /// Under the first-run list. The brain does start on, as Apple's model on this device, so the
+    /// Under that list. The brain does start on, as Apple's model on this device, so the
     /// line is about sources and says so (rule 3: a source's default is off).
     public static let startHereFooter =
         "Tap a row to switch it on. Every source is off until you do. The brain starts as Apple's on-device brain. You can change each of these later in Settings."
 }
 
-/// The walk-through that opens over Today on the first run: one decision to a screen, in this
-/// order. A choice is written the way Settings writes it, as it is tapped, so every source still
+/// The set-up guide in Settings, Help: one decision to a screen, in this order. A first run opens the short set-up
+/// (`WhatIUse`) and not this. A choice is written the way Settings writes it, as it is tapped, so every source still
 /// starts off and nothing is switched on that the person didn't choose (rules 1 and 3). Fixed
 /// text: nothing here is read from the family's data.
 public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -199,7 +200,7 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
     /// The steps that ask something, for "2 of 6".
     public static let questions: [OnboardingStep] = allCases.filter { $0 != .welcome && $0 != .done }
 
-    /// "2 of 6", or nil on the welcome and the summary.
+    /// "2 of 6", or nil on the welcome and the list of answers.
     public var progress: String? {
         guard let index = Self.questions.firstIndex(of: self) else { return nil }
         return "\(index + 1) of \(Self.questions.count)"
@@ -225,7 +226,7 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
         case .briefing: "What may show while Inglenook is locked?"
         case .brain: "Who answers your questions?"
         case .lock: "When should Inglenook lock?"
-        case .done: "You're set up"
+        case .done: "Your answers"
         }
     }
 
@@ -238,7 +239,7 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
         case .briefing: "The morning notification, the widget and Siri work without Face ID, so you choose how much they may show."
         case .brain: "A brain answers your questions and proposes changes for you to confirm. Inglenook works without one."
         case .lock: "Inglenook opens with Face ID, Touch ID or your passcode."
-        case .done: "Home is ready."
+        case .done: "Tap an answer to change it."
         }
     }
 
@@ -249,8 +250,6 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
         switch self {
         case .calendars: PrivacyLines.readLine(for: .calendar, policy: policy, brains: brains)
         case .reminders: PrivacyLines.readLine(for: .reminders, policy: policy, brains: brains)
-        // With calendars on, the screen opens on the family's own day.
-        case .done where policy.grant(for: .calendar).access >= .read: "Here is your day, as Home will show it."
         default: detail
         }
     }

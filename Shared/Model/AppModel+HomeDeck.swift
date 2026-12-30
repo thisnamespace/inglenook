@@ -112,6 +112,8 @@ extension AppModel {
         }
         if vault.whatIUse.isOffered || vault.whatIUse.isPartWay(vault.policy) {
             cards.append(HomeCard(.aside(.whatIUse), .worthKnowing, reason: "Choose what you want a hand with"))
+        } else if !vault.supportsToOffer.isEmpty {
+            cards.append(HomeCard(.aside(.whatIUse), .canWait, reason: "Buttons that go with what you chose"))
         }
         if !dayDesk.asks.isEmpty || dayDesk.note != nil {
             cards.append(.covers(asking: dayDesk.asks.count))
@@ -149,10 +151,10 @@ extension AppModel {
             cards.append(HomeCard(.aside(.statement), .canWait, reason: "Time to share a statement"))
         }
         if hiddenCalendarsNote != nil { cards.append(HomeCard(.aside(.hiddenCalendars), .worthKnowing, reason: "Some calendars were hidden")) }
-        if !vault.app.setupHidden, vault.whatIUse.stage == nil, vault.whatIUse.chosen == nil, !SetupStep.left(in: vault).isEmpty {
+        if !SetupStep.toCarryOn(in: vault).isEmpty {
             cards.append(HomeCard(.aside(.startHere), .canWait, reason: "Set-up you left"))
         }
-        if !extraSupport.asked { cards.append(HomeCard(.aside(.extraSupport), .canWait, reason: "One question about extra help")) }
+        if !extraSupport.asked, vault.supportsToOffer.isEmpty { cards.append(HomeCard(.aside(.extraSupport), .canWait, reason: "One question about extra help")) }
         return cards
     }
 

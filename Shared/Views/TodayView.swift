@@ -258,11 +258,11 @@ struct TodayView: View {
                 }
             }
             #endif
-            // The walk-through, once, on the first run. Putting it away any way counts as seen.
+            // The short set-up, once, on the first run, as over Home. Putting it away any way counts as seen.
             .sheet(isPresented: Binding(
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
-            )) { OnboardingView().talksInFront() }
+            )) { WhatIUseView().talksInFront() }
             .sheet(item: $editingReminder) { seed in ReminderEditorView(seed: seed).talksInFront() }
             .sheet(isPresented: $capturing) { CaptureView().talksInFront() }
             .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item).talksInFront() }
@@ -516,7 +516,7 @@ struct TodayView: View {
         SetupSection()
 
         // Never asked: the choice comes first, since without it Today has no days to show. It is
-        // the same choice the walk-through offers, in place (`SwitchOnInPlace.swift`).
+        // the same choice the set-up guide offers, in place (`SwitchOnInPlace.swift`).
         if !calendarOn, model.vault.whyOff(.calendar) != .chosen {
             Section {
                 SourceOffRows(id: .calendar, brief: true)

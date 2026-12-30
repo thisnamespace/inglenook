@@ -56,7 +56,7 @@ extension AppModel {
         reopenScreen = nil
         reopenSheet = nil
         reopenCapture = nil
-        reopenSetUp = nil
+        reopenSetUp = false
         var place = KeptPlace(savedAt: Date())
         if let packed = cleanup.packForLock() {
             place.cleanUp = packed.place
@@ -116,11 +116,9 @@ extension AppModel {
             break
         }
         kept.form = nil
-        if let setUp = kept.setUp {
-            // The walk-through opens by itself over Today until it has been seen, and takes this.
-            if !vault.app.setupHidden, !vault.app.welcomeSeen { reopenSetUp = setUp }
-            kept.setUp = nil
-        }
+        // The set-up guide opens again if Settings was in front. If not, its place waits in What Inglenook knows until the
+        // guide is opened, which takes it (`takeSetUpPlace`).
+        if kept.setUp != nil, selectedTab == .settings { reopenSetUp = true }
         if let job = kept.collectionJob {
             // Its collection's page says there is something to look through.
             let mark = openMark
@@ -142,8 +140,21 @@ extension AppModel {
             reopenScreen = .cleanUp
         }
         if kept.cleanUp == nil { kept.scanKey = nil }
+        // The guide may have taken its place while the rest was put back.
+        kept.setUp = vault.keptPlace?.setUp
         let left = kept.isEmpty ? nil : kept
         if left != vault.keptPlace { update { $0.keptPlace = left } }
+    }
+
+    /// Where the set-up guide was, for the guide to open on, and out of the vault.
+    func takeSetUpPlace() -> SetUpPlace? {
+        reopenSetUp = false
+        guard var kept = vault.keptPlace, let setUp = kept.setUp else { return nil }
+        let isOld = kept.isExpired(now: Date())
+        kept.setUp = nil
+        let left = kept.isEmpty ? nil : kept
+        update { $0.keptPlace = left }
+        return isOld ? nil : setUp
     }
 
     /// Settings, What Inglenook knows: Clear.

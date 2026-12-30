@@ -76,6 +76,43 @@ extension FlowTests {
         snap("Find a setting")
     }
 
+    /// Two of the choices switch a button or two on, and say so before they are made.
+    @MainActor
+    func testChoosingLookingAfterMyselfSwitchesItsButtonsOn() throws {
+        try launch(arguments: Self.calm + ["day", "-InglenookShowSetup", "-InglenookShowWelcome", "-InglenookExtraSupportUnasked"])
+        let myself = app.buttons["use-myself"].firstMatch
+        XCTAssertTrue(find(myself), "Looking after myself isn't one of the choices.")
+        XCTAssertTrue(myself.label.contains("switches on Sit with me and Rough day"), "It doesn't say what it switches on.")
+        snap("What a choice switches on")
+        myself.tap()
+        reach(app.buttons["use-continue"].firstMatch)
+        XCTAssertTrue(text(containing: "That's it").waitForExistence(timeout: 5), "It asks for something nobody needs.")
+        reach(app.buttons["use-done"].firstMatch)
+        XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
+
+        openSettings()
+        reach(button(startingWith: "Extra support"))
+        let sit = app.switches["Sit with me"].firstMatch
+        XCTAssertTrue(find(sit), "Extra support is off.")
+        XCTAssertEqual(sit.value as? String, "1", "Sit with me is off.")
+        let breakDown = app.switches["Break this down, and sort what's on my mind"].firstMatch
+        XCTAssertTrue(find(breakDown))
+        XCTAssertEqual(breakDown.value as? String, "0", "Something nobody chose is on.")
+        snap("Extra support after choosing")
+    }
+
+    /// Someone who had chosen them already is offered their buttons once.
+    @MainActor
+    func testTheButtonsAreOfferedOnceToSomeoneWhoHadChosen() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookOfferSupports"])
+        let yes = app.buttons["home-supports-on"].firstMatch
+        XCTAssertTrue(find(yes, swipes: 8), "Home doesn't offer them.")
+        snap("Buttons offered once")
+        yes.tap()
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 5), "It is offered again.")
+        XCTAssertTrue(find(app.buttons["Sit with me"].firstMatch, swipes: 8) || findAbove(app.buttons["Sit with me"].firstMatch), "Sit with me isn't on Home.")
+    }
+
     /// Someone who had Inglenook already is offered it once, and a no is the end of it.
     @MainActor
     func testItIsOfferedOnceToSomeoneWhoHadInglenook() throws {
