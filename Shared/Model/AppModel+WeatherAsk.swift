@@ -147,7 +147,8 @@ extension AppModel {
     }
 
     /// Apple Weather for an area, or what it said in the last 15 minutes.
-    private func forecast(at area: GeoPoint) async throws -> FoundWeather {
+    /// - Parameter purpose: what its line in the Sent log says.
+    func forecast(at area: GeoPoint, purpose: String = "The weather you asked about") async throws -> FoundWeather {
         if let found = weatherFound[area], abs(found.at.timeIntervalSinceNow) < Self.weatherGoodFor { return found }
         if isUITest {
             // No network in UI tests: a made-up day.
@@ -158,7 +159,7 @@ extension AppModel {
             })
         }
         let mark = openMark
-        let line = beginSend(EgressRecord(host: ConnectorManifest.appleWeatherDestination, purpose: "The weather you asked about",
+        let line = beginSend(EgressRecord(host: ConnectorManifest.appleWeatherDestination, purpose: purpose,
                                           sources: [.weather], bytesSent: 0))
         do {
             let (current, daily) = try await WeatherService.shared.weather(

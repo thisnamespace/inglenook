@@ -2139,6 +2139,49 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Whole days out before and after they are found, something small, a child's nap, and Home the evening before,
+    /// at both sizes (`DayOutSeed`).
+    @MainActor
+    func testWholeDaysOutPassTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let size = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [], suffix = large ? ", large text" : ""
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedDayOut", "-InglenookOpenSettings", "daysout"] + size
+            app.launch()
+            settle(app)
+            if !app.tab("Settings").isSelected { open("Settings", in: app) }
+            closeSidebarOverContent(app)
+            settle(app)
+            try auditAtLargeText(app, "Days out" + suffix, into: &findings)
+            let find = app.buttons["Find ideas"].firstMatch
+            for _ in 0..<8 where !(find.exists && find.isHittable) { app.swipeUp() }
+            find.tap()
+            let go = app.buttons["day-out-go"].firstMatch
+            XCTAssertTrue(go.waitForExistence(timeout: 15), "No whole day was found.")
+            for _ in 0..<6 where !go.isHittable { app.swipeUp() }
+            settle(app)
+            try auditAtLargeText(app, "A whole day out" + suffix, into: &findings)
+            app.terminate()
+            for (arguments, name) in [(["-InglenookConversationFirst", "YES", "-InglenookSeedDayOut", "evening"], "Home the evening before"),
+                                      (["-InglenookSeedDayOut", "evening", "-InglenookOpenSettings", "outings"], "Days out so far"),
+                                      (["-InglenookSeedDayOut", "-InglenookOpenSettings", "crafts"], "Things to make"),
+                                      (["-InglenookOpenSettings", "crafts"], "Things to make, nothing ticked"),
+                                      (["-InglenookSeedDayOut", "-InglenookOpenSettings", "craftmaterials"], "What we have to make things with"),
+                                      (["-InglenookSeedDayOut", "-InglenookOpenSettings", "craftsmade"], "Made and kept")] {
+                let next = XCUIApplication()
+                next.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + arguments + size
+                next.launch()
+                settle(next)
+                closeSidebarOverContent(next)
+                settle(next)
+                try auditAtLargeText(next, name + suffix, into: &findings)
+                next.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Break this down and What's on my mind, each a sheet with something typed, at both sizes.
     @MainActor
     func testBreakingDownAndSortingPassTheAudit() throws {

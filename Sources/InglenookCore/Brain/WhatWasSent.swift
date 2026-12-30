@@ -55,6 +55,14 @@ public struct WhatWasSent: Sendable, Equatable {
     /// A place Apple Maps was asked for and didn't know.
     public static let placeNotFound = WhatWasSent(lines: ["Apple Maps was asked for the place by its name, and didn't find it. No AI was asked."], listedInSentLog: true)
 
+    /// Whole days out, found by plain code with Apple Maps.
+    /// - Parameter weather: Weather is on, so Apple Weather was asked about each place too.
+    public static func dayOut(weather: Bool) -> WhatWasSent {
+        WhatWasSent(lines: ["Apple Maps was asked for places near your area, how long each journey takes, and car parks and places to eat close by."
+                                + (weather ? " Apple Weather was asked for the forecast there, to about a kilometre." : ""),
+                            "Apple never got your question, who is going or why. No AI was asked, and none was told."], listedInSentLog: true)
+    }
+
     /// An email looked for in Gmail by plain code.
     public static let mail = WhatWasSent(lines: ["Inglenook looked in Gmail itself, from this device. Google was sent the words it searched your inbox for. No AI was asked, or shown an email."],
                                          listedInSentLog: true)

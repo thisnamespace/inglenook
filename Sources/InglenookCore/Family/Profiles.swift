@@ -155,6 +155,10 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     /// Nicknames and other names the person goes by, such as "Izzy" for Isabel. Typed in Settings,
     /// People. Web search's shield replaces these as it does the name; no brain is shown them.
     public var alsoCalled: [String] = []
+    /// A child's usual nap and bedtime, typed in Settings, People, so a day out fits round them. Bedtime is
+    /// in minutes after midnight. No brain is shown either.
+    public var nap: NapTime?
+    public var bedtime: Int?
     /// The family member this profile belongs to, once family connecting links them.
     public var memberID: UUID?
     public var createdAt: Date
@@ -181,7 +185,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, stage, birthMonth, birthYear, allergies, food, likes, dislikes, access, memberships, notes, alsoCalled
-        case memberID, createdAt, noKnownAllergies
+        case memberID, createdAt, noKnownAllergies, nap, bedtime
     }
 
     public init(from decoder: Decoder) throws {
@@ -202,6 +206,8 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
         memberID = try c.decodeIfPresent(UUID.self, forKey: .memberID)
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSince1970: 0)
         noKnownAllergies = try c.decodeIfPresent(Bool.self, forKey: .noKnownAllergies) ?? false
+        nap = (try? c.decodeIfPresent(NapTime.self, forKey: .nap)) ?? nil
+        bedtime = ((try? c.decodeIfPresent(Int.self, forKey: .bedtime)) ?? nil).flatMap(DayOutWishes.minutes)
     }
 
     public func tags(_ field: Field) -> [ProfileTag] {
@@ -230,7 +236,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     /// profile starts as an adult.
     public var hasDetails: Bool {
         stage != .adult || birthMonth != nil || birthYear != nil || noKnownAllergies || !notes.isEmpty
-            || !alsoCalled.isEmpty || Field.allCases.contains { !tags($0).isEmpty }
+            || !alsoCalled.isEmpty || nap != nil || bedtime != nil || Field.allCases.contains { !tags($0).isEmpty }
     }
 
     /// Every tag a brain added, for What Inglenook knows.

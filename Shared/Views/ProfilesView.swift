@@ -330,6 +330,8 @@ struct ProfileEditor: View {
                 tagSection(field, in: profile)
             }
 
+            if profile.stage == .child { RoutineSection(profile: profile) }
+
             PersonOutingsSection(person: profileID)
 
             PersonCollectionsSection(profile: profile)

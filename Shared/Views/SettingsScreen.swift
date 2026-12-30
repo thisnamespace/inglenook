@@ -13,7 +13,7 @@ import SwiftUI
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
-///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
+///   `chores` (Pip's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
@@ -44,6 +44,8 @@ enum SettingsScreen: Hashable {
     /// card's three months read; add "-InglenookSeedSpent" for the money lock, on and open.
     case money, statement
     case savePayments, spent
+    /// Things to make, with "-InglenookSeedDayOut", and what is in for them.
+    case crafts, craftMaterials, craftsMade
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
     case placeLook
     /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
@@ -110,6 +112,9 @@ enum SettingsScreen: Hashable {
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
+        case "crafts": self = .crafts
+        case "craftmaterials": self = .craftMaterials
+        case "craftsmade": self = .craftsMade
         case "noticed": self = .noticed
         case "visitors": self = .visitors
         case "visitor": self = .visitor
@@ -238,6 +243,9 @@ enum SettingsScreen: Hashable {
         case .chores: ChildChoresView(person: "Pip")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()
+        case .crafts: CraftsView()
+        case .craftMaterials: CraftMaterialsView()
+        case .craftsMade: CraftsKnownView()
         case .noticed: NoticedView()
         case .visitors: VisitorsView()
         case .visitor: FirstVisitorScreen()

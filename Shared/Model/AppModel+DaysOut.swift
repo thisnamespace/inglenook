@@ -7,9 +7,6 @@ import InglenookCore
 extension AppModel {
     var daysOutOn: Bool { vault.policy.allows(.read, on: .daysOut) }
 
-    /// Searches and drive times asked of Apple Maps for one "Find ideas", at most.
-    static let mostDrives = 10
-
     enum PlaceProblem: LocalizedError {
         case noArea
         case notFound(String)
@@ -41,47 +38,62 @@ extension AppModel {
         }
     }
 
-    /// Ideas for exactly the people going, each with its drive.
-    func findDaysOut(_ plan: OutingPlan) async throws -> [OutingIdea] {
-        guard daysOutOn else { return [] }
+    /// What Apple Maps found for one tap: the ideas scored, and everywhere it named, for a wet day.
+    struct DaysFound {
+        var ideas: [OutingIdea] = []
+        var places: [OutingPlace] = []
+        var sites: [OutingPlace.ID: URL] = [:]
+    }
+
+    /// Ideas for exactly the people going, each with its journey. At most `DayOutPlanner.searches` searches, and
+    /// `journeys` journeys less the ones kept for somewhere dry (`AppModel+DayOut.swift`).
+    func findDaysOut(_ plan: OutingPlan, by mode: TravelMode) async throws -> DaysFound {
+        guard daysOutOn else { return DaysFound() }
         let mark = openMark
         let area = try await familyPoint(for: .daysOut, purpose: "Finding your area for days out")
-        guard stillOpen(mark) else { return [] }
+        guard stillOpen(mark) else { return DaysFound() }
         // A kind at a time, the likeliest for this group first.
-        var found: [[OutingPlace]] = []
+        var found: [[FoundPlace]] = []
         var failure: Error?
-        for kind in OutingScorer.kinds(for: plan, book: vault.outings, calendar: .current) {
+        for kind in DayOutPlanner.kinds(for: plan, book: vault.outings, calendar: .current) {
             let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: "Looking for a day out",
                                               sources: [.daysOut], bytesSent: 0))
             do {
-                found.append(try await OutingSearch.places(kind, near: area, metres: plan.travel.searchMetres, isUITest: isUITest))
+                found.append(try await OutingSearch.places(kind, near: area, metres: mode.searchMetres(plan.travel), isUITest: isUITest))
                 finishSend(line, .answered)
             } catch {
                 // None of a kind is an error to MapKit. The other kinds are still looked for.
                 finishSend(line, SendOutcome.of(error))
                 failure = error
             }
-            guard stillOpen(mark) else { return [] }
+            guard stillOpen(mark), daysOutOn else { return DaysFound() }
         }
-        // The first of each kind, then the second of each, so one kind doesn't take every drive time.
+        // The first of each kind, then the second of each, so one kind doesn't take every journey.
         let longest = found.map(\.count).max() ?? 0
         let order = (0..<longest).flatMap { index in found.compactMap { $0.indices.contains(index) ? $0[index] : nil } }
         if order.isEmpty, let failure { throw failure }
         var driven: [(place: OutingPlace, driveMinutes: Int)] = []
-        for place in order.prefix(Self.mostDrives) {
-            guard let destination = JourneyDestination(name: place.name, point: place.point) else { continue }
-            let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: "How long the drive takes",
-                                              sources: [.daysOut], bytesSent: 0))
-            do {
-                let seconds = try await travelTimes.seconds(from: area, to: destination, by: .driving, arriving: plan.start)
-                finishSend(line, .answered)
-                driven.append((place, max(1, Int((seconds / 60).rounded(.up)))))
-            } catch {
-                finishSend(line, SendOutcome.of(error))
-            }
-            guard stillOpen(mark) else { return [] }
+        for place in order.map(\.place).prefix(DayOutPlanner.journeys - DayOutPlanner.show) {
+            if let minutes = await journeyMinutes(from: area, to: place, by: mode, arriving: plan.start) { driven.append((place, minutes)) }
+            guard stillOpen(mark), daysOutOn else { return DaysFound() }
         }
-        return OutingScorer.ideas(driven, plan: plan, book: vault.outings, calendar: .current)
+        return DaysFound(ideas: OutingScorer.ideas(driven, plan: plan, book: vault.outings, calendar: .current), places: order.map(\.place),
+                         sites: Dictionary(order.compactMap { one in one.site.map { (one.place.id, $0) } }, uniquingKeysWith: { first, _ in first }))
+    }
+
+    /// How long one journey takes, from Apple Maps, with its line in the Sent log. Nil when it has no answer.
+    func journeyMinutes(from start: GeoPoint, to place: OutingPlace, by mode: TravelMode, arriving: Date) async -> Int? {
+        guard let destination = JourneyDestination(name: place.name, point: place.point) else { return nil }
+        let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: "How long the journey takes",
+                                          sources: [.daysOut], bytesSent: 0))
+        do {
+            let seconds = try await travelTimes.seconds(from: start, to: destination, by: mode, arriving: arriving)
+            finishSend(line, .answered)
+            return max(1, Int((seconds / 60).rounded(.up)))
+        } catch {
+            finishSend(line, SendOutcome.of(error))
+            return nil
+        }
     }
 
     /// The day out to ask "How was it?" about, on Today.

@@ -356,7 +356,7 @@ import Testing
         let words = sent.lines.joined(separator: " ")
         for part in ["Claude searched the web", "Anthropic", "a family name", "Leeds", "30 days"] { #expect(words.contains(part), "\(part)") }
         // Apple Weather's answer never says a brain's company got it.
-        for plain in [WhatWasSent.weather(named: true), .weather(named: false), .plainly, .mail, .placeNotFound] {
+        for plain in [WhatWasSent.weather(named: true), .weather(named: false), .plainly, .mail, .placeNotFound, .dayOut(weather: true)] {
             #expect(!plain.lines.joined().contains("Anthropic") && plain.lines.joined().contains("No AI was asked"))
         }
         let brain = WhatWasSent.brain(AskFooterWords.words(.init(brain: .claude, outcome: .answered, sentTo: "api.anthropic.com", sources: [])), removed: [.school])
