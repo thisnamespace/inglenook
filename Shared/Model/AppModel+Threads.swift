@@ -51,12 +51,12 @@ extension AppModel {
         }
     }
 
-    /// "Carry on with that one instead": the reply is asked again in the conversation it was meant for.
-    func carryOnWithThatOne() async {
+    /// "Carry on with that one instead", tapped or said: the reply is asked again in the conversation it was meant for.
+    func carryOnWithThatOne(spoken: Bool = false) async {
         guard let left = leftBehind, let id = left.id else { return }
-        leaveThread()
+        makeWay()
         openConversation(id)
-        await say(left.question, feature: left.feature, handedOver: left.handedOver, picksUp: false)
+        await say(left.question, feature: left.feature, spoken: spoken, handedOver: left.handedOver, picksUp: false)
     }
 
     // MARK: One long conversation, split
@@ -71,10 +71,27 @@ extension AppModel {
             let parts = ThreadSplit.count(open, sends: sends)
             if parts > 1 {
                 splitOffer = SplitOffer(id: nil, parts: parts)
+                offerToSplit()
                 return
             }
         }
-        if let past = vault.conversations.worthSplitting(sends: sends) { splitOffer = SplitOffer(id: past.id, parts: past.parts) }
+        if let past = vault.conversations.worthSplitting(sends: sends) {
+            splitOffer = SplitOffer(id: past.id, parts: past.parts)
+            // Only shown where there is nothing else to read.
+            if exchanges.isEmpty { offerToSplit() }
+        }
+    }
+
+    /// With a conversation above it, a plain yes is more likely the answer to that: "split it" is clear.
+    private func offerToSplit() {
+        let isAlone = exchanges.isEmpty
+        offer(SpokenOffer(.splitConversation, takesPlainYes: isAlone), after: exchanges.last?.id, wasAsked: isAlone) { model in
+            model.leaveLongThread()
+            return "OK, left as it is."
+        } accept: { model, _, _ in
+            model.splitLongThread()
+            return model.splitDone.map { OfferOutcome.aloud("Done. It's \($0.parts) conversations now, in Past conversations.") } ?? .done
+        }
     }
 
     /// "Split into separate conversations". The open one goes on the list first, where its parts take its place.

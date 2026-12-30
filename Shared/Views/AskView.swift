@@ -224,7 +224,7 @@ struct ConversationThread: View {
                     }
                 }
 
-                if let left = model.leftBehind, model.exchanges.count == 1 { LeftBehindRows(left: left, thinking: thinking) }
+                if let left = model.leftBehind { LeftBehindRows(left: left, thinking: thinking) }
 
                 ForEach(model.exchanges) { exchange in
                     // The turn itself: your words on one side, the answer on the other.
@@ -282,7 +282,7 @@ struct ConversationThread: View {
                     .lookRows()
                 }
 
-                if let picked = model.pickedUp, model.exchanges.count == 1, !thinking { PickedUpRows(picked: picked) }
+                if !model.pickedUp.isEmpty, !thinking { PickedUpRows(found: model.pickedUp) }
 
                 // Offered once, where the long one is, or where there is nothing else to read.
                 if !thinking, model.splitOffer?.id == nil || model.exchanges.isEmpty { SplitThreadRows() }

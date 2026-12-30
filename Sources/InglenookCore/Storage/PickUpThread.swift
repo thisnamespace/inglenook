@@ -39,16 +39,25 @@ extension ConversationShelf {
         return word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss") ? String(word.dropLast()) : word
     }
 
+    /// A conversation a question seems to go back to, and the word that says so, as it was asked: "boiler".
+    public struct Match: Sendable, Equatable {
+        public var id: PastConversation.ID
+        public var about: String?
+    }
+
     /// The conversation on the list a new question seems to go back to, to offer under its answer.
     /// - Parameter names: the family's names. They are in many conversations, so they say little about which.
-    public func pickUp(_ question: String, names: [String]) -> PastConversation.ID? {
+    public func pickUp(_ question: String, names: [String]) -> PastConversation.ID? { pickUps(question, names: names).first?.id }
+
+    /// The same, with any others that match nearly as well, the likeliest first.
+    public func pickUps(_ question: String, names: [String], most: Int = 3) -> [Match] {
         let ignored = Set(names.flatMap { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(separator: " ").map(String.init) })
         let wanted = Self.subject(question, ignoring: ignored)
-        guard !wanted.isEmpty else { return nil }
+        guard !wanted.isEmpty else { return [] }
         let past = listed.map { conversation in
             (conversation, Self.subject(conversation.thread.named().exchanges.map { $0.question + " " + $0.reply }.joined(separator: " "), ignoring: ignored))
         }
-        guard !past.isEmpty else { return nil }
+        guard !past.isEmpty else { return [] }
         // A word in few conversations says more about which one is meant than a word in most of them.
         var weight: [String: Double] = [:]
         for word in wanted {
@@ -56,18 +65,27 @@ extension ConversationShelf {
             weight[word] = holding == 0 ? 1 : 1 + log(Double(past.count + 1) / Double(holding))
         }
         let whole = weight.values.reduce(0, +)
-        let ranked = past.map { conversation, words -> (conversation: PastConversation, shared: Int, share: Double) in
+        let ranked = past.map { conversation, words -> (conversation: PastConversation, shared: Set<String>, share: Double) in
             let shared = wanted.intersection(words)
-            return (conversation, shared.count, shared.reduce(0) { $0 + (weight[$1] ?? 0) } / whole)
+            return (conversation, shared, shared.reduce(0) { $0 + (weight[$1] ?? 0) } / whole)
         }
-        .filter { $0.shared > 0 }
+        .filter { !$0.shared.isEmpty }
         // `listed` is newest first, and a stable order keeps the newer of two that match alike.
         .enumerated().sorted { ($1.element.share, $0.offset) < ($0.element.share, $1.offset) }.map(\.element)
-        guard let best = ranked.first else { return nil }
+        guard let best = ranked.first else { return [] }
 
         let text = " " + question.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         let returning = Self.goingBack.contains { text.contains(" " + $0) }
-        let likely = best.share >= 0.5 && (best.shared >= 2 || returning || best.share >= 0.99)
-        return likely ? best.conversation.id : nil
+        let likely = best.share >= 0.5 && (best.shared.count >= 2 || returning || best.share >= 0.99)
+        guard likely else { return [] }
+        let asked = question.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return ranked.filter { $0.share >= best.share * 0.8 }.prefix(most).map { match in
+            // A word its title has says best what it was about, then the rarest.
+            let inTitle = Self.subject(match.conversation.title, ignoring: ignored)
+            let word = match.shared.max { a, b in
+                (inTitle.contains(a) ? 1 : 0, weight[a] ?? 0, b) < (inTitle.contains(b) ? 1 : 0, weight[b] ?? 0, a)
+            }
+            return Match(id: match.conversation.id, about: word.flatMap { word in asked.first { Self.stem($0) == word } })
+        }
     }
 }

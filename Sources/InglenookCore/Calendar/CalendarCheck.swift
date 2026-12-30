@@ -222,7 +222,7 @@ public struct CalendarCheck: Sendable, Equatable {
 public enum CalendarCheckAnswer {
     static let most = 3
 
-    /// - Parameter aloud: said, with nobody looking: the buttons are named, not asked about.
+    /// - Parameter aloud: said, with nobody looking.
     public static func words(_ question: CalendarCheckQuestion, _ check: CalendarCheck, aloud: Bool = false, now: Date, calendar: Calendar) -> String {
         var lines: [String] = []
         if !question.onlyClashes { lines += doubled(check, aloud: aloud) }
@@ -247,7 +247,16 @@ public enum CalendarCheckAnswer {
         if check.nobodySet {
             lines.append("I can only tell a clash once I know whose each calendar is, and none has a person yet.")
         }
+        // Out loud the question comes last, so that a yes is for it.
+        if aloud, !question.onlyClashes, !check.doubled.isEmpty { lines.append("Shall I hide \(check.doubled.count == 1 ? "one" : "the spares")?") }
         return lines.joined(separator: lines.count > 2 && !aloud ? "\n" : " ")
+    }
+
+    /// Said once they are: "Family (Google) is hidden in Inglenook."
+    public static func hidden(_ titles: [String]) -> String {
+        guard !titles.isEmpty else { return "Nothing was hidden." }
+        let one = titles.count == 1
+        return "Done. \(EventRowStyle.list(titles)) \(one ? "is" : "are") hidden in Inglenook. The Calendar app still shows \(one ? "it" : "them")."
     }
 
     /// "Two calendars hold the same 14 events: Family and Family (Google). Hide one?"
@@ -258,7 +267,7 @@ public enum CalendarCheckAnswer {
         }
         if check.doubled.count > most { lines.append("And \(check.doubled.count - most) more like that.") }
         let one = check.doubled.count == 1
-        lines[lines.count - 1] += aloud ? " There's a button in the conversation to hide \(one ? "one" : "the spares")." : one ? " Hide one?" : " Hide the spares?"
+        if !aloud { lines[lines.count - 1] += one ? " Hide one?" : " Hide the spares?" }
         return lines
     }
 

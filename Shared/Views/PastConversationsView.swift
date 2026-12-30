@@ -379,16 +379,22 @@ struct TidiedNotice: View {
     }
 }
 
-/// In Ask: the earlier conversation this question seems to go back to, with the way into it. See `AppModel.PickedUp`.
+/// In Ask: the earlier conversations this question seems to go back to, with the way into each. A yes, said or
+/// typed, does the same. See `AppModel.PickedUp`.
 struct PickedUpRows: View {
     @Environment(AppModel.self) private var model
-    let picked: AppModel.PickedUp
+    let found: [AppModel.PickedUp]
 
     var body: some View {
-        let when = picked.lastUsed.formatted(.dateTime.weekday(.wide).day().month(.wide))
         Section {
-            Text("You asked about this on \(when): \u{201C}\(picked.title)\u{201D}")
-            Button("Carry on from it") { Task { await model.carryOnInstead() } }
+            ForEach(found, id: \.id) { picked in
+                let when = picked.lastUsed.formatted(.dateTime.weekday(.wide).day().month(.wide))
+                Text("You asked about this on \(when): \u{201C}\(picked.title)\u{201D}")
+                Button("Carry on from it") { Task { await model.carryOn(from: picked) } }
+                    .accessibilityLabel("Carry on from \u{201C}\(picked.title)\u{201D}")
+                    .accessibilityIdentifier("carry-on-from-it")
+            }
+            Button("Stay here") { model.stayHere() }
         }
         .lookRows()
     }

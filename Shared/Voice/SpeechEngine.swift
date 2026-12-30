@@ -58,6 +58,21 @@ final class AnswerSpeaker {
         didSet { VoicePresence.shared.handsFree = onFinish != nil }
     }
 
+    /// A question to say once the next answer has been said, such as an offer to go back to an earlier
+    /// conversation: asked for only then, when what the answer said is known. Used once, and dropped by a stop.
+    var afterwards: (() -> (words: String, voice: VoiceSettings)?)?
+
+    /// The answer has been said in full: what follows it, if anything, and then it is over.
+    private func ended() {
+        let more = afterwards?()
+        afterwards = nil
+        guard let more else {
+            onFinish?()
+            return
+        }
+        say(more.words, voice: more.voice.spoken) { [weak self] in self?.onFinish?() }
+    }
+
     /// An answer, with the voice chosen in Settings, Voice, in that voice's own way of speaking unless
     /// it is switched off there.
     /// - Parameter plainly: true for words that are said as they are: a failure, or a session's prompts.
@@ -77,7 +92,7 @@ final class AnswerSpeaker {
         guard silenced != id else { return }
         if streamed?.id != id {
             // "I'm searching the web" is finished first.
-            if !saysWait { stop() }
+            if !saysWait { quiet() }
             streamed = (id, SpokenStream(), settings)
         }
         streamed?.stream.add(words)
@@ -105,7 +120,7 @@ final class AnswerSpeaker {
             }
         } else if current.stream.isOver {
             streamed = nil
-            onFinish?()
+            ended()
         }
     }
 
@@ -126,15 +141,15 @@ final class AnswerSpeaker {
             held = (text, voice, orPlainly)
             return
         }
-        stop()
-        say(text, voice: voice, orPlainly: orPlainly) { [weak self] in self?.onFinish?() }
+        quiet()
+        say(text, voice: voice, orPlainly: orPlainly) { [weak self] in self?.ended() }
     }
 
     /// A few words while an answer is on its way. Not an answer: hands-free doesn't listen again after
     /// them, and an answer that comes meanwhile follows them.
     func wait(_ words: String, voice settings: VoiceSettings) {
         guard !saysWait, !VoicePresence.shared.speaking else { return }
-        stop()
+        quiet()
         saysWait = true
         say(words, voice: settings.spoken) { [weak self] in
             guard let self else { return }
@@ -175,6 +190,12 @@ final class AnswerSpeaker {
     }
 
     func stop() {
+        afterwards = nil
+        quiet()
+    }
+
+    /// Stops the voice, for what is said next to follow.
+    private func quiet() {
         generation += 1
         saying = ""
         saysWait = false
