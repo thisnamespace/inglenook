@@ -454,7 +454,7 @@ extension OwnDeviceState {
                 }
             case .deviceItem:
                 ingestItem(record)
-            case .item, .wrappedKey, .deviceKey, .joinRequest:
+            case .item, .wrappedKey, .deviceKey, .joinRequest, .chatBell:
                 continue
             }
         }
