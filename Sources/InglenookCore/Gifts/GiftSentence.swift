@@ -38,13 +38,6 @@ public struct GiftDraft: Sendable, Hashable {
     public var source: GiftSource
     public var question: Question?
 
-    /// An empty one, for a form that is filled in again.
-    public init() {
-        who = ""
-        what = ""
-        source = .typed
-    }
-
     /// Answers "Who is it for?" or "Which one do you mean?".
     public mutating func answerWho(_ name: String, book: GiftBook) {
         who = ProfileText.oneLine(name)
@@ -70,6 +63,11 @@ public struct GiftDraft: Sendable, Hashable {
         occasion = read.occasion ?? occasion
         question = GiftSentence.question(who: who, what: what, matches: personID == nil ? book.people(named: who) : [])
     }
+}
+
+extension GiftDraft {
+    /// An empty one, for a form that is filled in again. Out here, so the struct keeps its own initialiser.
+    public init() { self.init(who: "", what: "", source: .typed) }
 }
 
 public enum GiftSentence {
