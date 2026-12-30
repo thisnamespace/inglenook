@@ -468,6 +468,8 @@ final class SpeechInput {
     }
 
     private(set) var phase = Phase.idle
+    /// Goes up as waiting for the model starts or is cancelled, so an old wait changes nothing.
+    @ObservationIgnored private var wait = 0
     /// What's been heard so far in this session.
     private(set) var text = ""
 
@@ -550,22 +552,35 @@ final class SpeechInput {
     }
 
     /// Called only after the user agrees. Apple's system downloads the model; no audio or text is sent.
-    func downloadModel() async {
-        guard #available(iOS 26, *) else { return }
+    /// - Returns: false when it didn't come, or the person stopped waiting for it.
+    func downloadModel() async -> Bool {
+        guard #available(iOS 26, *) else { return false }
+        wait += 1
+        let mine = wait
         phase = .downloading
         do {
             guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: .current) else {
-                phase = .unavailable(Self.noOnDevice)
-                return
+                if mine == wait { phase = .unavailable(Self.noOnDevice) }
+                return false
             }
             let transcriber = DictationTranscriber(locale: locale, preset: .progressiveShortDictation)
             if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
                 try await request.downloadAndInstall()
             }
+            guard mine == wait else { return false }
             phase = .idle
+            return true
         } catch {
-            phase = .unavailable("The speech model didn't download: \(error.localizedDescription)")
+            if mine == wait { phase = .unavailable("The speech model didn't download: \(error.localizedDescription)") }
+            return false
         }
+    }
+
+    /// Cancel, while the model is on its way. iOS may still finish getting it, and Talk then starts at once next time.
+    func stopWaitingForModel() {
+        guard phase == .downloading else { return }
+        wait += 1
+        phase = .idle
     }
 
     func dismissProblem() {

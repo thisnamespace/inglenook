@@ -147,11 +147,7 @@ struct HomePinSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(session.isUp ? "Done" : "Cancel") { dismiss() }
-                }
-            }
+            .wayOut(session.isUp ? .close : .cancel(hasChanges: false))
         }
         .task {
             if session.whole != nil, session.picture == nil, !session.isLooking { model.lookAtPin() }

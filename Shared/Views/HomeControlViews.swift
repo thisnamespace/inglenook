@@ -258,9 +258,7 @@ private struct HomeSecureCard: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(note?.failed == false ? "Done" : "Cancel") { dismiss() } }
-            }
+            .wayOut(note?.failed == false ? .close : .cancel(hasChanges: false))
             .lookPage()
         }
         .presentationDetents([.medium, .large])
@@ -372,7 +370,7 @@ private struct HomeAutomationCard: View {
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                .wayOut(.cancel(hasChanges: false))
                 .lookPage()
         }
         .presentationDetents([.medium, .large])
@@ -441,7 +439,7 @@ private struct HomeAutomationMaker: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .wayOut(.cancel(hasChanges: false))
             .lookPage()
         }
     }

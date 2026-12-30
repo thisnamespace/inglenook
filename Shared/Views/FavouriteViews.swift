@@ -107,7 +107,7 @@ private struct FavouriteRowLabel: View {
 }
 
 /// A favourite that is only a name: put right, given its recipe, or taken off.
-private struct FavouriteEditor: View {
+struct FavouriteEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let favourite: FavouriteDish
@@ -144,15 +144,10 @@ private struct FavouriteEditor: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        model.setMeals { $0.renameFavourite(favourite.id, to: title) }
-                        dismiss()
-                    }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
+            .wayOut(keeping: $title, as: .favourite, of: favourite.id.uuidString) { $0 }
+            .saveButton(missing: WhatIsMissing.name(title)) {
+                model.setMeals { $0.renameFavourite(favourite.id, to: title) }
+                dismiss()
             }
         }
         // Its recipe was saved, so this is done.
@@ -175,8 +170,12 @@ struct DishListSheet: View {
     @State private var lines: [DishLine] = []
     @ScaledMetric(relativeTo: .body) private var boxHeight: CGFloat = 140
 
+    /// It came from Capture, so its words may be someone else's and aren't kept across a lock.
+    private let isShared: Bool
+
     init(text: String = "", done: @escaping ([FavouriteDish.ID]) -> Void) {
         self.done = done
+        isShared = !text.isEmpty
         _text = State(initialValue: text)
     }
 
@@ -230,17 +229,9 @@ struct DishListSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    if !lines.isEmpty {
-                        Button("Add \(chosen)", action: add)
-                            .disabled(chosen == 0)
-                            .accessibilityLabel("Add \(FavouritesView.count(chosen))")
-                            .accessibilityIdentifier("dish-list-add")
-                    }
-                }
-            }
+            .wayOut(keeping: $text, as: .dishList, mayKeep: !isShared) { $0 }
+            .saveButton("Add \(chosen)", missing: chosen == 0 ? "Switch on at least one dinner to add." : nil, isShown: !lines.isEmpty,
+                        identifier: "dish-list-add", action: add)
         }
         // Read as it arrives, but not while it is being typed.
         .onChange(of: text, initial: true) { old, new in

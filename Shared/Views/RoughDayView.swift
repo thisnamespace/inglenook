@@ -41,15 +41,9 @@ struct RoughDaySheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                if done == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Move") { confirm() }.disabled(chosenCount == 0 || working)
-                    }
-                } else {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                }
+            .wayOut(done == nil ? .cancel(hasChanges: false) : .close)
+            .saveButton("Move", missing: chosenCount == 0 ? "Tick at least one thing to move." : nil, isShown: done == nil) {
+                if !working { confirm() }
             }
         }
         .presentationDetents([.medium, .large])

@@ -574,7 +574,7 @@ private struct FamilyChatBox: View {
 }
 
 /// A name, a price, one line and a link.
-private struct FamilyChatOptionForm: View {
+struct FamilyChatOptionForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let chatID: FamilyChat.ID
@@ -582,6 +582,14 @@ private struct FamilyChatOptionForm: View {
     /// Added: what was being typed is in it now.
     let added: () -> Void
     @State private var problem: String?
+
+    private var typed: [String] {
+        get { [draft.name, draft.price, draft.line, draft.link] }
+        nonmutating set {
+            guard newValue.count == 4 else { return }
+            draft = ChatOptionDraft(name: newValue[0], price: newValue[1], line: newValue[2], link: newValue[3])
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -608,17 +616,12 @@ private struct FamilyChatOptionForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        problem = model.addOption(draft, to: chatID)
-                        guard problem == nil else { return }
-                        added()
-                        dismiss()
-                    }
-                    .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .chatOption, within: chatID.uuidString) { $0.first ?? "" }
+            .saveButton("Add", missing: WhatIsMissing.name(draft.name)) {
+                problem = model.addOption(draft, to: chatID)
+                guard problem == nil else { return }
+                added()
+                dismiss()
             }
         }
         #if os(macOS)
@@ -714,7 +717,7 @@ struct StartFamilyChatView: View {
     var body: some View {
         NavigationStack {
             if let started {
-                FamilyChatView(chatID: started).toolbar { CloseToolbarItem() }
+                FamilyChatView(chatID: started).wayOut(.close)
             } else {
                 choices
             }
@@ -749,7 +752,6 @@ struct StartFamilyChatView: View {
                         Text(FamilyChatWords.nothingLeft).foregroundStyle(Brand.inkMuted)
                     }
                 }
-                Button("Cancel", role: .cancel) { dismiss() }
                 if let problem { NoticeRow(problem, kind: .problem) }
             }
             .lookRows()
@@ -759,6 +761,7 @@ struct StartFamilyChatView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .wayOut(.cancel(hasChanges: false))
     }
 
     private func start(_ choice: FamilyConversationCheck.Choice) {
@@ -772,24 +775,29 @@ struct StartFamilyChatView: View {
 // MARK: Over whatever is in front
 
 extension View {
-    /// Opens the chats for a tap on the notice, from Home's menu or when they are asked for by name, once Inglenook is unlocked.
-    func familyChatSheets() -> some View { modifier(FamilyChatSheets()) }
+    /// Opens the chats for a tap on the notice, from Home's menu or when they are asked for by name, once Inglenook is
+    /// unlocked. Every layer has this, and the one in front takes what is asked for (`HomeTalkSheets`).
+    func familyChatSheets(when isInFront: Bool) -> some View { modifier(FamilyChatSheets(isInFront: isInFront)) }
 }
 
 private struct FamilyChatSheets: ViewModifier {
     @Environment(AppModel.self) private var model
+    let isInFront: Bool
+    /// Taken from the desk by this layer, so that no other shows it as well.
+    @State private var opened: FamilyChatDesk.Opened?
+    @State private var starting: FamilyChatDesk.Starting?
 
     func body(content: Content) -> some View {
         let desk = model.familyChatDesk
         content
             // Each on a view of its own: two sheets on one view get in each other's way.
             .background {
-                Color.clear.sheet(item: Binding(get: { model.familyChatOn ? desk.opened : nil }, set: { if $0 == nil { desk.opened = nil } })) { opened in
+                Color.clear.sheet(item: $opened) { opened in
                     NavigationStack {
                         Group {
                             if let chat = opened.chat { FamilyChatView(chatID: chat) } else { FamilyChatsView() }
                         }
-                        .toolbar { CloseToolbarItem() }
+                        .wayOut(.close)
                     }
                     #if os(macOS)
                     .frame(minWidth: 480, minHeight: 560)
@@ -798,7 +806,17 @@ private struct FamilyChatSheets: ViewModifier {
                 }
             }
             .background {
-                Color.clear.sheet(item: Binding(get: { desk.starting }, set: { desk.starting = $0 })) { StartFamilyChatView(starting: $0).talksInFront() }
+                Color.clear.sheet(item: $starting) { StartFamilyChatView(starting: $0).talksInFront() }
+            }
+            .onChange(of: isInFront && model.familyChatOn && desk.opened != nil, initial: true) { _, isAsked in
+                guard isAsked else { return }
+                opened = desk.opened
+                desk.opened = nil
+            }
+            .onChange(of: isInFront && desk.starting != nil, initial: true) { _, isAsked in
+                guard isAsked else { return }
+                starting = desk.starting
+                desk.starting = nil
             }
     }
 }

@@ -9,8 +9,6 @@ struct AskView: View {
         NavigationStack {
             AskPage(overAnotherScreen: false)
                 .solidHeader()
-                // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
-                .reopensKeptPlace(.ask)
         }
     }
 }
@@ -51,11 +49,10 @@ struct AskPage: View {
         .navigationTitle(title)
         // Over a private chat, whatever is under it: that it is one, who answers and the way out.
         .modifier(PrivateChatMark())
-        // Not in the sheet over another screen, which has its own buttons on the leading side.
+        // Not in the sheet over another screen, which has Close there.
         .settingsWithinReach(!overAnotherScreen)
         .toolbar {
-            // In the sheet the trailing place is Done's, so these sit on the leading side.
-            ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
                 // At the largest text sizes the name has no room in the box, so it is a symbol here.
                 if typeSize.isAccessibilitySize { AskBrainMenu(symbolOnly: true) }
                 if model.vault.app.keepConversations != .untilLock, model.privateChat == nil {
@@ -333,8 +330,7 @@ struct ConversationThread: View {
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
                 feedback.map { $0.refused ? .warning : .success }
             }
-            // The keyboard stays up after Send and covers the tab bar. Dragging the thread down
-            // puts it away, as in Messages.
+            // Send puts the keyboard away. So does dragging the thread down, as in Messages.
             .scrollDismissesKeyboard(.interactively)
             // A chat keeps its end in view: when the Reply field grows a line, the keyboard comes
             // up or an answer grows, the list holds on to its foot, not its top. Holding the top
@@ -677,8 +673,6 @@ struct ConversationThread: View {
         let pasted = model.askDraftPasted
         question = ""
         model.askDraftPasted = false
-        // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
-        typing = false
         sendUnlessDistressed(text) { Task { await model.say(text, from: .reply, handedOver: pasted) } }
     }
 
@@ -686,6 +680,12 @@ struct ConversationThread: View {
     /// being safe. Then the calm card shows (`HomeTalkSheets`), and they go to a brain only if the
     /// person taps Send it anyway. Plain code on the device; nothing about it is kept or sent.
     private func sendUnlessDistressed(_ words: String, spoken: Bool = false, send: @escaping () -> Void) {
+        // The keyboard goes, so that the answer, its Confirm and Skip and the tabs are not behind it. Asked of the
+        // system as well: letting go of the field alone left it up at times (30 Dec 2026).
+        if !spoken {
+            typing = false
+            putKeyboardAway()
+        }
         if let card = DistressCardRequest.holding(words, send: send) {
             talk.distressCard = card
             if spoken { AnswerSpeaker.shared.speak(DistressCard.aloud, voice: model.vault.voice, plainly: true) }

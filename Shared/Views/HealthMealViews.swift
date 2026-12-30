@@ -297,7 +297,7 @@ private struct MealGoalSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 440)

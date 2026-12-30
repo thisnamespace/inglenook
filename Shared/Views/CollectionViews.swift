@@ -353,7 +353,7 @@ struct CollectionView: View {
                 .ignoresSafeArea()
                 .navigationTitle("Scan a barcode")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { self.sheet = nil } } }
+                .wayOut(.cancel(hasChanges: false)) { self.sheet = nil }
             }
             #else
             EmptyView()

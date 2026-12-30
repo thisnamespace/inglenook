@@ -121,11 +121,7 @@ struct FoodLabelsView: View {
                 }
                 .navigationTitle("Scan a barcode")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { scanning = false }
-                    }
-                }
+                .wayOut(.cancel(hasChanges: false)) { scanning = false }
             }
         }
         #endif

@@ -200,7 +200,21 @@ struct RewardForm: View {
         _person = State(initialValue: subject.reward?.person)
     }
 
-    private var isEmpty: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var name: String
+        var stars: Int
+        var person: String?
+    }
+
+    private var typed: Typed {
+        get { Typed(name: name, stars: stars, person: person) }
+        nonmutating set {
+            name = newValue.name
+            stars = newValue.stars
+            person = newValue.person
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -235,16 +249,11 @@ struct RewardForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let reward = StarReward(id: subject.reward?.id ?? UUID().uuidString, name: name, stars: stars, person: person)
-                        model.setStars { $0.setReward(reward) }
-                        dismiss()
-                    }
-                    .disabled(isEmpty)
-                }
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .reward, of: subject.reward?.id) { $0.name }
+            .saveButton(missing: WhatIsMissing.name(name)) {
+                let reward = StarReward(id: subject.reward?.id ?? UUID().uuidString, name: name, stars: stars, person: person)
+                model.setStars { $0.setReward(reward) }
+                dismiss()
             }
         }
         #if os(macOS)

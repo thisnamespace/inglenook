@@ -219,15 +219,10 @@ private struct BookRowForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        save(title, author)
-                        dismiss()
-                    }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
+            .wayOut(askingAbout: title, author)
+            .saveButton(missing: WhatIsMissing.words(title, says: "Give the book a title.")) {
+                save(title, author)
+                dismiss()
             }
         }
         #if os(macOS)

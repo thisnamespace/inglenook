@@ -90,9 +90,7 @@ struct AskBrainMenu: View {
                     case .web: WebSearchSettingsView()
                     }
                 }
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { opened = nil } }
-                }
+                .wayOut(.close)
             }
             #if os(macOS)
             .frame(minWidth: 460, minHeight: 520)

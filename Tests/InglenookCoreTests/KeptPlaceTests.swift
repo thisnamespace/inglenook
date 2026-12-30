@@ -32,6 +32,14 @@ struct KeptPlaceTests {
         #expect(Self.place.isExpired(now: Self.saved.addingTimeInterval(-2 * 60 * 60)))
     }
 
+    /// With nothing ticked and no look through the photos going, Clean up has nothing to lose, so a lock leads to
+    /// Home's day and nothing opens over it.
+    @Test func cleanUpIsKeptOnlyForSomethingUnsaved() {
+        #expect(!CleanUpPlace.isWorthKeeping(chosen: 0, isLooking: false))
+        #expect(CleanUpPlace.isWorthKeeping(chosen: 1, isLooking: false))
+        #expect(CleanUpPlace.isWorthKeeping(chosen: 0, isLooking: true))
+    }
+
     @Test func savedInTheVaultAndReadBack() throws {
         var vault = Vault()
         vault.keptPlace = Self.place
@@ -164,8 +172,13 @@ struct KeptPlaceTests {
         var changed = opened
         changed.location = "Swimming baths"
         #expect(changed.isWorthKeeping(started: opened))
-        // A new event is kept as it is, even untouched.
+        // A new event is kept once it says something, and not when the form was only opened.
         #expect(Self.event.isWorthKeeping(started: Self.event))
+        var blank = Self.event
+        blank.title = " "
+        blank.location = ""
+        blank.notes = nil
+        #expect(!blank.isWorthKeeping(started: blank))
 
         #expect(!Self.reminder.isWorthKeeping(started: Self.reminder))
         var moved = Self.reminder

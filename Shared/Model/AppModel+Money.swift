@@ -214,6 +214,9 @@ extension AppModel {
         guard let sealed = try loadMoneyFile() else { throw MoneyProblem.missing }
         var open = OpenMoney(key: key, store: try LockedStoreFile.open(MoneyStore.self, from: sealed, store: .money, key: key))
         let before = open.store
+        // Taken out as it opens: put back once, or not at all.
+        let form = open.store.form
+        open.store.form = nil
         let notes = open.store.absorb(vault.due)
         open.store.absorb(vault.moneyMonths)
         let waiting = vault.moneyLock
@@ -230,6 +233,7 @@ extension AppModel {
             }
         }
         if waiting?.hasPaymentsWaiting == true { update { $0.moneyLock?.clearPaymentsWaiting() } }
+        putBackMoneyForm(form)
         try? saveMoneyAttempts(StoreAttempts())
         moneyCloses?.cancel()
         if isUITest { testMoney.openings += 1 }
@@ -253,9 +257,42 @@ extension AppModel {
 
     /// Locks it now. Its key and every amount leave memory.
     func closeMoney() {
+        sealMoneyForm()
         moneyCloses?.cancel()
         moneyCloses = nil
         moneyOpen = nil
+    }
+
+    // MARK: A form part-way through
+
+    /// As money locks with a bill or budgets half filled in: into the locked file, while its key is still here.
+    func sealMoneyForm() {
+        guard var open = moneyOpen, vault.moneyLock != nil, let form = placeKeeper.moneyForm() else { return }
+        open.store.form = form
+        guard (try? saveMoney(open)) != nil else { return }
+        moneyOpen = open
+        placeKeeper.moneyIsSealed = true
+        update { $0.moneyLock?.formKeptAt = Date() }
+    }
+
+    /// It was saved, let go or cleared, or a day has gone by. What is still in the file goes when money next opens.
+    func dropKeptMoneyForm() {
+        placeKeeper.moneyIsSealed = false
+        guard vault.moneyLock?.formKeptAt != nil else { return }
+        update { $0.moneyLock?.formKeptAt = nil }
+    }
+
+    /// Money is open again: the form opens on what was typed, unless it is still on show.
+    private func putBackMoneyForm(_ form: KeptTyped?) {
+        guard let sealedAt = vault.moneyLock?.formKeptAt else { return }
+        dropKeptMoneyForm()
+        guard let form, !placeKeeper.hasMoneyForm, !KeptPlace(savedAt: sealedAt).isExpired(now: Date()) else { return }
+        Task {
+            // The sheet that asked for the PIN is still going away.
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !moneyIsLocked, state == .unlocked, reopenSheet == nil else { return }
+            reopenSheet = ReopenedSheet(form: .typed(form))
+        }
     }
 
     // MARK: Setting it up and changing it
@@ -317,6 +354,7 @@ extension AppModel {
             // The rest of it stays: what opens payments saved as they were spent is in the same file.
             $0.moneyLock?.lock = lock
             $0.moneyLock?.recovery = recovery
+            $0.moneyLock?.codeKept = nil
         }
         saveNow()
         // The old PIN is still the one on the disk, so no new code is shown.
@@ -326,6 +364,30 @@ extension AppModel {
         }
         try? saveMoneyAttempts(StoreAttempts())
         return code
+    }
+
+    /// A new recovery code with the PIN or password as it is: the old code then opens nothing.
+    func newMoneyRecoveryCode() throws -> RecoveryCode {
+        guard let open = moneyOpen, let before = vault.moneyLock else { throw MoneyProblem.notOpen }
+        let code = RecoveryCode()
+        let recovery = try StoreRecovery(open.key, store: .money, code: code)
+        update {
+            $0.moneyLock?.recovery = recovery
+            $0.moneyLock?.codeKept = nil
+        }
+        saveNow()
+        // The old code is still the one on the disk, so no new one is shown.
+        guard saveProblem == nil else {
+            update { $0.moneyLock = before }
+            throw MoneyProblem.notSaved
+        }
+        return code
+    }
+
+    /// Said on the screen that shows the code, or in Money lock.
+    func setMoneyCodeKept(_ isKept: Bool) {
+        guard vault.moneyLock != nil else { return }
+        update { $0.moneyLock?.codeKept = isKept ? true : nil }
     }
 
     func setMoneyBiometrics(_ on: Bool) throws {

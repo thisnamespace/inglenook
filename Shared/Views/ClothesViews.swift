@@ -190,6 +190,20 @@ struct SizeForm: View {
 
     private var isShoes: Bool { ClothesKind.of(what) == .shoes }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var what: String
+        var size: String
+    }
+
+    private var typed: Typed {
+        get { Typed(what: what, size: size) }
+        nonmutating set {
+            what = newValue.what
+            size = newValue.size
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -218,17 +232,13 @@ struct SizeForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(size) }.disabled(isBlank(what) || isBlank(size)) }
-            }
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .size, of: named.isEmpty ? nil : named, within: child.id.uuidString) { $0.what }
+            .saveButton(missing: WhatIsMissing.size(what: what, size: size)) { save(size) }
         }
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 320)
         #endif
     }
-
-    private func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func save(_ size: String) {
         model.noteSize(size, what: what, for: child.id)
@@ -333,6 +343,26 @@ struct StoredClothesForm: View {
         _place = State(initialValue: thing?.place ?? "")
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var what: String
+        var size: String
+        var isShoes: Bool
+        var forWhom: UUID?
+        var place: String
+    }
+
+    private var typed: Typed {
+        get { Typed(what: what, size: size, isShoes: isShoes, forWhom: forWhom, place: place) }
+        nonmutating set {
+            what = newValue.what
+            size = newValue.size
+            isShoes = newValue.isShoes
+            forWhom = newValue.forWhom
+            place = newValue.place
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -365,10 +395,8 @@ struct StoredClothesForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
-            }
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .storedClothes, of: thing?.id.uuidString) { $0.what.isEmpty ? $0.size : $0.what }
+            .saveButton(missing: nil, action: save)
         }
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 420)

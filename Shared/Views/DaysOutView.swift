@@ -102,11 +102,7 @@ struct DaysOutView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            if inSheet {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-            }
-        }
+        .wayOut(inSheet ? .close : nil)
         .resultBanner($notice, undo: model.canUndoDayOut ? { Task { notice = await model.undoDayOut() } } : nil)
         .sheet(isPresented: $searching) { AskSheet().environment(model) }
         .onAppear(perform: pickWhoIsFree)
@@ -487,7 +483,23 @@ private struct OutingForm: View {
         _day = State(initialValue: outing.date(calendar: .current) ?? Date())
     }
 
-    private var isEmpty: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || outing.who.isEmpty }
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var outing: Outing
+        var name: String
+        var day: Date
+        var onlyMe: Bool
+    }
+
+    private var typed: Typed {
+        get { Typed(outing: outing, name: name, day: day, onlyMe: onlyMe) }
+        nonmutating set {
+            outing = newValue.outing
+            name = newValue.name
+            day = newValue.day
+            onlyMe = newValue.onlyMe
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -526,22 +538,17 @@ private struct OutingForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        var saved = outing
-                        // The place's position stays only while it is the same place.
-                        let same = OutingPlace(name: name, kind: outing.place.kind).id == outing.place.id
-                        saved.place = OutingPlace(name: name, kind: outing.place.kind, point: same ? outing.place.point : nil)
-                        saved.day = MealDay.stamp(day, calendar: .current)
-                        if saved.isRated { saved.asked = true }
-                        model.update { $0.outings.set(saved) }
-                        model.setOnlyMe(.outing, saved.id.uuidString, on: onlyMe)
-                        dismiss()
-                    }
-                    .disabled(isEmpty)
-                }
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .dayOut, of: outing.id.uuidString) { $0.name }
+            .saveButton(missing: WhatIsMissing.outing(place: name, who: outing.who.count)) {
+                var saved = outing
+                // The place's position stays only while it is the same place.
+                let same = OutingPlace(name: name, kind: outing.place.kind).id == outing.place.id
+                saved.place = OutingPlace(name: name, kind: outing.place.kind, point: same ? outing.place.point : nil)
+                saved.day = MealDay.stamp(day, calendar: .current)
+                if saved.isRated { saved.asked = true }
+                model.update { $0.outings.set(saved) }
+                model.setOnlyMe(.outing, saved.id.uuidString, on: onlyMe)
+                dismiss()
             }
         }
         #if os(macOS)

@@ -108,6 +108,28 @@ struct WayForm: View {
         _tells = State(initialValue: way?.tells ?? false)
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var name: String
+        var words: String
+        var codes: [String: String]
+        var londonBuses: Bool
+        var usual: Int?
+        var tells: Bool
+    }
+
+    private var typed: Typed {
+        get { Typed(name: name, words: words, codes: codes, londonBuses: londonBuses, usual: usual, tells: tells) }
+        nonmutating set {
+            name = newValue.name
+            words = newValue.words
+            codes = newValue.codes
+            londonBuses = newValue.londonBuses
+            usual = newValue.usual
+            tells = newValue.tells
+        }
+    }
+
     var body: some View {
         let read = WayReader.steps(in: words)
         let drives = Way(name: "way", steps: read.steps)?.isDrive == true
@@ -184,9 +206,8 @@ struct WayForm: View {
         }
         .lookPage()
         .pushedTitle(existing == nil ? "A new way" : "How we get there")
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).accessibilityIdentifier("way-save") }
-        }
+        .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .way, of: existing?.id.uuidString, onAPage: true) { $0.name }
+        .saveButton(missing: nil, identifier: "way-save", action: save)
         .onAppear {
             // Once, so that coming back from another screen doesn't undo a choice.
             guard !hasOpened else { return }

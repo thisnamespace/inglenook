@@ -14,9 +14,7 @@ struct EditHomeSheet: View {
     var body: some View {
         NavigationStack {
             EditHomeView()
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                }
+                .wayOut(.close)
         }
         // At the largest text half the screen holds a row or two.
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])

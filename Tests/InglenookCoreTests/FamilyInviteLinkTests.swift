@@ -28,7 +28,9 @@ struct FamilyInviteLinkTests {
         #expect(delegate.contains("userDidAcceptCloudKitShareWith"), "Inglenook already running")
         #expect(!delegate.contains("CKContainer(") && !delegate.contains(".accept("), "Nothing is accepted without a tap")
         let app = try OutsideClearingSourceTests.source("Shared/InglenookApp.swift")
-        #expect(app.contains("@UIApplicationDelegateAdaptor(FamilyInviteAppDelegate.self)") && app.contains(".familyInviteSheet()"))
+        #expect(app.contains("@UIApplicationDelegateAdaptor(FamilyInviteAppDelegate.self)"))
+        // Over whatever is in front, or a sheet already open would hold it back.
+        #expect(try OutsideClearingSourceTests.source("Shared/Views/HomeTalk.swift").contains("familyInviteSheet(when: isInFront)"))
         #expect(try OutsideClearingSourceTests.source("project.yml").contains("CKSharingSupported: true"))
         #expect(try OutsideClearingSourceTests.source("Shared/Views/FamilyView.swift").contains("FamilyPasteInviteSection("))
     }

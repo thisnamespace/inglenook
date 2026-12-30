@@ -190,6 +190,10 @@ public struct CleanUpPlace: Codable, Sendable, Equatable {
         self.looks = looks
         self.gallery = gallery
     }
+
+    /// Something is ticked, or a look through the photos is still going. With neither there is nothing to
+    /// lose, and Clean up doesn't come back after a lock.
+    public static func isWorthKeeping(chosen: Int, isLooking: Bool) -> Bool { chosen > 0 || isLooking }
 }
 
 /// A look scan's result, as photo ids.

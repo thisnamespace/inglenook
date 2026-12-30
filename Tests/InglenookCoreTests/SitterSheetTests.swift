@@ -96,7 +96,7 @@ struct SitterSheetTests {
         #expect(vault.sitterToday(now: Self.now.addingTimeInterval(86_400), calendar: Self.calendar)?.name == "Ottilie")
     }
 
-    /// The sheet takes the place of the whole app, has one button, and that button locks. Read from the source, since a
+    /// The sheet takes the place of the whole app, has one button, and that button asks once and then locks. Read from the source, since a
     /// way through would look right on the screen.
     @Test func nothingElseCanBeReachedFromIt() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Shared"])
@@ -104,7 +104,8 @@ struct SitterSheetTests {
         #expect(root.contains("if let page = model.dayDesk.sitter {\n                SitterOnlyView(page: page)\n            } else {\n                unlocked()"))
         let views = try #require(files.first { $0.path.hasSuffix("/SitterViews.swift") }).source
         let only = try #require(views.components(separatedBy: "struct SitterOnlyView").last?.components(separatedBy: "enum SitterPrinter").first)
-        #expect(only.components(separatedBy: "Button(").count == 2 && only.contains("model.endSitter()"))
+        // Finished, and the two answers to "Lock Inglenook?".
+        #expect(only.components(separatedBy: "Button(").count == 4 && only.components(separatedBy: "model.endSitter()").count == 2)
         for way in ["NavigationLink", ".sheet(", "Link(", "openURL", "TextField", "ShareLink", "contextMenu", "TabView"] { #expect(!only.contains(way), "\(way)") }
         let model = try #require(files.first { $0.path.hasSuffix("/AppModel+DaysThatMatter.swift") }).source
         let end = try #require(model.components(separatedBy: "func endSitter()").last)

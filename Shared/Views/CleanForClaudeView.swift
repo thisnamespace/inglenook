@@ -42,17 +42,14 @@ struct CleanForClaudeView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(result == nil ? .cancel(hasChanges: !isEmpty) : .close)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(result == nil ? "Cancel" : "Done") { dismiss() } }
-                if result == nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        if working {
-                            ProgressView().accessibilityLabel("Cleaning")
-                        } else {
-                            Button("Clean") { Task { await clean() } }.disabled(isEmpty)
-                        }
-                    }
+                if result == nil, working {
+                    ToolbarItem(placement: .confirmationAction) { ProgressView().accessibilityLabel("Cleaning") }
                 }
+            }
+            .saveButton("Clean", missing: isEmpty ? "Paste or type something first." : nil, isShown: result == nil && !working) {
+                Task { await clean() }
             }
             #if os(iOS)
             .sheet(isPresented: $sharing) {

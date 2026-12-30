@@ -17,7 +17,7 @@ import Testing
         ("Past conversations", false, false, .tile),
         ("Quick add, with no brain", false, false, .tile),
         ("The conversation in a sheet", true, true, .own),
-        ("Today in full", true, true, .own),
+        ("A sheet with a foot of its own", true, true, .own),
         ("A form in a sheet", false, true, .sheetBar),
         ("A page opened from the conversation's sheet", false, true, .sheetBar)
     ]

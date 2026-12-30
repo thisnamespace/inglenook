@@ -346,7 +346,7 @@ struct BillForm: View {
         }
     }
 
-    private struct Fields: Equatable {
+    private struct Fields: Codable, Equatable {
         var kind: DueKind
         var title: String
         var hasDate: Bool
@@ -366,10 +366,8 @@ struct BillForm: View {
     let subject: Subject
     /// Told once it is saved, as Capture takes its card off the list.
     private let onSaved: (() -> Void)?
-    private let opened: Fields
     @State private var fields: Fields
     @State private var error: String?
-    @State private var confirmingDiscard = false
     @State private var moneySheet: MoneySheet?
     /// Money was open while this was: a price in it then goes out of sight when money locks itself.
     @State private var wasOpen = false
@@ -402,7 +400,6 @@ struct BillForm: View {
                 start.period = email.period ?? extras?.price?.period ?? period
             }
         }
-        opened = start
         _fields = State(initialValue: start)
     }
 
@@ -532,16 +529,15 @@ struct BillForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: fields != opened, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(subject.item == nil ? "Add" : "Save", action: save)
-                        .disabled(name.isEmpty || priceIsWrong || !model.canWriteReminders)
-                }
-            }
-            .asksBeforeDiscarding(fields != opened, isAsking: $confirmingDiscard) { dismiss() }
+            // What a statement or an email filled in goes with it: neither's words are kept.
+            .wayOut(keeping: $fields, as: .bill, of: subject.item?.id, mayKeep: subject.found == nil && subject.email == nil,
+                    title: { $0.title }, withoutAmounts: { fields in
+                        var bare = fields
+                        bare.price = ""
+                        return bare
+                    })
+            .saveButton(subject.item == nil ? "Add" : "Save",
+                        missing: WhatIsMissing.bill(name: name, priceIsWrong: priceIsWrong, mayAdd: model.canWriteReminders), action: save)
             .onAppear { if !model.moneyIsLocked { wasOpen = true } }
             .moneySheet($moneySheet)
         }
@@ -634,12 +630,8 @@ private struct FoundBillsView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add \(chosen.count)", action: add).disabled(chosen.isEmpty)
-                }
-            }
+            .wayOut(askingAbout: left)
+            .saveButton("Add \(chosen.count)", missing: chosen.isEmpty ? "Switch on at least one to add." : nil, action: add)
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)

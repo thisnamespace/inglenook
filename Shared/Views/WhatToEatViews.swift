@@ -44,7 +44,7 @@ struct WhatToEatSection: View {
 struct WhatToEatSheet: View {
     var body: some View {
         NavigationStack {
-            WhatToEatView().toolbar { CloseToolbarItem() }
+            WhatToEatView().wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 520)
@@ -283,12 +283,8 @@ struct DinnerShoppingSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", action: add).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
+            .wayOut(keeping: $text, as: .dinnerShopping, of: dinner.id.uuidString, within: dinner.day) { _ in dinner.title }
+            .saveButton("Add", missing: WhatIsMissing.words(text, says: "Type what to buy."), action: add)
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)

@@ -14,6 +14,9 @@ public struct MoneyLock: Codable, Sendable, Hashable {
     /// "I can't open it": the lock is out of use and its file is still there, sealed as it was, to bring
     /// back or delete for good. Optional, so a lock made before this opens.
     public var setAside: Bool?
+    /// The person said the recovery code is somewhere safe. Optional, so a lock made before this opens. It is
+    /// shown once, so until then Money lock says so and offers a new one.
+    public var codeKept: Bool?
     /// Saving payments as they are spent (`SpentPayment`): the public half of a key whose private half is in the
     /// locked file, the payments that came while money was locked, sealed to it, and how many were lost.
     public var paymentsKey: Data?
@@ -25,6 +28,12 @@ public struct MoneyLock: Codable, Sendable, Hashable {
         self.recovery = recovery
         self.biometrics = biometrics
     }
+
+    /// When a money form part-way through was sealed in the store as money locked. The form itself is only in there
+    /// (`MoneyStore.form`). Nil means there is none to put back, whatever the store still holds.
+    public var formKeptAt: Date?
+
+    public var hasKeptCode: Bool { codeKept == true }
 
     /// How long it stays open after it was opened. It also locks as soon as Inglenook is left.
     public static let staysOpen: TimeInterval = 5 * 60
@@ -46,6 +55,9 @@ public struct MoneyStore: Codable, Sendable, Hashable {
     var paymentsKey: Data?
     /// The picture the person chose for a place (`PlaceLooks`). Here since it names where they spend.
     public var looks: PlaceLooks?
+    /// A bill or budgets part-way through being filled in as money locked, with its amounts, put back once when
+    /// money is next opened (Michael's decision, 30 Dec 2026).
+    public var form: KeptTyped?
     /// The rules its months were last added up by (`PayeeRules.version`).
     var rules: Int?
     /// When each amount no bill has was first seen to be, so it goes a month later.

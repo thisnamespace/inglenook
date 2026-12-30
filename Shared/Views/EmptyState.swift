@@ -373,24 +373,6 @@ struct SettingsRow: View {
     }
 }
 
-/// The one way a sheet that only shows something is put away: the system's close button, top
-/// leading, as in Apple's own sheets. A form uses Cancel and a named action instead.
-struct CloseToolbarItem: ToolbarContent {
-    @Environment(\.dismiss) private var dismiss
-    /// Runs before the sheet closes, for a sheet that has something to put away.
-    var onClose: (() -> Void)?
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close) {
-                onClose?()
-                dismiss()
-            }
-            .accessibilityLabel("Close")
-        }
-    }
-}
-
 /// The longer explanation behind a setting, one tap away, so the screen itself keeps to a
 /// sentence. Privacy facts stay in full here: what is read, what is kept and what is sent.
 struct HowThisWorksLink: View {

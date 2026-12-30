@@ -41,7 +41,7 @@ struct CollectionJobSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         // Once, as it opens: the tap that opened it was the ask.
         .onAppear { model.startCollectionJob(kind, for: collectionID) }

@@ -26,12 +26,8 @@ struct InglenookApp: App {
             RootView()
                 // The look chosen in Settings, Look. Standard sets nothing.
                 .lookRoot()
-                // A confirmed message, email or invite opens in iOS's own sheet, from any tab.
-                .outboundSheet()
                 // The sheet a child picks a sticker from, after a chore is ticked on any screen.
                 .asksForStickers()
-                // A family invite tapped in Messages, Mail or Safari opens Family, from any tab.
-                .familyInviteSheet()
                 .environment(model)
                 // An event added elsewhere, or by someone the calendar is shared with, shows on an
                 // open Today or Board, and a new day is read as it starts.
@@ -119,6 +115,8 @@ struct InglenookApp: App {
 extension EnvironmentValues {
     /// Switches this window's tab, as tapping it in the tab bar does.
     @Entry var openTab = OpenTabAction(window: nil)
+    /// How many times Home's tab was tapped with Home already in front (`WindowTab.homeTaps`).
+    @Entry var homeTaps = 0
 }
 
 /// Switches a window's tab. It holds the window's own `WindowTab`, compared by identity, rather
@@ -140,8 +138,16 @@ final class WindowTab {
     /// With the conversation-first home screen there is no Ask tab: whatever opens Ask opens Home,
     /// where the conversation is.
     var selected: AppTab {
-        didSet { if ConversationHome.isOn, selected == .ask { selected = .today } }
+        didSet {
+            if ConversationHome.isOn, selected == .ask {
+                selected = .today
+            } else if oldValue == .today, selected == .today {
+                homeTaps += 1
+            }
+        }
     }
+    /// Counts each tap on Home's tab while Home is in front, which goes back to the day.
+    private(set) var homeTaps = 0
 
     init(_ selected: AppTab) {
         self.selected = ConversationHome.isOn && selected == .ask ? .today : selected
@@ -321,8 +327,8 @@ struct MainTabs: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        // A window opens on the tab last in front, which the model keeps through a lock: unlocking
-        // returns to where you were, not to Today. Read here, once a window's tabs are made.
+        // A window opens on the tab the model has: Home after a lock (`packKeptPlace`), and in a second
+        // window the one last in front. Read here, once a window's tabs are made.
         WindowTabs(opening: model.selectedTab)
     }
 }
@@ -372,8 +378,10 @@ private struct WindowTabs: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .environment(\.openTab, OpenTabAction(window: window))
+        .environment(\.homeTaps, window.homeTaps)
         // The model keeps the tab last in front, for after a lock and for the kept place.
-        .onChange(of: window.selected, initial: true) { _, tab in
+        .onChange(of: window.selected, initial: true) { before, tab in
+            if before != tab { model.putAwayReopenedScreen() }
             if model.selectedTab != tab { model.selectedTab = tab }
         }
         #if DEBUG
@@ -394,8 +402,6 @@ private struct WindowTabs: View {
         // A hands-free conversation carries on from any tab, like a call.
         .handsFreeCall()
         #endif
-        // The family's chat, for a tap on its notice, from Home's menu or by name, over whatever is showing.
-        .familyChatSheets()
         // Siri handed over an event to add: show Ask, which picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
             if phrase != nil { window.selected = .ask }

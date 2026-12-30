@@ -68,9 +68,7 @@ struct CraftsView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            if inSheet { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
-        }
+        .wayOut(inSheet ? .close : nil)
         .resultBanner($notice)
         .navigationDestination(item: $making) { CraftStepsView(idea: $0) }
         .onAppear(perform: start)

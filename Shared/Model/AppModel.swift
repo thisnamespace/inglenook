@@ -828,6 +828,8 @@ final class AppModel {
         staysLocked = false
         // Face ID may succeed just as the app goes: `unlock` then counts it as left.
         if state == .unlocking { leftWhileUnlocking = true }
+        // Face ID was cancelled, and then Inglenook was left: coming back asks again, as it does the first time.
+        if case .failed = state, vaultFailure == nil { state = .locked }
         guard state == .unlocked else { return }
         // Whatever the grace says: money has a lock of its own.
         closeMoney()

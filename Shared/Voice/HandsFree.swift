@@ -347,46 +347,24 @@ struct HandsFreeCallScreen: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black
-                .ignoresSafeArea()
-                .onTapGesture { call.wake() }
+        DarkScreen(wake: { call.wake() }) {
+            HearthMark(mood: mood, level: presence.level)
+                .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
-            VStack(spacing: 24) {
-                Spacer()
-                HearthMark(mood: mood, level: presence.level)
-                    .frame(width: 96, height: 96)
-                    .accessibilityHidden(true)
-                Text(status)
-                    .font(.title3)
-                    .foregroundStyle(.white)
-                if call.speech.phase == .listening, !call.answering, !call.speech.text.isEmpty {
-                    Text(call.speech.text)
-                        .font(.body)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(4)
-                        .padding(.horizontal)
-                }
-                Spacer()
-                Button {
-                    Task { await call.end() }
-                } label: {
-                    Label("End conversation", systemImage: "phone.down.fill")
-                        .font(.headline)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 14)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-                Button("Show Inglenook") { call.wake() }
-                    .foregroundStyle(.white)
-                    .padding(.bottom, 32)
+            Text(status)
+                .font(.title3)
+                .foregroundStyle(.white)
+            if call.speech.phase == .listening, !call.answering, !call.speech.text.isEmpty {
+                Text(call.speech.text)
+                    .font(.body)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(4)
+                    .padding(.horizontal)
             }
-            .padding()
+            DarkScreenStop(title: "End conversation", systemImage: "phone.down.fill") { Task { await call.end() } }
+            Button("Show Inglenook") { call.wake() }
+                .foregroundStyle(.white)
         }
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
     }
 }
 

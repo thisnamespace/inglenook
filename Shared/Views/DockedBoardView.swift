@@ -26,7 +26,7 @@ struct DockedBoardView: View {
             if asking {
                 DockedBoardUnlock { asking = false }
             } else {
-                DockedBoardScreen(open: ask)
+                DockedBoardScreen(isWaiting: handedOver, open: ask)
             }
         }
         .onChange(of: handedOver, initial: true) { _, waiting in
@@ -96,6 +96,8 @@ private struct DockedBoardScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Something was handed over and is still waiting for the lock.
+    let isWaiting: Bool
     let open: () -> Void
 
     /// Read live and held here only, so it goes when the Board does.
@@ -198,6 +200,7 @@ private struct DockedBoardScreen: View {
                 .offset(x: shift.x, y: shift.y)
                 .id(Self.whole)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { openButton }
             .onScrollPhaseChange { _, phase in
                 if phase == .idle { scrolledAt = Date() }
             }
@@ -216,36 +219,39 @@ private struct DockedBoardScreen: View {
     // MARK: The top
 
     private func header(_ now: Date, weekName: String?) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
-        return layout {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(now, format: .dateTime.hour().minute())
-                    // As large as the text size asks for, and never wider than the screen.
-                    .font(.system(size: min(clockSize, max(72, width * 0.16)), weight: .bold).monospacedDigit())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
-                    .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
-                if let weekName {
-                    Text(weekName)
-                        .font(.title2)
-                        .foregroundStyle(Brand.inkMuted)
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(now, format: .dateTime.hour().minute())
+                // As large as the text size asks for, and never wider than the screen.
+                .font(.system(size: min(clockSize, max(72, width * 0.16)), weight: .bold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
+                .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
+            if let weekName {
+                Text(weekName)
+                    .font(.title2)
+                    .foregroundStyle(Brand.inkMuted)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("docked-time")
-            Button(action: open) {
-                Label("Open Inglenook", systemImage: "lock")
-                    .font(.title3)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .accessibilityHint("Asks for Face ID, Touch ID or your passcode")
-            .accessibilityIdentifier("docked-open")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("docked-time")
+    }
+
+    /// Always in view: it scrolled away with the page, and is the only way out of the Board (30 Dec 2026).
+    private var openButton: some View {
+        Button(action: open) {
+            Label(isWaiting ? "Open Inglenook, something is waiting" : "Open Inglenook", systemImage: "lock")
+                .font(.title3)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .accessibilityHint("Asks for Face ID, Touch ID or your passcode")
+        .accessibilityIdentifier("docked-open")
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(Surface.page)
+        .overlay(alignment: .top) { Divider() }
     }
 
     // MARK: What it may show

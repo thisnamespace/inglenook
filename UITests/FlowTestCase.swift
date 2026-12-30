@@ -449,6 +449,16 @@ class FlowTestCase: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1", "\(label) did not turn on.")
     }
 
+    /// Cancel on a form with something typed in it: it asks, and Discard changes leaves.
+    @MainActor
+    func discardForm(file: StaticString = #filePath, line: UInt = #line) {
+        app.buttons["way-out"].firstMatch.tap()
+        let discard = app.buttons["Discard changes"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "Cancel dropped what was typed without asking.", file: file, line: line)
+        discard.tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5), "It didn't leave.", file: file, line: line)
+    }
+
     /// Taps OK on an alert with this title, and returns what it said.
     @MainActor
     @discardableResult

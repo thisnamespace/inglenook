@@ -85,19 +85,11 @@ struct CaptureAskSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(.cancel(hasChanges: false))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if sending {
-                        ProgressView()
-                    } else {
-                        Button("Send") { Task { await send() } }
-                            .disabled(share == nil)
-                    }
-                }
+                if sending { ToolbarItem(placement: .confirmationAction) { ProgressView() } }
             }
+            .saveButton("Send", missing: share == nil ? "There's nothing here to send." : nil, isShown: !sending) { Task { await send() } }
         }
         .cloudConsentSheet(for: .capture, model: model)
         #if os(macOS)

@@ -106,7 +106,7 @@ struct BreakDownSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)
@@ -174,7 +174,7 @@ struct BrainDumpSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)

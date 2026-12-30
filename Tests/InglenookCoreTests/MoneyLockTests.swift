@@ -12,6 +12,20 @@ struct MoneyLockTests {
                          recovery: try StoreRecovery(key, store: .money, code: RecoveryCode()), biometrics: false)
     }
 
+    /// The code is shown once, so until someone says it is kept, Money lock offers a new one. A lock made before
+    /// this was asked opens, and hasn't been told.
+    @Test func aRecoveryCodeIsKeptOnlyOnceSomeoneSaysSo() throws {
+        var lock = try Self.lock()
+        #expect(!lock.hasKeptCode)
+        let older = String(decoding: try JSONEncoder().encode(lock), as: UTF8.self)
+        #expect(!older.contains("codeKept"))
+        let opened = try JSONDecoder().decode(MoneyLock.self, from: Data(older.utf8))
+        #expect(!opened.hasKeptCode)
+        lock.codeKept = true
+        let back = try JSONDecoder().decode(MoneyLock.self, from: try JSONEncoder().encode(lock))
+        #expect(back.hasKeptCode)
+    }
+
     @Test func amountsLeaveTheVaultAndComeBackOnlyWhileOpen() throws {
         let notes = ["a": DueExtras(kind: .subscription, price: Self.price, was: Self.before), "b": DueExtras(kind: .mot, leadDays: 20)]
         var store = MoneyStore()

@@ -105,9 +105,7 @@ struct StatementView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .wayOut(.close)
             .sheet(item: $naming) { BillForm(subject: $0).talksInFront() }
             .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: true) { result in
                 Task { await read(result) }

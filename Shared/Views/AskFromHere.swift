@@ -41,10 +41,9 @@ enum AskFooter {
     }
 }
 
-/// Ask, over the screen you were on. The same screen as the Ask tab, with Done.
+/// Ask, over the screen you were on. The same screen as the Ask tab, with Close.
 struct AskSheet: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     #if os(iOS)
     @State private var detent: PresentationDetent = .medium
     #endif
@@ -56,11 +55,7 @@ struct AskSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .solidHeader()
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
+                .wayOut(.close)
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 520)

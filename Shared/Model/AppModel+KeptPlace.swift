@@ -3,7 +3,7 @@ import InglenookCore
 
 // Keeping your place across a lock (Michael's decision, 23 Dec 2026). See `KeptPlace`.
 
-/// A screen put back after a lock, pushed on the tab that was in front.
+/// A screen put back after a lock, pushed over Home's day.
 enum ReopenedScreen: Equatable {
     case cleanUp
     case mealWeek(MealWeekPlace)
@@ -30,21 +30,50 @@ struct ReopenedCapture: Identifiable {
 @MainActor
 final class PlaceKeeper {
     typealias Write = @MainActor (inout KeptPlace) -> Void
-    private var writers: [(id: UUID, write: Write)] = []
+    private var writers: [(id: UUID, isMoney: Bool, write: Write)] = []
+    /// The money form on show was sealed behind the money lock as money locked, so it isn't kept in the vault too.
+    var moneyIsSealed = false
+    /// The last screen to go had something unsaved.
+    private var leftUnsaved = false
 
-    func join(_ id: UUID, _ write: @escaping Write) {
+    func join(_ id: UUID, isMoney: Bool = false, _ write: @escaping Write) {
         writers.removeAll { $0.id == id }
-        writers.append((id, write))
+        writers.append((id, isMoney, write))
+        if isMoney { moneyIsSealed = false }
+        leftUnsaved = false
     }
 
     func leave(_ id: UUID) {
+        guard let going = writers.first(where: { $0.id == id }) else { return }
+        leftUnsaved = Self.holdsSomething(going.write)
         writers.removeAll { $0.id == id }
+    }
+
+    /// Whether a screen on show, or one that went as another tab was chosen, has something unsaved.
+    var holdsUnsaved: Bool { leftUnsaved || writers.contains { Self.holdsSomething($0.write) } }
+
+    var hasMoneyForm: Bool { writers.contains { $0.isMoney } }
+
+    /// The money form on show, with its amounts. Read while money is still open.
+    func moneyForm() -> KeptTyped? {
+        var place = KeptPlace(savedAt: Date())
+        for writer in writers where writer.isMoney { writer.write(&place) }
+        guard case .typed(let form)? = place.form else { return nil }
+        return form
+    }
+
+    private static func holdsSomething(_ write: Write) -> Bool {
+        var place = KeptPlace(savedAt: Date())
+        write(&place)
+        return !place.isEmpty
     }
 
     /// Writes each screen's place, the one that appeared last writing last, and forgets them.
     func pack(into place: inout KeptPlace) {
-        for writer in writers { writer.write(&place) }
+        for writer in writers where !(writer.isMoney && moneyIsSealed) { writer.write(&place) }
         writers = []
+        leftUnsaved = false
+        moneyIsSealed = false
     }
 }
 
@@ -57,12 +86,16 @@ extension AppModel {
         reopenSheet = nil
         reopenCapture = nil
         reopenSetUp = false
+        sealMoneyForm()
         var place = KeptPlace(savedAt: Date())
         if let packed = cleanup.packForLock() {
             place.cleanUp = packed.place
             place.scanKey = packed.scanKey
         }
         placeKeeper.pack(into: &place)
+        // A lock leads to Home's day, and only what was unsaved comes back, over it (Michael, 30 Dec 2026). The
+        // set-up guide lives in Settings, so part-way through it that is where it comes back.
+        if place.setUp == nil || selectedTab != .settings { selectedTab = .today }
         place.collectionJob = packCollectionJob()
         // With nothing typed, a question of your own sent and not yet answered is kept instead, so
         // leaving mid-answer doesn't lose it. One handed over by Siri or a Shortcut is not.
@@ -82,6 +115,7 @@ extension AppModel {
     /// because Photos is off, waits in What Inglenook knows until it can, until it expires, or until
     /// it is cleared there.
     func restoreKeptPlace() async {
+        if let sealedAt = vault.moneyLock?.formKeptAt, KeptPlace(savedAt: sealedAt).isExpired(now: Date()) { dropKeptMoneyForm() }
         guard var kept = vault.keptPlace else { return }
         guard !kept.isExpired(now: Date()) else {
             forgetKeptPlace()
@@ -98,7 +132,7 @@ extension AppModel {
             // Capture switched off meanwhile, its drafts are dropped.
             let form: KeptForm?
             switch kept.form {
-            case .event, .reminder: form = kept.form
+            case .event, .reminder, .typed: form = kept.form
             default: form = nil
             }
             if captureOn { reopenCapture = ReopenedCapture(capture: capture, form: form) }
@@ -106,7 +140,7 @@ extension AppModel {
             if form != nil { kept.form = nil }
         }
         switch kept.form {
-        case .event, .reminder:
+        case .event, .reminder, .typed:
             reopenSheet = kept.form.map { ReopenedSheet(form: $0) }
         case .recipe(let recipe):
             reopenScreen = .recipe(recipe)
@@ -127,7 +161,8 @@ extension AppModel {
             kept.collectionJob = nil
         }
         if let week = kept.mealWeek {
-            reopenScreen = .mealWeek(week)
+            // One kept by an earlier build may hold only the week, with nothing unsaved in it.
+            if week.dish != nil { reopenScreen = .mealWeek(week) }
             kept.mealWeek = nil
         }
         if let place = kept.cleanUp, vault.policy.allows(.read, on: .photos), photos.allowed {
@@ -146,6 +181,14 @@ extension AppModel {
         if left != vault.keptPlace { update { $0.keptPlace = left } }
     }
 
+    /// Another tab was chosen: a screen put back after a lock has been seen, so it isn't there again on Home,
+    /// unless something in it is still unsaved.
+    func putAwayReopenedScreen() {
+        guard let screen = reopenScreen, !placeKeeper.holdsUnsaved else { return }
+        if screen == .cleanUp, !cleanup.chosen.isEmpty { return }
+        reopenScreen = nil
+    }
+
     /// Where the set-up guide was, for the guide to open on, and out of the vault.
     func takeSetUpPlace() -> SetUpPlace? {
         reopenSetUp = false
@@ -159,6 +202,7 @@ extension AppModel {
 
     /// Settings, What Inglenook knows: Clear.
     func forgetKeptPlace() {
+        dropKeptMoneyForm()
         guard vault.keptPlace != nil else { return }
         update { $0.keptPlace = nil }
     }

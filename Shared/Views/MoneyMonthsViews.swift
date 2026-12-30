@@ -292,13 +292,12 @@ struct MoneyMonthsView: View {
 }
 
 /// A budget for each category, all of them optional.
-private struct MoneyBudgetsForm: View {
+struct MoneyBudgetsForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let opened: [MoneyCategory: String]
     @State private var typed: [MoneyCategory: String]
     @State private var error: String?
-    @State private var confirmingDiscard = false
 
     init(kept: MoneyMonths) {
         var start: [MoneyCategory: String] = [:]
@@ -350,16 +349,11 @@ private struct MoneyBudgetsForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .disabled(!hasChanges || model.moneyIsLocked || Self.categories.contains { isWrong($0) })
-                }
+            .wayOut(keeping: $typed, as: .budgets, title: { _ in "" }, withoutAmounts: { _ in nil })
+            .saveButton(missing: model.moneyIsLocked ? "Unlock money first."
+                            : Self.categories.contains { isWrong($0) } ? "Type each amount as a number, such as 400." : nil) {
+                if hasChanges { save() } else { dismiss() }
             }
-            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 520)

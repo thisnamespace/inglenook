@@ -159,11 +159,7 @@ private struct AlbumPicker: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { finished(nil) }
-                }
-            }
+            .wayOut(.cancel(hasChanges: false)) { finished(nil) }
         }
         .task { albums = model.photos.albums() }
     }

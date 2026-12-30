@@ -44,12 +44,14 @@ extension AppModel {
         try? await Task.sleep(for: .seconds(0.7))
         if let flag = arguments.firstIndex(of: "-InglenookComeBack"), flag + 1 < arguments.count {
             let soon = Date().addingTimeInterval(26 * 60 * 60)
-            let form: KeptForm = arguments[flag + 1] == "reminder"
+            // "nextweek" is one of the forms kept by `KeptTyped`, with a line half typed.
+            let typed = arguments[flag + 1] == "nextweek" ? KeptTyped(.nextWeek, title: "Fewer clubs", fields: "Fewer clubs") : nil
+            let form: KeptForm = typed.map(KeptForm.typed) ?? (arguments[flag + 1] == "reminder"
                 ? .reminder(KeptReminder(existingID: nil, person: "Ella", title: "Pack swimming kit", hasDue: true,
                                          hasTime: true, due: soon, repeats: .never, listID: ""))
                 : .event(KeptEvent(existingID: nil, title: "Swimming gala", location: "Leisure centre",
                                    isAllDay: false, start: soon, end: soon.addingTimeInterval(60 * 60),
-                                   person: "Ella", calendarID: ""))
+                                   person: "Ella", calendarID: "")))
             update { $0.keptPlace = KeptPlace(savedAt: Date(), form: form) }
             await restoreKeptPlace()
         }

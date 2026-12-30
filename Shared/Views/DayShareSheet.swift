@@ -75,10 +75,8 @@ struct DayShareSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(.cancel(hasChanges: false))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     // Words only: iOS's share sheet opens on the tap (rule 4).
                     ShareLink(item: text) { Text("Share") }

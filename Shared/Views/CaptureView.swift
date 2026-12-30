@@ -38,6 +38,9 @@ struct CaptureView: View {
     private var giftFound: GiftDraft? {
         captured.isEmpty ? nil : GiftSentence.found(in: captured, book: model.vault.gifts)
     }
+    /// A form opened from here before a lock, of a kind with no part of its own in the kept place.
+    @State private var keptForm: KeptFormOverCapture?
+    @State private var typedIsBack = false
     @State private var photo: PhotosPickerItem?
     @State private var reading = false
     @State private var hasRead = false
@@ -215,7 +218,7 @@ struct CaptureView: View {
                 }
             }
             .navigationTitle("Capture")
-            .toolbar { CloseToolbarItem() }
+            .wayOut(.close)
             .dropDestination(for: CaptureItem.self) { items, _ in
                 take(items)
                 return !items.isEmpty
@@ -260,6 +263,9 @@ struct CaptureView: View {
             }
             .onAppear { reopenForm() }
             .lookPage()
+        }
+        .sheet(item: $keptForm) { back in
+            KeptFormView(kept: back.form) { if let draft = resuming?.capture.formDraftID { saved(draft) } }.talksInFront()
         }
         // Add's form, over the sheet. Saving it is the tap a capture always waits for (rule 4).
         .sheet(item: $form) { open in
@@ -473,6 +479,12 @@ struct CaptureView: View {
             thingsAreBack = true
             model.savedEmails.things = things
         }
+        // A bill or a gift idea opened from here, on what was typed. Once: this comes back from another screen too.
+        if case .typed(let typed)? = resuming?.form, !typedIsBack {
+            typedIsBack = true
+            keptForm = KeptFormOverCapture(form: typed)
+            return
+        }
         guard form == nil, let resuming, let draftID = resuming.capture.formDraftID else { return }
         switch resuming.form {
         case .event(let kept): form = CaptureForm(draftID: draftID, kind: .keptEvent(kept))
@@ -527,6 +539,11 @@ struct CaptureView: View {
 private struct HeldBack {
     let text: String
     let assetID: String?
+}
+
+private struct KeptFormOverCapture: Identifiable {
+    let id = UUID()
+    let form: KeptTyped
 }
 
 /// The event, reminder or bill form Add opened over the Capture sheet.

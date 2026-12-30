@@ -202,11 +202,8 @@ struct FoodPhotoSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(session.saved == nil ? "Cancel" : "Done") { dismiss() }
-                }
-            }
+            // Saved, there is nothing left to cancel.
+            .wayOut(session.saved == nil ? .cancel(hasChanges: !session.draft.foods.isEmpty) : .close)
         }
         .onChange(of: chosen) { _, picked in
             guard let picked else { return }

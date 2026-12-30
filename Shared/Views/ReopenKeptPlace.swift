@@ -3,16 +3,16 @@ import SwiftUI
 
 // Keeping your place across a lock (Michael's decision, 23 Dec 2026). See `KeptPlace`.
 
-/// After a lock, opens the screen you were on again, on the tab it was on, with your place put back.
+/// After a lock, opens a screen with something unsaved in it again, over Home's day, as you left it. With
+/// nothing unsaved a lock leads to the day and nothing opens (Michael, 30 Dec 2026).
 private struct ReopensKeptPlace: ViewModifier {
     @Environment(AppModel.self) private var model
-    let tab: AppTab
     /// The screen last reopened, held so it stays on show as it slides away when you go back.
     @State private var shown: ReopenedScreen?
 
     func body(content: Content) -> some View {
         content.navigationDestination(isPresented: Binding(
-            get: { model.reopenScreen != nil && model.selectedTab == tab },
+            get: { model.reopenScreen != nil },
             set: { if !$0 { model.reopenScreen = nil } })) {
             switch model.reopenScreen ?? shown {
             case .cleanUp:
@@ -46,6 +46,8 @@ private struct ReopensKeptForm: ViewModifier {
                         ReminderEditorView(kept: reminder)
                     case .book(let book):
                         BookForm(kept: book)
+                    case .typed(let typed):
+                        KeptFormView(kept: typed)
                     case .recipe:
                         // Reopened as a screen on its tab instead.
                         EmptyView()
@@ -72,20 +74,26 @@ private struct KeepsPlaceOnLock: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.keepsNoPlace) private var keepsNoPlace
     @State private var id = UUID()
+    let isMoney: Bool
     let write: PlaceKeeper.Write
 
     func body(content: Content) -> some View {
         content
-            .onAppear { if !keepsNoPlace { model.placeKeeper.join(id, write) } }
+            .onAppear { if !keepsNoPlace { model.placeKeeper.join(id, isMoney: isMoney, write) } }
             // Going while locked is the lock itself, which has already read the place.
-            .onDisappear { if model.state == .unlocked { model.placeKeeper.leave(id) } }
+            .onDisappear {
+                guard model.state == .unlocked else { return }
+                model.placeKeeper.leave(id)
+                // Saved or let go, so what was sealed as money locked under it is done with.
+                if isMoney { model.dropKeptMoneyForm() }
+            }
     }
 }
 
 extension View {
-    /// Opens the screen you were on again after a lock when this tab was in front.
-    func reopensKeptPlace(_ tab: AppTab) -> some View {
-        modifier(ReopensKeptPlace(tab: tab))
+    /// Opens a screen with something unsaved in it again after a lock. On Home, where a lock leads.
+    func reopensKeptPlace() -> some View {
+        modifier(ReopensKeptPlace())
     }
 
     /// Opens the form you were filling in again after a lock, over every tab.
@@ -93,10 +101,12 @@ extension View {
         modifier(ReopensKeptForm())
     }
 
-    /// As Inglenook locks while this screen is on show, `write` puts its place into the kept place.
+    /// As Inglenook locks while this screen is on show, `write` puts its place into the kept place. It
+    /// writes nothing while nothing is unsaved, so that the screen doesn't come back for no reason.
     /// It reads the screen's state as it is at that moment, so it should read `@State` and bindings,
     /// not values copied when the screen appeared.
-    func keepsPlaceOnLock(_ write: @escaping PlaceKeeper.Write) -> some View {
-        modifier(KeepsPlaceOnLock(write: write))
+    /// - Parameter isMoney: it may hold an amount, so with the money lock on it is kept behind that lock.
+    func keepsPlaceOnLock(isMoney: Bool = false, _ write: @escaping PlaceKeeper.Write) -> some View {
+        modifier(KeepsPlaceOnLock(isMoney: isMoney, write: write))
     }
 }
