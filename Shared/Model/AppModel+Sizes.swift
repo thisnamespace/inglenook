@@ -98,8 +98,8 @@ extension AppModel {
         update { $0.sizing.noteCost(sized.own.kind, instead: instead, spent: spent.cost, on: CostDay(Date(), calendar: .current)) }
     }
 
-    /// The learning switch in What Inglenook knows.
-    private var countsSizes: Bool { vault.policy.learning.mode(for: .modelSizes) != .off }
+    /// The learning switch in What Inglenook knows. Nothing is learned from a private chat.
+    private var countsSizes: Bool { privateChat == nil && vault.policy.learning.mode(for: .modelSizes) != .off }
 
     /// A kind of job that has often needed a second go, to offer always starting it bigger under this answer.
     func offersBigger(_ exchange: Exchange) -> JobKind? {
@@ -135,7 +135,7 @@ extension AppModel {
 
     /// "Think harder about that", after an answer from a model that was chosen. False for anything else, which is a new question.
     func thinksHarder(_ asked: String, shown: String, from way: ThreadWay, spoken: Bool) async -> Bool {
-        guard StrongerWords.asks(asked), ThreadStart.decide(way, last: lastMessageAt, now: Date(), calendar: .current) == .carryOn,
+        guard StrongerWords.asks(asked), ThreadStart.decide(way, last: lastMessageAt, now: Date(), calendar: .current, isPrivate: privateChat != nil) == .carryOn,
               let last = exchanges.last, last.sized != nil, last.result != nil, last.cost == nil, vault.isSized(last.feature) else { return false }
         guard let next = stronger(than: last) else {
             tell(SizeWords.alreadyStrongest, asked: shown, spoken: spoken)

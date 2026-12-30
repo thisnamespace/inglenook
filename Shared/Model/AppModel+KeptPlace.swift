@@ -72,6 +72,8 @@ extension AppModel {
         }
         place.askDraft = KeptPlace.askDraft(typed: askDraft, unanswered: unanswered)
         askDraft = ""
+        // A question typed in a private chat, or a form opened from one, goes with it.
+        if privateChat != nil { place = place.withoutPrivateChat() }
         return place.keeping(vault.keptPlace, now: place.savedAt)
     }
 

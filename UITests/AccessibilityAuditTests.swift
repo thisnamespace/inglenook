@@ -2007,6 +2007,28 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// A private chat (30 Dec 2026): as it starts, with an answer and a change waiting, asking whether to keep something,
+    /// and the line when it has ended, at both sizes.
+    @MainActor
+    func testPrivateChatsPassTheAudit() throws {
+        var findings: [String] = []
+        for (state, name) in [("empty", "A private chat"), ("turns", "A private chat with an answer"), ("keep", "Shall I keep it?"), ("ended", "After a private chat")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedAskThread", "-InglenookSeedPrivateChat", state, "-InglenookOpenTab", "Ask"]
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launchEnvironment["InglenookUITestBrain"] = "scripted"
+                app.launch()
+                let identifier = state == "ended" ? "private-ended-ok" : "private-end"
+                XCTAssertTrue(app.buttons[identifier].firstMatch.waitForExistence(timeout: 10), "\(name) didn't open.")
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Collections as pictures (29 Dec 2026): the shelf, one collection, a thing in it, and the shop's look-up.
     @MainActor
     func testCollectionsPassTheAudit() throws {

@@ -65,8 +65,8 @@ public enum HomeTiles {
 /// The button that opens the conversation, at the foot of home, the Board and To do.
 public enum ConversationButton {
     /// What VoiceOver says. The count is only a number on the button, so the words say what it counts.
-    public static func label(started: Bool, waiting: Int, assistant name: String) -> String {
-        let opens = started ? "Open the conversation" : "Type to \(name)"
+    public static func label(started: Bool, waiting: Int, assistant name: String, isPrivate: Bool = false) -> String {
+        let opens = isPrivate ? "Open the private chat" : started ? "Open the conversation" : "Type to \(name)"
         guard waiting > 0 else { return opens }
         return "\(opens). \(waiting) \(waiting == 1 ? "change" : "changes") waiting for you"
     }

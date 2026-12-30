@@ -29,6 +29,8 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     case addBook
     /// Puts something that was out of sight on Home (`WhatIUse`). It only shows it, and one line takes it off again.
     case addToHome
+    /// Keeps something said in a private chat, as the person asked, which it then says it has.
+    case keepFromPrivate
 
     // These wait for a tap (rule 4), and so do money and locks.
     case deletes
@@ -43,7 +45,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     /// Whether a yes in words does it. A new kind has to be put on one side or the other here.
     public var takesWords: Bool {
         switch self {
-        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome: true
+        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate: true
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: false
         }
     }
@@ -57,7 +59,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .changesLater: "That changes what I do later by myself"
         case .money: "That's about money"
         case .homeLock: "That's a lock, a garage door or the alarm"
-        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome: "That's a change"
+        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate: "That's a change"
         }
         return why + ", so it needs your tap. The button is on the screen."
     }
@@ -78,6 +80,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .addQuestion: ["add it", "add that", "add it to my questions", "add that to my questions", "add it to the questions", "add it to the list"]
         case .addBook: ["add it", "add that", "it is", "yes it is", "add it to my books", "add that to my books", "it is a book", "add it to the list"]
         case .addToHome: ["add it", "add them", "add that", "add it to home", "add them to home", "put it on", "put it on home", "put them on"]
+        case .keepFromPrivate: ["keep it", "keep that"]
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: ["confirm", "confirm it", "add it", "delete it", "send it", "lock it", "unlock it"]
         }
     }
@@ -89,7 +92,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .hideCalendar: ["hide"]
         case .splitConversation: ["split"]
         case .planDinner: ["lets have", "we will have", "have"]
-        case .phonesAI, .overLimit, .shopForDinner, .addQuestion, .addBook, .addToHome, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
+        case .phonesAI, .overLimit, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
         }
     }
 

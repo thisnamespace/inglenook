@@ -46,7 +46,7 @@ extension AppModel {
     /// pasted text's or a brain's (`handedOver`).
     func answerOffer(_ asked: String, shown: String, from way: ThreadWay, spoken: Bool, handedOver: Bool) async -> Bool {
         // Long enough ago that it starts a new conversation, so it is no answer to this one.
-        guard !handedOver, ThreadStart.decide(way, last: lastMessageAt, now: Date(), calendar: .current) == .carryOn else { return false }
+        guard !handedOver, ThreadStart.decide(way, last: lastMessageAt, now: Date(), calendar: .current, isPrivate: privateChat != nil) == .carryOn else { return false }
         if let live = liveOffer, live.after == exchanges.last?.id {
             var offer = live.offer
             if !live.wasAsked, lastTurnAsks { offer.takesPlainYes = false }

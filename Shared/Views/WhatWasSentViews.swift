@@ -33,22 +33,22 @@ struct AnswerBadge: View {
         .accessibilityHint("Shows what was sent")
         .accessibilityIdentifier("what-was-sent")
         .sheet(isPresented: $showing) {
-            WhatWasSentSheet(sent: WhatWasSent(exchange, result, asker: model.vault.costAsker)).talksInFront()
+            WhatWasSentSheet(sent: WhatWasSent(exchange, result, asker: model.vault.costAsker, isPrivate: model.privateChat != nil)).talksInFront()
         }
     }
 }
 
 extension WhatWasSent {
     /// What went for one answer, from what the app saw happen, and what it cost. A child isn't told of money.
-    @MainActor init(_ exchange: AppModel.Exchange, _ result: AppModel.AskResult, asker: CostAsker) {
-        var sent = Self.sent(for: exchange, result)
+    @MainActor init(_ exchange: AppModel.Exchange, _ result: AppModel.AskResult, asker: CostAsker, isPrivate: Bool) {
+        var sent = Self.sent(for: exchange, result, isPrivate: isPrivate)
         if let line = exchange.sized.flatMap(SizeWords.chose) { sent.lines.append(line) }
         if asker != .child { sent.cost = CostWords.answer(result.spent) }
         self = sent
     }
 
-    @MainActor private static func sent(for exchange: AppModel.Exchange, _ result: AppModel.AskResult) -> WhatWasSent {
-        if let sent = exchange.web?.sent, let kind = exchange.web?.searcher { return .webSearch(sent, with: kind) }
+    @MainActor private static func sent(for exchange: AppModel.Exchange, _ result: AppModel.AskResult, isPrivate: Bool) -> WhatWasSent {
+        if let sent = exchange.web?.sent, let kind = exchange.web?.searcher { return .webSearch(sent, with: kind, isPrivate: isPrivate) }
         if result.sentTo == ConnectorManifest.appleWeatherDestination { return .weather(named: exchange.weather?.named == true) }
         if exchange.weather != nil, result.sentTo != nil { return .placeNotFound }
         if HomeAbilitySession.shared.turns[exchange.id] != nil { return .home }

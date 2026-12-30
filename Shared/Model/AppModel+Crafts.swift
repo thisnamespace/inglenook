@@ -133,7 +133,10 @@ extension AppModel {
             switch reply {
             case .next, .yes:
                 guard crafts.step < last else {
-                    madeCraft(idea.craft)
+                    // Said in a private chat, that it was made isn't noted.
+                    if privateChat == nil { madeCraft(idea.craft) }
+                    crafts.making = nil
+                    crafts.turn = nil
                     tellCraft("That was the last one. I hope it's a good one.", in: id, spoken: spoken)
                     return true
                 }

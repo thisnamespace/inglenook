@@ -40,7 +40,8 @@ extension AppModel {
     func startThread(from way: ThreadWay, question: String, feature: BrainFeature, handedOver: Bool, now: Date = Date()) {
         // Seen by now. The list can still put the parts back together.
         splitDone = nil
-        switch ThreadStart.decide(way, last: lastMessageAt, now: now, calendar: .current) {
+        if privateChat == nil { privateEnded = nil }
+        switch ThreadStart.decide(way, last: lastMessageAt, now: now, calendar: .current, isPrivate: privateChat != nil) {
         case .carryOn:
             break
         case .startNew:
@@ -65,7 +66,7 @@ extension AppModel {
     /// over when each question was asked.
     func lookForLongThread() {
         splitOffer = nil
-        guard state == .unlocked, !vault.conversations.splitAsked, vault.app.keepConversations != .untilLock else { return }
+        guard state == .unlocked, privateChat == nil, !vault.conversations.splitAsked, vault.app.keepConversations != .untilLock else { return }
         let sends = vault.ledger
         if !exchanges.isEmpty, let open = packKeptThread() {
             let parts = ThreadSplit.count(open, sends: sends)

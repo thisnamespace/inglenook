@@ -36,6 +36,8 @@ extension AppModel {
         }
         // "-InglenookSeedSpeaking": the controls as while an answer is read out, with no sound, until they stop it.
         if arguments.contains("-InglenookSeedSpeaking") { VoicePresence.shared.startedSpeaking() }
+        // "-InglenookSeedPrivateChat": a private chat is open (`PrivateChatSeed`).
+        seedPrivateChatIfAsked()
         // "-InglenookSaysToTalk <words>": as if said to home's Talk button, since a simulator hears nothing.
         if let flag = arguments.firstIndex(of: "-InglenookSaysToTalk"), flag + 1 < arguments.count { sayAloud(arguments[flag + 1]) }
         // A sheet opened as the tabs appear is sometimes dropped.
