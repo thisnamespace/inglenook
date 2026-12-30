@@ -9,6 +9,14 @@ struct DaysThatMatterSection: View {
     var body: some View {
         let visits = model.visitsTomorrow
         let desk = model.dayDesk
+        if model.offersMorning() {
+            Section {
+                Button("Good morning: hear the day") { model.hear(.morning) }
+                    .accessibilityHint("Says the day aloud, in under a minute")
+                    .accessibilityIdentifier("hear-morning")
+            }
+            .lookRows()
+        }
         ForEach(desk.asks) { ask in
             Section { CoverAskRows(ask: ask) }
                 .lookRows()

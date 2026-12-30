@@ -83,6 +83,21 @@ struct TalkIntent: AppIntent {
     }
 }
 
+/// "Good morning Inglenook", and an action for Shortcuts, such as when an alarm is stopped. Opens Inglenook, which
+/// unlocks with Face ID and says the day aloud. Siri is handed nothing of the family's (rule 10).
+struct GoodMorningIntent: AppIntent {
+    static let title: LocalizedStringResource = "Good morning"
+    static let description = IntentDescription("Opens Inglenook and says the day aloud, in under a minute.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        IntentInbox.shared.pendingHeard = .morning
+        IntentInbox.shared.startTalking = true
+        return .result()
+    }
+}
+
 /// "What's on today in Inglenook". Siri reads the briefing at the level chosen in Settings,
 /// Briefing: nothing, counts only, or details. The phone must be unlocked.
 struct TodayBriefingIntent: AppIntent {
@@ -271,6 +286,14 @@ struct InglenookShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Talk",
             systemImageName: "waveform")
+        AppShortcut(
+            intent: GoodMorningIntent(),
+            phrases: [
+                "Good morning \(.applicationName)",
+                "Good morning in \(.applicationName)"
+            ],
+            shortTitle: "Good morning",
+            systemImageName: "sunrise")
         AppShortcut(
             intent: TodayBriefingIntent(),
             phrases: [

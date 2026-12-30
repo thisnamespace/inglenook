@@ -131,6 +131,8 @@ struct HomeMoreMenu: View {
                     .accessibilityHint("Ideas that suit who is going, with drive times")
                 Button("Share the day", systemImage: "square.and.arrow.up") { door.sheet = .shareDay }
             }
+            Button("Hear the day", systemImage: "speaker.wave.2") { model.hear(.morning) }
+                .accessibilityHint("Says the day aloud, in under a minute")
             if model.captureOn { Button("Capture", systemImage: "text.viewfinder") { door.sheet = .capture } }
             if model.extraSupport.has(.nowView) { Button("Now", systemImage: "clock") { door.sheet = .now } }
             if model.extraSupport.has(.breakDown), model.canWriteReminders {

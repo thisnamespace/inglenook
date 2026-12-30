@@ -62,6 +62,19 @@ final class DaysFlowTests: FlowTestCase {
         XCTAssertFalse(text(containing: "Fertility clinic").waitForExistence(timeout: 3), "The Board shows the real one.")
     }
 
+    /// "Good morning" is answered by plain code with the day, whatever brain there is: who is where and what to bring,
+    /// and nothing that is Only me.
+    @MainActor
+    func testGoodMorningSaysTheDay() throws {
+        try launch(brain: .scripted, arguments: Self.seed)
+        open("Ask")
+        type("Good morning", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "Good morning. It's ").waitForExistence(timeout: 10), "The day isn't said.")
+        XCTAssertFalse(text(containing: "Fertility").exists, "Something Only me was said.")
+        snap("Good morning")
+    }
+
     /// The evening's screen says when the phone goes quiet, and names what still comes.
     @MainActor
     func testQuietEveningsNameWhatStillComes() throws {

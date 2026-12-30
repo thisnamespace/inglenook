@@ -230,10 +230,10 @@ struct DaysKnownSection: View {
         let days = model.vault.daysThatMatter
         if days != .none {
             // Times and switches for this phone, changed or put back on their own screen.
-            if days.evening != .standard {
+            if days.evening != .standard || days.morningButton {
                 Section {
                     NavigationLink { EveningsView() } label: {
-                        ValueRow("Evenings", value: "Quiet from \(CheckInText.clock(days.evening.quietFrom))")
+                        ValueRow("Mornings and evenings", value: "Quiet from \(CheckInText.clock(days.evening.quietFrom))")
                     }
                 }
                 .lookRows()

@@ -25,9 +25,14 @@ extension AppModel {
         await say(part.phrase, from: .talk, spoken: true)
     }
 
-    /// Answers "Tell me about tomorrow", said, typed or tapped. True when it was one.
+    /// Whether Home offers it now: only with the button switched on, and only in the morning.
+    func offersMorning(now: Date = Date()) -> Bool {
+        vault.daysThatMatter.morningButton && (5..<11).contains(Calendar.current.component(.hour, from: now))
+    }
+
+    /// Answers "Good morning" and "Tell me about tomorrow", said, typed or tapped. True when it was one.
     func answerHeard(_ text: String, exchange id: Exchange.ID) -> Bool {
-        guard let part = HeardPart.read(text) else { return false }
+        guard let part = HeardPart.read(text, name: vault.app.assistantName) else { return false }
         let words = heardWords(part)
         answer(id, reply: words, web: nil, plainly: true)
         AnswerSpeaker.shared.speak(words, voice: vault.voice)
@@ -38,6 +43,10 @@ extension AppModel {
         // Not read is not free.
         guard vault.policy.allows(.read, on: .calendar), !systemRefusesCalendars else { return BriefingBuilder.unreadableLine }
         switch part {
+        case .morning:
+            let dinner = meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?.dishes.first?.title
+            return MorningTalk.words(.init(events: eventsForOthers, people: vault.profiles.people.map(\.name), facts: vault.memory,
+                                           weather: weather(on: now), leaveBy: leaveByTimes, dinner: dinner), now: now, calendar: .current)
         case .tomorrow:
             return TomorrowLine.text(evening: now, events: eventsForOthers, level: .details, calendar: .current) ?? "Nothing on tomorrow."
         }

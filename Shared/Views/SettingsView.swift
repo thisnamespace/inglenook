@@ -1457,7 +1457,7 @@ struct BriefingSettingsView: View {
 
             Section {
                 NavigationLink { EveningsView() } label: {
-                    ValueRow("Evenings", value: "Quiet from \(CheckInText.clock(model.vault.daysThatMatter.evening.quietFrom))")
+                    ValueRow("Mornings and evenings", value: "Quiet from \(CheckInText.clock(model.vault.daysThatMatter.evening.quietFrom))")
                 }
             }
             .lookRows()

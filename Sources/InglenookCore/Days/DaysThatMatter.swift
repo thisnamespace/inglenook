@@ -9,16 +9,19 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
     public var covers: FamilyCovers
     /// When this phone goes quiet in the evening, and the one line about tomorrow.
     public var evening: EveningSettings
+    /// Home has a button in the morning that plays the day. Off to start with; saying "Good morning" works either way.
+    public var morningButton: Bool
 
-    public init(familyCalendar: String? = nil, covers: FamilyCovers = FamilyCovers(), evening: EveningSettings = .standard) {
+    public init(familyCalendar: String? = nil, covers: FamilyCovers = FamilyCovers(), evening: EveningSettings = .standard, morningButton: Bool = false) {
         self.familyCalendar = familyCalendar
         self.covers = covers
         self.evening = evening
+        self.morningButton = morningButton
     }
 
     public static let none = DaysThatMatter()
 
-    enum CodingKeys: String, CodingKey { case familyCalendar, covers, evening }
+    enum CodingKeys: String, CodingKey { case familyCalendar, covers, evening, morningButton }
 
     /// Every part may be missing, or be one this version can't read, without losing the rest.
     public init(from decoder: Decoder) throws {
@@ -26,6 +29,7 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
         familyCalendar = try? c.decodeIfPresent(String.self, forKey: .familyCalendar)
         covers = (try? c.decodeIfPresent(FamilyCovers.self, forKey: .covers)) ?? FamilyCovers()
         evening = (try? c.decodeIfPresent(EveningSettings.self, forKey: .evening)) ?? .standard
+        morningButton = (try? c.decodeIfPresent(Bool.self, forKey: .morningButton)) ?? false
     }
 
     /// For a copy opened on another device, where these events have other identifiers. What the family sees stays in
@@ -34,6 +38,7 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
         var copy = self
         copy.covers = FamilyCovers()
         copy.evening = .standard
+        copy.morningButton = false
         return copy
     }
 
@@ -42,6 +47,7 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
         var next = self
         next.covers = mine.covers
         next.evening = mine.evening
+        next.morningButton = mine.morningButton
         return next
     }
 }

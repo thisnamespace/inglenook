@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Briefing, Evenings: when this phone goes quiet, what may still come, and the one line about tomorrow. It
+/// Settings, Briefing, Mornings and evenings: the day to hear in the morning, when this phone goes quiet, what may still come, and the one line about tomorrow. It
 /// starts as it always was: quiet from 22:00, and no line. Each phone has its own.
 struct EveningsView: View {
     @Environment(AppModel.self) private var model
@@ -10,6 +10,17 @@ struct EveningsView: View {
         let evening = model.vault.daysThatMatter.evening
         let briefingOff = model.vault.lockScreenSettings.level == .off
         Form {
+            Section {
+                Button("Hear the day") { AnswerSpeaker.shared.speak(model.heardWords(.morning), voice: model.vault.voice) }
+                Toggle("A button on Home until 11:00", isOn: Binding(get: { model.vault.daysThatMatter.morningButton },
+                                                                    set: { on in model.update { $0.daysThatMatter.morningButton = on } }))
+            } header: {
+                SectionHeader("Good morning")
+            } footer: {
+                FooterText("Or say \u{201C}Good morning\u{201D} to Inglenook, or run Good morning from Shortcuts when your alarm stops. It says the weather if that is on, who is where, what to bring, when to leave and what's for dinner. Say \u{201C}stop\u{201D} and it stops. Nothing marked Only me is said.")
+            }
+            .lookRows()
+
             Section {
                 Picker("Go quiet at", selection: Binding(get: { evening.quietFrom }, set: { at in change { $0.setQuiet(from: at) } })) {
                     ForEach(EveningSettings.choices(EveningSettings.quietRange), id: \.self) { Text(CheckInText.clock($0)).tag($0) }
@@ -51,7 +62,7 @@ struct EveningsView: View {
             }
             .lookRows()
         }
-        .pushedTitle("Evenings")
+        .pushedTitle("Mornings and evenings")
         .lookPage()
     }
 

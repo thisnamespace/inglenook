@@ -1855,7 +1855,7 @@ final class AppModel {
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
-        // "Tell me about tomorrow": said aloud by plain code, from what the whole room may hear.
+        // "Good morning" and "Tell me about tomorrow": said aloud by plain code, from what the whole room may hear.
         if feature == .ask, brain == nil, !handedOver, answerHeard(asked, exchange: exchange.id) { return }
         // Pictures for a collection, or putting one right: a job here, never a web search or a brain's guess.
         if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
