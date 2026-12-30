@@ -13,6 +13,8 @@ struct PastConversationsView: View {
     @State private var sharing: SharingCheck?
     /// A shared conversation waiting for the delete dialog's yes (Michael's decision 107, 27 Dec 2026).
     @State private var deletingShared: PastConversation?
+    /// One about to become a chat both adults write in (`FamilyChatViews.swift`).
+    @State private var askingToo: FamilyChatDesk.Starting?
 
     private struct SharingCheck: Identifiable {
         let id: PastConversation.ID
@@ -42,6 +44,7 @@ struct PastConversationsView: View {
                 }
                 .lookRows()
             }
+            if query.isEmpty, showsShelves, shelfShown == .family { FamilyChatsSection() }
             if query.isEmpty { SplitThreadRows() }
             if !suggested.isEmpty {
                 Section {
@@ -95,6 +98,7 @@ struct PastConversationsView: View {
         .pushedTitle("Past conversations")
         .searchable(text: $query, prompt: "Search what was said")
         .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations).talksInFront() }
+        .sheet(item: $askingToo) { StartFamilyChatView(starting: $0).talksInFront() }
         .sheet(item: $sharing) { ShareConversationView(id: $0.id, check: $0.check).talksInFront() }
         .confirmationDialog(FamilyConversationWords.deleteTitle, isPresented: Binding(
             get: { deletingShared != nil },
@@ -135,6 +139,9 @@ struct PastConversationsView: View {
                     pin(conversation)
                     if let split = conversation.split, model.vault.conversations.partsLeft(with: conversation.id) > 1 {
                         Button("Put its parts back together", systemImage: "arrow.triangle.merge") { model.joinConversations(split.whole) }
+                    }
+                    if conversation.family == nil, model.mayAskTheOthers {
+                        Button("Ask \(model.familyOtherAdults) too", systemImage: "person.badge.plus") { askingToo = model.startingFamilyChat(past: conversation.id) }
                     }
                     if conversation.family == nil, model.maySharePastConversations {
                         Button("Share with the family", systemImage: "person.2") {

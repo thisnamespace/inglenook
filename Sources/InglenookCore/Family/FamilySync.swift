@@ -30,11 +30,13 @@ public struct FamilySyncReport: Sendable {
     public func sentLog(at date: Date) -> EgressRecord? {
         guard !sends.isEmpty else { return nil }
         let items = sends.filter { $0.type == .item }.count
-        let others = sends.count - items
+        let bells = sends.filter { $0.type == .chatBell }.count
+        let others = sends.count - items - bells
         var parts: [String] = []
         if items > 0 { parts.append(items == 1 ? "1 sealed item" : "\(items) sealed items") }
         if others > 0 { parts.append(others == 1 ? "1 key record" : "\(others) key records") }
-        return EgressRecord(date: date, host: FamilySync.host, purpose: "Family: " + parts.joined(separator: " and "),
+        if bells > 0 { parts.append("a sign that there is something new in the family chat") }
+        return EgressRecord(date: date, host: FamilySync.host, purpose: "Family: " + (parts.count > 2 ? parts.joined(separator: ", ") : parts.joined(separator: " and ")),
                             sources: [.family], bytesSent: bytesSent, outcome: offline || spaceGone || needsVerification ? .failed : .answered)
     }
 }
@@ -176,6 +178,16 @@ public enum FamilySync {
                     replica.ingestItem(server)
                     if replica.entries[record.name]?.serverTag != server.tag { waiting.insert(record.name) }
                 }
+            }
+        }
+        // Last, so what it is about is there when another phone looks.
+        if waiting.isEmpty, let bell = replica.chatBell {
+            do {
+                let saved = try await transport.save(bell)
+                report.sends.append(FamilySend(type: .chatBell, bytes: bell.payload.count))
+                replica.chatBellRang(saved)
+            } catch FamilyTransportError.serverRecordChanged(let server) {
+                replica.chatBellMoved(server)
             }
         }
         return true

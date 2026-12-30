@@ -1788,6 +1788,7 @@ struct KnowsView: View {
                 }
                 .lookRows()
             }
+            FamilyChatsKnownSection()
 
             Section {
                 NavigationLink {

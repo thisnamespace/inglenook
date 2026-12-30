@@ -185,6 +185,12 @@ struct HomeMoreMenu: View {
                 Button("Stories", systemImage: "book.pages") { door.sheet = .stories }
                     .accessibilityHint("Your family's moments, in chapters, to play or add to")
             }
+            if model.familyChatOn {
+                Button(model.vault.family?.replica?.hasNewInChats == true ? "Family chat, something new" : "Family chat", systemImage: "bubble.left.and.bubble.right") {
+                    model.familyChatDesk.opened = FamilyChatDesk.Opened(chat: nil)
+                }
+                .accessibilityHint("The chats you and the other adults write in")
+            }
             let tools = AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
             if !tools.isEmpty {
                 Divider()

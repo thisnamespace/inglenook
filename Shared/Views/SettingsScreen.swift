@@ -52,6 +52,8 @@ enum SettingsScreen: Hashable {
     case stories, story, storyMoment, newStory, playStory, saveStory, storyChapters, remembered
     /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
     case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
+    /// The family's chat, with "-InglenookSeedFamilyChat" (`FamilyChatSeed`).
+    case familyChats, familyChat, familyChatOption, familyChatStart, familyChatAbout
     /// How we get there, with "-InglenookSeedWays" (`WaysSeed`).
     case ways, way, newWay
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
@@ -181,6 +183,11 @@ enum SettingsScreen: Hashable {
         case "nextweekask": self = .nextWeekAsk
         case "nextweekoffers": self = .nextWeekOffers
         case "nextweekhard": self = .nextWeekHard
+        case "familychats": self = .familyChats
+        case "familychat": self = .familyChat
+        case "familychatoption": self = .familyChatOption
+        case "familychatstart": self = .familyChatStart
+        case "familychatabout": self = .familyChatAbout
         case "ways": self = .ways
         case "way": self = .way
         case "newway": self = .newWay
@@ -367,6 +374,11 @@ enum SettingsScreen: Hashable {
         case .nextWeekAsk: NextWeekShot(words: "")
         case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
         case .nextWeekHard: NextWeekShot(words: "I can't cope with it all")
+        case .familyChats: FamilyChatsView()
+        case .familyChat: FamilyChatShot(part: .chat)
+        case .familyChatOption: FamilyChatShot(part: .option)
+        case .familyChatStart: FamilyChatShot(part: .starting)
+        case .familyChatAbout: FamilyChatShot(part: .details)
         case .ways: WaysView()
         case .way: FirstWayScreen()
         case .newWay: WayForm()

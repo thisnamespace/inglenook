@@ -679,6 +679,7 @@ final class AppModel {
         fridgePhoto.clear()
         recipePages.clear()
         dayDesk.clear()
+        familyChatDesk.clear()
         collectionJob.clear()
         dayOuts = DayOutSession()
         crafts = CraftSession()
@@ -892,6 +893,8 @@ final class AppModel {
         }
         // Gmail: Google's own sign-in page, for what was asked. Off signs out (`AppModel+MailSignIn.swift`).
         if id == .gmail { grant = await mailGrant(grant) }
+        // Off, this phone could no longer ask iCloud to stop telling it of new messages.
+        if id == .family, grant.access == .off { await stopFamilyChatNotice() }
         // Locked while iOS asked: the choice is made again after unlocking.
         guard stillOpen(mark) else { return }
         update {
@@ -1909,6 +1912,8 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, await answersCost(asked, spoken: spoken) { return }
         // "Think harder about that": the same question, to the next model up.
         if feature == .ask, brain == nil, !handedOver, await thinksHarder(asked, shown: text, from: way, spoken: spoken) { return }
+        // "Ask Robin too": the family's chat, once this person has looked over what goes. Nothing is asked of a brain.
+        if feature == .ask, brain == nil, !handedOver, asksTheOthers(asked, spoken: spoken) { return }
         // "Yes", "no" or "the first one", to what Inglenook has just offered.
         if feature == .ask, brain == nil, await answerOffer(asked, shown: text, from: way, spoken: spoken, handedOver: handedOver) { return }
         startThread(from: way, question: text, feature: feature, handedOver: handedOver)
@@ -2441,6 +2446,7 @@ final class AppModel {
             if keep == .untilLock { $0.keptThread = nil }
             $0.conversations.purge(keep: keep, now: Date())
         }
+        settleFamilyChat()
     }
 
     var pickedUp: [PickedUp] = []
@@ -2883,7 +2889,7 @@ final class AppModel {
 
     /// Apple's on-device model for the shield's second step. In a UI test it finds nothing, so a flow
     /// runs the same on a simulator without the model.
-    private var shieldStep: (@Sendable (String) async throws -> ShieldModelResult)? {
+    var shieldStep: (@Sendable (String) async throws -> ShieldModelResult)? {
         if isUITest { return { @Sendable _ in ShieldModelResult(found: []) } }
         guard let step = ShieldOnDevice.cloudStep else { return nil }
         let reads = shieldReads
@@ -2990,7 +2996,7 @@ final class AppModel {
     /// names it, read live: the Confirm tap is what rule 4 rests on, and "Delete an event" says
     /// nothing about which. A proposal naming something Inglenook can't find is refused, whoever
     /// made it: a brain, a skill, a pasted answer or an AI app on the Mac.
-    private func summary(for action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
+    func summary(for action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
         let a = action.arguments
         func named(_ verb: String, _ ids: [String], _ one: String, _ many: String,
                    _ title: (String) -> String?) -> Result<String, PastedRefusal> {

@@ -12,7 +12,8 @@ import Foundation
 // - what each chore is worth: whether its reminder is in an Only me list, and it is left out;
 // - a child's collection: the marks on its items, which are left out rather than the whole list.
 // Members, requests, answers, meals and family aims carry no mark. A first or a question has its own, Just me,
-// and one that has it is never made into an item to share (`FamilyFirstsSharing`).
+// and one that has it is never made into an item to share (`FamilyFirstsSharing`). What is typed in a chat is checked
+// for anything marked before it is put there (`FamilyChatRules.refusal`).
 
 public struct FamilyOnlyMe: FamilyPrivateMarks {
     public var onlyMe: OnlyMe
@@ -51,7 +52,7 @@ public struct FamilyOnlyMe: FamilyPrivateMarks {
             return setting.names(anyOf: privateReminders)
         case .stickers(.placed(let placed)):
             return privateReminders.contains(placed.choreExternalID)
-        case .stickers, .aims, .firsts, .stories, .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
+        case .stickers, .aims, .firsts, .stories, .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .chat:
             return false
         }
     }

@@ -88,6 +88,9 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Set only while Apple Watch is on: its two switches, and counts of what went while locked, for the Sent log
     /// (`WatchRules`). No words of the family's. Nil while it is off.
     public var watch: LockScreenWatch?
+    /// Set only while the family's chat and its notice are on: this phone may say that there is a new message, in fixed
+    /// words (`FamilyChatNotice`). A switch and nothing else. Nil while it is off.
+    public var familyChat: Bool?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
@@ -131,6 +134,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         evening = try? c.decodeIfPresent(EveningSettings.self, forKey: .evening)
         docked = try? c.decodeIfPresent(LockScreenDocked.self, forKey: .docked)
         watch = try? c.decodeIfPresent(LockScreenWatch.self, forKey: .watch)
+        familyChat = try? c.decodeIfPresent(Bool.self, forKey: .familyChat)
     }
 
     public static let off = LockScreenSettings()

@@ -61,6 +61,7 @@ struct AskPage: View {
                         Label("Past conversations", systemImage: "clock.arrow.circlepath")
                     }
                 }
+                AskTheOthersButton()
                 if !model.exchanges.isEmpty {
                     Button {
                         model.newConversation()

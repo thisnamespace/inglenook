@@ -140,6 +140,11 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
             }
             return
         }
+        // "New message in your family chat": the chats, once Inglenook is unlocked.
+        if response.notification.request.identifier == FamilyChatNotice.notificationID {
+            await MainActor.run { FamilyChatDesk.shared.opened = FamilyChatDesk.Opened(chat: nil) }
+            return
+        }
         guard let id = info["checkIn"] as? String, let day = info["day"] as? String else { return }
         let action = CheckInScheduler.Action(rawValue: response.actionIdentifier)
         if action == .tick {

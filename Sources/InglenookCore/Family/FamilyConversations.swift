@@ -205,20 +205,21 @@ public struct FamilyConversationCheck: Sendable, Equatable {
         return canShareAll ? some : some + " A health detail, a security code or a present is never shared, so share it without those."
     }
 
+    /// Which turns go for a choice, by their places. Nil when it was cancelled, or for all of it when a turn can't be shared.
+    func places(_ choice: Choice) -> [Int]? {
+        switch choice {
+        case .cancel: return nil
+        case .shareAll: return canShareAll ? Array(turns.indices) : nil
+        case .newWithout:
+            let flagged = Set(findings.map(\.turn))
+            return turns.indices.filter { !flagged.contains($0) }
+        }
+    }
+
     /// The conversation to share for a choice, or nil: cancelled, nothing left, or all of it when a turn
     /// can't be shared.
     public func shared(_ choice: Choice, from member: UUID, id: UUID = UUID()) -> SharedConversation? {
-        let kept: [SharedConversation.Turn]
-        switch choice {
-        case .cancel: return nil
-        case .shareAll:
-            guard canShareAll else { return nil }
-            kept = turns
-        case .newWithout:
-            let flagged = Set(findings.map(\.turn))
-            kept = turns.enumerated().filter { !flagged.contains($0.offset) }.map(\.element)
-        }
-        guard !kept.isEmpty else { return nil }
+        guard let kept = places(choice)?.map({ turns[$0] }), !kept.isEmpty else { return nil }
         return SharedConversation(id: id, from: member, turns: kept, at: touchedAt)
     }
 

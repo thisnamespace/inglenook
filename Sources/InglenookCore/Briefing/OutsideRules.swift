@@ -22,6 +22,8 @@ public enum NeverOutside {
         case books
         /// Stories: whose they are, what is in them, and that there are any.
         case stories
+        /// The family's chat: who wrote in it, and what. Only that there is something new may be said (`FamilyChatNotice`).
+        case familyChat
         /// Money beyond the bills list: amounts in a title are taken out, and the bills widget and
         /// nudges never carry one (`LockScreenBill`, `BillNudges`).
         case money
@@ -38,6 +40,7 @@ public enum NeverOutside {
             case .firsts: "Children's firsts, and questions to ask"
             case .books: "Your books, and what you thought of them"
             case .stories: "Your family's stories"
+            case .familyChat: "Your family chat, beyond that there's a new message"
             case .money: "Amounts of money, beyond which bills are due"
             case .health: "Health figures"
             case .securityCodes: "Security codes"
@@ -94,7 +97,7 @@ public enum NeverOutside {
 /// with Show Previews set to Never, and with When Unlocked (iOS's default) until Face ID or the
 /// passcode says the owner is looking. Notifications of a kind share `thread`, so iOS stacks them.
 public enum NotificationPreview: String, CaseIterable, Sendable {
-    case briefing, tomorrow, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer, walk, stand, weekBack, nextWeek, way
+    case briefing, tomorrow, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer, walk, stand, weekBack, nextWeek, way, familyChat
 
     /// The category's identifier. A check-in's two keep the names they had, so asks already
     /// scheduled keep their buttons.
@@ -125,6 +128,8 @@ public enum NotificationPreview: String, CaseIterable, Sendable {
         case .taskTimer: "Time's up"
         // The same for each, and nothing about health.
         case .walk, .stand, .weekBack, .nextWeek: "A gentle nudge"
+        // All it ever says, with previews shown or hidden.
+        case .familyChat: FamilyChatNotice.body
         }
     }
 

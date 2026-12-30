@@ -138,6 +138,11 @@ public struct FamilyReplica: Codable, Sendable {
     public private(set) var lastSynced: Date?
     /// Wrong tries at typing a new phone's code (`TypedCode`).
     var codeTries: CodeTries?
+    /// Whether this phone keeps the family's chats (`FamilyChatBook`), what hasn't been read in them, and its bell.
+    var takesChats = false
+    var newInChats: Set<String> = []
+    var chatBellDue = false
+    var chatBellTag: String?
 
     // MARK: Starting and joining
 
@@ -182,7 +187,7 @@ public struct FamilyReplica: Codable, Sendable {
         case deviceID, deviceKeyRaw, memberID, isOrganiser, phase, joinDetails, keys, highestEpoch, claimWaits, trusted, removedDevices
         case seenSelf, leaving, claimedExcluding, entries, held, newerVersion, zoneDeviceKeys, joinRecords, heldKeys, outbox, deletions
         case accounts, joinCreators, leavingShare, rotationExcluding, vouched, vouchedEpoch, spaceGoneSince, needsVerification
-        case changeToken, keptHere, lastSynced, codeTries
+        case changeToken, keptHere, lastSynced, codeTries, takesChats, newInChats, chatBellDue, chatBellTag
     }
 
     /// Only what makes this phone who it is has to be there. Everything else decodes on its own, so a
@@ -235,6 +240,10 @@ public struct FamilyReplica: Codable, Sendable {
         keptHere = try? c.decodeIfPresent(Set<String>.self, forKey: .keptHere)
         lastSynced = try? c.decodeIfPresent(Date.self, forKey: .lastSynced)
         codeTries = try? c.decodeIfPresent(CodeTries.self, forKey: .codeTries)
+        takesChats = (try? c.decodeIfPresent(Bool.self, forKey: .takesChats)) ?? false
+        newInChats = (try? c.decodeIfPresent(Set<String>.self, forKey: .newInChats)) ?? []
+        chatBellDue = (try? c.decodeIfPresent(Bool.self, forKey: .chatBellDue)) ?? false
+        chatBellTag = try? c.decodeIfPresent(String.self, forKey: .chatBellTag)
         // In the family with no key: the next sync reads its wrapped keys again.
         if phase == .member, storedKeys.isEmpty { whole = false }
         if whole {
@@ -675,8 +684,8 @@ public struct FamilyReplica: Codable, Sendable {
                    claimed <= max(epoch ?? 0, highestEpoch) &+ Self.maxClaimLead {
                     highestEpoch = max(highestEpoch, claimed)
                 }
-            case .item, .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin:
-                // Items come after the keys. Own-device types never belong in the family's zone.
+            case .item, .chatBell, .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin:
+                // Items come after the keys. A bell says nothing by itself. Own-device types never belong in the family's zone.
                 continue
             }
         }
@@ -783,6 +792,11 @@ public struct FamilyReplica: Codable, Sendable {
         }
         held[name] = nil
         newerVersion.remove(name)
+        // The chat is switched off here, or never was for this phone: nothing of it is kept.
+        if name.hasPrefix(SharedChat.prefix) {
+            guard takesChats else { return }
+            noteNew(incoming, isFirst: entries[name] == nil)
+        }
         if var local = entries[name], FamilyMerge.resolve(local: local.record.stamp, server: incoming.stamp) == .local {
             // An older copy never replaces a newer one: this phone's goes again.
             local.serverTag = record.tag
@@ -822,7 +836,7 @@ public struct FamilyReplica: Codable, Sendable {
             case .deviceKey: return 2
             case .joinRequest: return 3
             case .item: return 4
-            case .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin: return 5
+            case .chatBell, .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin: return 5
             }
         }
         return outbox.values.sorted { (rank($0), $0.name) < (rank($1), $1.name) }

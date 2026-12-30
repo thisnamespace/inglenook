@@ -62,6 +62,7 @@ extension AppModel {
         // Whether or not Family is still switched on: what was shared doesn't outstay its 30 days.
         var family = vault.family
         if family?.clearIfSpaceLongGone() == true { update { $0.family = family } }
+        settleFamilyChat()
         guard MultiDevice.allows(.family, switchedOn: vault.family != nil && vault.policy.allows(.read, on: .family)) else { return }
         Task { await syncFamily() }
     }
@@ -131,6 +132,7 @@ extension AppModel {
         }
         if mealsChanged { syncMealsOutside() }
         settleFamilySettings()
+        await settleFamilyChatNotice()
     }
 
     /// A change to the family on this phone, then a sync so the others see it.
@@ -484,6 +486,7 @@ extension AppModel {
     func leaveFamily() async -> String? {
         guard state == .unlocked, var family = vault.family,
               let transport = FamilyCloudKitTransport.make(policy: vault.policy, for: family) else { return FamilyWords.off }
+        await stopFamilyChatNotice()
         do {
             let report = try await family.leave(over: transport)
             if let line = report.sentLog(at: Date()) { recordSend(line) }

@@ -33,6 +33,11 @@ public struct FamilyState: Codable, Sendable, Equatable {
     public var firstsKnown: Set<String>?
     /// The same for stories (`FamilyStoriesSharing`).
     public var storiesKnown: Set<String>?
+    /// Say on this phone, in fixed words, that there is a new message while Inglenook is locked (`FamilyChatNotice`). Off
+    /// to start with, as the chat is, and nothing without it.
+    public var chatNotice = false
+    /// iCloud has been asked to tell this phone, so it isn't asked again at each sync.
+    public var chatNoticeAsked = false
     /// Which settings here came from the family, and which are this phone's own (`FamilySettingsHere`).
     public var settings = FamilySettingsHere()
 
@@ -57,7 +62,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         return next
     }
 
-    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered, settings, stickersKnown, aimsKnown, firstsKnown, storiesKnown }
+    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered, settings, stickersKnown, aimsKnown, firstsKnown, storiesKnown, chatNotice, chatNoticeAsked }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -72,6 +77,8 @@ public struct FamilyState: Codable, Sendable, Equatable {
         firstsKnown = try? c.decodeIfPresent(Set<String>.self, forKey: .firstsKnown)
         storiesKnown = try? c.decodeIfPresent(Set<String>.self, forKey: .storiesKnown)
         voiceAnswered = try? c.decodeIfPresent(String.self, forKey: .voiceAnswered)
+        chatNotice = (try? c.decodeIfPresent(Bool.self, forKey: .chatNotice)) ?? false
+        chatNoticeAsked = (try? c.decodeIfPresent(Bool.self, forKey: .chatNoticeAsked)) ?? false
         settings = (try? c.decodeIfPresent(FamilySettingsHere.self, forKey: .settings)) ?? FamilySettingsHere()
     }
 
@@ -82,7 +89,8 @@ public struct FamilyState: Codable, Sendable, Equatable {
         guard lhs.sharing == rhs.sharing, lhs.zone == rhs.zone, lhs.lastOffline == rhs.lastOffline,
               lhs.mealsBaseline == rhs.mealsBaseline, lhs.mealsHeld == rhs.mealsHeld,
               lhs.voiceAnswered == rhs.voiceAnswered, lhs.settings == rhs.settings, lhs.stickersKnown == rhs.stickersKnown, lhs.aimsKnown == rhs.aimsKnown,
-              lhs.firstsKnown == rhs.firstsKnown, lhs.storiesKnown == rhs.storiesKnown else { return false }
+              lhs.firstsKnown == rhs.firstsKnown, lhs.storiesKnown == rhs.storiesKnown, lhs.chatNotice == rhs.chatNotice,
+              lhs.chatNoticeAsked == rhs.chatNoticeAsked else { return false }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(lhs.replica)) == (try? encoder.encode(rhs.replica))
@@ -163,6 +171,9 @@ public struct FamilyState: Codable, Sendable, Equatable {
     public mutating func sync(over transport: some FamilyTransport, marks: FamilyOnlyMe, now: Date = Date()) async -> FamilySyncReport {
         guard var replica else { return FamilySyncReport() }
         replica.keepBack(marks, now: now)
+        // A family started or joined after the switch was set follows it from here.
+        replica.setTakesChats(sharing.chat)
+        replica.tidyChats(now: now)
         let report = await FamilySync.run(&replica, over: transport, now: now)
         self.replica = replica
         lastOffline = report.offline ? now : nil

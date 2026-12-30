@@ -8,7 +8,8 @@ import Foundation
 // - items sealed with the family key (`Item`);
 // - the family key wrapped for one device with HPKE (`WrappedKey`);
 // - a device's public key, so a joining phone can work out the safety code (`DeviceKey`);
-// - a joining phone's request, its names sealed to each approved device (`JoinRequest`).
+// - a joining phone's request, its names sealed to each approved device (`JoinRequest`);
+// - a random number, changed each time a phone writes in the family's chat (`ChatBell`).
 // Apple sees the records' names, sizes and times, never what is in them.
 
 /// One record as iCloud stores it.
@@ -18,6 +19,8 @@ public struct FamilyCloudRecord: Codable, Sendable, Hashable {
         case wrappedKey = "WrappedKey"
         case deviceKey = "DeviceKey"
         case joinRequest = "JoinRequest"
+        /// Says that something was written in the family's chat, and nothing about it (`FamilyReplica.chatBell`).
+        case chatBell = "ChatBell"
         // One person's own devices, in their private "Devices" zone (`SealedZoneKind.ownDevices`).
         // The family never reads these, and the record type is sealed into each item, so a box
         // moved from one zone to the other fails to open.
@@ -29,7 +32,7 @@ public struct FamilyCloudRecord: Codable, Sendable, Hashable {
         /// The types each zone holds. Anything else found in a zone is ignored.
         public static func held(in zone: SealedZoneKind) -> [RecordType] {
             switch zone {
-            case .family: [.item, .wrappedKey, .deviceKey, .joinRequest]
+            case .family: [.item, .wrappedKey, .deviceKey, .joinRequest, .chatBell]
             case .ownDevices: [.deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin]
             }
         }
