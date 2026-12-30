@@ -6,13 +6,40 @@ import SwiftUI
 /// stands in for the consent sheet each time, since it says more (Apple's guideline 5.1.2(i)).
 struct FoodPhotoSendView: View {
     @Environment(AppModel.self) private var model
+
+    var body: some View {
+        PictureSendForm(checked: model.foodPhoto.checked, shown: model.foodPhoto.shown, question: FoodPhotoAsk.question) { model.sendFoodPhoto($0) }
+    }
+}
+
+/// The same screen for a photo of the fridge, cupboard or freezer (`AppModel+FridgeAsk.swift`).
+struct FridgePhotoSendView: View {
+    @Environment(AppModel.self) private var model
+    let id: FridgePhotoSession.Picture.ID
+    let needUsing: Bool
+
+    var body: some View {
+        let picture = model.fridgePhoto.picture(id)
+        PictureSendForm(checked: picture?.checked, shown: picture?.shown, question: FridgePhotoAsk.question) {
+            model.sendFridgePhoto($0, of: id, needUsing: needUsing)
+        }
+    }
+}
+
+/// The picture is handed in from memory each time this is drawn, so once it has gone there is nothing to send.
+private struct PictureSendForm: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var textSize
+    let checked: CheckedPicture?
+    let shown: FoodPhotoOnDevice.Drawn?
+    let question: String
+    let send: (CheckedPicture) -> Void
 
     var body: some View {
         NavigationStack {
             Form {
-                if let checked = model.foodPhoto.checked, let shown = model.foodPhoto.shown {
+                if let checked, let shown {
                     Section {
                         FoodPhotoPicture(drawn: shown, label: "The picture that will be sent")
                     } footer: {
@@ -31,7 +58,7 @@ struct FoodPhotoSendView: View {
                         ValueRow("Model", value: model.vault.foodPhotoModel)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("The question with it").font(.footnote).foregroundStyle(Brand.inkMuted)
-                            Text(FoodPhotoAsk.question)
+                            Text(question)
                         }
                         .accessibilityElement(children: .combine)
                     } header: {
@@ -66,10 +93,10 @@ struct FoodPhotoSendView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Send") {
-                        if let checked = model.foodPhoto.checked { model.sendFoodPhoto(checked) }
+                        if let checked { send(checked) }
                         dismiss()
                     }
-                    .disabled(model.foodPhoto.checked == nil)
+                    .disabled(checked == nil)
                 }
             }
         }
@@ -99,8 +126,9 @@ struct FoodPhotoPicture: View {
 
 /// Cropping: a corner at a time, by dragging, or with VoiceOver's adjust gesture.
 struct FoodPhotoCropView: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    let whole: FoodPhotoOnDevice.Drawn?
+    let done: (CropBox) -> Void
     @State private var box = CropBox.whole
 
     var body: some View {
@@ -109,7 +137,7 @@ struct FoodPhotoCropView: View {
                 Text("Drag the corners so only the food is left.")
                     .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let whole = model.foodPhoto.whole {
+                if let whole {
                     GeometryReader { space in
                         cropper(whole, size: Self.fitted(whole, in: space.size))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -128,7 +156,7 @@ struct FoodPhotoCropView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Crop") {
-                        model.lookAtFoodPhoto(crop: box)
+                        done(box)
                         dismiss()
                     }
                 }

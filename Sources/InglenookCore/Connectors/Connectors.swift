@@ -36,6 +36,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case productPictures
     /// One checked food photo at a time to Claude, on the user's own key (28 Dec 2026).
     case foodPhotos
+    /// One checked photo of the fridge, cupboard or freezer at a time to Claude, on the user's own key (30 Dec 2026).
+    case fridgePhotos
     /// Web search through the brain chosen for Ask, when it is Claude, ChatGPT or Gemini on the
     /// user's own key, with the privacy shield (25 Dec 2026).
     case webSearch
@@ -219,6 +221,12 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // guard allows only that host (`Vault.foodPhotoGuard`). No brain is shown it as a source.
             hosts: [FoodPhotoAsk.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
+            id: .fridgePhotos, name: "Fridge photos",
+            reads: "A photo of your fridge, cupboard or freezer you take or choose under Use what we have, so Claude can name the foods in it. The picture is checked on this device first for faces, people, documents, screens and codes, and goes only when you look at it and tap Send",
+            writes: "In the vault: the foods you confirm, in What we have in. Never the picture, or a food you haven't confirmed",
+            // As for a food photo: one host, a guard of its own (`Vault.fridgePhotoGuard`), and no brain is shown it.
+            hosts: [FoodPhotoAsk.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
             id: .webSearch, name: "Web search",
             reads: "Nothing of yours. What you ask to look up, in the conversation, hands-free or in a skill, cleaned on this device first: names become \"a 9-year-old who likes swimming\", and addresses, postcodes, phone numbers, emails, dates of birth and account numbers are taken out",
             writes: "In the Sent log, the exact text of each search and the kinds of detail taken out, kept for 30 days",
@@ -363,7 +371,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// The access picker's wording for this source.
     public func label(for access: AccessLevel) -> String {
         // "Read only" would say less than it does: a picture may go to Claude, one tap at a time.
-        guard actsOnly || id == .foodPhotos else { return access.label }
+        guard actsOnly || id == .foodPhotos || id == .fridgePhotos else { return access.label }
         return access == .off ? "Off" : "On"
     }
 

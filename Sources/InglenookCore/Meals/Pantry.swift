@@ -110,16 +110,20 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// False for fresh food nobody has said the age of, and for anything from a photo until someone gives it a date:
-    /// a jar in the fridge may have been open for weeks. It is never planned for a child.
+    /// a jar in the fridge may have been open for weeks. It is never planned for a child, but for `FreshProduce`.
     public var isAgeKnown: Bool {
         if boughtOn != nil || useBy != nil { return true }
         return !goesOff && (origin != .photo || bestBefore != nil)
     }
 
+    /// Whether someone has to say how old it is before it is planned for a child. Whole fresh vegetables and fruit are
+    /// the exception (Michael's answer, 30 Dec 2026).
+    public var needsAgeForAChild: Bool { !isAgeKnown && !FreshProduce.isWhole(self) }
+
     /// Whether what is known of its age is good enough for a child. "We've still got the mince" ten days on
     /// doesn't make it fresh.
     private func isFreshEnough(on day: String) -> Bool {
-        guard isAgeKnown else { return false }
+        guard isAgeKnown else { return !needsAgeForAChild }
         guard goesOff, useBy == nil, let boughtOn, let age = MealDay.days(from: boughtOn, to: day) else { return true }
         return age <= fades.likely
     }
@@ -149,7 +153,7 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// Whether a meal on this day may count on it. Nothing past its use by, nothing that isn't sure, and for a
-    /// child nothing whose age isn't known.
+    /// child nothing whose age isn't known but whole fresh vegetables and fruit.
     public func mayBeUsed(on day: String, byChild: Bool) -> Bool {
         sure(on: day) != .notSure && (!byChild || isFreshEnough(on: day))
     }
@@ -249,8 +253,10 @@ public struct Pantry: Codable, Sendable, Hashable {
     public private(set) var items: [PantryItem] = []
     /// What was left of a dinner, in the fridge or the freezer.
     public private(set) var leftovers: [KeptLeftover] = []
-    /// The most meals of leftovers planned in a week.
+    /// The most dinners of leftovers planned in a week. Lunches don't count towards it.
     public private(set) var leftoversAWeek = 2
+    /// Lunches from leftovers, and where each person has theirs. Change it with `setPlansLunches` and `setLunchPlace`.
+    public internal(set) var lunches = LunchSettings()
     /// Dinners asked "Any left?", by the dish and its day.
     private var asked: [String: String] = [:]
     /// Dinners whose ingredients have been taken off, by the dish and its day.
@@ -260,7 +266,7 @@ public struct Pantry: Codable, Sendable, Hashable {
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case isOn, since, items, leftovers, leftoversAWeek, asked, cooked, askedToUseUp }
+    enum CodingKeys: String, CodingKey { case isOn, since, items, leftovers, leftoversAWeek, lunches, asked, cooked, askedToUseUp }
 
     /// Each piece is read on its own, so one this build can't read doesn't lose the rest.
     public init(from decoder: Decoder) throws {
@@ -270,6 +276,7 @@ public struct Pantry: Codable, Sendable, Hashable {
         items = (try? c.decodeIfPresent([Lenient<PantryItem>].self, forKey: .items))?.compactMap(\.value) ?? []
         leftovers = (try? c.decodeIfPresent([Lenient<KeptLeftover>].self, forKey: .leftovers))?.compactMap(\.value) ?? []
         setLeftoversAWeek((try? c.decodeIfPresent(Int.self, forKey: .leftoversAWeek)) ?? 2)
+        lunches = (try? c.decodeIfPresent(LunchSettings.self, forKey: .lunches)) ?? LunchSettings()
         asked = (try? c.decodeIfPresent([String: String].self, forKey: .asked)) ?? [:]
         cooked = (try? c.decodeIfPresent([String: String].self, forKey: .cooked)) ?? [:]
         askedToUseUp = (try? c.decodeIfPresent(String.self, forKey: .askedToUseUp)) ?? nil
@@ -356,8 +363,9 @@ public struct Pantry: Codable, Sendable, Hashable {
         return items.contains { $0.food == food }
     }
 
-    /// Deletes every food, leftover and mark. The switch stays as it is.
+    /// Deletes every food, leftover and mark, and where each lunch is eaten. The switches stay as they are.
     public mutating func clear() {
+        lunches.forgetEveryone()
         items = []
         leftovers = []
         asked = [:]

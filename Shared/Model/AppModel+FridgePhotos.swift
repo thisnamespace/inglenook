@@ -5,11 +5,12 @@ import FoundationModels
 #endif
 
 // A photo of the fridge, the cupboard or the freezer (Michael, 30 Dec 2026), with Use what we have on. The photo is drawn
-// again and its foods named by Apple's model on this device, and by nothing else: no picture of a kitchen is ever sent.
-// A food counts as in only once the person has confirmed it, and every copy of the picture goes when they are done.
+// again and its foods named by Apple's model on this device. Nothing here sends one: with Fridge photos on, the person
+// may ask Claude, a tap each time (`AppModel+FridgeAsk.swift`). A food counts as in only once the person has confirmed
+// it, and every copy of the picture goes when they are done.
 extension AppModel {
-    /// Whether to offer it: with Use what we have on, where Apple's model can look at a picture.
-    var canLookInTheFridge: Bool { meals.pantry.isOn && (isUITest || FridgePhotoOnDevice.canName) }
+    /// Whether to offer it: with Use what we have on, where Apple's model can look at a picture or Claude may be asked.
+    var canLookInTheFridge: Bool { meals.pantry.isOn && (isUITest || FridgePhotoOnDevice.canName || vault.fridgePhotosOn) }
 
     /// Photos just taken or chosen. Only the drawings made from them are held on to.
     func takeFridgePhotos(_ photos: [Data], needUsing: Bool) {
@@ -26,7 +27,7 @@ extension AppModel {
                     unread += 1
                     continue
                 }
-                session.hold(drawn)
+                let picture = session.hold(drawn, of: place)
                 #if DEBUG
                 let names = self.isUITest ? FridgePhotoSeed.foods : await FridgePhotoOnDevice.foods(in: drawn, place: place)
                 #else
@@ -34,9 +35,14 @@ extension AppModel {
                 #endif
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
                 found += session.finds.add(names, from: place, needUsing: needUsing, beside: self.meals.pantry)
+                // Checked now, so that Ask Claude is there with it, or why it can't be.
+                if self.vault.fridgePhotosOn { await self.checkFridgePicture(picture, crop: .whole, turn: turn) }
+                guard self.state == .unlocked, session.isCurrent(turn) else { return }
             }
             if unread > 0 {
                 session.say("Inglenook couldn't read \(unread == 1 ? "one of those pictures" : "\(unread) of those pictures").")
+            } else if found == 0, let self, self.vault.fridgePhotosOn {
+                session.say("Nothing new was named on this device. You can ask Claude, or type the foods in.")
             } else if found == 0 {
                 session.say("Nothing new could be named. Try closer, with the door open and the light on, or type the foods in.")
             }
@@ -95,8 +101,26 @@ struct GuidedShelf {
 #if DEBUG
 /// "-InglenookSeedFridgePhoto" beside "-InglenookSeedPantry" opens the sheet over What we have in with a drawn picture and
 /// these made-up names, as if Apple's model had given them: one cooked already, and one that isn't a food's name (rule 7).
+/// "claude" after it has Fridge photos on with a made-up key, Apple's model naming nothing, and "claudeface" is the same
+/// with a face the checks find until it is cropped.
 enum FridgePhotoSeed {
-    static let isOn = PantrySeed.isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedFridgePhoto")
-    static let foods = ["Cheddar", "Yoghurt", "Cooked rice", "Mince", "Visit www.example.com to win"]
+    private static let arguments = ProcessInfo.processInfo.arguments
+    static let isOn = PantrySeed.isOn && arguments.contains("-InglenookSeedFridgePhoto")
+    private static var kind: String {
+        guard let flag = arguments.firstIndex(of: "-InglenookSeedFridgePhoto"), flag + 1 < arguments.count else { return "" }
+        return arguments[flag + 1]
+    }
+    static var asksClaude: Bool { isOn && kind.hasPrefix("claude") }
+    static var foods: [String] { asksClaude ? [] : ["Cheddar", "Yoghurt", "Cooked rice", "Mince", "Visit www.example.com to win"] }
+
+    static func vault(_ fresh: Vault) -> Vault {
+        guard asksClaude else { return fresh }
+        var vault = fresh
+        vault.policy.set(Grant(access: .read), for: .fridgePhotos)
+        vault.setBrainKey("not-a-real-key", for: .claude)
+        return vault
+    }
+
+    static func hasFace(cropped: Bool) -> Bool { kind == "claudeface" && !cropped }
 }
 #endif

@@ -5,7 +5,8 @@ import SwiftUI
 // A photo of the fridge (Michael, 30 Dec 2026), from What we have in and from "Anything that needs using up?". The
 // pictures and the foods live in `FridgePhotoSession`, never in a view, so a lock takes them all.
 
-/// "Take a photo of the fridge", where Apple's model on this device can name foods. Not there where it can't.
+/// "Take a photo of the fridge", where Apple's model on this device can name foods, or with Fridge photos on. Not there
+/// otherwise.
 struct FridgePhotoButton: View {
     @Environment(AppModel.self) private var model
     /// From "Anything that needs using up?", where each food starts off as one that does.
@@ -55,15 +56,23 @@ private struct FridgePhotoSheet: View {
     let done: (String) -> Void
     @State private var chosen: [PhotosPickerItem] = []
     @State private var taking = false
+    @State private var sending: FridgePictureRef?
+    @State private var cropping: FridgePictureRef?
 
     var body: some View {
         let session = model.fridgePhoto
         NavigationStack {
             Form {
                 pictures
+                if model.fridgePhotosOn {
+                    ForEach(session.pictures) { picture in
+                        FridgeAskSection(picture: picture, number: number(of: picture), ask: { sending = FridgePictureRef(id: picture.id) },
+                                         crop: { cropping = FridgePictureRef(id: picture.id) })
+                    }
+                }
                 if session.isLooking || session.note != nil {
                     Section {
-                        if session.isLooking { ProgressView("Looking at it on this device") }
+                        if session.isLooking { ProgressView(session.waitingFor) }
                         if let note = session.note { NoticeRow(note) }
                     }
                     .lookRows()
@@ -108,6 +117,12 @@ private struct FridgePhotoSheet: View {
                 model.takeFridgePhotos(photos, needUsing: needUsing)
             }
         }
+        .sheet(item: $sending) { FridgePhotoSendView(id: $0.id, needUsing: needUsing).environment(model).talksInFront() }
+        .sheet(item: $cropping) { ref in
+            FoodPhotoCropView(whole: model.fridgePhoto.picture(ref.id)?.drawn) { model.cropFridgePicture(ref.id, to: $0) }
+                .environment(model)
+                .talksInFront()
+        }
         #if os(iOS)
         .fullScreenCover(isPresented: $taking) {
             PhotoTaker { photo in
@@ -121,10 +136,17 @@ private struct FridgePhotoSheet: View {
         #endif
     }
 
+    /// Which of several, to tell their buttons apart. Nil for the only one.
+    private func number(of picture: FridgePhotoSession.Picture) -> Int? {
+        let pictures = model.fridgePhoto.pictures
+        guard pictures.count > 1, let index = pictures.firstIndex(where: { $0.id == picture.id }) else { return nil }
+        return index + 1
+    }
+
     private var pictures: some View {
         let session = model.fridgePhoto
         return Section {
-            ForEach(session.pictures) { FoodPhotoPicture(drawn: $0.drawn, label: "Your picture") }
+            ForEach(session.pictures) { FoodPhotoPicture(drawn: $0.shown ?? $0.drawn, label: "Your picture") }
             if session.room > 0 {
                 Picker("Where it is", selection: Binding(get: { session.place }, set: { session.place = $0 })) {
                     ForEach(FoodPlace.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -143,7 +165,9 @@ private struct FridgePhotoSheet: View {
                 .disabled(session.isLooking)
             }
         } footer: {
-            FooterText("Up to \(FridgeFinds.mostPhotos) photos, looked at on this device and never sent or kept. They go when you tap Done or Cancel, or Inglenook locks.")
+            FooterText("Up to \(FridgeFinds.mostPhotos) photos, looked at on this device and never kept. "
+                + (model.fridgePhotosOn ? "One goes to Claude only when you look at it and tap Send. " : "None is ever sent. ")
+                + "They go when you tap Done or Cancel, or Inglenook locks.")
         }
         .lookRows()
     }
@@ -183,7 +207,7 @@ private struct FridgeFindSection: View {
         Toggle("Needs using up", isOn: binding(\.needsUsing))
         dated("Has a use by", "Use by", binding(\.useBy))
         dated("Know when it was bought", "Bought", binding(\.boughtOn), isPast: true)
-        if find.useBy == nil, find.boughtOn == nil, model.mealPeople.contains(where: { $0.stage == .child }) {
+        if find.needsAgeForAChild, model.mealPeople.contains(where: { $0.stage == .child }) {
             Text("With no date, it isn't planned for children.")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)

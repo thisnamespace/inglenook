@@ -125,7 +125,7 @@ extension MealBook {
 
     /// True when a dish on the plan, or the tracking settings, name this person.
     public func mentions(person: UUID) -> Bool {
-        tracking.has(person: person) || eatsElsewhere.contains { $0.person == person } || plan.meals.contains { meal in meal.dishes.contains { $0.eaters.contains(person) } }
+        tracking.has(person: person) || pantry.lunches.place(of: person) != nil || eatsElsewhere.contains { $0.person == person } || plan.meals.contains { meal in meal.dishes.contains { $0.eaters.contains(person) } }
     }
 
     /// Takes someone who no longer has a profile off every dish, and forgets them as this device's person.
@@ -133,6 +133,7 @@ extension MealBook {
         if thisPerson == person { thisPerson = nil }
         tracking.forget(person: person)
         eatsElsewhere.removeAll { $0.person == person }
+        pantry.lunches.forget(person)
         for meal in plan.meals {
             let dishes: [Dish] = meal.dishes.compactMap { dish in
                 guard dish.eaters.contains(person) else { return dish }

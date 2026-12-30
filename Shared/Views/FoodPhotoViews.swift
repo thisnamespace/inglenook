@@ -126,10 +126,12 @@ private struct FoodPhotoMealRow: View {
 /// The Claude model for food photos, here and under Settings, Brain, For each feature.
 struct FoodPhotoModelRow: View {
     @Environment(AppModel.self) private var model
+    /// A photo of the fridge goes to the same model.
+    var label = "Food photos ask"
 
     var body: some View {
         let vault = model.vault
-        Picker("Food photos ask", selection: Binding(get: { vault.foodPhotoModel }, set: { model.setFoodPhotoModel($0) })) {
+        Picker(label, selection: Binding(get: { vault.foodPhotoModel }, set: { model.setFoodPhotoModel($0) })) {
             ForEach(vault.foodPhotoModels, id: \.self) { Text($0).tag($0) }
         }
         .tint(Brand.inkMuted)
@@ -197,7 +199,9 @@ struct FoodPhotoSheet: View {
             if aboutEating { HealthNumbers.shared.hide() }
             card = DistressCardRequest()
         }
-        .sheet(isPresented: $cropping) { FoodPhotoCropView().environment(model).talksInFront() }
+        .sheet(isPresented: $cropping) {
+            FoodPhotoCropView(whole: model.foodPhoto.whole) { model.lookAtFoodPhoto(crop: $0) }.environment(model).talksInFront()
+        }
         .sheet(isPresented: $sending) { FoodPhotoSendView().environment(model).talksInFront() }
         .sheet(item: $card) { DistressCardView(carryOn: $0.carryOn, about: aboutEating ? .eating : .distress) }
         #if os(iOS)

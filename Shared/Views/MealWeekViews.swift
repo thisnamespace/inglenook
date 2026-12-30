@@ -547,6 +547,7 @@ struct MealSlotEditor: View {
             VisitorMealSection(day: day, slot: slot)
             HealthPlatesSection(dishes: dishes)
             CookMoreSection(day: day, dishes: dishes)
+            LunchNotesSection(day: day, slot: slot, dishes: dishes)
 
             if !twice.isEmpty {
                 Section {
@@ -692,6 +693,7 @@ struct DishEditor: View {
                     TipText("Leftovers buy nothing of their own. The earlier dish is cooked bigger to cover them.")
                 }
                 .lookRows()
+                LunchNotesSection(day: day, slot: slot, dishes: [draft])
             }
 
             if let source = draft.madeFrom {

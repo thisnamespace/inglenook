@@ -51,7 +51,7 @@ enum PantrySeed {
             PantryItem(name: "Milk", amount: GroceryAmount(millilitres: 1000), origin: .bought, seenOn: stamp(-20), boughtOn: stamp(-20)),
         ] { vault.meals.pantry.say(item) }
         vault.policy.set(Grant(access: .read, cloudVisibility: .full), for: .meals)
-        return vault
+        return FridgePhotoSeed.vault(vault)
     }
 }
 #endif

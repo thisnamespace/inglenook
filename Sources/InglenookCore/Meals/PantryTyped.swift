@@ -123,7 +123,9 @@ public enum PantryTyped: Hashable, Sendable {
             guard let ingredient = IngredientParser.ingredient(from: name), isFood(ingredient.name) else { return nil }
             var amount = GroceryAmount()
             if let size = ingredient.amount { amount.add(size, ingredient.unit) }
-            items.append(PantryItem(name: ingredient.name, amount: amount, seenOn: MealDay.stamp(now, calendar: calendar), boughtOn: dated.bought,
+            // "Carrots (sliced)" are cut, which the name alone wouldn't say.
+            let food = FreshProduce.saysCut(ingredient.note) ? "chopped \(ingredient.name)" : ingredient.name
+            items.append(PantryItem(name: food, amount: amount, seenOn: MealDay.stamp(now, calendar: calendar), boughtOn: dated.bought,
                                     useBy: dated.useBy, bestBefore: dated.bestBefore, isFrozen: isFrozen || own.isFrozen, needsUsing: needsUsing || own.needsUsing))
             if items.count == most { break }
         }
@@ -185,7 +187,7 @@ public enum PantryTyped: Hashable, Sendable {
     /// - Parameter children: the children eating here, whose dinners need its age.
     public static func words(added items: [PantryItem], children: [String]) -> String {
         let said = "Noted: \(Recipients.list(items.map(\.phrase))) \(items.count == 1 && !isSeveral(items[0]) ? "is" : "are") in."
-        let unknown = items.filter { !$0.isAgeKnown }
+        let unknown = items.filter(\.needsAgeForAChild)
         guard !children.isEmpty, !unknown.isEmpty else { return said }
         return said + " Until you say when \(unknown.count == 1 ? "it was" : "they were") bought, \(unknown.count == 1 ? "it isn't" : "they aren't") planned for \(Recipients.list(children))."
     }

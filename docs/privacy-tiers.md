@@ -47,6 +47,7 @@ The three providers differ in what they keep:
 | Product pictures (a collection's things, looked up for their pictures) | Nothing. No brain is shown a picture. Web search is sent the things' names and makers' numbers | Nothing | Nothing |
 | Company logos | Nothing. A place is matched to a fixed list by Inglenook's own code | Nothing | Nothing |
 | Food photos | One photo of a meal at a time, to name the foods in it | Nothing | One checked picture, to Claude only, after you see it and tap Send. No other brain is ever sent one |
+| Fridge photos | One photo of a fridge, cupboard or freezer at a time, to name the foods in it | Nothing | One checked picture, to Claude only, after you see it and tap Send. No other brain is ever sent one |
 | Apple Health: nutrition | Nothing. Inglenook's own code shows the figures; no brain is given them | Nothing | Nothing |
 | Apple Health: steps, and standing | The last 7 days' counts and your step goal, only for a question about them | Nothing | Nothing |
 | Apple Health: activity, and weight | This week's and last week's totals beside your targets, and the weight trend in words, only for a question in Ask about them | Nothing | Nothing |

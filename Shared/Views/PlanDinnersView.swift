@@ -1,7 +1,8 @@
 import InglenookCore
 import SwiftUI
 
-/// A dinner for each empty evening, from the family's own recipes and what is in (`DinnerPlanner`). Plain code offers and
+/// A dinner for each empty evening, from the family's own recipes and what is in (`DinnerPlanner`), and the lunches
+/// leftovers would make (`LunchPlanner`). Plain code offers and
 /// the person chooses: nothing is on the plan until the tap at the end.
 struct PlanDinnersView: View {
     @Environment(AppModel.self) private var model
@@ -16,6 +17,11 @@ struct PlanDinnersView: View {
     @State private var left: Set<String> = []
     /// What was passed over for each evening, by "Something else".
     @State private var passed: [String: Set<String>] = [:]
+    /// Lunches leftovers would make, and who has to be asked about theirs first.
+    @State private var lunches: [LunchIdea] = []
+    @State private var lunchAsk: FamilyProfile?
+    /// Lunches switched on or off here.
+    @State private var lunchChoices: [LunchIdea.ID: Bool] = [:]
     /// The foods a brain would be told, if one is asked for a dish for them.
     @State private var oddBits: [String] = []
     @State private var typed = ""
@@ -29,6 +35,7 @@ struct PlanDinnersView: View {
 
     private var week: String { MealDay.week(of: Date(), calendar: .current).first ?? "" }
     private var chosen: [DinnerIdea] { ideas.filter { !left.contains($0.day) } }
+    private var chosenLunches: [LunchIdea] { lunches.filter { lunchChoices[$0.id] ?? !$0.cooksMore } }
 
     var body: some View {
         Form {
@@ -47,12 +54,16 @@ struct PlanDinnersView: View {
             }
 
             ForEach(ideas) { idea in row(idea) }
+            LunchIdeasSections(ideas: lunches, ask: lunchAsk, chosen: $lunchChoices)
 
-            if !chosen.isEmpty {
+            if !chosen.isEmpty || !chosenLunches.isEmpty {
                 Section {
-                    Button(chosen.count == 1 ? "Add 1 dinner to the plan" : "Add \(chosen.count) dinners to the plan") {
-                        let ideas = chosen
-                        model.setMeals { $0.putOnThePlan(ideas) }
+                    Button(addTitle) {
+                        let ideas = chosen, lunches = chosenLunches
+                        model.setMeals { book in
+                            book.putOnThePlan(ideas)
+                            book.putLunchesOnThePlan(lunches)
+                        }
                         dismiss()
                     }
                     .accessibilityIdentifier("plan-dinners-add")
@@ -68,7 +79,8 @@ struct PlanDinnersView: View {
                 HowThisWorksLink("How these are chosen", paragraphs: [
                     "Allergies and safety come first: a dish someone eating mustn't have is never offered. Then what the evening allows, busy or free. Then what needs using, what you like, and last what there is to buy.",
                     "They are all your own recipes, and no AI chooses them. A dish isn't offered twice in a week.",
-                    "Leftovers are at most as many meals a week as you chose in Use what we have. Nobody's portion is changed."
+                    "Leftovers are at most as many dinners a week as you chose in Use what we have, and lunches don't count towards it. Nobody's portion is changed.",
+                    "Leftovers for lunch go to whoever can eat them safely where they are. When there is some and not a whole meal, that is one adult. A lunch that has its dinner cooked bigger starts switched off."
                 ])
             }
             .lookRows()
@@ -78,6 +90,8 @@ struct PlanDinnersView: View {
         .lookPage()
         .task { model.takeOffCookedDinners() }
         .onChange(of: model.meals, initial: true) { _, _ in work() }
+        // A dinner left out may leave something for lunch.
+        .onChange(of: left) { _, _ in workOutLunches() }
     }
 
     /// Asked once before a week is planned, and easy to pass by.
@@ -139,8 +153,22 @@ struct PlanDinnersView: View {
     private func work() {
         ideas = DinnerPlanner.ideas(for: days, in: model.meals, people: model.mealPeople, rooms: rooms, passed: passed, now: Date(), calendar: .current)
         left.formIntersection(ideas.map(\.day))
+        workOutLunches()
         oddBits = model.oddBits
         worked = true
+    }
+
+    private func workOutLunches() {
+        let found = LunchPlanner.plan(for: days, in: model.meals, people: model.mealPeople, beside: chosen, now: Date(), calendar: .current)
+        lunches = found.ideas
+        lunchAsk = found.ask
+    }
+
+    /// "Add 2 dinners to the plan", or "Add 3 meals to the plan" with a lunch among them.
+    private var addTitle: String {
+        let count = chosen.count + chosenLunches.count
+        let what = chosenLunches.isEmpty ? "dinner" : chosen.isEmpty ? "lunch" : "meal"
+        return "Add \(count) \(count == 1 ? what : what == "lunch" ? "lunches" : what + "s") to the plan"
     }
 
     private func note() {

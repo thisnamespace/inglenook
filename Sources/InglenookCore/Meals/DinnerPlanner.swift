@@ -63,7 +63,7 @@ public enum DinnerPlanner {
             guard people.isEmpty || !eaters.isEmpty else { continue }
             let room = book.evenings[day] ?? rooms[day]
             var found = recipes(on: day, for: eaters, room: room, in: working, people: people, now: now)
-            if leftoverMeals(inTheWeekOf: day, working.plan, calendar: calendar) < book.pantry.leftoversAWeek {
+            if leftoverDinners(inTheWeekOf: day, working.plan, calendar: calendar) < book.pantry.leftoversAWeek {
                 found += leftovers(on: day, for: eaters, room: room, in: working, people: people, today: today, hour: hour, now: now)
             }
             let offered = found.filter { !(passed[day] ?? []).contains($0.pick) }
@@ -90,7 +90,7 @@ public enum DinnerPlanner {
     }
 
     /// Nothing found in it that anyone eating mustn't have, and nothing left unchecked for someone with an allergy.
-    private static func isSafe(_ dish: Dish, in book: MealBook, people: [FamilyProfile]) -> Bool {
+    static func isSafe(_ dish: Dish, in book: MealBook, people: [FamilyProfile]) -> Bool {
         !MealCheck.warnings(for: dish, in: book, people: people).contains { $0.isSerious || $0.kind == .diet }
     }
 
@@ -155,10 +155,10 @@ public enum DinnerPlanner {
     // MARK: Leftovers
 
     /// The meals in a day's week that are leftovers already.
-    private static func leftoverMeals(inTheWeekOf day: String, _ plan: MealPlan, calendar: Calendar) -> Int {
+    static func leftoverDinners(inTheWeekOf day: String, _ plan: MealPlan, calendar: Calendar) -> Int {
         guard let date = MealDay.date(day, calendar: calendar) else { return 0 }
         let week = Set(MealDay.week(of: date, calendar: calendar))
-        return plan.meals.filter { week.contains($0.day) && $0.dishes.contains(where: \.isFromLeftovers) }.count
+        return plan.meals.filter { $0.slot == .dinner && week.contains($0.day) && $0.dishes.contains(where: \.isFromLeftovers) }.count
     }
 
     private static func leftovers(on day: String, for eaters: [UUID], room: EveningRoom?, in book: MealBook, people: [FamilyProfile],

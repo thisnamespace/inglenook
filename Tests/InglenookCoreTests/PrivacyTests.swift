@@ -33,6 +33,8 @@ struct NetworkGuardTests {
         if id == .webSearch { expected = [] }
         // Nor does a food photo, for the same reason (`Vault.foodPhotoGuard`).
         if id == .foodPhotos { expected = [] }
+        // Or a photo of the fridge (`Vault.fridgePhotoGuard`).
+        if id == .fridgePhotos { expected = [] }
         #expect(guardian.allowedHosts == expected)
     }
 

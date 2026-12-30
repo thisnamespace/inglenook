@@ -642,14 +642,14 @@ struct PantryTests {
     }
 
     /// Every copy of a picture goes on Done, on Cancel, at a lock and on Erase, and it is only ever in memory, so it is
-    /// gone when Inglenook starts again. There is no way for one to be sent.
-    @Test func thePictureOfTheFridgeIsNeverKeptOrSent() throws {
+    /// gone when Inglenook starts again. Nothing in these files sends one: `FridgeAskTests` holds the one way out.
+    @Test func thePictureOfTheFridgeIsNeverKeptAndNothingHereSendsIt() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Shared"]).filter { ($0.path as NSString).lastPathComponent.contains("FridgePhoto") }
         #expect(files.count == 3)
         for file in files {
             for word in [".write(to", "FileManager", "temporaryDirectory", "UserDefaults", "UIPasteboard", "NSPasteboard", "Clipboard.", "PHPhotoLibrary", "PHAsset",
                          "UIImageWriteToSavedPhotosAlbum", "performChanges", "CollectionPictureStore", "print(", "Logger(", "keptPlace",
-                         "GuardedHTTP", "BrainRequest", "FoodPhotoAsk", "CleanPicture", "PrivateCloud", "base64"] {
+                         "GuardedHTTP", "BrainRequest", "PhotoAsk.", "sendFridgePhoto(", "CleanPicture", "PrivateCloud", "base64"] {
                 #expect(!file.source.contains(word), "\(file.path) mentions \(word)")
             }
         }

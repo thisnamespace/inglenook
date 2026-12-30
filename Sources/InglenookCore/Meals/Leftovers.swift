@@ -1,7 +1,7 @@
 import Foundation
 
 // Leftovers, by the Food Standards Agency's rules and never by a brain (Michael, 29 Dec 2026). In the fridge they
-// are eaten within two days or frozen, and rice within one. They are reheated once, so a dish made from leftovers
+// are eaten within two days or frozen, and rice within one, at dinner or at lunch. They are reheated once, so a dish made from leftovers
 // never makes a leftover. They keep the allergens of the dish they came from, and they never cost anyone a
 // portion: a dish is cooked bigger for them, or there was enough left for a whole meal.
 
@@ -184,9 +184,11 @@ extension MealPlan {
     }
 
     /// There wasn't enough left, so what was planned from it is cooked from its own recipe and bought for.
-    mutating func cookAfresh(_ dish: UUID, recipe: UUID?, from day: String) {
+    /// - Parameter keeping: a dish there is enough for after all.
+    mutating func cookAfresh(_ dish: UUID, recipe: UUID?, from day: String, keeping: UUID? = nil) {
         for meal in meals where meal.day >= day {
             let dishes = meal.dishes.map { planned -> Dish in
+                guard planned.id != keeping else { return planned }
                 var copy = planned
                 if copy.madeFrom == dish { copy.madeFrom = nil }
                 if copy.leftoverOf == dish {
@@ -284,19 +286,21 @@ extension MealBook {
     }
 
     /// Notes the answer. When there isn't another meal in it, what was planned from it is cooked afresh and bought
-    /// for, so no one's portion is stretched. Returns the titles of the dishes that changes.
+    /// for, so no one's portion is stretched. "Some" still does for a lunch one adult is down for. Returns the titles
+    /// of the dishes that changes.
     @discardableResult
-    public mutating func answer(_ left: AnyLeft, for eaten: EatenDish, today: String) -> [String] {
+    public mutating func answer(_ left: AnyLeft, for eaten: EatenDish, today: String, people: [FamilyProfile] = []) -> [String] {
         guard !eaten.dish.isFromLeftovers else { return [] }
         pantry.markAsked(eaten.id, on: eaten.day)
-        let waiting = plan.dependents(of: eaten.id, from: today).map(\.title)
+        let lunch = left == .some ? lunchStillCovered(by: eaten.id, from: today, people: people) : nil
+        let waiting = plan.dependents(of: eaten.id, from: today).filter { $0.id != lunch }.map(\.title)
         switch left {
         case .none: pantry.removeLeftover(eaten.id)
         case .some: pantry.keep(kept(eaten.dish, on: eaten.day, at: eaten.slot, much: .some))
         case .enough: pantry.keep(kept(eaten.dish, on: eaten.day, at: eaten.slot, much: .enough))
         }
         guard left != .enough else { return [] }
-        plan.cookAfresh(eaten.id, recipe: eaten.dish.recipeID, from: today)
+        plan.cookAfresh(eaten.id, recipe: eaten.dish.recipeID, from: today, keeping: lunch)
         return waiting
     }
 

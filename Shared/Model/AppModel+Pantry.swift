@@ -32,7 +32,8 @@ extension AppModel {
     /// Notes the answer. Returns the later dishes that will now be cooked afresh, by title.
     func answerAnyLeft(_ left: AnyLeft, for eaten: EatenDish) -> [String] {
         var changed: [String] = []
-        setMeals { changed = $0.answer(left, for: eaten, today: MealDay.stamp(Date(), calendar: .current)) }
+        let people = mealPeople
+        setMeals { changed = $0.answer(left, for: eaten, today: MealDay.stamp(Date(), calendar: .current), people: people) }
         return changed
     }
 
