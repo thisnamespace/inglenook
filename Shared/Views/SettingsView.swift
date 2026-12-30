@@ -1381,6 +1381,7 @@ struct PeopleView: View {
                 } label: {
                     ValueRow("Family aims", value: "\(model.vault.aims.aims.count)")
                 }
+                if model.mayKeepFirsts { NavigationLink("Firsts and questions") { FirstsView() } }
             }
             .lookRows()
         }
@@ -1610,6 +1611,7 @@ struct KnowsView: View {
             HomeLinkKnownSection()
             AimsKnownSection()
             StepsKnownSection()
+            FirstsKnownSection()
             LeftBehindWishesSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {

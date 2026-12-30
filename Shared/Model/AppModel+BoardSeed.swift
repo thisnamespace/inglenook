@@ -69,6 +69,7 @@ enum BoardSeed {
         if AimSeed.isOn { vault = AimSeed.vault(vault, now: now) }
         if CollectionJobSeed.isOn { vault = CollectionJobSeed.vault(vault, now: now) }
         if StepsSeed.isOn { vault = StepsSeed.vault(vault, now: now) }
+        if FirstsSeed.isOn { vault = FirstsSeed.vault(vault, now: now) }
         return vault
     }
 
@@ -178,7 +179,7 @@ enum BoardSeed {
             event("run", "Park run", next(9), minutes: 60, who: "Ella"),
             event("party", "Robin's party", next(14), minutes: 120, who: "Pip", place: "Soft play"),
             event("market", "Farmers' market", tomorrow, minutes: 24 * 60, who: nil, allDay: true),
-        ].sorted { $0.start < $1.start }
+        ].sorted { $0.start < $1.start } + FirstsSeed.events(now: now)
     }
 
     /// Chores and one-off reminders, some with a person.

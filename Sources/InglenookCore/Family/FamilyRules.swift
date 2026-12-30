@@ -35,6 +35,9 @@ public enum FamilyRules {
         /// Something to do together, how many times and by when, and the days it was done (health plan, H5, 28 Dec
         /// 2026). Never a health figure, or that a workout offered the tick.
         case familyAim
+        /// A child's firsts and questions to ask, between the parents (Michael, 30 Dec 2026). Never one marked Just
+        /// me, a question for the doctor, or anything with a health detail in it.
+        case childFirsts
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
@@ -73,6 +76,7 @@ public enum FamilyRules {
         case .familySetting: .familySetting
         case .stickers: .childStickers
         case .aims: .familyAim
+        case .firsts: .childFirsts
         }
     }
 
@@ -130,7 +134,7 @@ public enum FamilyRules {
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting, .childStickers, .familyAim:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting, .childStickers, .familyAim, .childFirsts:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }

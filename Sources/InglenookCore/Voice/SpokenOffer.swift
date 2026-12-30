@@ -19,6 +19,8 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     case phonesAI
     /// Carries on with a question that stopped at a spending limit the person set for themselves, this once.
     case overLimit
+    /// Adds what was just asked to the questions for the health visitor, the nursery or the doctor.
+    case addQuestion
 
     // These wait for a tap (rule 4), and so do money and locks.
     case deletes
@@ -33,7 +35,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     /// Whether a yes in words does it. A new kind has to be put on one side or the other here.
     public var takesWords: Bool {
         switch self {
-        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit: true
+        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .addQuestion: true
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: false
         }
     }
@@ -47,7 +49,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .changesLater: "That changes what I do later by myself"
         case .money: "That's about money"
         case .homeLock: "That's a lock, a garage door or the alarm"
-        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit: "That's a change"
+        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .addQuestion: "That's a change"
         }
         return why + ", so it needs your tap. The button is on the screen."
     }
@@ -62,6 +64,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .phonesAI: ["use the phone", "use the phones ai", "use the phones own ai", "ask the phone", "ask the phones ai", "use the one on the phone",
                          "use the ai on the phone", "use apples", "use this phone"]
         case .overLimit: ["carry on", "carry on anyway", "go over", "go over it", "ask it anyway", "ask anyway", "this once", "just this once"]
+        case .addQuestion: ["add it", "add that", "add it to my questions", "add that to my questions", "add it to the questions", "add it to the list"]
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: ["confirm", "confirm it", "add it", "delete it", "send it", "lock it", "unlock it"]
         }
     }
@@ -72,7 +75,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .goBack: ["go back to", "carry on with", "carry on from"]
         case .hideCalendar: ["hide"]
         case .splitConversation: ["split"]
-        case .phonesAI, .overLimit, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
+        case .phonesAI, .overLimit, .addQuestion, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
         }
     }
 

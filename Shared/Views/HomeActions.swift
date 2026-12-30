@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, shareDay, capture, sitWithMe, now, editHome, brainDump
+    case findTime, daysOut, shareDay, capture, sitWithMe, now, editHome, brainDump, firsts
     case tool(AskShortcut)
 
     var id: String {
@@ -26,6 +26,7 @@ enum HomeSheet: Identifiable {
         case .now: "now"
         case .editHome: "edit home"
         case .brainDump: "what's on my mind"
+        case .firsts: "firsts"
         case .tool(let tool): "tool \(tool.menuTitle)"
         }
     }
@@ -63,6 +64,7 @@ struct HomeSheets: ViewModifier {
                     case .now: NowView()
                     case .editHome: EditHomeSheet()
                     case .brainDump: BrainDumpSheet()
+                    case .firsts: FirstsSheet()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     }
                 }
@@ -136,6 +138,10 @@ struct HomeMoreMenu: View {
             if model.extraSupport.has(.breakDown), model.canWriteReminders {
                 Button("What's on my mind", systemImage: "text.bubble") { door.sheet = .brainDump }
                     .accessibilityHint("Type everything on your mind and sort it into tasks")
+            }
+            if model.showsFirsts {
+                Button("Firsts and questions", systemImage: "book.closed") { door.sheet = .firsts }
+                    .accessibilityHint("A child's firsts, and what to ask the health visitor, the nursery or the doctor")
             }
             let tools = AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
             if !tools.isEmpty {

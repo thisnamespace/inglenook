@@ -186,7 +186,7 @@ struct ConversationThread: View {
     private var offersClaudeApp: Bool {
         guard let last = model.exchanges.last, model.pending.isEmpty else { return false }
         guard model.brain(for: .ask).kind.leavesDevice, !model.hasBrainOnYourKey else { return false }
-        return last.brain?.kind != .onDevice
+        return last.brain?.kind != .onDevice && last.result?.staysHere != true
     }
     #endif
 
@@ -530,7 +530,7 @@ struct ConversationThread: View {
         }
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
-        if exchange.collection != nil { return true }
+        if exchange.collection != nil || (exchange.firsts ?? .plain) != .plain { return true }
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
@@ -560,6 +560,7 @@ struct ConversationThread: View {
             // Results, or Yes and Skip while web search waits for an answer.
             WebTurnRows(exchange: exchange, turn: web, disabled: thinking)
         }
+        if let firsts = exchange.firsts { FirstsTurnRows(turn: firsts) }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
         if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
         if let result = exchange.result {
@@ -588,7 +589,7 @@ struct ConversationThread: View {
                 }
             }
             // Web search is on, and the brain answered: the same question can go to the web instead.
-            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }

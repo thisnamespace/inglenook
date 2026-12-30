@@ -36,14 +36,18 @@ public struct FamilySharingChoices: Codable, Sendable, Hashable {
     /// Family aims and the days they were done. Off to start with.
     public var aims: Bool
 
-    public init(collections: Set<UUID> = [], meals: Bool = false, stickers: Bool = false, aims: Bool = false) {
+    /// A child's firsts, and questions to ask. Off to start with.
+    public var firsts: Bool
+
+    public init(collections: Set<UUID> = [], meals: Bool = false, stickers: Bool = false, aims: Bool = false, firsts: Bool = false) {
         self.collections = collections
         self.meals = meals
         self.stickers = stickers
         self.aims = aims
+        self.firsts = firsts
     }
 
-    enum CodingKeys: String, CodingKey { case collections, meals, stickers, aims }
+    enum CodingKeys: String, CodingKey { case collections, meals, stickers, aims, firsts }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -51,6 +55,7 @@ public struct FamilySharingChoices: Codable, Sendable, Hashable {
         meals = try c.decodeIfPresent(Bool.self, forKey: .meals) ?? false
         stickers = try c.decodeIfPresent(Bool.self, forKey: .stickers) ?? false
         aims = try c.decodeIfPresent(Bool.self, forKey: .aims) ?? false
+        firsts = try c.decodeIfPresent(Bool.self, forKey: .firsts) ?? false
     }
 
     public static let none = FamilySharingChoices()
@@ -145,6 +150,18 @@ public enum FamilyShareGate {
             case .done:
                 // The aim and the day, with no words in it.
                 break
+            }
+        case .firsts(let shared):
+            guard choices.firsts else { return .refused("Sharing is off for firsts. Switch it on in Family first.") }
+            switch shared {
+            case .first(let first):
+                guard isChild(first.childID) else { return .refused("Firsts are shared for children only.") }
+                return aboutSomeonesHealth([first.line, first.words], members: members)
+            case .question(let question):
+                if let child = question.childID, !isChild(child) { return .refused("Questions are shared about children only.") }
+                // What someone asks a doctor is a health detail, whatever the words.
+                if question.to == .doctor { return FamilyRules.mayShare(.health, by: .user) }
+                return aboutSomeonesHealth([question.text, question.answer], members: members)
             }
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.

@@ -36,6 +36,8 @@ enum SettingsScreen: Hashable {
     case aims, aim, newAim
     /// With "-InglenookSeedSteps" (`StepsSeed`).
     case stepsTogether
+    /// With "-InglenookSeedFirsts" (`FirstsSeed`).
+    case firsts, childFirsts, newFirst, lookBack, questions, newQuestion
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     /// Money's own screen, with the same or with nothing. `statement` is Read a bank statement over it, with an invented
@@ -100,6 +102,12 @@ enum SettingsScreen: Hashable {
         case "aim": self = .aim
         case "newaim": self = .newAim
         case "stepstogether": self = .stepsTogether
+        case "firsts": self = .firsts
+        case "childfirsts": self = .childFirsts
+        case "newfirst": self = .newFirst
+        case "lookback": self = .lookBack
+        case "questions": self = .questions
+        case "newquestion": self = .newQuestion
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
@@ -220,6 +228,12 @@ enum SettingsScreen: Hashable {
         case .aim: FirstAimScreen()
         case .newAim: NewAimScreen()
         case .stepsTogether: StepsTogetherView()
+        case .firsts: FirstsView()
+        case .childFirsts: FirstsShot(part: .child)
+        case .newFirst: FirstsShot(part: .newFirst)
+        case .lookBack: FirstsShot(part: .lookBack)
+        case .questions: QuestionsView(who: nil)
+        case .newQuestion: FirstsShot(part: .newQuestion)
         case .chores: ChildChoresView(person: "Pip")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()

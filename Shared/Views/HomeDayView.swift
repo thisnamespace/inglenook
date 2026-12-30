@@ -327,6 +327,7 @@ struct HomeDayView: View {
             AfterDinnerSection()
             HowWasItSection()
             GiftPromptSection()
+            FirstsHomeSection(now: now)
             StatementReminderSection()
             if !model.extraSupport.asked { ExtraSupportQuestion() }
         }

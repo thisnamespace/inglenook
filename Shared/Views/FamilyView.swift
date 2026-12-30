@@ -224,6 +224,7 @@ private struct FamilyMemberSections: View {
         FamilyMealsChoiceSection()
         FamilyStickersChoiceSection()
         FamilyAimsChoiceSection()
+        FamilyFirstsChoiceSection()
         FamilySettingsLinkSection()
         invite
         sync

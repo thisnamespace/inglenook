@@ -106,6 +106,8 @@ final class AppModel {
         var sawHealth = false
         /// The answer holds something from an email, so it is never kept, and no brain is told of it.
         var sawMail = false
+        /// About a child's firsts, or a question to ask: never kept with the conversation, and never handed on.
+        var staysHere = false
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
         var removed: [ShieldDetail] = []
@@ -237,6 +239,8 @@ final class AppModel {
         var collection: CollectionTurn?
         /// What a question about tidying the calendar found (`AppModel+CalendarCheck.swift`). In memory only.
         var calendarCheck: CalendarCheckTurn?
+        /// A child's first, or a question to ask (`AppModel+Firsts.swift`). In memory only.
+        var firsts: FirstsTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
         /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
@@ -1829,6 +1833,8 @@ final class AppModel {
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
+        if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Gift ideas and collections, answered by plain code: no brain is ever shown them, and the
         // answer isn't history for one. Words from Siri or a Shortcut could be anyone's, so not those.
         if feature == .ask, brain == nil, !handedOver,
@@ -1940,6 +1946,13 @@ final class AppModel {
         exchanges[index].calendarCheck = calendarCheck
         doing(nil)
         threadTouchedAt = Date()
+    }
+
+    /// Marks an answered turn as staying on this device, with what goes under it.
+    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].result?.staysHere = true
+        exchanges[index].firsts = firsts
     }
 
     /// A question that waits at a spending limit: what it means, with the ways on under it.
@@ -2077,7 +2090,7 @@ final class AppModel {
     }
 
     private func pickUpThread(for question: String) {
-        guard vault.conversations.picksUp,
+        guard vault.conversations.picksUp, !isAboutFirsts(question),
               OwnAnswers.answer(question, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles, aloud: false) == nil else { return }
         pickedUp = vault.conversations.pickUps(question, names: vault.people + vault.profiles.people.map(\.name)).compactMap { match in
             vault.conversations.conversation(match.id).map {
@@ -2162,7 +2175,7 @@ final class AppModel {
                                 sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
                                 refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources,
                                 // Something from an email is left out of what is kept, as Health's figures are.
-                                sawHealth: result.sawHealth || result.sawMail, at: exchange.at)
+                                sawHealth: result.sawHealth || result.sawMail || result.staysHere, at: exchange.at)
             kept.spent = result.spent
             return kept
         }
@@ -2632,7 +2645,7 @@ final class AppModel {
     /// share into the Claude app. Nil before the first question.
     /// Throws a `CloudShieldStop`, with nothing to share, when the shield can't pass the words.
     func handover() async throws -> Handover? {
-        guard state == .unlocked, let last = exchanges.last(where: { !$0.pasted }) else { return nil }
+        guard state == .unlocked, let last = exchanges.last(where: { !$0.pasted && $0.result?.staysHere != true }) else { return nil }
         let question = last.instruction ?? last.question
         let mark = openMark
         let items = await context(for: question).items

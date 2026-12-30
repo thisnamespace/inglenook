@@ -72,7 +72,7 @@ struct OutsideRulesTests {
     }
 
     @Test func everyKindHasALabel() {
-        #expect(NeverOutside.Kind.allCases.count == 6)
+        #expect(NeverOutside.Kind.allCases.count == 7)
         #expect(NeverOutside.Kind.allCases.allSatisfy { !$0.label.isEmpty })
     }
 

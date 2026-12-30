@@ -2336,6 +2336,51 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Firsts, and questions to ask (30 Dec 2026): each screen and form with something in it, home with its two
+    /// cards, what is known, then a quiet day and the empty screens, at both sizes.
+    @MainActor
+    func testFirstsAndQuestionsPassTheAudit() throws {
+        let seeded = ["-InglenookSeedFirsts"], quiet = ["-InglenookSeedFirsts", "-InglenookSeedQuiet"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        try auditSeeded([
+            ("Firsts and questions", seeded + ["-InglenookOpenSettings", "firsts"], true),
+            ("One child's firsts", seeded + ["-InglenookOpenSettings", "childfirsts"], true),
+            ("A new first", seeded + ["-InglenookOpenSettings", "newfirst"], false),
+            ("Looking back", seeded + ["-InglenookOpenSettings", "lookback"], true),
+            ("Questions to ask", seeded + ["-InglenookOpenSettings", "questions"], true),
+            ("A new question", seeded + ["-InglenookOpenSettings", "newquestion"], false),
+            ("Home with questions, on a birthday", seeded + ["-InglenookSeedBirthday"] + home, false),
+            ("Known, with firsts", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("One child's firsts, just begun", quiet + ["-InglenookOpenSettings", "childfirsts"], true),
+            ("Looking back, just begun", quiet + ["-InglenookOpenSettings", "lookback"], true),
+            ("Home with firsts, a quiet day", quiet + home, false),
+            ("Questions, none", ["-InglenookOpenSettings", "questions"], true)
+        ])
+    }
+
+    /// Each screen, opened beside the invented family by its arguments, at the usual and a large text size.
+    @MainActor
+    private func auditSeeded(_ screens: [(name: String, arguments: [String], inSettings: Bool)]) throws {
+        var findings: [String] = []
+        for screen in screens {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + screen.arguments
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if screen.inSettings {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                }
+                settle(app)
+                try auditAtLargeText(app, screen.name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The link with the home (29 Dec 2026), which a normal build hides: not linked, asked whether it is your home,
     /// linked, and what goes, at both sizes. The home is played on the device, so nothing is sent.
     @MainActor
