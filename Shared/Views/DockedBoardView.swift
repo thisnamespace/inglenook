@@ -130,6 +130,7 @@ private struct DockedBoardScreen: View {
                 .onChange(of: context.date) { _, now in
                     // Twice an hour whatever happens, as the widget reads.
                     if Calendar.current.component(.minute, from: now) % 30 == 0 { reads += 1 }
+                    refreshWeather()
                 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -144,6 +145,7 @@ private struct DockedBoardScreen: View {
             // A UI test's ticks are only here, as nothing is written to disk.
             if model.isUITest { fresh.ledger = reading?.ledger ?? [] }
             reading = fresh
+            refreshWeather()
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in reads += 1 }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in reads += 1 }
@@ -164,6 +166,15 @@ private struct DockedBoardScreen: View {
             UIDevice.current.isBatteryMonitoringEnabled = false
             ScreenAwake.release(.docked)
             light.set(dim: false)
+        }
+    }
+
+    /// Each minute, and as Inglenook comes to the front: the model asks Apple Weather only once it is due, and
+    /// never while Inglenook is behind another app.
+    private func refreshWeather() {
+        guard scenePhase == .active else { return }
+        Task {
+            if await model.refreshDockedWeather() { reading?.settings.docked = model.docked }
         }
     }
 
@@ -265,8 +276,8 @@ private struct DockedBoardScreen: View {
         }
     }
 
-    /// The forecast as it was when the Board went up, with its age once it is old, and Apple's mark and link,
-    /// which WeatherKit asks for wherever the weather shows.
+    /// The last forecast, with its age when a newer one should have come, and Apple's mark and link, which
+    /// WeatherKit asks for wherever the weather shows. Never where it is for.
     private func weather(_ board: DockedBoard, _ forecast: DockedForecast, now: Date) -> some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))

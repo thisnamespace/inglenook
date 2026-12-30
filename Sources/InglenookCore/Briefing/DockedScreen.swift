@@ -17,30 +17,37 @@ public struct DockedScreen: Codable, Sendable, Hashable {
     /// When it dims and when it brightens again, in minutes after midnight.
     public private(set) var dimFrom: Int
     public private(set) var dimUntil: Int
+    /// How roughly the weather is asked for while the Board is up. Taken as the Board goes up.
+    public var weatherAccuracy: WeatherAccuracy
 
     public static let minutesInADay = 24 * 60
     /// How long a touch brightens a dimmed screen for.
     public static let brightFor: TimeInterval = 60
 
-    public init(awakeOnBattery: Bool = false, dims: Bool = true, dimFrom: Int = 21 * 60, dimUntil: Int = 7 * 60) {
+    public init(awakeOnBattery: Bool = false, dims: Bool = true, dimFrom: Int = 21 * 60, dimUntil: Int = 7 * 60,
+                weatherAccuracy: WeatherAccuracy = .fiveKm) {
         self.awakeOnBattery = awakeOnBattery
         self.dims = dims
         self.dimFrom = Self.clamped(dimFrom)
         self.dimUntil = Self.clamped(dimUntil)
+        self.weatherAccuracy = weatherAccuracy
     }
 
     public static let standard = DockedScreen()
 
-    enum CodingKeys: String, CodingKey { case awakeOnBattery, dims, dimFrom, dimUntil }
+    enum CodingKeys: String, CodingKey { case awakeOnBattery, dims, dimFrom, dimUntil, weatherAccuracy }
 
-    /// Anything missing or unreadable is as a new install has it.
+    /// Anything missing or unreadable is as a new install has it, but an accuracy this build can't read is
+    /// the roughest there is.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let fresh = Self.standard
         self.init(awakeOnBattery: (try? c.decodeIfPresent(Bool.self, forKey: .awakeOnBattery)) ?? fresh.awakeOnBattery,
                   dims: (try? c.decodeIfPresent(Bool.self, forKey: .dims)) ?? fresh.dims,
                   dimFrom: (try? c.decodeIfPresent(Int.self, forKey: .dimFrom)) ?? fresh.dimFrom,
-                  dimUntil: (try? c.decodeIfPresent(Int.self, forKey: .dimUntil)) ?? fresh.dimUntil)
+                  dimUntil: (try? c.decodeIfPresent(Int.self, forKey: .dimUntil)) ?? fresh.dimUntil,
+                  weatherAccuracy: c.contains(.weatherAccuracy)
+                      ? (try? c.decode(WeatherAccuracy.self, forKey: .weatherAccuracy)) ?? .fiftyKm : fresh.weatherAccuracy)
     }
 
     private static func clamped(_ minutes: Int) -> Int { min(max(minutes, 0), minutesInADay - 1) }
@@ -79,28 +86,40 @@ public enum DockedShift {
 }
 
 /// Kept in `LockScreenSettings` only while the Board is up as a screen, so it comes back after the iPad
-/// restarts Inglenook: how it behaves, when it was put up, and the forecast if Weather is on. Nothing about
-/// the family. Unlocking takes it out, and so does anything that switches the briefing off.
+/// restarts Inglenook: how it behaves, when it was put up, and with Weather on the forecast, the rounded
+/// area it is for and the requests made for it since. No words of the family's. Unlocking takes it out, and so does anything that switches the briefing off.
 public struct LockScreenDocked: Codable, Sendable, Equatable {
     public var screen: DockedScreen
     /// When it was put up, which is when the meals and check-ins outside the vault were last written.
     public var since: Date
     /// The forecast as the app last had it, for the docked Board alone (`DockedForecast`). Nil with Weather off.
     public var forecast: DockedForecast?
+    /// Where the forecast is for, rounded to `screen.weatherAccuracy` and never finer. It has no name, and the
+    /// Board never shows it. Nil with Weather off, and then nothing is asked for.
+    public private(set) var area: GeoPoint?
+    /// The latest requests to Apple Weather, oldest first, and those before them counted by day, for the Sent
+    /// log at the next unlock.
+    public internal(set) var requests: [DockedWeatherRequest] = []
+    public internal(set) var tallies: [SendTally] = []
 
-    public init(screen: DockedScreen, since: Date, forecast: DockedForecast? = nil) {
+    /// - Parameter point: where the app's own forecast is for, which is rounded here and never kept.
+    public init(screen: DockedScreen, since: Date, forecast: DockedForecast? = nil, point: GeoPoint? = nil) {
         self.screen = screen
         self.since = since
         self.forecast = forecast
+        area = point.flatMap { screen.weatherAccuracy.area($0) }
     }
 
-    enum CodingKeys: String, CodingKey { case screen, since, forecast }
+    enum CodingKeys: String, CodingKey { case screen, since, forecast, area, requests, tallies }
 
-    /// A forecast this build can't read is no forecast, and the Board still comes back.
+    /// A forecast, area or request this build can't read is left out, and the Board still comes back.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         screen = try c.decode(DockedScreen.self, forKey: .screen)
         since = try c.decode(Date.self, forKey: .since)
         forecast = try? c.decodeIfPresent(DockedForecast.self, forKey: .forecast)
+        area = try? c.decodeIfPresent(GeoPoint.self, forKey: .area)
+        requests = ((try? c.decodeIfPresent([Lenient<DockedWeatherRequest>].self, forKey: .requests)) ?? []).compactMap(\.value)
+        tallies = ((try? c.decodeIfPresent([Lenient<SendTally>].self, forKey: .tallies)) ?? []).compactMap(\.value)
     }
 }

@@ -8,12 +8,18 @@ import UIKit
 /// The Board as a screen of its own, on an iPad (Michael, 30 Dec 2026). Putting it up locks Inglenook, so
 /// the key and everything decrypted leave memory as they do at any lock, and `DockedBoardView` shows what
 /// the widget may show, read as the widget reads it. Nothing more is kept outside the vault: only that it
-/// is up, how it behaves, and with Weather on the forecast as it was then (`LockScreenDocked`).
+/// is up, how it behaves, and with Weather on its forecast (`LockScreenDocked`).
 extension AppModel {
     /// After Face ID: the Board is no longer up, and the file outside the vault stops saying so.
     func dockedBoardEnded() {
-        guard docked != nil else { return }
+        guard let up = docked else { return }
         docked = nil
+        // The weather asked for while it was up goes into the Sent log, a line for each day, and is saved before
+        // the file that held it is cleared. Stopped in between, the next unlock counts nothing twice.
+        if !up.requests.isEmpty {
+            update { $0.recordDockedWeather(up, calendar: .current) }
+            saveNow()
+        }
         guard !isUITest else { return }
         var outside = LockScreenStore.load()
         guard outside.docked != nil else { return }
@@ -43,6 +49,14 @@ extension AppModel {
         update { change(&$0.app.dockedScreen) }
     }
 
+    /// Where the app's own forecast is for, if it knows without looking it up. Rounded before it is kept.
+    private var knownPoint: GeoPoint? {
+        if let home = vault.travel.home { return home.point }
+        let area = vault.profiles.homeArea.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let found = weatherAreaFound, !area.isEmpty, found.name == area else { return nil }
+        return found.point
+    }
+
     /// Puts the Board up and locks Inglenook. The file outside the vault is written first, while the vault
     /// is still open to write it from, so the screen starts with the meals and check-ins as they are now.
     func showDockedBoard() {
@@ -50,10 +64,10 @@ extension AppModel {
         var outside = lockScreenNow
         guard outside.level != .off else { return }
         let now = Date()
-        // What the app has already fetched: nothing is asked for here, nor while it is up.
+        // It starts with what the app already has. Asking for more is `refreshDockedWeather`.
         let forecast = DockedForecast.make(weatherOn: weatherOn, level: outside.level, days: weatherDays, fetched: weatherFetched,
                                            now: now, calendar: .current)
-        let up = LockScreenDocked(screen: vault.app.dockedScreen, since: now, forecast: forecast)
+        let up = LockScreenDocked(screen: vault.app.dockedScreen, since: now, forecast: forecast, point: weatherOn ? knownPoint : nil)
         outside.docked = up
         if !isUITest { LockScreenStore.save(outside) }
         docked = up

@@ -254,13 +254,13 @@ struct DockedBoardTests {
         }
     }
 
-    @Test func theForecastSaysItsAgeOnceItIsAnHourOld() throws {
+    @Test func theForecastSaysItsAgeOnceANewerOneShouldHaveCome() throws {
         let kept = try #require(Self.forecast())
         func age(_ time: String) -> String? {
             kept.age(now: Self.date(time), calendar: Self.utc) { BriefingBuilder.time($0, Self.utc) }
         }
-        #expect(age("2026-12-08T08:59:00Z") == nil)
-        #expect(age("2026-12-08T09:00:00Z") == "as of 08:00")
+        #expect(age("2026-12-08T09:29:00Z") == nil)
+        #expect(age("2026-12-08T09:30:00Z") == "as of 08:00")
         #expect(age("2026-12-09T06:00:00Z") == "as of 08:00 yesterday")
         // Fetched well ahead of the clock, which was put back since: its age isn't known, so it isn't shown.
         #expect(kept.weather(on: Self.fetched, now: Self.fetched.addingTimeInterval(-3600), calendar: Self.utc) == nil)
@@ -278,17 +278,19 @@ struct DockedBoardTests {
         #expect(days.count == DockedForecast.mostDays)
         for day in days { #expect(Set(day.keys) == ["day", "symbol", "words", "high", "low", "rainChance"]) }
         // The Board still comes back from a file from before the forecast, or with one this build can't read.
-        for extra in ["", #","forecast":"later""#] {
+        for extra in ["", #","forecast":"later""#, #","area":{"latitude":"north"},"requests":[{"at":0},7],"tallies":["x"]"#] {
             let old = Data((#"{"screen":{},"since":0"# + extra + "}").utf8)
             let read = try JSONDecoder().decode(LockScreenDocked.self, from: old)
             #expect(read.forecast == nil && read.screen == .standard)
+            #expect(read.area == nil && read.requests.isEmpty && read.tallies.isEmpty)
         }
     }
 
     /// The yes covers the docked Board only. The widget, notifications and Siri are built from files that
     /// never name it, and what they say is the same with it there.
     @Test func onlyTheDockedBoardReadsTheForecast() throws {
-        let allowed: Set<String> = ["DockedForecast.swift", "DockedScreen.swift", "DockedBoard.swift", "AppModel+DockedBoard.swift", "Weather.swift",
+        let allowed: Set<String> = ["DockedForecast.swift", "DockedScreen.swift", "DockedBoard.swift", "AppModel+DockedBoard.swift", "AppModel+DockedWeather.swift",
+                                    "Weather.swift",
                                     "DockedBoardView.swift", "AppModel+Weather.swift"]
         for file in try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
         where file.source.contains("DockedForecast") || file.source.contains("docked?.forecast") {
@@ -300,16 +302,206 @@ struct DockedBoardTests {
         }
     }
 
-    /// Nothing is asked of Apple Weather while the Board is up: it goes up with what the app already had.
-    @Test func theAppAsksForNoWeatherWhileLocked() throws {
-        for path in ["Shared/Model/AppModel+DockedBoard.swift", "Shared/Views/DockedBoardView.swift"] {
-            let source = try OutsideClearingSourceTests.source(path)
-            for word in ["WeatherService", "syncWeather", "familyPoint"] { #expect(!source.contains(word), "\(path) names \(word)") }
+    // MARK: Asking for it while locked
+
+    /// Two invented points a few hundred metres apart, in one square at every accuracy.
+    static let home = GeoPoint(latitude: 53.812_345, longitude: -1.576_543)
+    static let nextDoor = GeoPoint(latitude: 53.810_112, longitude: -1.579_876)
+
+    @Test func theAreaIsRoundedAsRoughlyAsChosen() throws {
+        let home = try #require(Self.home), nextDoor = try #require(Self.nextDoor)
+        let expected: [WeatherAccuracy: GeoPoint?] = [
+            .oneKm: GeoPoint(latitude: 53.81, longitude: -1.58), .fiveKm: GeoPoint(latitude: 53.8, longitude: -1.6),
+            .twentyFiveKm: GeoPoint(latitude: 53.75, longitude: -1.5), .fiftyKm: GeoPoint(latitude: 54, longitude: -2),
+        ]
+        for accuracy in WeatherAccuracy.allCases {
+            let area = try #require(accuracy.area(home))
+            let wanted = try #require(expected[accuracy] ?? nil)
+            #expect(abs(area.latitude - wanted.latitude) < 1e-9 && abs(area.longitude - wanted.longitude) < 1e-9, "\(accuracy)")
+            #expect(accuracy.area(nextDoor) == area, "\(accuracy) tells two neighbours apart")
+            // Rounding what is rounded changes nothing.
+            #expect(accuracy.area(area) == area)
         }
+        #expect(DockedScreen.standard.weatherAccuracy == .fiveKm)
+    }
+
+    /// A degree of longitude narrows towards the poles, so a square must not.
+    @Test func aSquareIsNeverNarrowerThanChosenAnywhere() throws {
+        let sizes: [WeatherAccuracy: Double] = [.oneKm: 1, .fiveKm: 5, .twentyFiveKm: 25, .fiftyKm: 50]
+        for (accuracy, km) in sizes {
+            for latitude in [0.0, 20, 40, 53, 60, 70] {
+                var middles: Set<Double> = []
+                for step in 0..<4_000 {
+                    let point = try #require(GeoPoint(latitude: latitude, longitude: 10 + Double(step) / 1_000))
+                    if let area = accuracy.area(point) { middles.insert(area.longitude) }
+                }
+                let sorted = middles.sorted()
+                #expect(sorted.count > 1)
+                for (a, b) in zip(sorted, sorted.dropFirst()) {
+                    #expect((b - a) * 111.2 * cos(latitude * .pi / 180) >= km, "\(accuracy) at \(latitude)")
+                }
+            }
+        }
+        for longitude in [-180.0, 179.99] {
+            for accuracy in WeatherAccuracy.allCases {
+                let edge = try #require(GeoPoint(latitude: -89.99, longitude: longitude))
+                #expect(accuracy.area(edge) != nil)
+            }
+        }
+    }
+
+    @Test func nothingFinerThanChosenIsEverKept() throws {
+        let home = try #require(Self.home)
+        for accuracy in WeatherAccuracy.allCases {
+            var outside = LockScreenSettings(level: .details)
+            outside.docked = LockScreenDocked(screen: DockedScreen(weatherAccuracy: accuracy), since: Self.now, forecast: Self.forecast(), point: home)
+            let data = try JSONEncoder().encode(outside)
+            let text = String(decoding: data, as: UTF8.self)
+            for exact in ["53.812", "1.576", "812345", "576543"] { #expect(!text.contains(exact), "\(exact) is kept at \(accuracy)") }
+            let back = try JSONDecoder().decode(LockScreenSettings.self, from: data)
+            #expect(back == outside)
+            #expect(back.docked?.area == accuracy.area(home))
+        }
+        // With Weather off there is no area at all.
+        #expect(LockScreenDocked(screen: .standard, since: Self.now).area == nil)
+    }
+
+    @Test func theAreaIsNeverOnTheScreen() throws {
+        var outside = Self.settings(.details)
+        outside.docked = LockScreenDocked(screen: .standard, since: Self.now, forecast: Self.forecast(), point: Self.home)
+        let shown = String(describing: DockedBoard.build(now: Self.now, settings: outside, events: Self.events, calendar: Self.utc))
+        #expect(!shown.contains("53.8") && !shown.contains("1.6"))
+    }
+
+    static func up(forecast: DockedForecast? = nil, point: GeoPoint? = Self.home) -> LockScreenDocked {
+        LockScreenDocked(screen: .standard, since: now, forecast: forecast, point: point)
+    }
+
+    @Test func itAsksAboutOnceAnHourAndSoonerAfterAFailure() {
+        func after(_ minutes: Double) -> Date { Self.now.addingTimeInterval(minutes * 60) }
+        // No area, as with Weather off: never.
+        #expect(!Self.up(point: nil).weatherIsDue(at: after(600)))
+        // With no forecast at once, and with one the app had, an hour after that was fetched.
+        #expect(Self.up().weatherIsDue(at: Self.now))
+        let had = Self.up(forecast: Self.forecast(fetched: Self.now))
+        #expect(!had.weatherIsDue(at: after(59)) && had.weatherIsDue(at: after(60)))
+
+        var up = Self.up()
+        let first = up.beginRequest(at: Self.now)
+        // One at a time, until it must have been cut off.
+        #expect(!up.weatherIsDue(at: after(1)) && !up.weatherIsDue(at: after(10)) && up.weatherIsDue(at: after(11)))
+        up.endRequest(first, .answered)
+        #expect(!up.weatherIsDue(at: after(59)) && up.weatherIsDue(at: after(60)))
+
+        // No network: 5 minutes, 10, 20, 40 and then an hour.
+        var at = 60.0
+        for wait in [5.0, 10, 20, 40, 60, 60] {
+            let id = up.beginRequest(at: after(at))
+            up.endRequest(id, .failed)
+            #expect(!up.weatherIsDue(at: after(at + wait - 1)), "\(wait)")
+            #expect(up.weatherIsDue(at: after(at + wait)), "\(wait)")
+            at += wait
+        }
+        let back = up.beginRequest(at: after(at))
+        up.endRequest(back, .answered)
+        #expect(!up.weatherIsDue(at: after(at + 59)))
+    }
+
+    static func hours(_ count: Double) -> Date { now.addingTimeInterval(count * 3_600) }
+    static func times(_ line: EgressRecord) -> String? { SendLog.timesText(line) { BriefingBuilder.time($0, utc) } }
+
+    /// Put up at 16:35 on the first day: 8 requests that day, 24 on each of the next two and 1 on the fourth.
+    @Test func theSentLogGetsOneLineADayWithEveryRequestCountedOnce() throws {
+        var up = Self.up()
+        for hour in 0..<57 {
+            let id = up.beginRequest(at: Self.hours(Double(hour)), calendar: Self.utc)
+            up.endRequest(id, hour == 10 ? .failed : .answered)
+        }
+        // The file stays small: the latest one by one, the rest as a count for each day.
+        #expect(up.requests.count == LockScreenDocked.keptWhole && up.tallies.count == 3)
+        // A restart: they come back from the file.
+        let kept = try JSONDecoder().decode(LockScreenDocked.self, from: JSONEncoder().encode(up))
+        #expect(kept == up)
+
+        var vault = Vault.fresh
+        vault.record(EgressRecord(date: Self.now, host: "api.anthropic.com", purpose: "Answering you", sources: [], bytesSent: 10))
+        vault.recordDockedWeather(kept, calendar: Self.utc)
+        // Handed over again, as when Inglenook stopped before the file was cleared, then once more after another
+        // request: nothing is counted twice.
+        vault.recordDockedWeather(kept, calendar: Self.utc)
+        var later = kept
+        let id = later.beginRequest(at: Self.hours(57), calendar: Self.utc)
+        later.endRequest(id, .answered)
+        vault.recordDockedWeather(later, calendar: Self.utc)
+
+        let lines = vault.ledger.filter { $0.tallies != nil }
+        #expect(vault.ledger.count == lines.count + 1)
+        #expect(lines.reversed().map(\.sends) == [8, 24, 24, 2])
+        #expect(lines.reversed().map(Self.times) == ["8 times between 16:35 and 23:35", "24 times between 00:35 and 23:35",
+                                                     "24 times between 00:35 and 23:35", "2 times between 00:35 and 01:35"])
+        #expect(lines.reversed().map { SendLog.outcomeText($0, now: Self.hours(60)) } == ["Answered", "1 of 24 got no answer", "Answered", "Answered"])
+        #expect(lines.allSatisfy { $0.host == "Apple Weather" && $0.sources == [.weather] && $0.sentText == nil })
+        // The log's own summary counts requests, not lines, and the lines are listed under their own days.
+        #expect(LedgerSummary.recent(vault.ledger, now: Self.hours(60)).sends == 59)
+        #expect(LedgerSummary.byDay(vault.ledger, calendar: Self.utc).map(\.records.count) == [1, 1, 1, 2])
+        #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).ledger == vault.ledger)
+    }
+
+    @Test func putUpTwiceInADayItIsStillOneLine() {
+        var vault = Vault.fresh
+        for hour in [0.0, 2] {
+            var up = Self.up()
+            let id = up.beginRequest(at: Self.hours(hour), calendar: Self.utc)
+            up.endRequest(id, .answered)
+            vault.recordDockedWeather(up, calendar: Self.utc)
+        }
+        #expect(vault.ledger.count == 1)
+        #expect(vault.ledger.first.flatMap(Self.times) == "2 times between 16:35 and 18:35")
+    }
+
+    @Test func oneStillWaitingAtTheUnlockSaysHowItEnded() {
+        var up = Self.up()
+        let first = up.beginRequest(at: Self.now, calendar: Self.utc)
+        var vault = Vault.fresh
+        vault.recordDockedWeather(up, calendar: Self.utc)
+        func ended(_ hours: Double = 0) -> String? { vault.ledger.first.map { SendLog.outcomeText($0, now: Self.hours(hours)) } }
+        #expect(vault.ledger.first.flatMap(Self.times) == "Once, at 16:35")
+        #expect(ended() == "Sent, waiting for the answer")
+        #expect(ended(1) == "No answer came back")
+        vault.finishSend(first, outcome: .answered)
+        #expect(ended(1) == "Answered")
+        // A second end for it changes nothing.
+        vault.finishSend(first, outcome: .failed)
+        #expect(ended(1) == "Answered" && vault.ledger.count == 1)
+        // Once unlocked, a new Board doesn't know it.
+        var next = Self.up()
+        let known = next.endRequest(first, .answered)
+        #expect(!known)
+    }
+
+    /// The app asks from one place, which only the docked Board's screen calls: not in the background, and not
+    /// for the widget, a notification or Siri.
+    @Test func onlyTheDockedBoardAsksWhileLocked() throws {
+        let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
+        func names(_ word: String) -> Set<String> {
+            Set(files.filter { $0.source.contains(word) }.map { ($0.path as NSString).lastPathComponent })
+        }
+        #expect(names("refreshDockedWeather()") == ["AppModel+DockedWeather.swift", "DockedBoardView.swift"])
+        #expect(names("WeatherService.shared") == ["AppModel+DockedWeather.swift", "AppModel+Weather.swift", "AppModel+WeatherAsk.swift"])
+        let refresh = try #require(OutsideClearingSourceTests.body(of: "func refreshDockedWeather()", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+DockedWeather.swift")))
+        // Undocked or unlocked, it stops.
+        #expect(refresh.contains("state != .unlocked, let up = docked, let area = up.area, up.weatherIsDue(at: Date())"))
+        let written = try #require(refresh.range(of: "keepDocked()")), sent = try #require(refresh.range(of: "WeatherService.shared"))
+        #expect(written.upperBound < sent.lowerBound)
+        let view = try #require(OutsideClearingSourceTests.body(of: "func refreshWeather()", in: OutsideClearingSourceTests.source("Shared/Views/DockedBoardView.swift")))
+        #expect(view.contains("guard scenePhase == .active"))
         let sync = try #require(OutsideClearingSourceTests.body(of: "func syncWeather(", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+Weather.swift")))
         #expect(sync.contains("guard state == .unlocked, weatherOn"))
         let ended = try #require(OutsideClearingSourceTests.body(of: "func dockedBoardEnded()", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+DockedBoard.swift")))
         #expect(ended.contains("outside.docked = nil"))
+        // Saved in the vault before the file that held them is cleared.
+        let saved = try #require(ended.range(of: "saveNow()")), cleared = try #require(ended.range(of: "outside.docked = nil"))
+        #expect(saved.upperBound < cleared.lowerBound)
     }
 
     // MARK: What is kept
@@ -322,9 +514,9 @@ struct DockedBoardTests {
         #expect(try JSONDecoder().decode(LockScreenSettings.self, from: data) == outside)
         let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let docked = try #require(json["docked"] as? [String: Any])
-        #expect(Set(docked.keys) == ["screen", "since"])
+        #expect(Set(docked.keys) == ["screen", "since", "requests", "tallies"])
         let screen = try #require(docked["screen"] as? [String: Any])
-        #expect(Set(screen.keys) == ["awakeOnBattery", "dims", "dimFrom", "dimUntil"])
+        #expect(Set(screen.keys) == ["awakeOnBattery", "dims", "dimFrom", "dimUntil", "weatherAccuracy"])
         // A file from before it, or one this build can't read, has no Board up.
         let old = try JSONDecoder().decode(LockScreenSettings.self, from: JSONEncoder().encode(LockScreenSettings(level: .summary)))
         #expect(old.docked == nil)
@@ -342,6 +534,9 @@ struct DockedBoardTests {
         let older = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"showTips":false}"#.utf8))
         #expect(older.dockedScreen == .standard && !older.showTips)
         let odd = try JSONDecoder().decode(DockedScreen.self, from: Data(#"{"dims":"later","dimFrom":9000}"#.utf8))
+        // An accuracy from a newer build is taken as the roughest.
+        let newer = try JSONDecoder().decode(DockedScreen.self, from: Data(#"{"weatherAccuracy":"halfAKm"}"#.utf8))
+        #expect(newer.weatherAccuracy == .fiftyKm && odd.weatherAccuracy == .fiveKm)
         #expect(odd.dims && odd.dimFrom == DockedScreen.minutesInADay - 1 && odd.dimUntil == 7 * 60)
         var vault = Vault()
         vault.app.dockedScreen = DockedScreen(awakeOnBattery: true, dims: false)

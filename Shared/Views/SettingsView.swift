@@ -1066,7 +1066,8 @@ struct ConnectorView: View {
                     if let problem = model.weatherProblem { NoticeRow(problem, kind: .warning) }
                     AppleWeatherLink()
                 } footer: {
-                    FooterText("Shows on Home, the Board and its week, and answers your questions about the weather. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about.")
+                    FooterText("Shows on Home, the Board and its week, and answers your questions about the weather. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about."
+                               + (DockedBoardSettingsRow.isOffered ? " The Board as a screen has its own choice of how rough your area is." : ""))
                 }
                 .task(id: grant.access) { await model.syncWeather() }
                 .lookRows()
@@ -1845,11 +1846,17 @@ struct LedgerView: View {
                                 .foregroundStyle(Brand.inkMuted)
                             // Written before it went, then how it ended.
                             Text(SendLog.outcomeText(record)).font(.footnote)
+                            // A day's sends on one line: how many, and the first and the last.
+                            if let times = SendLog.timesText(record, time: { $0.formatted(.dateTime.hour().minute()) }) {
+                                Text(times).font(.footnote)
+                            }
                             // A web search, word for word, kept for 30 days.
                             ForEach(record.searches ?? [], id: \.self) { search in
                                 Text("Searched: \u{201C}\(search)\u{201D}").font(.footnote)
                             }
-                            Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            if record.tallies == nil {
+                                Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            }
                         }
                         .accessibilityElement(children: .combine)
                     }

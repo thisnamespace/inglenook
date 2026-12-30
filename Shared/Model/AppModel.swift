@@ -310,7 +310,10 @@ final class AppModel {
             }
             #if os(iOS)
             // "-InglenookDockedLevel details" is the briefing on, to put the Board up from (`DockedSeed`).
-            if let level = DockedSeed.level { vault.briefing.level = level }
+            if let level = DockedSeed.level {
+                vault.briefing.level = level
+                vault.policy.set(Grant(access: .read), for: .weather)
+            }
             #endif
             vault = Self.seededOwner(vault)
             if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }

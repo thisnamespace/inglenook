@@ -5,8 +5,8 @@ import WeatherKit
 
 /// Apple Weather for the family's area, off until switched on (Michael, 26 Dec 2026). WeatherKit
 /// makes the request itself, so there is no host for `NetworkGuard`: each look-up is a line in the
-/// Sent log (rule 1). The forecast is in memory only, and goes on lock, but for the copy the Board shows
-/// while it is up as a screen on an iPad (`DockedForecast`).
+/// Sent log (rule 1). The forecast is in memory only, and goes on lock, but for the one the Board shows
+/// while it is up as a screen on an iPad, which it asks for itself (`AppModel+DockedWeather.swift`).
 extension AppModel {
     var weatherOn: Bool { vault.policy.allows(.read, on: .weather) }
 
