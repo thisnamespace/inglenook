@@ -46,9 +46,9 @@ struct FamilyInviteLinkTests {
         let transport = try OutsideClearingSourceTests.source("Shared/Sources/FamilyCloudKit.swift")
         let make = try #require(OutsideClearingSourceTests.body(of: "func findOrMakeShare()", in: transport))
         let looked = try #require(make.range(of: "try await savedShare()")), missing = try #require(make.range(of: ".zoneNotFound"))
-        let zone = try #require(make.range(of: "modifyRecordZones(")), share = try #require(make.range(of: "CKShare(recordZoneID:"))
+        let zone = try #require(make.range(of: "try await saveZone()")), share = try #require(make.range(of: "CKShare(recordZoneID:"))
         #expect(looked.lowerBound < missing.lowerBound && missing.lowerBound < zone.lowerBound && zone.lowerBound < share.lowerBound)
-        #expect(make.components(separatedBy: "modifyRecordZones(").count == 2)
+        #expect(make.components(separatedBy: "saveZone()").count == 2 && !make.contains("modifyRecordZones("))
         #expect(make.contains("share.publicPermission = .none"))
         let sheet = try OutsideClearingSourceTests.source("Shared/Views/FamilyShareSheet.swift")
         #expect(sheet.contains("[.allowPrivate, .allowReadWrite]") && !sheet.contains("allowPublic"))
@@ -63,5 +63,8 @@ struct FamilyInviteLinkTests {
         #expect(saved.contains("share.url != nil"))
         let make = try #require(OutsideClearingSourceTests.body(of: "func findOrMakeShare()", in: transport))
         #expect(make.contains("saved.url != nil"))
+        // Starting a family says a lapsed sign-in in the same words, and ends its wait too.
+        let start = try #require(OutsideClearingSourceTests.body(of: "func makeZone()", in: transport))
+        #expect(start.contains("TimeLimit.within(Self.inviteLimit)") && start.contains("FamilyInviteTrouble(error).given("))
     }
 }

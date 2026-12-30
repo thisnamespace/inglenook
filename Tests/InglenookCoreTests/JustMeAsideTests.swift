@@ -202,8 +202,35 @@ struct JustMeAsideTests {
         #expect(gone.ownerChange(to: Self.robin.id) == .asksOwner)
     }
 
+    @Test func deletingYourOwnProfileAsksFirstAndAnyoneElsesDoesNot() throws {
+        var phone = Self.freshPhone()
+        let me = try #require(phone.profiles.owner)
+        #expect(phone.ownerChange(deleting: me) == .free)
+        #expect(phone.ownerChange(deleting: Self.sam.id) == .nothing && phone.ownerChange(deleting: UUID()) == .nothing)
+        phone.chooseOwner(Self.ella.id)
+        #expect(phone.ownerChange(deleting: Self.ella.id) == .asksOwner)
+        #expect(phone.ownerChange(deleting: Self.sam.id) == .nothing)
+    }
+
+    @Test func makingYourselfAnAdultOrAChildAsksFirst() throws {
+        var phone = Self.freshPhone()
+        let me = try #require(phone.profiles.owner)
+        #expect(phone.ownerChange(making: me, .child) == .free && phone.ownerChange(making: me, .adult) == .nothing)
+        phone.chooseOwner(Self.ella.id)
+        #expect(phone.ownerChange(making: Self.ella.id, .adult) == .asksOwner)
+        // As it is already, and anyone else.
+        #expect(phone.ownerChange(making: Self.ella.id, .child) == .nothing)
+        #expect(phone.ownerChange(making: Self.sam.id, .child) == .nothing)
+        // An untouched Me with something marked Just me asks for both.
+        var marked = Self.freshPhone()
+        try marked.firsts.add("Said moon", on: "2027-01-11", for: Self.ella.id, justMe: true, now: Self.now, calendar: Self.calendar)
+        let mine = try #require(marked.profiles.owner)
+        #expect(marked.ownerChange(making: mine, .child) == .asksOwner && marked.ownerChange(deleting: mine) == .asksOwner)
+    }
+
     @Test func whatItAsksReadsPlainly() {
-        for words in [OwnerChange.reason, OwnerChange.claimReason, OwnerChange.deleteReason, OwnerChange.refused] {
+        for words in [OwnerChange.reason, OwnerChange.claimReason, OwnerChange.deleteReason, OwnerChange.deleteProfileReason, OwnerChange.stageReason,
+                      OwnerChange.asksFirst, OwnerChange.refused] {
             #expect(!words.isEmpty && !words.contains("\u{2014}"))
         }
         #expect(OwnerChange.refused.contains("nothing has changed"))

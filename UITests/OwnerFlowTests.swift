@@ -44,6 +44,31 @@ extension FlowTests {
         snap("Who you are, changed")
     }
 
+    /// Your own profile, and whether it is an adult's, are who you are too. Someone else's is not.
+    @MainActor
+    func testYourOwnProfileAsksBeforeItIsChangedOrDeleted() throws {
+        try launch(arguments: Self.firsts + ["-InglenookOwnerSaysNo", "-InglenookOpenSettings", "people"])
+        reach(button(startingWith: "Sam, You"))
+        let stage = button(startingWith: "Adult or child")
+        reach(stage)
+        let child = app.buttons["Child"].firstMatch
+        XCTAssertTrue(child.waitForExistence(timeout: 5), "Child isn't offered.")
+        child.tap()
+        let ok = app.alerts.buttons["OK"].firstMatch
+        XCTAssertTrue(ok.waitForExistence(timeout: 5), "It doesn't say it wasn't changed.")
+        snap("Adult or child, not changed")
+        ok.tap()
+        reach(app.buttons["Delete profile"].firstMatch)
+        let confirm = app.alerts.buttons["Delete profile"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Delete doesn't ask.")
+        confirm.tap()
+        XCTAssertTrue(ok.waitForExistence(timeout: 5), "It doesn't say it wasn't deleted.")
+        ok.tap()
+        XCTAssertTrue(find(app.buttons["Delete profile"].firstMatch), "It went without the phone's owner.")
+        goBack()
+        XCTAssertTrue(isYou("Sam"), "Sam isn't you any more.")
+    }
+
     @MainActor
     func testWhatIsKeptAsideAsksBeforeItIsClaimedOrDeleted() throws {
         let aside = Self.firsts + ["-InglenookSeedJustMeAside", "-InglenookOpenSettings", "knows"]

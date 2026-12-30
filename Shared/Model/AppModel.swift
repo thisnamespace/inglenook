@@ -1516,7 +1516,7 @@ final class AppModel {
         let sitter: SitterSheet
     }
 
-    /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
+    /// Deletes a profile, after the person's own second tap and `mayDeleteProfile`. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
         let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
@@ -3173,6 +3173,9 @@ final class AppModel {
                 }
             case .putHomeBack(let commands): try await putHomeBack(commands)
             case .restoreProfile(let id, let before):
+                // Taking back your own profile, or whether it is an adult's, changes who you are.
+                let mayGo = if let before { await mayMake(id, before.stage) } else { await mayDeleteProfile(id) }
+                guard mayGo else { return OwnerChange.refused }
                 update { vault in
                     if let before {
                         if let index = vault.profiles.people.firstIndex(where: { $0.id == id }) { vault.profiles.people[index] = before }

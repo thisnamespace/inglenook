@@ -57,6 +57,7 @@ struct DeletableProfileRow: View {
     let profile: FamilyProfile
     let isOwner: Bool
     @State private var confirmingDelete = false
+    @State private var refused = false
 
     var body: some View {
         NavigationLink {
@@ -73,10 +74,14 @@ struct DeletableProfileRow: View {
         // with no Cancel (Michael, 29 Dec 2026: the big deletes only).
         .alert("Delete \(profile.name)'s profile?", isPresented: $confirmingDelete) {
             Button("Cancel", role: .cancel) {}
-            Button("Delete profile", role: .destructive) { model.deleteProfile(profile.id) }
+            Button("Delete profile", role: .destructive) {
+                Task { if await model.mayDeleteProfile(profile.id) { model.deleteProfile(profile.id) } else { refused = true } }
+            }
         } message: {
-            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched." + model.storyStays(profile.id))
+            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched."
+                 + model.storyStays(profile.id) + model.asksFirst(deleting: profile.id))
         }
+        .alert(OwnerChange.refused, isPresented: $refused) { Button("OK", role: .cancel) {} }
     }
 }
 
@@ -296,6 +301,9 @@ struct ProfileEditor: View {
     @State private var newNickname = ""
     @State private var error: String?
     @State private var confirmDelete = false
+    /// The phone's owner is being asked, or didn't agree, before something that changes who you are.
+    @State private var asking = false
+    @State private var refused = false
     /// Whether "Ask AI to build it" sits below the details, for someone who has any, or first, for
     /// someone new (Michael, 29 Dec 2026). Settled as the page opens, so it never moves while in use.
     @State private var buildsBelow: Bool?
@@ -319,9 +327,11 @@ struct ProfileEditor: View {
             Section {
                 TextField("Name", text: $name)
                     .onSubmit(saveName)
-                Picker("Adult or child", selection: binding(\.stage, in: profile)) {
+                Picker("Adult or child", selection: Binding(get: { profile.stage }, set: { setStage($0) })) {
                     ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+                // Drawn again once it has asked, so it shows what is set and not what was tapped.
+                .disabled(asking)
                 Picker("Birth month", selection: binding(\.birthMonth, in: profile)) {
                     Text("Not set").tag(Int?.none)
                     ForEach(1...12, id: \.self) { Text(Self.months[$0 - 1]).tag(Int?.some($0)) }
@@ -371,6 +381,7 @@ struct ProfileEditor: View {
 
             Section {
                 Button("Delete profile", role: .destructive) { confirmDelete = true }
+                    .disabled(asking)
             }
             .lookRows()
         }
@@ -384,22 +395,44 @@ struct ProfileEditor: View {
             saveName()
             saveNotes()
         }
+        .alert(OwnerChange.refused, isPresented: $refused) { Button("OK", role: .cancel) {} }
         .alert("Delete \(profile.name)'s profile?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
-            Button("Delete profile", role: .destructive) {
-                model.update {
-                    $0.profiles.people.removeAll { $0.id == profileID }
-                    $0.outings.forget(profileID)
-                    $0.wishes.forget(profileID)
-                }
-                dismiss()
-            }
+            Button("Delete profile", role: .destructive) { delete() }
         } message: {
             Text((profileID == model.vault.profiles.owner
                 ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Calendars and person tags are not touched."
-                : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.") + model.storyStays(profileID))
+                : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.") + model.storyStays(profileID)
+                + model.asksFirst(deleting: profileID))
         }
         .lookPage()
+    }
+
+    private func setStage(_ stage: FamilyProfile.Stage) {
+        ask { await model.setStage(stage, for: profileID) }
+    }
+
+    private func delete() {
+        ask {
+            guard await model.mayDeleteProfile(profileID) else { return false }
+            model.update {
+                $0.profiles.people.removeAll { $0.id == profileID }
+                $0.outings.forget(profileID)
+                $0.wishes.forget(profileID)
+            }
+            dismiss()
+            return true
+        }
+    }
+
+    /// One at a time, and says so when the phone's owner didn't agree.
+    private func ask(_ step: @escaping () async -> Bool) {
+        guard !asking else { return }
+        asking = true
+        Task {
+            refused = await !step()
+            asking = false
+        }
     }
 
     private func tagSection(_ field: FamilyProfile.Field, in profile: FamilyProfile) -> some View {

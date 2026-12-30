@@ -65,13 +65,29 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
 
     // MARK: Making and joining the family
 
-    /// Makes the organiser's zone, before the first sync, so the sync finds it there.
+    /// Makes the organiser's zone, before the first sync, so the sync finds it there. A sign-in that has lapsed, and
+    /// anything else the person can put right, is thrown as the `FamilyInviteTrouble` that says how.
     func makeZone() async throws {
         guard isOrganiser else { throw FamilyTransportError.familyEnded }
-        try await zone.makeZone()
+        do {
+            try await TimeLimit.within(Self.inviteLimit) {
+                if let trouble = await ICloudStanding.now(in: self.container).trouble { throw trouble }
+                try await self.saveZone()
+            }
+        } catch {
+            let trouble = FamilyInviteTrouble(error).given(await ICloudStanding.now(in: container))
+            if trouble.isAboutTheInvite { throw zone.mapped(error) }
+            throw trouble
+        }
     }
 
-    /// How long someone who tapped Invite is kept waiting. CloudKit's own requests can wait for days.
+    /// The zone, with iCloud's own error if it isn't saved.
+    private func saveZone() async throws {
+        let made = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])
+        if case .failure(let error)? = made.saveResults[zoneID] { throw error }
+    }
+
+    /// How long someone who tapped Invite, or Start a family, is kept waiting. CloudKit's own requests can wait for days.
     static let inviteLimit = Duration.seconds(25)
 
     /// The organiser's zone and its share, made when they tap Invite, or the share made last time, always with its link.
@@ -97,8 +113,7 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         } catch let error as CKError where error.code == .unknownItem {
             // The zone is there and has never been shared.
         } catch let error as CKError where error.code == .zoneNotFound {
-            let made = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])
-            if case .failure(let error)? = made.saveResults[zoneID] { throw error }
+            try await saveZone()
         }
         let share = CKShare(recordZoneID: zoneID)
         share.publicPermission = .none

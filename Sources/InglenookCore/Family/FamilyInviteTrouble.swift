@@ -1,6 +1,7 @@
 import Foundation
 
-/// Why "Invite an adult" couldn't get the invite ready, in words that say what to do about it (30 Dec 2026). iCloud's own
+/// Why "Invite an adult" couldn't get the invite ready, or "Start a family" couldn't start, in words that say what to do
+/// about it (30 Dec 2026). iCloud's own
 /// errors are matched to these in the app (`FamilyInviteTroubles.swift`): the words, and which reason wins, are here.
 public enum FamilyInviteTrouble: String, Error, Equatable, Sendable, CaseIterable {
     /// The Apple Account's own sign-in has lapsed, so iCloud answers nothing until they sign in.
@@ -29,18 +30,26 @@ public enum FamilyInviteTrouble: String, Error, Equatable, Sendable, CaseIterabl
         switch self {
         case .signInAgain: "iCloud needs you to sign in again. Open Settings and tap your name."
         case .signedOut: "This device isn't using iCloud. Open the Settings app, sign in at the top, check iCloud is on for Inglenook, then try again."
-        case .restricted: "iCloud is restricted on this device, by Screen Time or by whoever manages it, so it can't send an invite."
+        case .restricted: "iCloud is restricted on this device, by Screen Time or by whoever manages it, so it can't share with your family."
         case .needsVerification: "iCloud needs to check it's you first. Open the Settings app, tap your name and follow what it asks, then try again."
         case .offline: "Inglenook can't reach iCloud just now. Check your connection, then try again."
         case .busy: "iCloud is busy just now. Try again in a few minutes."
         case .tookTooLong: "iCloud is taking too long to answer. Check your connection, then try again."
-        case .storageFull: "Your iCloud storage is full, so the invite can't be saved. Make some room, then try again."
+        case .storageFull: "Your iCloud storage is full, so this can't be saved. Make some room, then try again."
         case .needsUpdate: "iCloud needs a newer version of Inglenook for this. Update Inglenook, then try again."
         case .notAllowed: "iCloud wouldn't make the invite. In the Settings app, check iCloud is on for Inglenook, then try again."
         case .spaceGone: "The family's space in iCloud isn't there just now. Tap Sync now, then try again."
         case .noLink: "iCloud hasn't made the invite's link yet. Wait a moment, then try again."
         case .locked: "Inglenook locked before the invite was ready. Try again."
         case .other: "The invite couldn't be made ready. Try again in a moment."
+        }
+    }
+
+    /// Whether its words are about an invite, so nothing else says them.
+    public var isAboutTheInvite: Bool {
+        switch self {
+        case .notAllowed, .spaceGone, .noLink, .locked, .other: true
+        case .signInAgain, .signedOut, .restricted, .needsVerification, .offline, .busy, .tookTooLong, .storageFull, .needsUpdate: false
         }
     }
 

@@ -115,6 +115,7 @@ extension AppModel {
             case .tag(let person, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: person) }
             case .person(let id, let new, let tags):
                 if new {
+                    guard await mayDeleteProfile(id) else { return OwnerChange.refused }
                     deleteProfile(id)
                 } else {
                     update { vault in

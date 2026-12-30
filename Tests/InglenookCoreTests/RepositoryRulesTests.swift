@@ -73,6 +73,20 @@ struct RepositoryRulesTests {
         }
     }
 
+    /// Every way to delete a profile asks `mayDeleteProfile` first, which wants the phone's owner for your own, and adult or
+    /// child is set in one place.
+    @Test func yourOwnProfileGoesOnlyAfterAsking() throws {
+        let files = try Self.swiftFiles(in: ["Shared"])
+        let deletes = ["profiles.people.removeAll", "profiles.remove(", " deleteProfile(id)", "model.deleteProfile("]
+        // A seed takes someone out of a UI test's throwaway vault.
+        for file in files where !file.path.hasSuffix("AppModel+Stories.swift") {
+            let source = file.source.replacingOccurrences(of: "func deleteProfile(", with: "")
+            let isUsed = deletes.contains { source.contains($0) }
+            if isUsed { #expect(source.contains("await mayDeleteProfile(") || source.contains("await model.mayDeleteProfile("), "\(file.path) deletes a profile without asking") }
+            #expect(!source.contains("binding(\\.stage"), "\(file.path) sets adult or child without asking")
+        }
+    }
+
     /// Apple has one model on the device and one on its servers. Everything said to stay on the device
     /// names the first, in one place, and the second is used only by the brain the user has to choose.
     @Test func whatStaysOnTheDeviceNamesApplesOnDeviceModel() throws {

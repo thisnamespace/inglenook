@@ -34,6 +34,13 @@ struct FamilyInviteTroubleTests {
         }
     }
 
+    /// "Start a family" says these too, so none of them may talk of an invite.
+    @Test func whatStartingAFamilySaysIsNotAboutAnInvite() {
+        for trouble in FamilyInviteTrouble.allCases where !trouble.isAboutTheInvite { #expect(!trouble.words.contains("invite"), "\(trouble)") }
+        #expect(!FamilyInviteTrouble.signInAgain.isAboutTheInvite && !FamilyInviteTrouble.signedOut.isAboutTheInvite)
+        #expect(FamilyInviteTrouble.other.isAboutTheInvite && FamilyInviteTrouble.noLink.isAboutTheInvite)
+    }
+
     @Test func onlyAnAccountThatCanBeUsedGoesOnToAsk() {
         #expect(ICloudStanding.ready.trouble == nil && ICloudStanding.unknown.trouble == nil)
         #expect(ICloudStanding.signInAgain.trouble == .signInAgain)
