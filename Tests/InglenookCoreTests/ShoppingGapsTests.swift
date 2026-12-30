@@ -117,16 +117,16 @@ struct NotInShopTests {
 
 @Suite("One dish's portions")
 struct DishPortionTests {
-    private let sam = FamilyProfile(name: "Sam"), pip = FamilyProfile(name: "Pip", stage: .child)
+    private let sam = FamilyProfile(name: "Sam"), percy = FamilyProfile(name: "Percy", stage: .child)
     private let pie = Recipe(title: "Fish pie", serves: 4, ingredients: ["400 g salmon", "800 g potatoes", "parsley"]
         .compactMap(IngredientParser.ingredient(from:)))
 
     @Test func aBiggerPlateOfOneDishBuysMore() throws {
         var book = MealBook()
         try book.save(pie)
-        var dish = Dish(recipeID: pie.id, title: pie.title, eaters: [sam.id, pip.id])
+        var dish = Dish(recipeID: pie.id, title: pie.title, eaters: [sam.id, percy.id])
         book.plan.set([dish], on: "2027-01-04", at: .dinner)
-        func salmon() -> String? { book.proposal(for: ["2027-01-04"], people: [sam, pip]).needs.toBuy.first { $0.key == "salmon" }?.amount.text }
+        func salmon() -> String? { book.proposal(for: ["2027-01-04"], people: [sam, percy]).needs.toBuy.first { $0.key == "salmon" }?.amount.text }
         #expect(salmon() == "150 g")
         dish.portions[sam.id] = PortionChoice.two.rawValue
         book.plan.set([dish], on: "2027-01-04", at: .dinner)

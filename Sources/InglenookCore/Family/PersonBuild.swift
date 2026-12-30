@@ -1,6 +1,6 @@
 import Foundation
 
-/// "Ask AI to build it" for a person (Michael, 27 Dec 2026): a sentence, such as "Pip, born May 2019,
+/// "Ask AI to build it" for a person (Michael, 27 Dec 2026): a sentence, such as "Percy, born May 2019,
 /// loves dinosaurs, allergic to peanuts", becomes a profile in People, or more for someone already
 /// there. The brain is shown only that sentence, and what it drafts always waits for a tap (rule 4).
 ///
@@ -117,7 +117,7 @@ public struct PersonBuild: Sendable, Hashable {
         }
     }
 
-    /// The card: "Add Pip to People: a child, born May 2019. Allergies: peanuts and sesame. Likes ..."
+    /// The card: "Add Percy to People: a child, born May 2019. Allergies: peanuts and sesame. Likes ..."
     /// Every allergy is named in full, never "and 2 more": a wrong one is the thing to catch.
     public var sentence: String {
         func list(_ names: [String], all: Bool = false) -> String {

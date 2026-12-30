@@ -35,10 +35,11 @@ enum TodaySeed {
 
     /// The calendars the form offers, in place of the device's: the ones the seeded events are in.
     static var calendars: [DeviceSources.CalendarInfo] {
-        [.init(id: "seed-family", title: "Home", account: "Seed"),
+        let family: [DeviceSources.CalendarInfo] = [.init(id: "seed-family", title: "Home", account: "Seed"),
          .init(id: "seed-ella", title: "Ella's calendar", account: "Seed"),
-         .init(id: "seed-pip", title: "Pip's calendar", account: "Seed"),
+         .init(id: "seed-percy", title: "Percy's calendar", account: "Seed"),
          .init(id: "seed-sam", title: "Sam's calendar", account: "Seed")]
+        return DaysSeed.isOn ? family + [DeviceSources.CalendarInfo(id: "seed-private", title: "Private", account: "Seed")] : family
     }
 
     /// The piano lesson is weekly, so the form on it says what a change does to the others.
@@ -50,11 +51,12 @@ enum TodaySeed {
         var grant = vault.policy.grant(for: .calendar)
         grant.access = .read
         vault.policy.set(grant, for: .calendar)
-        vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
-        return vault
+        vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-percy": "Percy"]
+        return DaysSeed.isOn ? DaysSeed.vault(vault) : vault
     }
 
     static func events(now: Date, calendar: Calendar = .current) -> [FamilyEvent] {
+        if DaysSeed.isOn { return DaysSeed.events(now: now) }
         let today = calendar.startOfDay(for: now)
         func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
             let start = calendar.date(byAdding: .day, value: day, to: today) ?? today
@@ -72,13 +74,13 @@ enum TodaySeed {
             event("swim", "Swimming", day: 0, from: (7, 30), to: (8, 15), who: "Sam", place: "Leisure centre"),
             event("piano", "Piano lesson", day: 0, from: (16, 0), to: (16, 45), who: "Ella", place: "12 Mill Lane",
                   notes: "Bring the grade 2 book and the practice diary.\nUse the side gate: the front bell doesn't work."),
-            event("vet", "Vet, Pip's rabbit has her yearly check and her claws clipped", day: 0, from: (16, 30), to: (17, 0),
+            event("vet", "Vet, Percy's rabbit has her yearly check and her claws clipped", day: 0, from: (16, 30), to: (17, 0),
                   who: "Ella"),
-            event("club", "Film club", day: 1, from: (18, 0), to: (20, 0), who: "Pip"),
+            event("club", "Film club", day: 1, from: (18, 0), to: (20, 0), who: "Percy"),
             event("football", "Football", day: 2, from: (10, 0), to: (11, 30), who: "Sam", place: "Rec ground",
                   notes: "Away kit. Lift home with Robin's dad."),
             event("lunch", "Lunch at Gran's", day: 2, from: (13, 0), to: (15, 0)),
-            event("dentist", "Dentist", day: 4, from: (9, 10), to: (9, 40), who: "Pip")
+            event("dentist", "Dentist", day: 4, from: (9, 10), to: (9, 40), who: "Percy")
         ]
     }
 }

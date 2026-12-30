@@ -156,7 +156,7 @@ struct AimTickRows: View {
     }
 }
 
-/// "Give Pip a star", for a child taking part who collects stars. By a person's tap each time, and gone once given.
+/// "Give Percy a star", for a child taking part who collects stars. By a person's tap each time, and gone once given.
 private struct AimStarRows: View {
     @Environment(AppModel.self) private var model
     let aim: FamilyAim

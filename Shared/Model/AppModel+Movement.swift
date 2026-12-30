@@ -96,6 +96,8 @@ extension AppModel {
             case .stand: settings.standReminders = on
             // A health plan's own, kept with the plan (`setPlanNudge`).
             case .week: break
+            // One question a week's own (`setNextWeek`).
+            case .nextWeek: break
             }
         }
     }
@@ -110,13 +112,18 @@ extension AppModel {
         let settings = vault.movement, steps = stepsOn, standing = standingOn, now = Date()
         let room = MovementNudges.room(besideAsks: plannedCheckInAsks(log: vault.checkInLog, now: now).count)
         let week = planOn ? PlanNudge.next(vault.healthPlan, level: vault.briefing.level, room: room, now: now, calendar: .current) : nil
-        guard week != nil || (steps && settings.walkNudge) || (standing && settings.standReminders) else { return await MovementScheduler.cancelAll() }
+        // The one question about next week, for whoever asked for a notification too.
+        let question = isGrownUpsDevice ? vault.nextWeek.nudge(level: vault.briefing.level, room: room - (week == nil ? 0 : 1), now: now, calendar: .current) : nil
+        let weekly = [week, question].compactMap { $0 }
+        guard !weekly.isEmpty || (steps && settings.walkNudge) || (standing && settings.standReminders) else { return await MovementScheduler.cancelAll() }
         let today = steps && settings.walkNudge ? await readMovement(now: now)?.on(now, calendar: .current)?.steps : nil
         guard stillOpen(mark) else { return }
         let me = HealthNutrition.person(in: vault.profiles).map { [$0.name] + $0.alsoCalled } ?? []
         let plan = MovementNudges.plan(settings, stepsOn: steps, standingOn: standing, today: today, level: vault.briefing.level,
-                                       events: events, owner: me, room: room - (week == nil ? 0 : 1), now: now, calendar: .current)
-        await MovementScheduler.reschedule([week].compactMap { $0 } + plan, now: now)
+                                       events: events, owner: me, room: room - weekly.count, now: now, calendar: .current)
+            // None once this phone has gone quiet for the evening.
+            .filter { !vault.daysThatMatter.evening.isQuiet($0.fire, calendar: .current) }
+        await MovementScheduler.reschedule(weekly + plan, now: now)
     }
 
     // MARK: In Ask

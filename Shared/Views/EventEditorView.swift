@@ -24,6 +24,8 @@ struct EditorSeed: Identifiable {
     var existing: FamilyEvent?
     /// Opened to move the event: its time comes first in the form.
     private(set) var timeFirst = false
+    /// The calendar a new event opens in, such as the one the family shares. Nil for the usual one.
+    var calendarID: String?
 
     init(draft: EventDraft) {
         self.draft = draft
@@ -44,6 +46,14 @@ struct EditorSeed: Identifiable {
             draft.start = start
             draft.end = start.addingTimeInterval(max(event.end.timeIntervalSince(event.start), 0))
         }
+    }
+
+    /// Opens the form on an event with something found for it already filled in (`EventMatcher`). The change is
+    /// the person's own Save.
+    init(changing event: FamilyEvent, to found: EventDraft) {
+        self.init(editing: event)
+        timeFirst = found.start != event.start || found.isAllDay != event.isAllDay
+        draft = found
     }
 
     /// The event as the form opens on it. Its repeat and alerts aren't on a `FamilyEvent`: the form
@@ -114,7 +124,7 @@ struct EventEditorView: View {
             let new = seed.existing == nil
             return KeptEvent(existingID: seed.existing?.id, title: draft.title, location: draft.location ?? "",
                              isAllDay: draft.isAllDay, start: draft.start, end: draft.end, person: draft.person,
-                             calendarID: seed.existing?.calendarID ?? "",
+                             calendarID: seed.calendarID ?? seed.existing?.calendarID ?? "",
                              repeats: draft.repeats ?? (new ? .never : nil), alerts: draft.alerts ?? (new ? [] : nil),
                              notes: draft.notes ?? "")
         }

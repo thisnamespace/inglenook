@@ -465,11 +465,11 @@ struct HomeLinkTests {
         let robin = UUID()
         book.plan.set([Dish(title: "Cottage pie", eaters: [robin], swaps: [DishSwap(eaters: [robin], title: "CANARY-SWAP")])], on: "2026-12-30", at: .dinner)
         book.plan.set([Dish(title: "Too far off", eaters: [])], on: "2027-01-06", at: .dinner)
-        let events = [Self.event("e1", "Swimming lesson", Self.at(30, 16), who: "Pip"),
+        let events = [Self.event("e1", "Swimming lesson", Self.at(30, 16), who: "Percy"),
                       Self.event("e2", "CANARY-OTHER", Self.at(30, 17), in: "cal-work"),
                       Self.event("e3", "Too far off", Self.at(6, 9, month: 1, year: 2027)),
                       Self.event("e4", "Farmers' market", Self.at(31, 0), hours: 24, allDay: true)]
-        let reminders = [Self.chore("r1", "Feed the fish", due: Self.at(30, 0), who: "Pip"),
+        let reminders = [Self.chore("r1", "Feed the fish", due: Self.at(30, 0), who: "Percy"),
                          FamilyReminder(id: "r2", title: "CANARY-ONE-OFF", listID: "list-home"),
                          Self.chore("r3", "CANARY-COUNCIL-TAX", due: Self.at(30, 0), listTitle: "Bills and renewals")]
         let seen = Self.seen(events: events, reminders: reminders, meals: book)
@@ -478,10 +478,10 @@ struct HomeLinkTests {
         let fridge = message.fridge
         #expect(fridge.parts == [.events, .meals, .chores, .shopping])
         #expect(fridge.events.map(\.title) == ["Swimming lesson", "Farmers' market"])
-        #expect(fridge.events[0].start == "2026-12-30T16:00:00Z" && fridge.events[0].end == "2026-12-30T17:00:00Z" && fridge.events[0].who == ["Pip"])
+        #expect(fridge.events[0].start == "2026-12-30T16:00:00Z" && fridge.events[0].end == "2026-12-30T17:00:00Z" && fridge.events[0].who == ["Percy"])
         #expect(fridge.events[1].allDay && fridge.events[1].start == "2026-12-31" && fridge.events[1].end == "2027-01-01")
         #expect(fridge.meals == [.init(day: "2026-12-30", slot: "dinner", title: "Cottage pie")])
-        #expect(fridge.chores.map(\.title) == ["Feed the fish"] && fridge.chores[0].due == "2026-12-30" && fridge.chores[0].who == "Pip")
+        #expect(fridge.chores.map(\.title) == ["Feed the fish"] && fridge.chores[0].due == "2026-12-30" && fridge.chores[0].who == "Percy")
         #expect(fridge.shopping.map(\.done) == [false])
         let text = String(decoding: try message.plain(), as: UTF8.self)
         #expect(!text.contains("CANARY"))
@@ -647,7 +647,7 @@ struct HomeLinkTests {
         var (phone, home) = try Self.linked()
         var vault = Vault.fresh
         vault.meals = Self.shoppingBook("Milk", "Bread")
-        let fish = Self.chore("r1", "Feed the fish", due: Self.at(30, 0), who: "Pip")
+        let fish = Self.chore("r1", "Feed the fish", due: Self.at(30, 0), who: "Percy")
         try Self.send(Self.seen(reminders: [fish], meals: vault.meals), &phone, &home)
         home.happen("shopping.tick", "milk", at: Self.now.addingTimeInterval(60))
         home.happen("chore.tick", HomeLinkSeal.id("chore", "r1"), at: Self.now.addingTimeInterval(61), day: "2026-12-30")

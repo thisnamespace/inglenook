@@ -5,7 +5,7 @@ import InglenookCore
 /// everything anyone else may see. Every screen, notification and send that others may see reads these
 /// and never `events` or `reminders`.
 extension AppModel {
-    var eventsForOthers: [FamilyEvent] { vault.onlyMe.forOthers(events) }
+    var eventsForOthers: [FamilyEvent] { vault.eventsForOthers(events + dayDesk.covers) }
     var remindersForOthers: [FamilyReminder] { vault.onlyMe.forOthers(reminders) }
     /// Worked out from what others may see, so a clash never hints at something private.
     var clashesForOthers: [Clash] { ClashDetector.clashes(in: eventsForOthers) }

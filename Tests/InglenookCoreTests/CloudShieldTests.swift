@@ -11,7 +11,7 @@ struct CloudShieldTests {
 
     static func book() -> ProfileBook {
         var book = ProfileBook.empty
-        book.people = [FamilyProfile(name: "Alex"), FamilyProfile(name: "Pip", stage: .child)]
+        book.people = [FamilyProfile(name: "Alex"), FamilyProfile(name: "Percy", stage: .child)]
         return book
     }
 
@@ -53,7 +53,7 @@ struct CloudShieldTests {
 
     @Test func whatIsNotAContactDetailStays() throws {
         for words in ["Plan dinners from 2027-01-04 to 2027-01-10", "Is the 2026-2027 term calendar out?", "Party on 28 December 2026 at 17:30",
-                      "Is it 25 minutes to Leeds on the M6?", "Pip's birthday is on 14 March, what shall we do?", "Is there a flat screen in the hall?",
+                      "Is it 25 minutes to Leeds on the M6?", "Percy's birthday is on 14 March, what shall we do?", "Is there a flat screen in the hall?",
                       "Tickets for 2 adults and 3 children in row 12", "Suggest for 0E1F2A3B-1234-4567-8901-123456789012"] {
             let clean = try plain(words, namesGo: true)
             #expect(clean.words.question == words)
@@ -63,7 +63,7 @@ struct CloudShieldTests {
     }
 
     @Test func aDateOfBirthGoes() throws {
-        for (words, sent) in [("Pip was born 14/03/2019", "Pip was born [date 1]"), ("Passport for someone born 3 June 1985", "Passport for someone born [date 1]"),
+        for (words, sent) in [("Percy was born 14/03/2019", "Percy was born [date 1]"), ("Passport for someone born 3 June 1985", "Passport for someone born [date 1]"),
                               ("The form wants 14 March 2019", "The form wants [date 1]")] {
             #expect(try plain(words, namesGo: true).words.question == sent)
         }
@@ -87,20 +87,20 @@ struct CloudShieldTests {
     // MARK: Names, places and health, below Everything
 
     @Test func namesAreTheProfilesLabels() throws {
-        let clean = try plain("Is Pip free after Alex's meeting?")
+        let clean = try plain("Is Percy free after Alex's meeting?")
         #expect(clean.words.question == "Is Child B free after Adult A's meeting?")
         #expect(clean.removed == [.name])
-        #expect(clean.restoring.unmasking("Child B is free at 4.") == "Pip is free at 4.")
+        #expect(clean.restoring.unmasking("Child B is free at 4.") == "Percy is free at 4.")
         // At Everything on the family's own key, names stay.
-        #expect(try plain("Is Pip free?", namesGo: true).words.question == "Is Pip free?")
+        #expect(try plain("Is Percy free?", namesGo: true).words.question == "Is Percy free?")
     }
 
     @Test func aNamedSchoolAndAnEmployerBecomeLabels() throws {
-        let clean = try plain("Pip starts at Hillside Primary School and Alex works at Sample Bank")
+        let clean = try plain("Percy starts at Hillside Primary School and Alex works at Sample Bank")
         #expect(clean.words.question == "Child B starts at [school 1] and Adult A works at [workplace 1]")
         #expect(clean.removed == [.name, .school, .workplace])
         #expect(clean.restoring.unmasking("Email [school 1] first") == "Email Hillside Primary School first")
-        #expect(try plain("Pip starts at Hillside Primary School", namesGo: true).words.question == "Pip starts at Hillside Primary School")
+        #expect(try plain("Percy starts at Hillside Primary School", namesGo: true).words.question == "Percy starts at Hillside Primary School")
     }
 
     @Test func healthGoesButAnAllergyStays() throws {
@@ -161,7 +161,7 @@ struct CloudShieldTests {
             items: [ContextItem(id: "0E1F-12345678", source: .calendar, title: "Lunch with Alex, 07700 900123", when: "Mon 4 Jan 2027 12:00",
                                 detail: "Ring 0113 496 0000 at 22 Beech Road"),
                     ContextItem(id: "P1", source: .profiles, title: "Child B, 9", detail: "Allergies: nuts. Access: asthma")],
-            history: [ConversationTurn(role: .user, text: "Add Pip's swimming"), ConversationTurn(role: .assistant, text: "Pip swims on Tuesday")])
+            history: [ConversationTurn(role: .user, text: "Add Percy's swimming"), ConversationTurn(role: .assistant, text: "Percy swims on Tuesday")])
         let clean = try Self.shield().plainClean(words)
         #expect(clean.words.question == "Who is [phone number 1]?")
         #expect(clean.words.items[0].title == "Lunch with Adult A, [phone number 1]")
@@ -174,14 +174,14 @@ struct CloudShieldTests {
 
     /// Whatever goes in, nothing plain code knows is left in what comes out.
     @Test func theLastCheckHoldsForEveryItem() throws {
-        let titles = ["Ring 07700 900123", "Dentist LS6 2AB", "Pip at Hillside Primary School", "sam@example.com", "Card 4000 1234 5678 9010"]
+        let titles = ["Ring 07700 900123", "Dentist LS6 2AB", "Percy at Hillside Primary School", "sam@example.com", "Card 4000 1234 5678 9010"]
         let shield = Self.shield()
         let clean = try shield.plainClean(CloudWords(question: "What's on?", items: titles.enumerated().map {
             ContextItem(id: "\($0.offset)", source: .calendar, title: $0.element)
         }))
         for item in clean.words.items { #expect(shield.check(item.title).isEmpty) }
         let sent = clean.words.items.map(\.title).joined(separator: "\n")
-        for secret in ["07700", "LS6", "Pip", "Hillside", "example.com", "4000"] { #expect(!sent.contains(secret)) }
+        for secret in ["07700", "LS6", "Percy", "Hillside", "example.com", "4000"] { #expect(!sent.contains(secret)) }
     }
 
     // MARK: Nothing goes when a step fails
@@ -196,7 +196,7 @@ struct CloudShieldTests {
     }
 
     @Test func withoutTheModelNothingGoes() async throws {
-        let words = CloudWords(question: "Is Pip free?")
+        let words = CloudWords(question: "Is Percy free?")
         await #expect(throws: CloudShieldStop.modelUnavailable) { try await Self.shield().clean(words, model: nil) }
         await #expect(throws: CloudShieldStop.modelFailed) { try await Self.shield().clean(words, model: { _ in throw Broken() }) }
         // Switched off by the family, plain code is enough.
@@ -212,19 +212,19 @@ struct CloudShieldTests {
     // MARK: What the model points at
 
     @Test func whatTheModelFindsBecomesALabel() async throws {
-        let words = CloudWords(question: "Is Zoë's mum Priya coming with Pip?", items: [ContextItem(id: "1", source: .calendar, title: "Lunch with Priya")])
+        let words = CloudWords(question: "Is Zoë's mum Priya coming with Percy?", items: [ContextItem(id: "1", source: .calendar, title: "Lunch with Priya")])
         let clean = try await Self.shield().clean(words, model: Self.pointing(at: [
             ShieldFinding("Priya", .otherName), ShieldFinding("Zoe", .otherName), ShieldFinding("Child B", .otherName),
             ShieldFinding("someone", .otherName), ShieldFinding("not in the text", .school)]))
         #expect(clean.words.question == "Is [person 2]'s mum [person 1] coming with Child B?")
         #expect(clean.words.items[0].title == "Lunch with [person 1]")
-        #expect(clean.restoring.unmasking("Ask [person 1] about Child B") == "Ask Priya about Pip")
+        #expect(clean.restoring.unmasking("Ask [person 1] about Child B") == "Ask Priya about Percy")
         #expect(clean.removed == [.name, .otherName])
     }
 
     @Test func theModelNeverSeesWhatPlainCodeTookOut() async throws {
         let seen = Seen()
-        _ = try await Self.shield().clean(CloudWords(question: "Ring Pip on 07700 900123")) { text in
+        _ = try await Self.shield().clean(CloudWords(question: "Ring Percy on 07700 900123")) { text in
             await seen.keep(text)
             return ShieldModelResult(found: [])
         }
@@ -259,12 +259,12 @@ struct CloudShieldTests {
 
     /// An answer's action has the real words back, so a reminder to ring someone holds the number.
     @Test func anActionGetsTheRealWordsBack() throws {
-        let clean = try plain("Remind me to ring 07700 900123 about Pip")
+        let clean = try plain("Remind me to ring 07700 900123 about Percy")
         let reply = BrainReply(reply: "I'll add it for [phone number 1].", actions: [
             ProposedAction(tool: "reminders.create", arguments: ["title": "Ring [phone number 1] about Child B"])])
         let back = reply.unmasking(clean.restoring)
         #expect(back.reply == "I'll add it for 07700 900123.")
-        #expect(back.actions.first?.arguments["title"] == "Ring 07700 900123 about Pip")
+        #expect(back.actions.first?.arguments["title"] == "Ring 07700 900123 about Percy")
     }
 }
 

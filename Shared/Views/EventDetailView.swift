@@ -58,6 +58,8 @@ struct EventDetailView: View {
                 }
                 .lookRows()
 
+                EventDayRows(event: event)
+
                 // The clash, whole: the rows on Today and the Board shorten the other title, and
                 // here it is said in full.
                 if clash != nil || leaveBy != nil {
@@ -105,6 +107,8 @@ struct EventDetailView: View {
                     }
                     .lookRows()
                 }
+
+                ShowFamilyAsSection(event: event)
 
                 // Which calendar, then the notes. The same event in several calendars is shown
                 // once, and says which (`SameEvent`). An event in a calendar nothing in Inglenook

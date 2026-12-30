@@ -210,7 +210,7 @@ public struct StarBook: Codable, Sendable, Equatable {
         return more == 0 ? "Enough for \(goal.name)" : "\(more) more for \(goal.name)"
     }
 
-    /// The page title of a child's own screen: "Pip's stars", "James's stars".
+    /// The page title of a child's own screen: "Percy's stars", "James's stars".
     public static func title(for person: String) -> String {
         "\(Possessive.of(person)) stars"
     }
@@ -316,7 +316,7 @@ public struct StarBook: Codable, Sendable, Equatable {
     }
 }
 
-/// A name with its possessive, in British style: "Pip's", "James's". A name ending in s still takes
+/// A name with its possessive, in British style: "Percy's", "James's". A name ending in s still takes
 /// 's, as the design notes ask. Blank stays blank.
 public enum Possessive {
     public static func of(_ name: String) -> String {

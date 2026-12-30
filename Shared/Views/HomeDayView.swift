@@ -125,6 +125,7 @@ struct HomeDayView: View {
             if !(home.comingFollowsToday && HomeDay(home.events, now: now).rest.isEmpty) { coming(home.ahead) }
         case .toDos: toDos(home)
         case .visitors: HomeCards(part: .visitors) { VisitCardSection() }
+        case .house: if !model.houseNow(now: now).isEmpty { HouseCard(now: now).homeMenu(.house) }
         case .aims: if !model.aimsShowing(now: now).isEmpty || model.hasStepsFromOthers(now: now) { HomeAimsCard().homeMenu(.aims) }
         case .movement: if model.stepsOn || model.standingOn { HomeMovementCard().homeMenu(.movement) }
         case .support: hardDay
@@ -147,6 +148,7 @@ struct HomeDayView: View {
             if !layout.isShown(.visitors) { VisitCardSection(warningsOnly: true) }
             SkillResultsSection()
             MailFoundSection()
+            DaysThatMatterSection()
         }
     }
 
@@ -327,6 +329,8 @@ struct HomeDayView: View {
             AfterDinnerSection()
             HowWasItSection()
             GiftPromptSection()
+            FirstsHomeSection(now: now)
+            NextWeekHomeSection(now: now)
             StatementReminderSection()
             if !model.extraSupport.asked { ExtraSupportQuestion() }
         }
@@ -378,6 +382,7 @@ struct HomeDayView: View {
                     .accessibilityHint("Lists each part, with what it is for")
                 }
             }
+            if tiles.contains(.meals), model.offersDinnerTonight { WhatToEatButton { door.sheet = .whatToEat }.padding(.bottom, 12) }
             HomeTileLayout(oneToARow: isLarge) {
                 ForEach(tiles) { part in
                     if let feature = part.feature {

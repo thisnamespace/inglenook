@@ -268,8 +268,8 @@ struct CostLimitTests {
     @Test func aChildsDeviceIsAChilds() throws {
         var vault = Vault()
         #expect(vault.costAsker == .owner)
-        let pip = try vault.profiles.addProfile(named: "Pip", stage: .child)
-        vault.profiles.owner = pip.id
+        let percy = try vault.profiles.addProfile(named: "Percy", stage: .child)
+        vault.profiles.owner = percy.id
         #expect(vault.costAsker == .child)
         // What an adult agreed for the day doesn't let a child carry on.
         let now = Self.at(2027, 1, 1)

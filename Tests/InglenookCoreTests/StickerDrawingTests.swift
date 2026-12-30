@@ -6,7 +6,7 @@ import FoundationNetworking
 #endif
 
 /// Drawing a new sticker: what goes to Claude, and that what comes back can only be a few plain shapes.
-/// Invented family: Sam, Ella and Pip (rule 7).
+/// Invented family: Sam, Ella and Percy (rule 7).
 @Suite("Drawing a sticker")
 struct StickerDrawingTests {
     static let dragon = """
@@ -125,7 +125,7 @@ struct StickerDrawingTests {
 
     static func family() -> Vault {
         var vault = StickersTests.vault()
-        vault.profiles.people = [FamilyProfile(name: "Sam"), FamilyProfile(name: "Ella"), FamilyProfile(name: "Pip", stage: .child)]
+        vault.profiles.people = [FamilyProfile(name: "Sam"), FamilyProfile(name: "Ella"), FamilyProfile(name: "Percy", stage: .child)]
         vault.setBrainKey("sk-test-canary", for: .claude)
         vault.policy.set(Grant(access: .read), for: .newStickers)
         return vault
@@ -146,13 +146,13 @@ struct StickerDrawingTests {
         // The instructions are the same for everyone, every time.
         #expect(body["system"] as? String == StickerArtist.system)
         let all = String(decoding: sent, as: UTF8.self)
-        for word in ["Pip", "Ella", "Sam", "Cinema", "canary", "chore", "unicorn"] { #expect(!all.contains(word), "\(word)") }
+        for word in ["Percy", "Ella", "Sam", "Cinema", "canary", "chore", "unicorn"] { #expect(!all.contains(word), "\(word)") }
     }
 
     static let refused: [(String, StickerArtist.Refusal)] = [
         ("", .empty), ("   ", .empty),
         ("a very big purple dragon with wings and a hat and a long green tail", .tooLong),
-        ("a dragon for Pip", .mayBePrivate), ("pip's dragon", .mayBePrivate),
+        ("a dragon for Percy", .mayBePrivate), ("percy's dragon", .mayBePrivate),
         ("a dragon for my girl", .aboutSomeone), ("a cake because she tidied up", .aboutSomeone), ("a dragon for a 6 year old", .aboutSomeone),
         ("a cat at pat@example.com", .mayBePrivate),
         ("Elsa", .character("an ice queen with a long plait")), ("a Spider-Man mask", .character("a hero in a red mask")),
@@ -216,11 +216,11 @@ struct StickerDrawingTests {
         #expect(kept)
         #expect(vault.stickers.spoken(dragon.name, pack: .empty) == "a purple dragon")
         StickersTests.earn("bed", dragon.name, in: &vault, at: StickersTests.start)
-        #expect(vault.stickers.favourites(of: "Pip", pack: .empty) == [dragon.name])
+        #expect(vault.stickers.favourites(of: "Percy", pack: .empty) == [dragon.name])
         // Deleting it leaves its spot blank, and the step on the path stays.
         vault.stickers.deleteDrawing(dragon.id)
         #expect(vault.stickers.spoken(dragon.name, pack: .empty) == nil)
-        #expect(vault.stickers.path(for: "Pip", stars: vault.stars)?.steps.count == 1)
+        #expect(vault.stickers.path(for: "Percy", stars: vault.stars)?.steps.count == 1)
         for index in 0..<DrawnSticker.most {
             let one = vault.stickers.keep(DrawnSticker(words: "cat \(index)", drawing: drawing, at: StickersTests.start))
             #expect(one)

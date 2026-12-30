@@ -53,7 +53,7 @@ struct SetUpFirstEventTests {
     }
 
     @Test func onceTodayIsOverTheNextDaysFirstEventIsShown() {
-        let events = [event("Swimming", at(9)), event("Film club", at(18, day: 10), who: "Pip"),
+        let events = [event("Swimming", at(9)), event("Film club", at(18, day: 10), who: "Percy"),
                       event("Football", at(10, day: 12), who: "Sam")]
         let tomorrow = SetUpFirstEvent.pick(events: events, now: at(20), calendar: calendar, namesOnCalendars: true)
         #expect(tomorrow.event?.title == "Film club")

@@ -15,7 +15,7 @@ extension AppModel {
         var grant = vault.policy.grant(for: .reminders)
         grant.access = .readWrite
         vault.policy.set(grant, for: .reminders)
-        vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
+        vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-percy": "Percy"]
         let arguments = ProcessInfo.processInfo.arguments
         if let flag = arguments.firstIndex(of: "-InglenookToDoGrouping"), flag + 1 < arguments.count,
            let grouping = ToDoGrouping(rawValue: arguments[flag + 1]) {
@@ -46,7 +46,7 @@ extension AppModel {
     static var seededLists: [DeviceSources.CalendarInfo] {
         [.init(id: "seed-ella", title: "Ella's jobs", account: "Seed"),
          .init(id: "seed-family", title: "House jobs", account: "Seed"),
-         .init(id: "seed-pip", title: "Pip's jobs", account: "Seed"),
+         .init(id: "seed-percy", title: "Percy's jobs", account: "Seed"),
          .init(id: "seed-sam", title: "Sam's jobs", account: "Seed")]
     }
 
@@ -74,8 +74,8 @@ extension AppModel {
             ellas("seed-4", "Feed the cat", due: day(0), repeats: .daily),
             ellas("seed-5", "Practise the recorder", due: day(3), repeats: .weekly),
             ellas("seed-6", "Water the plants", due: day(0), done: now),
-            FamilyReminder(id: "seed-7", title: "Tidy the bedroom", due: day(1), listID: "seed-pip", listTitle: "Pip's jobs",
-                           person: "Pip", repeats: .weekly),
+            FamilyReminder(id: "seed-7", title: "Tidy the bedroom", due: day(1), listID: "seed-percy", listTitle: "Percy's jobs",
+                           person: "Percy", repeats: .weekly),
             family("seed-8", "Put the bins out", due: day(5), repeats: .weekly),
             family("seed-9", "Buy stamps"),
             family("seed-10", "Post the card", due: day(-1))

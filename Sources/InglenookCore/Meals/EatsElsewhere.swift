@@ -51,7 +51,7 @@ public struct EatsElsewhere: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
-/// "Lunch: Pip is at nursery", for the week of meals.
+/// "Lunch: Percy is at nursery", for the week of meals.
 public struct ElsewhereLine: Sendable, Hashable, Identifiable {
     public var slot: MealSlot
     public var text: String

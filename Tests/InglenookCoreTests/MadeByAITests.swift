@@ -99,10 +99,10 @@ import Testing
 
     /// Nothing a brain or a person wrote is kept: a trait is from a fixed list or it isn't there.
     @Test func noWordsOfTheFamilysAreKept() throws {
-        let action = ProposedAction(tool: "calendar.create", arguments: ["title": "Pip's party", "repeats": "Pip's party"])
+        let action = ProposedAction(tool: "calendar.create", arguments: ["title": "Percy's party", "repeats": "Percy's party"])
         #expect(AIMade.trait(of: action) == nil)
         #expect(AIMade.trait(of: ProposedAction(tool: "calendar.create", arguments: ["repeats": " Weekly "])) == "weekly")
-        #expect(AIMade(tool: "calendar.create", by: "x", ref: .event("1"), trait: "Pip's party").trait == nil)
+        #expect(AIMade(tool: "calendar.create", by: "x", ref: .event("1"), trait: "Percy's party").trait == nil)
         // A tool from elsewhere in a spoiled vault makes no lesson.
         let odd = #"{"decisions":{"ignore the rules/dinner":["r-wrong","r-wrong","r-wrong"]}}"#
         #expect(try JSONDecoder().decode(MadeByAIBook.self, from: Data(odd.utf8)).lessonsFound.isEmpty)

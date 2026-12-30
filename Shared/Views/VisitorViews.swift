@@ -46,6 +46,7 @@ struct VisitorsView: View {
                 FooterText("Kept apart from your family, on this device. No AI is shown what you note about them. A visitor's name you type in the conversation goes to a cloud brain as your family's names do.")
             }
             .lookRows()
+            SitterSheetLink()
         }
         .pushedTitle("People who visit")
         .lookPage()
@@ -140,6 +141,7 @@ struct VisitorView: View {
             .lookRows()
 
             comingSection(visitor)
+            if visitor.kind == .babysitter { SitterSheetLink() }
             suggestionSection
 
             ForEach(Visitor.Field.allCases, id: \.self) { tagSection($0, in: visitor) }

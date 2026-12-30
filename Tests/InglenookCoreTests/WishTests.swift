@@ -5,7 +5,7 @@ import Testing
 /// Wish lists. Invented people, things and shops (AGENTS.md rule 7).
 @Suite("Wish lists")
 struct WishTests {
-    static let pip = FamilyProfile(name: "Pip", stage: .child), sam = FamilyProfile(name: "Sam")
+    static let percy = FamilyProfile(name: "Percy", stage: .child), sam = FamilyProfile(name: "Sam")
     /// 15 Mar 2027.
     static let now = DueTests.now
     static let utc = DueTests.utc
@@ -16,23 +16,23 @@ struct WishTests {
 
     @Test func eachPersonHasTheirOwnAndNothingTwice() throws {
         var book = WishBook.empty
-        let added = book.add(" Telescope ", for: Self.pip.id, targetPence: 2_000, at: Self.now)
+        let added = book.add(" Telescope ", for: Self.percy.id, targetPence: 2_000, at: Self.now)
         let telescope = try #require(added)
-        let again = book.add("telescope", for: Self.pip.id), nothing = book.add("  ", for: Self.pip.id)
+        let again = book.add("telescope", for: Self.percy.id), nothing = book.add("  ", for: Self.percy.id)
         #expect(again == nil && nothing == nil)
         book.add("Telescope", for: Self.sam.id)
-        #expect(book.open(for: Self.pip.id).map(\.what) == ["Telescope"])
+        #expect(book.open(for: Self.percy.id).map(\.what) == ["Telescope"])
         book.change(telescope.id) { $0.gotAt = Self.now }
-        #expect(book.open(for: Self.pip.id).isEmpty && book.got(by: Self.pip.id).map(\.id) == [telescope.id])
+        #expect(book.open(for: Self.percy.id).isEmpty && book.got(by: Self.percy.id).map(\.id) == [telescope.id])
         // Got once, it can be wished for again.
-        let wishedAgain = book.add("Telescope", for: Self.pip.id)
+        let wishedAgain = book.add("Telescope", for: Self.percy.id)
         #expect(wishedAgain != nil)
-        book.forget(Self.pip.id)
+        book.forget(Self.percy.id)
         #expect(book.wishes.map(\.person) == [Self.sam.id])
     }
 
     @Test func theLowestPriceSeenIsSetAgainstTheTarget() {
-        var wish = Wish(person: Self.pip.id, what: "Telescope", targetPence: 2_000)
+        var wish = Wish(person: Self.percy.id, what: "Telescope", targetPence: 2_000)
         #expect(wish.priceLine(calendar: Self.utc) == "Up to £20.")
         wish.see(Self.price(2_499, "Meadow Toys"))
         #expect(!wish.isAtTarget)
@@ -57,18 +57,18 @@ struct WishTests {
     /// What is handed to someone else: the wishes, and never a gift idea, what was bought or the most you'd pay.
     @Test func aSharedListHoldsNoGiftIdeas() throws {
         var vault = Vault()
-        vault.profiles.people = [Self.pip]
-        let added = vault.wishes.add("Telescope", for: Self.pip.id, targetPence: 2_000, at: Self.now)
+        vault.profiles.people = [Self.percy]
+        let added = vault.wishes.add("Telescope", for: Self.percy.id, targetPence: 2_000, at: Self.now)
         let telescope = try #require(added)
         vault.wishes.change(telescope.id) { $0.see(Self.price(2_499, "Meadow Toys")) }
-        vault.wishes.add("Roller skates", for: Self.pip.id, at: Self.now)
-        let known = vault.gifts.addPerson(named: "Pip", profiles: vault.profiles)
+        vault.wishes.add("Roller skates", for: Self.percy.id, at: Self.now)
+        let known = vault.gifts.addPerson(named: "Percy", profiles: vault.profiles)
         let person = try #require(known)
         vault.gifts.ideas = [GiftIdea(personID: person.id, what: "CANARY kite", status: .bought(on: Self.now, for: .birthday))]
-        vault.collections = CollectionBook(collections: [ItemCollection(name: "Trains", owner: "Pip", items: [
+        vault.collections = CollectionBook(collections: [ItemCollection(name: "Trains", owner: "Percy", items: [
             CollectionItem(name: "CANARY engine", bought: BoughtMark(on: Self.now))])])
-        let shared = vault.wishes.shareText(for: Self.pip)
-        #expect(shared == "Pip's wish list\n- Telescope, about £24.99\n- Roller skates")
+        let shared = vault.wishes.shareText(for: Self.percy)
+        #expect(shared == "Percy's wish list\n- Telescope, about £24.99\n- Roller skates")
         // The view shares that and nothing else.
         let view = try OutsideClearingSourceTests.source("Shared/Views/WishViews.swift")
         #expect(view.components(separatedBy: "ShareLink(").count == 2)
@@ -85,7 +85,7 @@ struct WishTests {
 
     @Test func anOlderVaultOpensAndANewOneComesBackWhole() throws {
         var vault = Vault()
-        vault.wishes.add("Telescope", for: Self.pip.id, at: Self.now)
+        vault.wishes.add("Telescope", for: Self.percy.id, at: Self.now)
         let data = try JSONEncoder().encode(vault)
         #expect(try JSONDecoder().decode(Vault.self, from: data).wishes == vault.wishes)
         var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])

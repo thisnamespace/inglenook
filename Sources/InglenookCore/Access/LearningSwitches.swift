@@ -22,6 +22,8 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     case reviews
     /// People who visit: a day they often come on, and things bought for them more than once (`VisitorBook`).
     case visits
+    /// How often something for the house is bought, to offer a better gap (`HouseBook.gapOffer`).
+    case house
 
     /// Who a fact was learned from, given who proposed it. An email wins over everything else.
     public init(proposer: Proposer, fromMail: Bool) {
@@ -49,6 +51,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .daysOut: "Days out"
         case .reviews: "Reviews of what AI made"
         case .visits: "People who visit"
+        case .house: "What the house runs out of"
         }
     }
 
@@ -66,6 +69,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .daysOut: "days out you rated"
         case .reviews: "your reviews of what AI made"
         case .visits: "their visits"
+        case .house: "how often you bought it"
         }
     }
 

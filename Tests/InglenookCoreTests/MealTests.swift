@@ -1840,8 +1840,8 @@ struct MealBrainTests {
     private func family() throws -> (ProfileBook, FamilyProfile, FamilyProfile) {
         var profiles = ProfileBook()
         let robin = try profiles.addProfile(named: "Robin", stage: .adult, now: now)
-        let pip = try profiles.addProfile(named: "Pip", stage: .child, now: now)
-        return (profiles, robin, pip)
+        let percy = try profiles.addProfile(named: "Percy", stage: .child, now: now)
+        return (profiles, robin, percy)
     }
 
     private func policy(_ access: AccessLevel, cloud: CloudVisibility = .full) -> AccessPolicy {
@@ -1877,14 +1877,14 @@ struct MealBrainTests {
     }
 
     @Test func theBrainIsShownMealsWithLabelsAndNoNames() throws {
-        let (profiles, robin, pip) = try family()
+        let (profiles, robin, percy) = try family()
         var book = MealBook()
         let pie = recipe("Cottage pie", "500 g mince", "2 onions")
         try book.save(pie)
-        var dish = Dish(recipeID: pie.id, title: "Cottage pie", eaters: [robin.id, pip.id])
-        dish.swaps = [DishSwap(eaters: [pip.id], title: "Veggie pie")]
+        var dish = Dish(recipeID: pie.id, title: "Cottage pie", eaters: [robin.id, percy.id])
+        dish.swaps = [DishSwap(eaters: [percy.id], title: "Veggie pie")]
         book.plan.add(dish, on: monday, at: .dinner)
-        book.plan.add(Dish(title: "Porridge", eaters: [pip.id]), on: tuesday, at: .breakfast)
+        book.plan.add(Dish(title: "Porridge", eaters: [percy.id]), on: tuesday, at: .breakfast)
         book.tracking.set(PersonTracking(picks: [.calories]), for: robin)
 
         let full = MealBrief.items(book, profiles: profiles, level: .full, now: now, calendar: calendar)
@@ -1896,7 +1896,7 @@ struct MealBrainTests {
         #expect(full[2].detail == "Ingredients: 500 g mince; 2 onions")
         // No name, and nothing about tracking, at any level.
         let everything = full.map { "\($0.title) \($0.detail ?? "")" }.joined(separator: " ")
-        #expect(!everything.contains("Robin") && !everything.contains("Pip"))
+        #expect(!everything.contains("Robin") && !everything.contains("Percy"))
         #expect(!everything.lowercased().contains("calor") && !everything.contains("kcal"))
 
         #expect(MealBrief.items(book, profiles: profiles, level: .none, now: now, calendar: calendar).isEmpty)
@@ -1921,7 +1921,7 @@ struct MealBrainTests {
     }
 
     @Test func aPlannedDishIsReadAndChecked() throws {
-        let (profiles, robin, pip) = try family()
+        let (profiles, robin, percy) = try family()
         var book = MealBook()
         let pie = recipe("Cottage pie", "500 g mince")
         try book.save(pie)
@@ -1931,17 +1931,17 @@ struct MealBrainTests {
         #expect(plan.slot == .dinner)
         #expect(plan.dish.recipeID == pie.id)
         #expect(plan.dish.title == "Cottage pie")
-        #expect(plan.dish.eaters == [robin.id, pip.id])
+        #expect(plan.dish.eaters == [robin.id, percy.id])
         #expect(MealProposal.sentence(for: plan, profiles: profiles, calendar: calendar)
                 == "Plan dinner on Tuesday 5 January: Cottage pie, for everyone")
 
         // A label is turned back into the person, and a dish with no recipe is a note.
         let note = try MealProposal.plan(from: ["day": "2027-01-06", "slot": "lunch", "title": "Soup", "person": "Child B"],
                                          book: book, profiles: profiles, now: now, calendar: calendar)
-        #expect(note.dish.eaters == [pip.id])
+        #expect(note.dish.eaters == [percy.id])
         #expect(note.dish.recipeID == nil)
         #expect(MealProposal.sentence(for: note, profiles: profiles, calendar: calendar)
-                == "Plan lunch on Wednesday 6 January: Soup, for Pip (a note, with no recipe)")
+                == "Plan lunch on Wednesday 6 January: Soup, for Percy (a note, with no recipe)")
     }
 
     @Test func aBadProposalIsRefused() throws {

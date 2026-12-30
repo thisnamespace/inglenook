@@ -306,7 +306,7 @@ struct ChildChoresView: View {
                 tradedSection
             }
         }
-        // "Pip's stars": the gift page is titled with the name too, so this one says what it is.
+        // "Percy's stars": the gift page is titled with the name too, so this one says what it is.
         .pushedTitle(StarBook.title(for: person))
         // Room at the foot, as the lists with the Ask bar have, so the last reward scrolls clear
         // of the tab bar (design pass, 26 Dec 2026). A content margin, the system's own room at

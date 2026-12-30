@@ -94,9 +94,9 @@ struct PlaceWordsTests {
 
     @Test func aVisitorsNameCanNeverBeMarked() throws {
         var vault = try Self.vault()
-        #expect(vault.placeRefusal("Pip") == nil)
-        _ = try vault.visitors.add(named: "Uncle Pip", family: vault.familyNames)
-        #expect(vault.placeRefusal("Pip") == .someonesName)
+        #expect(vault.placeRefusal("Percy") == nil)
+        _ = try vault.visitors.add(named: "Uncle Percy", family: vault.familyNames)
+        #expect(vault.placeRefusal("Percy") == .someonesName)
     }
 
     @Test func aNumberAnAddressAnEmailOrAPhoneNumberCanNeverBe() throws {

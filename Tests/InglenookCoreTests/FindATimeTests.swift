@@ -22,7 +22,7 @@ struct FindATimeTests {
 
     @Test func findsTheGapsWhenEveryoneIsFree() {
         let events = [
-            Self.event("Swimming", 19, 9, 10, person: "Pip"),
+            Self.event("Swimming", 19, 9, 10, person: "Percy"),
             Self.event("Football", 19, 13, 15, person: "Robin")
         ]
         let slots = FindATime.slots(in: events, from: Self.at(19, 0), to: Self.at(20, 0), minutes: 120, calendar: Self.london)
@@ -34,26 +34,26 @@ struct FindATimeTests {
 
     @Test func onlyThePeopleAskedAboutCount() {
         let events = [Self.event("Football", 19, 10, 18, person: "Robin")]
-        let slots = FindATime.slots(in: events, people: ["Pip"], from: Self.at(19, 0), to: Self.at(20, 0), minutes: 60,
+        let slots = FindATime.slots(in: events, people: ["Percy"], from: Self.at(19, 0), to: Self.at(20, 0), minutes: 60,
                                     calendar: Self.london)
         #expect(slots == [FreeTime(start: Self.at(19, 8), end: Self.at(19, 20))])
     }
 
     @Test func anUntaggedEventCountsForEveryoneAndAllDayEventsDont() {
         let shared = Self.event("Family lunch", 19, 12, 14, person: nil)
-        let birthday = Self.event("Gran's birthday", 19, 0, 0, person: "Pip", allDay: true)
-        #expect(FindATime.blocks(shared, people: ["Pip"]))
-        #expect(!FindATime.blocks(birthday, people: ["Pip"]))
-        let slots = FindATime.slots(in: [shared, birthday], people: ["Pip"], from: Self.at(19, 0), to: Self.at(20, 0),
+        let birthday = Self.event("Gran's birthday", 19, 0, 0, person: "Percy", allDay: true)
+        #expect(FindATime.blocks(shared, people: ["Percy"]))
+        #expect(!FindATime.blocks(birthday, people: ["Percy"]))
+        let slots = FindATime.slots(in: [shared, birthday], people: ["Percy"], from: Self.at(19, 0), to: Self.at(20, 0),
                                     minutes: 60, calendar: Self.london)
         #expect(slots.map(\.start) == [Self.at(19, 8), Self.at(19, 14)])
     }
 
     @Test func overlappingEventsMergeAndShortGapsAreSkipped() {
         let events = [
-            Self.event("A", 19, 9, 11, person: "Pip"),
+            Self.event("A", 19, 9, 11, person: "Percy"),
             Self.event("B", 19, 10, 12, person: "Robin"),
-            FamilyEvent(id: "C", title: "C", start: Self.at(19, 12, 30), end: Self.at(19, 19), calendarID: "C", person: "Pip")
+            FamilyEvent(id: "C", title: "C", start: Self.at(19, 12, 30), end: Self.at(19, 19), calendarID: "C", person: "Percy")
         ]
         let slots = FindATime.slots(in: events, from: Self.at(19, 0), to: Self.at(20, 0), minutes: 60, calendar: Self.london)
         // 8:00 to 9:00 fits; 12:00 to 12:30 is too short.

@@ -43,7 +43,7 @@ public enum AskToBuild: Sendable, Hashable {
         case .collection: "Such as: add the rest of the set"
         case .recipe: "Such as: a quick veggie chilli for four"
         case .mealWeek: "Such as: easy dinners, fish on Friday, pasta for the children"
-        case .person(nil): "Such as: Pip, born May 2019, loves dinosaurs, allergic to peanuts"
+        case .person(nil): "Such as: Percy, born May 2019, loves dinosaurs, allergic to peanuts"
         case .person: "Such as: likes swimming, doesn't eat mushrooms"
         case .chores(nil): "Such as: Sam empties the dishwasher every day, bins out on Thursdays"
         case .chores: "Such as: feeds the cat every day, tidies their room on Saturdays"

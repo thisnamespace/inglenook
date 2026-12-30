@@ -3,7 +3,7 @@ import Foundation
 import InglenookCore
 
 /// "-InglenookSeedShopping" beside "-InglenookSeedBoard": two shops, a list with something each shop
-/// didn't have, what the family usually buys, a recipe, Pip's wish list, and Sam tracking three figures. All invented, and
+/// didn't have, what the family usually buys, a recipe, Percy's wish list, and Sam tracking three figures. All invented, and
 /// only in the throwaway vault a UI test runs with (rule 7).
 enum ShoppingSeed {
     static let isOn = BoardSeed.isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedShopping")
@@ -32,15 +32,15 @@ enum ShoppingSeed {
             book.list.buy(cumin.id, at: .asda, missedAt: .tesco, at: now)
         }
         vault.meals = book
-        if let pip = people.first(where: { $0.name == "Pip" }) {
-            if let telescope = vault.wishes.add("Beginner's telescope", for: pip.id, targetPence: 2_000, at: now) {
+        if let percy = people.first(where: { $0.name == "Percy" }) {
+            if let telescope = vault.wishes.add("Beginner's telescope", for: percy.id, targetPence: 2_000, at: now) {
                 vault.wishes.change(telescope.id) {
                     $0.see(WishPrice(pence: 2_499, shop: "Meadow Toys", seenAt: now))
                     $0.see(WishPrice(pence: 1_899, shop: "Harbour Books", seenAt: now))
                 }
             }
-            vault.wishes.add("Roller skates", for: pip.id, targetPence: 3_500, at: now)
-            vault.wishes.add("A book about whales", for: pip.id, at: now)
+            vault.wishes.add("Roller skates", for: percy.id, targetPence: 3_500, at: now)
+            vault.wishes.add("A book about whales", for: percy.id, at: now)
         }
         return vault
     }

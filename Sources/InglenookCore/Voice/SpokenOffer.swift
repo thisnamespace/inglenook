@@ -19,6 +19,12 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     case phonesAI
     /// Carries on with a question that stopped at a spending limit the person set for themselves, this once.
     case overLimit
+    /// Puts a dinner just offered on the plan, which one Undo takes off. A plain yes is the first of them.
+    case planDinner
+    /// Adds what a dinner just chosen needs to Inglenook's own shopping list, which the same Undo takes back.
+    case shopForDinner
+    /// Adds what was just asked to the questions for the health visitor, the nursery or the doctor.
+    case addQuestion
 
     // These wait for a tap (rule 4), and so do money and locks.
     case deletes
@@ -33,7 +39,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     /// Whether a yes in words does it. A new kind has to be put on one side or the other here.
     public var takesWords: Bool {
         switch self {
-        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit: true
+        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion: true
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: false
         }
     }
@@ -47,7 +53,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .changesLater: "That changes what I do later by myself"
         case .money: "That's about money"
         case .homeLock: "That's a lock, a garage door or the alarm"
-        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit: "That's a change"
+        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion: "That's a change"
         }
         return why + ", so it needs your tap. The button is on the screen."
     }
@@ -62,6 +68,10 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .phonesAI: ["use the phone", "use the phones ai", "use the phones own ai", "ask the phone", "ask the phones ai", "use the one on the phone",
                          "use the ai on the phone", "use apples", "use this phone"]
         case .overLimit: ["carry on", "carry on anyway", "go over", "go over it", "ask it anyway", "ask anyway", "this once", "just this once"]
+        case .planDinner: ["that one", "have that", "lets have that", "lets have that one", "we will have that", "put it on", "put it on the plan", "put them on",
+                           "put them on the plan", "that sounds good", "that will do", "perfect", "lovely"]
+        case .shopForDinner: ["add them", "add it", "add them all", "add those", "add them to the list", "add them to the shopping list", "put them on the list"]
+        case .addQuestion: ["add it", "add that", "add it to my questions", "add that to my questions", "add it to the questions", "add it to the list"]
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: ["confirm", "confirm it", "add it", "delete it", "send it", "lock it", "unlock it"]
         }
     }
@@ -72,12 +82,15 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .goBack: ["go back to", "carry on with", "carry on from"]
         case .hideCalendar: ["hide"]
         case .splitConversation: ["split"]
-        case .phonesAI, .overLimit, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
+        case .planDinner: ["lets have", "we will have", "have"]
+        case .phonesAI, .overLimit, .shopForDinner, .addQuestion, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
         }
     }
 
     /// Whether a plain yes means all of several, or which has to be asked.
     var yesMeansAll: Bool { self != .goBack }
+    /// Offered as one, with others named after it: "How about Fish pie? Or Chilli." A yes is the one.
+    var yesMeansFirst: Bool { self == .planDinner }
 
     /// The kind of a change waiting on a card.
     public static func of(_ action: ProposedAction, from proposer: Proposer = .onDeviceBrain) -> OfferKind {
@@ -172,6 +185,7 @@ public enum OfferAnswer: Sendable, Equatable {
     private static func accepted(_ offer: SpokenOffer) -> OfferAnswer {
         guard offer.kind.takesWords else { return .needsTap }
         let ids = offer.choices.map(\.id)
+        if offer.kind.yesMeansFirst, let first = ids.first { return .yes([first]) }
         return ids.count > 1 && !offer.kind.yesMeansAll ? .which(ids) : .yes(ids)
     }
 
@@ -184,7 +198,7 @@ public enum OfferAnswer: Sendable, Equatable {
             words = Array(words.dropFirst(lead.split(separator: " ").count))
             isLed = true
         }
-        if offer.kind.yesMeansAll, ["both", "all", "both of them", "all of them", "them all"].contains(words.joined(separator: " ")) {
+        if offer.kind.yesMeansAll, !offer.kind.yesMeansFirst, ["both", "all", "both of them", "all of them", "them all"].contains(words.joined(separator: " ")) {
             return .yes(offer.choices.map(\.id))
         }
         // "The first one", and "one" or "two" by itself where there are several to choose from.

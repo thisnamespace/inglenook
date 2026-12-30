@@ -225,7 +225,7 @@ struct FamilyCryptoTests {
         let code = try FamilySafetyCode.digits(for: keys)
         #expect(try FamilySafetyCode.digits(for: keys.reversed()) == code)
         #expect(try FamilySafetyCode.digits(for: [keys[1], keys[2], keys[0]]) == code)
-        #expect(code.count == 40 && code.allSatisfy(\.isNumber))
+        #expect(code.count == 40 && code.allSatisfy { $0.isNumber })
     }
 
     @Test func safetyCodeChangesWhenAnyKeyChanges() throws {

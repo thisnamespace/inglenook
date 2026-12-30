@@ -10,21 +10,21 @@ struct FamilyAimsTests {
     /// Friday 15 January 2027, 08:00.
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     static let today = "2027-01-15"
-    static let sam = FamilyProfile(name: "Sam"), ella = FamilyProfile(name: "Ella"), pip = FamilyProfile(name: "Pip", stage: .child)
+    static let sam = FamilyProfile(name: "Sam"), ella = FamilyProfile(name: "Ella"), percy = FamilyProfile(name: "Percy", stage: .child)
 
     static func later(_ days: Int) -> Date { calendar.date(byAdding: .day, value: days, to: now)! }
 
     static func vault() -> Vault {
         var vault = Vault.fresh
-        vault.profiles.people = [sam, ella, pip]
+        vault.profiles.people = [sam, ella, percy]
         vault.profiles.owner = sam.id
-        vault.stars = StarBook(on: true, people: ["Pip"])
+        vault.stars = StarBook(on: true, people: ["Percy"])
         return vault
     }
 
     @discardableResult
     static func walks(in book: inout AimBook, times: Int = 5, ends: String = "2027-01-31", stars: Bool = false) throws -> FamilyAim.ID {
-        try book.add(title: "Family walks", people: [sam.id, ella.id, pip.id], times: times, ends: ends, givesStars: stars, now: now, calendar: calendar).id
+        try book.add(title: "Family walks", people: [sam.id, ella.id, percy.id], times: times, ends: ends, givesStars: stars, now: now, calendar: calendar).id
     }
 
     // MARK: Counting
@@ -148,7 +148,7 @@ struct FamilyAimsTests {
         #expect(AimSafety.Refusal.weightOrFood.message.contains("together"))
     }
 
-    @Test(arguments: ["Lower our blood pressure", "Walk 10,000 steps a day", "Ella's asthma exercises", "Pip's allergy test", "Physiotherapy with Sam"])
+    @Test(arguments: ["Lower our blood pressure", "Walk 10,000 steps a day", "Ella's asthma exercises", "Percy's allergy test", "Physiotherapy with Sam"])
     func healthDetailsAndFiguresAreRefused(title: String) throws {
         #expect(AimSafety.refusal(of: title) == .health)
         var book = AimBook()
@@ -182,7 +182,7 @@ struct FamilyAimsTests {
 
     static func offering() throws -> (AimBook, FamilyAim.ID) {
         var book = AimBook()
-        let id = try book.add(title: "Family walks", people: [sam.id, pip.id], times: 5, ends: "2027-01-31", now: later(-10), calendar: calendar).id
+        let id = try book.add(title: "Family walks", people: [sam.id, percy.id], times: 5, ends: "2027-01-31", now: later(-10), calendar: calendar).id
         book.offersWorkouts = true
         return (book, id)
     }
@@ -273,12 +273,12 @@ struct FamilyAimsTests {
         let words = ["2027-01-15", "2027-02-01"].map { AimWords.line(aim, today: $0, calendar: Self.calendar) }
             + [AimWords.board([aim]) ?? "", AimWords.total(aim), AimWords.celebration]
         for line in words {
-            for name in ["Sam", "Ella", "Pip"] { #expect(!line.contains(name), "\(line)") }
+            for name in ["Sam", "Ella", "Percy"] { #expect(!line.contains(name), "\(line)") }
             for word in ["only", "missed", "behind", "failed", "streak", "yet", "should", "best", "most"] { #expect(!line.lowercased().contains(word), "\(line)") }
         }
         // The names are said together, and never with a number.
         let people = try #require(AimWords.people(aim, in: vault.profiles))
-        #expect(people == "Sam, Ella and Pip" && people.rangeOfCharacter(from: .decimalDigits) == nil)
+        #expect(people == "Sam, Ella and Percy" && people.rangeOfCharacter(from: .decimalDigits) == nil)
         // A day holds no name, so there is nothing to work a person's own total out from.
         let days = Mirror(reflecting: aim).children.first { $0.label == "days" }?.value
         #expect(days is Set<String>)
@@ -289,7 +289,7 @@ struct FamilyAimsTests {
         let id = try Self.walks(in: &book)
         book.tick(id, on: Self.today, now: Self.now, calendar: Self.calendar)
         book.forget(person: Self.ella.id)
-        #expect(book.aim(id)?.people == [Self.sam.id, Self.pip.id] && book.aim(id)?.total == 1)
+        #expect(book.aim(id)?.people == [Self.sam.id, Self.percy.id] && book.aim(id)?.total == 1)
     }
 
     // MARK: A child's star
@@ -303,11 +303,11 @@ struct FamilyAimsTests {
         // Not before it is ticked, never an adult, and nothing given by the tick itself.
         #expect(children().isEmpty)
         vault.aims.tick(id, on: Self.today, now: Self.now, calendar: Self.calendar)
-        #expect(children() == ["Pip"] && vault.stars.total(for: "Pip") == 0)
-        let key = AimBook.starKey(id, child: Self.pip.id)
-        vault.stars.award(for: key, person: "Pip", on: Self.now, calendar: Self.calendar)
-        vault.stars.award(for: key, person: "Pip", on: Self.now, calendar: Self.calendar)
-        #expect(children().isEmpty && vault.stars.total(for: "Pip") == 1)
+        #expect(children() == ["Percy"] && vault.stars.total(for: "Percy") == 0)
+        let key = AimBook.starKey(id, child: Self.percy.id)
+        vault.stars.award(for: key, person: "Percy", on: Self.now, calendar: Self.calendar)
+        vault.stars.award(for: key, person: "Percy", on: Self.now, calendar: Self.calendar)
+        #expect(children().isEmpty && vault.stars.total(for: "Percy") == 1)
         #expect(vault.aims.starTitle(key) == "Family walks" && vault.aims.starTitle("a-reminder") == nil)
         vault.aims.delete(id)
         #expect(vault.aims.starTitle(key) == "A family aim")
@@ -318,7 +318,7 @@ struct FamilyAimsTests {
         let id = try Self.walks(in: &vault.aims)
         vault.aims.tick(id, on: Self.today, now: Self.now, calendar: Self.calendar)
         #expect(vault.aims.childrenForStars(id, on: Self.today, profiles: vault.profiles, stars: vault.stars).isEmpty)
-        try vault.aims.change(id, title: "Family walks", people: [Self.sam.id, Self.pip.id], times: 5, ends: "2027-01-31", givesStars: true,
+        try vault.aims.change(id, title: "Family walks", people: [Self.sam.id, Self.percy.id], times: 5, ends: "2027-01-31", givesStars: true,
                               now: Self.now, calendar: Self.calendar)
         #expect(vault.aims.childrenForStars(id, on: Self.today, profiles: vault.profiles, stars: vault.stars).count == 1)
         #expect(vault.aims.childrenForStars(id, on: Self.today, profiles: vault.profiles, stars: .off).isEmpty)
@@ -398,7 +398,7 @@ struct FamilyAimsTests {
     }
 
     @Test func aSuggestionNamesEverythingAndWaitsForATap() throws {
-        let action = ProposedAction(tool: AimBuild.tool, arguments: ["title": "Family walks", "times": "5", "due": "2027-01-31", "person": "Sam, Pip"])
+        let action = ProposedAction(tool: AimBuild.tool, arguments: ["title": "Family walks", "times": "5", "due": "2027-01-31", "person": "Sam, Percy"])
         var policy = AccessPolicy()
         #expect(ActionValidator.decide(action, policy: policy, from: .onDeviceBrain) != .needsConfirmation)
         policy.set(Grant(access: .readWrite, approvals: [AimBuild.tool: .allowAndTell], cloudMayAct: true), for: .profiles)
@@ -406,20 +406,20 @@ struct FamilyAimsTests {
             #expect(ActionValidator.decide(action, policy: policy, from: proposer) == .needsConfirmation)
         }
         let build = try Self.build(action.arguments)
-        #expect(build.sentence(calendar: Self.calendar) == "Start a family aim: Family walks, 5 times by Sunday 31 January, with Sam and Pip.")
+        #expect(build.sentence(calendar: Self.calendar) == "Start a family aim: Family walks, 5 times by Sunday 31 January, with Sam and Percy.")
         var book = AimBook()
         try build.apply(to: &book, now: Self.now, calendar: Self.calendar)
-        #expect(book.aims.first?.people == [Self.sam.id, Self.pip.id] && book.aims.first?.total == 0 && book.aims.first?.givesStars == false)
+        #expect(book.aims.first?.people == [Self.sam.id, Self.percy.id] && book.aims.first?.total == 0 && book.aims.first?.givesStars == false)
         #expect(book.aims.count == 1 && !book.onBoard && !book.offersWorkouts)
     }
 
     @Test func whoIsTakingPartIsReadFromNamesAndLabels() throws {
-        #expect(try Self.build(["title": "Walks", "times": "3"]).people.map(\.name) == ["Sam", "Ella", "Pip"])
+        #expect(try Self.build(["title": "Walks", "times": "3"]).people.map(\.name) == ["Sam", "Ella", "Percy"])
         #expect(try Self.build(["title": "Walks", "times": "3", "person": "the whole family"]).people.count == 3)
         #expect(try Self.build(["title": "Walks", "times": "3", "person": "Sam and Ella"]).people.map(\.name) == ["Sam", "Ella"])
-        #expect(try Self.build(["title": "Walks", "times": "3", "person": "Sam, Ella and Pip"]).people.count == 3)
-        let label = try #require(Self.vault().profiles.labels.label(for: Self.pip.id))
-        #expect(try Self.build(["title": "Walks", "times": "3", "person": label]).people.map(\.name) == ["Pip"])
+        #expect(try Self.build(["title": "Walks", "times": "3", "person": "Sam, Ella and Percy"]).people.count == 3)
+        let label = try #require(Self.vault().profiles.labels.label(for: Self.percy.id))
+        #expect(try Self.build(["title": "Walks", "times": "3", "person": label]).people.map(\.name) == ["Percy"])
         #expect(try Self.build(["title": "Walks", "times": "3"]).ends == "2027-01-31")
     }
 

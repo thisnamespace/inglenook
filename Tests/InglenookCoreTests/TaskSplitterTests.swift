@@ -7,7 +7,7 @@ struct TaskSplitterTests {
     @Test func takesARushOfWordsApart() {
         #expect(TaskSplitter.tasks("ring the plumber, Ella's shoes, and I need to book the car's MOT. Oh, don't forget to pay £1,200 for the roof!")
             == ["Ring the plumber", "Ella's shoes", "Book the car's MOT", "Pay £1,200 for the roof"])
-        #expect(TaskSplitter.tasks("Buy milk and eggs; see Dr. Patel about Pip\nring Gran.") == ["Buy milk and eggs", "See Dr. Patel about Pip", "Ring Gran"])
+        #expect(TaskSplitter.tasks("Buy milk and eggs; see Dr. Patel about Percy\nring Gran.") == ["Buy milk and eggs", "See Dr. Patel about Percy", "Ring Gran"])
         #expect(TaskSplitter.tasks("  \n ,, . ").isEmpty)
     }
 

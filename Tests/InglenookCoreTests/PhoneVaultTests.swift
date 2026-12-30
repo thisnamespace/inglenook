@@ -27,7 +27,7 @@ import Testing
 
     @Test func thePartsPeopleWouldMissReadAsTheyWere() throws {
         let vault = try JSONDecoder().decode(Vault.self, from: Self.saved)
-        #expect(vault.profiles.people.map(\.name) == ["Robin", "Pip"])
+        #expect(vault.profiles.people.map(\.name) == ["Robin", "Percy"])
         #expect(vault.profiles.people.last?.allergies.map(\.text) == ["nuts"])
         #expect(vault.profiles.ownerProfile?.name == "Robin")
         #expect(vault.memory.count == 2)
@@ -37,7 +37,7 @@ import Testing
         #expect(vault.meals.recipes.map(\.title) == ["Cottage pie"])
         #expect(vault.meals.plan.meal(on: "2026-12-22", at: .dinner)?.dishes.first?.swaps.first?.title == "Veggie pie")
         #expect(vault.meals.list.items.count == 2)
-        #expect(vault.stars.total(for: "Pip") == 5)
+        #expect(vault.stars.total(for: "Percy") == 5)
         #expect(vault.brainKey(for: .claude) == "sk-invented-123")
         #expect(vault.keptThread?.pending.count == 1)
     }

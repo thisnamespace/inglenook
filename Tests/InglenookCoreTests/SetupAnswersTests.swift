@@ -73,10 +73,10 @@ struct SetupAnswersTests {
     }
 
     @Test func aCalendarIsMatchedToTheOneNameItsTitlePointsTo() {
-        let names = ["Sam", "Ella", "Pip"]
+        let names = ["Sam", "Ella", "Percy"]
         #expect(PersonTagMatcher.name(forTitle: "Sam", among: names) == "Sam")
         #expect(PersonTagMatcher.name(forTitle: " ella ", among: names) == "Ella")
-        #expect(PersonTagMatcher.name(forTitle: "Pip\u{2019}s clubs", among: names) == "Pip")
+        #expect(PersonTagMatcher.name(forTitle: "Percy\u{2019}s clubs", among: names) == "Percy")
         #expect(PersonTagMatcher.name(forTitle: "Sam (reminders)", among: names) == "Sam")
         #expect(PersonTagMatcher.name(forTitle: "Family", among: names) == nil)
         #expect(PersonTagMatcher.name(forTitle: "Samantha", among: names) == nil)
@@ -86,7 +86,7 @@ struct SetupAnswersTests {
 
     @Test func aCalendarAlreadyNamedIsLeftAlone() {
         let found = PersonTagMatcher.suggestions(
-            titles: ["a": "Sam", "b": "Ella's school", "c": "Work"], names: ["Sam", "Ella"], existing: ["a": "Pip"])
+            titles: ["a": "Sam", "b": "Ella's school", "c": "Work"], names: ["Sam", "Ella"], existing: ["a": "Percy"])
         #expect(found == ["b": "Ella"])
     }
 }
@@ -95,7 +95,7 @@ struct SetupAnswersTests {
 struct WalkThroughChoicesTests {
     @Test func aSuggestedNameIsNotSavedUntilTheDraftIsApplied() {
         var vault = Vault.fresh
-        vault.personTags = ["c": "Pip"]
+        vault.personTags = ["c": "Percy"]
         let draft = PersonTagDraft(titles: ["a": "Ella", "b": "Family", "c": "Sam"], names: ["Sam", "Ella"],
                                    existing: vault.personTags)
         // Shown as a suggestion, and the vault is as it was: leaving the step now keeps nothing.
@@ -104,11 +104,11 @@ struct WalkThroughChoicesTests {
         #expect(draft.suggestion(for: "b") == nil)
         // One already named is left alone.
         #expect(draft.suggestion(for: "c") == nil)
-        #expect(draft.name(for: "c", existing: vault.personTags) == "Pip")
-        #expect(vault.personTags == ["c": "Pip"])
+        #expect(draft.name(for: "c", existing: vault.personTags) == "Percy")
+        #expect(vault.personTags == ["c": "Percy"])
         // Continue saves it.
         vault.personTags = draft.applied(to: vault.personTags)
-        #expect(vault.personTags == ["a": "Ella", "c": "Pip"])
+        #expect(vault.personTags == ["a": "Ella", "c": "Percy"])
     }
 
     @Test func aSuggestionCanBeChangedBeforeItIsSaved() {

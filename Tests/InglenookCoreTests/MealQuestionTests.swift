@@ -34,13 +34,13 @@ struct MealQuestionTests {
     }
 
     @Test func thePlanIsReadBack() {
-        let sam = UUID(), pip = UUID()
+        let sam = UUID(), percy = UUID()
         var book = MealBook.empty
-        book.plan.set([Dish(title: "Cottage pie", eaters: [sam, pip])], on: "2027-01-06", at: .dinner)
-        book.plan.set([Dish(title: "Curry", eaters: [sam]), Dish(title: "Pasta", eaters: [pip])], on: "2027-01-08", at: .dinner)
+        book.plan.set([Dish(title: "Cottage pie", eaters: [sam, percy])], on: "2027-01-06", at: .dinner)
+        book.plan.set([Dish(title: "Curry", eaters: [sam]), Dish(title: "Pasta", eaters: [percy])], on: "2027-01-08", at: .dinner)
         #expect(words(.meal(.dinner, on: Self.day(6)), book) == "Cottage pie, for dinner tonight.")
-        #expect(words(.meal(.dinner, on: Self.day(8)), book, names: [sam: "Sam", pip: "Pip"])
-            == "For dinner on Friday: Curry for Sam and Pasta for Pip.")
+        #expect(words(.meal(.dinner, on: Self.day(8)), book, names: [sam: "Sam", percy: "Percy"])
+            == "For dinner on Friday: Curry for Sam and Pasta for Percy.")
         #expect(words(.meal(.lunch, on: Self.day(7)), book) == "Nothing is planned for lunch tomorrow.")
     }
 

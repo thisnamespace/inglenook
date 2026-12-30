@@ -48,7 +48,7 @@ struct NudgeTests {
             event("bd2", "Grandad Ivo's birthday", "2026-12-12T00:00:00Z", "2026-12-13T00:00:00Z", allDay: true),
             event("x", "Football", "2026-12-12T10:00:00Z", "2026-12-12T11:00:00Z", person: "Sam"),
             // Too far ahead.
-            event("bd3", "Pip Arden's Birthday", "2026-12-16T00:00:00Z", "2026-12-17T00:00:00Z", allDay: true, calendarID: "birthdays")
+            event("bd3", "Percy Arden's Birthday", "2026-12-16T00:00:00Z", "2026-12-17T00:00:00Z", allDay: true, calendarID: "birthdays")
         ]
     }
 
@@ -58,7 +58,7 @@ struct NudgeTests {
                           birthdayCalendarIDs: ["birthdays"], history: history, calendar: utc)
     }
 
-    let secrets = ["Swimming", "Piano", "Ella", "Sam", "bins", "plants", "Hoover", "Nora", "Quill", "Ivo", "Pip"]
+    let secrets = ["Swimming", "Piano", "Ella", "Sam", "bins", "plants", "Hoover", "Nora", "Quill", "Ivo", "Percy"]
 
     // MARK: Off by default
 
@@ -347,7 +347,7 @@ struct NudgeTests {
             #expect(!json.contains(secret))
         }
         for key in second.history.scheduled.keys {
-            #expect(key.count == 32 && key.allSatisfy(\.isHexDigit))
+            #expect(key.count == 32 && key.allSatisfy { $0.isHexDigit })
         }
     }
 

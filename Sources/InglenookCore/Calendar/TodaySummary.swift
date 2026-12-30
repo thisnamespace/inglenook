@@ -82,9 +82,9 @@ public enum TodaySummary {
             }
         }
         if let first = needs.first {
-            // One event's things in full; more than one, how many, since the line stays short.
+            // One event's things, the first few of a long list; more than one event, how many, since the line stays short.
             parts.append(needs.count == 1
-                ? Part(text: "Pack \(Recipients.list(first.items)) for \(shortTitle(first.title) ?? "it")", target: .event(id: first.id))
+                ? Part(text: "Pack \(Recipients.list(EventNeeds.few(first.items))) for \(shortTitle(first.title) ?? "it")", target: .event(id: first.id))
                 : Part(text: "\(needs.count) events need packing for", target: .events))
         }
         if let dinner, let title = shortTitle(dinner) {
@@ -115,7 +115,7 @@ public enum TodaySummary {
         return "\(EventRowStyle.name(for: clash.person)) has a clash at \(at)"
     }
 
-    /// A title as a few words: up to its first comma or colon ("Vet, Pip's rabbit's check" is
+    /// A title as a few words: up to its first comma or colon ("Vet, Percy's rabbit's check" is
     /// "Vet"). Nil when it is still too long to read in a line.
     static func shortTitle(_ title: String) -> String? {
         let head = title.split(whereSeparator: { $0 == "," || $0 == ":" || $0.isNewline }).first.map(String.init) ?? title

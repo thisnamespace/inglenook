@@ -45,7 +45,12 @@ struct FamilyModelTests {
                                         first: Date(timeIntervalSince1970: 1_800_000_000), at: Date(timeIntervalSince1970: 1_800_000_060)))),
         .aims(.aim(SharedAim(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000D0")!, title: "Family walks", memberIDs: [sam, ella], times: 5,
                              starts: "2027-01-14", ends: "2027-01-31", endedOn: nil, givesStars: true, at: Date(timeIntervalSince1970: 1_800_000_000)))),
-        .aims(.done(SharedAimDay(aimID: UUID(uuidString: "00000000-0000-0000-0000-0000000000D0")!, day: "2027-01-15")))
+        .aims(.done(SharedAimDay(aimID: UUID(uuidString: "00000000-0000-0000-0000-0000000000D0")!, day: "2027-01-15"))),
+        .firsts(.first(SharedFirst(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000E0")!, childID: ella, line: "Took her first steps",
+                                   day: "2027-01-14", kind: .moving, words: "From the sofa to Gran.", at: Date(timeIntervalSince1970: 1_800_000_000)))),
+        .firsts(.question(SharedQuestion(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000E1")!, childID: ella, text: "Is she having enough naps?",
+                                         to: .healthVisitor, added: Date(timeIntervalSince1970: 1_800_000_000), askedOn: "2027-01-15",
+                                         answer: "Two is plenty.", at: Date(timeIntervalSince1970: 1_800_000_060))))
     ]
 
     // MARK: Off by default, no host

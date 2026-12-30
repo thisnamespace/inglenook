@@ -11,7 +11,7 @@ struct AmountsToBrainsTests {
 
     static func vault() -> Vault {
         var vault = Vault()
-        vault.profiles.people = [FamilyProfile(name: "Robin"), FamilyProfile(name: "Pip", stage: .child)]
+        vault.profiles.people = [FamilyProfile(name: "Robin"), FamilyProfile(name: "Percy", stage: .child)]
         return vault
     }
 
@@ -37,7 +37,7 @@ struct AmountsToBrainsTests {
     func anAmountNeverGoes(_ words: String) throws {
         for shield in Self.shields() {
             let clean = try shield.plainClean(CloudWords(question: words))
-            #expect(!clean.words.question.contains(where: \.isNumber) || clean.words.question.contains("[amount 1]"), "\(clean.words.question)")
+            #expect(!clean.words.question.contains { $0.isNumber } || clean.words.question.contains("[amount 1]"), "\(clean.words.question)")
             #expect(clean.words.question.contains("[amount 1]"), "\(words) went as \(clean.words.question)")
             #expect(clean.removed.contains(.amount))
             // The answer has it put back on this device.
@@ -65,7 +65,7 @@ struct AmountsToBrainsTests {
     /// Weights, times, ages and counts are not amounts.
     @Test func whatIsNotAnAmountStays() throws {
         for words in ["Buy a pound of mince", "2 pounds of potatoes", "Meet at 12.30", "Party at 5pm",
-                      "Pip is 9", "Tickets for 2 adults", "Swimming in lane 3"] {
+                      "Percy is 9", "Tickets for 2 adults", "Swimming in lane 3"] {
             for shield in Self.shields() {
                 let clean = try shield.plainClean(CloudWords(question: words))
                 #expect(!clean.removed.contains(.amount), "\(words) went as \(clean.words.question)")

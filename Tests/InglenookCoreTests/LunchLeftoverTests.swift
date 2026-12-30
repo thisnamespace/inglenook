@@ -67,15 +67,15 @@ struct LunchLeftoverTests {
     }
 
     @Test func aChildHasAWholePortionOrNone() throws {
-        let people = [P.pip, P.sam]
+        let people = [P.percy, P.sam]
         // Some isn't a meal for everyone, and can't be told to be a child's portion: it is one adult's.
         let (some, _) = Self.book(left: .some, home: people)
         let one = try #require(Self.lunches(some, [P.tuesday], people: people).ideas.first)
         #expect(one.dish.eaters == [P.sam.id] && one.notes.contains { $0.text.contains("enough for one") })
-        #expect(Self.lunches(some, [P.tuesday], people: [P.pip]).ideas.isEmpty)
+        #expect(Self.lunches(some, [P.tuesday], people: [P.percy]).ideas.isEmpty)
         let (enough, _) = Self.book(home: people)
         let all = try #require(Self.lunches(enough, [P.tuesday], people: people).ideas.first)
-        #expect(all.dish.eaters == [P.pip.id, P.sam.id] && all.dish.portions.isEmpty)
+        #expect(all.dish.eaters == [P.percy.id, P.sam.id] && all.dish.portions.isEmpty)
     }
 
     @Test func lunchesDoNotCountTowardsTheDinnersAWeek() {
@@ -193,12 +193,12 @@ struct LunchLeftoverTests {
     }
 
     @Test func someStillDoesForOneAdultsLunch() {
-        for (eaters, stays) in [([P.sam], true), ([P.pip], false), ([P.sam, P.pip], false)] {
+        for (eaters, stays) in [([P.sam], true), ([P.percy], false), ([P.sam, P.percy], false)] {
             var book = P.book([P.pie])
             let dinner = P.dish(P.pie), lunch = Dish(title: "Cottage pie", eaters: eaters.map(\.id), leftoverOf: dinner.id)
             book.plan.add(dinner, on: P.monday, at: .dinner)
             book.plan.add(lunch, on: P.tuesday, at: .lunch)
-            let changed = book.answer(.some, for: EatenDish(dish: dinner, day: P.monday, slot: .dinner), today: P.monday, people: [P.sam, P.pip])
+            let changed = book.answer(.some, for: EatenDish(dish: dinner, day: P.monday, slot: .dinner), today: P.monday, people: [P.sam, P.percy])
             #expect(changed.isEmpty == stays && (book.plan.dish(lunch.id)?.leftoverOf == dinner.id) == stays)
         }
     }
@@ -288,14 +288,14 @@ struct LunchLeftoverTests {
         #expect(!PantryItem(name: "Carrots", seenOn: "2026-12-20").mayBeUsed(on: P.monday, byChild: true))
         let photo = PantryItem(name: "Carrots", origin: .photo, seenOn: P.sunday)
         #expect(photo.mayBeUsed(on: P.monday, byChild: true) && !photo.needsAgeForAChild && !photo.isAgeKnown)
-        #expect(PantryTyped.words(added: [photo], children: ["Pip"]) == "Noted: carrots are in.")
+        #expect(PantryTyped.words(added: [photo], children: ["Percy"]) == "Noted: carrots are in.")
     }
 
     @Test func aChildsDinnerUsesTheCabbageAndStillBuysTheMince() {
         var book = P.book([P.pie])
         P.say("500 g mince, 1 cabbage", on: P.sunday, &book)
-        book.plan.add(P.dish(P.pie, [P.sam, P.pip]), on: P.monday, at: .dinner)
-        let bought = P.shopping(book, [P.monday], people: [P.sam, P.pip]).needs.toBuy.map(\.key)
+        book.plan.add(P.dish(P.pie, [P.sam, P.percy]), on: P.monday, at: .dinner)
+        let bought = P.shopping(book, [P.monday], people: [P.sam, P.percy]).needs.toBuy.map(\.key)
         #expect(bought.contains("mince") && !bought.contains("cabbage"))
     }
 }

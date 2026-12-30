@@ -26,6 +26,8 @@ enum OfferOutcome {
     case say(String)
     /// These words out loud only: the screen says it already, or the conversation was changed.
     case aloud(String)
+    /// These words as the answer, and then this, told the turn they are in: a second offer, or rows under it.
+    case sayThen(String, @MainActor (AppModel, AppModel.Exchange.ID) -> Void)
     /// Nothing: what it did gives an answer of its own.
     case done
 }
@@ -53,6 +55,7 @@ extension AppModel {
                 liveOffer = nil
                 switch await live.accept(self, chosen, spoken) {
                 case .say(let words): tell(words, asked: shown, spoken: spoken)
+                case .sayThen(let words, let then): then(self, tell(words, asked: shown, spoken: spoken))
                 case .aloud(let words): sayIfAloud(words, spoken: spoken)
                 case .done: break
                 }
@@ -63,7 +66,7 @@ extension AppModel {
                 return true
             case .which(let ids):
                 offer.choices = offer.choices.filter { ids.contains($0.id) }
-                let turn = tell(GoBackWords.which, asked: shown, spoken: spoken)
+                let turn = tell(offer.kind == .planDinner ? EatWords.which : GoBackWords.which, asked: shown, spoken: spoken)
                 liveOffer = LiveOffer(offer: offer, after: turn, wasAsked: true, decline: live.decline, accept: live.accept)
                 return true
             case .needsTap:

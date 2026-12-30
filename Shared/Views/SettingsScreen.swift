@@ -13,8 +13,8 @@ import SwiftUI
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
-///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"). Use with "-InglenookSeedBoard" and
+///   `chores` (Percy's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`), `clothes`, `stillfits`, `storedclothes`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
@@ -28,31 +28,46 @@ enum SettingsScreen: Hashable {
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
     /// With "-InglenookSeedHomeLink" and "-InglenookSeedHomeControl", or "-InglenookSeedSpoken" (`HomeLinkSeed`).
     case homeCharts, homeChart, homeChores, homePresents, homeStickers, homeStays, spokenAtHome
-    /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
+    /// Percy's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
     case mailDates, mailCleanUp
     /// With "-InglenookSeedAims" (`AimSeed`).
     case aims, aim, newAim
+    /// With "-InglenookSeedHouse" (`HouseSeed`).
+    case house, laundry, replace, bins, takeTurns, clothes, stillFits, storedClothes
     /// With "-InglenookSeedSteps" (`StepsSeed`).
     case stepsTogether
+    /// With "-InglenookSeedFirsts" (`FirstsSeed`).
+    case firsts, childFirsts, newFirst, lookBack, questions, newQuestion
+    /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
+    case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     /// Money's own screen, with the same or with nothing. `statement` is Read a bank statement over it, with an invented
     /// card's three months read; add "-InglenookSeedSpent" for the money lock, on and open.
     case money, statement
     case savePayments, spent
+    /// Things to make, with "-InglenookSeedDayOut", and what is in for them.
+    case crafts, craftMaterials, craftsMade
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
     case placeLook
     /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
     case spending, spendingLimits, spendingDay
     /// Every site Company logos asks. Needs no seed: the list is in the app.
     case companyLogosSites
+    /// When the phone goes quiet and the line about tomorrow, with "-InglenookSeedDays" (`DaysSeed`).
+    case evenings
+    /// The sitter's sheet, with the same seed.
+    case sitter
     /// The logos this build came with, in a Debug build (`BundledLogosView`).
     case bundledLogos
     /// Logos for other places, with this month's places to ask about ("-InglenookSeedSpent" and "-InglenookSeedPlaceLogos").
     /// `placelogos` is the source's own screen, with none.
     case otherLogos
+    /// "What shall we eat?", with "-InglenookSeedFavourites", and the week's shopping. `cookerybook` is Recipes, whose
+    /// sheet opens by itself with "-InglenookSeedRecipePages", and `pastelist` is a list pasted, ready to look over.
+    case whatToEat, favourites, pasteList, cookeryBook, weekShop
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -79,12 +94,19 @@ enum SettingsScreen: Hashable {
         case "months": self = .months
         case "savings": self = .savings
         case "money": self = .money
+        case "whattoeat": self = .whatToEat
+        case "favourites": self = .favourites
+        case "pastelist": self = .pasteList
+        case "cookerybook": self = .cookeryBook
+        case "weekshop": self = .weekShop
         case "statement": self = .statement
         case "savepayments": self = .savePayments
         case "spent": self = .spent
         case "placelook": self = .placeLook
         case "companylogossites": self = .companyLogosSites
         case "bundledlogos": self = .bundledLogos
+        case "evenings": self = .evenings
+        case "sitter": self = .sitter
         case "otherlogos": self = .otherLogos
         case "spending": self = .spending
         case "spendinglimits": self = .spendingLimits
@@ -100,9 +122,30 @@ enum SettingsScreen: Hashable {
         case "aim": self = .aim
         case "newaim": self = .newAim
         case "stepstogether": self = .stepsTogether
+        case "house": self = .house
+        case "laundry": self = .laundry
+        case "replace": self = .replace
+        case "bins": self = .bins
+        case "taketurns": self = .takeTurns
+        case "clothes": self = .clothes
+        case "stillfits": self = .stillFits
+        case "storedclothes": self = .storedClothes
+        case "firsts": self = .firsts
+        case "childfirsts": self = .childFirsts
+        case "newfirst": self = .newFirst
+        case "lookback": self = .lookBack
+        case "questions": self = .questions
+        case "newquestion": self = .newQuestion
+        case "nextweek": self = .nextWeek
+        case "nextweekask": self = .nextWeekAsk
+        case "nextweekoffers": self = .nextWeekOffers
+        case "nextweekhard": self = .nextWeekHard
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
+        case "crafts": self = .crafts
+        case "craftmaterials": self = .craftMaterials
+        case "craftsmade": self = .craftsMade
         case "noticed": self = .noticed
         case "visitors": self = .visitors
         case "visitor": self = .visitor
@@ -205,6 +248,8 @@ enum SettingsScreen: Hashable {
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .companyLogosSites: CompanyLogosListView()
         case .bundledLogos: BundledLogosView()
+        case .evenings: EveningsView()
+        case .sitter: SitterSheetView()
         case .otherLogos: MonthPlaceLogosView(month: MoneyMonth(StatementDay(Date(), calendar: .current)))
         case .spending: SpendingView()
         case .spendingLimits: SpendingLimitsView(kind: .claude)
@@ -213,16 +258,40 @@ enum SettingsScreen: Hashable {
         case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
-        case .stickers: ChildStickersView(person: "Pip")
+        case .stickers: ChildStickersView(person: "Percy")
         case .stickerSheet: StickerSheetScreen()
-        case .stickersChosen: StickersKnownView(person: "Pip")
+        case .stickersChosen: StickersKnownView(person: "Percy")
         case .aims: AimsView()
         case .aim: FirstAimScreen()
         case .newAim: NewAimScreen()
         case .stepsTogether: StepsTogetherView()
-        case .chores: ChildChoresView(person: "Pip")
+        case .house: HouseView()
+        case .laundry: LaundryView()
+        case .clothes: FirstClothesScreen()
+        case .stillFits: FirstClothesScreen(look: true)
+        case .storedClothes: StoredClothesView()
+        case .replace, .bins, .takeTurns:
+            #if DEBUG
+            HouseFormScreen(form: self == .replace ? .replace : self == .bins ? .bins : .turns)
+            #else
+            EmptyView()
+            #endif
+        case .firsts: FirstsView()
+        case .childFirsts: FirstsShot(part: .child)
+        case .newFirst: FirstsShot(part: .newFirst)
+        case .lookBack: FirstsShot(part: .lookBack)
+        case .questions: QuestionsView(who: nil)
+        case .newQuestion: FirstsShot(part: .newQuestion)
+        case .nextWeek: NextWeekSettingsView()
+        case .nextWeekAsk: NextWeekShot(words: "")
+        case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
+        case .nextWeekHard: NextWeekShot(words: "I can't cope with it all")
+        case .chores: ChildChoresView(person: "Percy")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()
+        case .crafts: CraftsView()
+        case .craftMaterials: CraftMaterialsView()
+        case .craftsMade: CraftsKnownView()
         case .noticed: NoticedView()
         case .visitors: VisitorsView()
         case .visitor: FirstVisitorScreen()
@@ -261,6 +330,11 @@ enum SettingsScreen: Hashable {
             EmptyView()
             #endif
         case .whatWeHave: WhatWeHaveView()
+        case .whatToEat: WhatToEatView()
+        case .favourites: FavouritesView()
+        case .pasteList: PastedListScreen()
+        case .cookeryBook: RecipesView()
+        case .weekShop: WeekShopView(days: PlanDinnersView.week(from: Date()))
         case .planDinners: PlanDinnersView(days: PlanDinnersView.week(from: Date()), rooms: [:])
         case .homeLinkNext: HomeLinkNextView()
         case .homeControl: HomeControlView()
@@ -325,11 +399,11 @@ private struct GiftPersonScreen: View {
     }
 }
 
-/// The sheet a child picks a sticker from, over Pip's screen, for a shot.
+/// The sheet a child picks a sticker from, over Percy's screen, for a shot.
 private struct StickerSheetScreen: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        ChildChoresView(person: "Pip")
+        ChildChoresView(person: "Percy")
             #if DEBUG
             .task {
                 // A sheet opened as the tabs appear is sometimes dropped.

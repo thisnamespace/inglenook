@@ -107,7 +107,7 @@ struct WeekBoardView: View {
     private func read(_ days: [Date]) {
         guard calendarOn, let first = days.first, let last = days.last,
               let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return events = [] }
-        events = model.vault.onlyMe.forOthers(model.events(from: first, to: end))
+        events = model.eventsForOthers(from: first, to: end)
     }
 
     private var title: String {

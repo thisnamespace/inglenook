@@ -76,7 +76,7 @@ public enum EventRowStyle {
 
     /// The other event's title as a row on Today or the Board says it: up to its first comma, and
     /// then no longer than about `shortTitleLength` characters, cut at a space where there is one,
-    /// with an ellipsis. "Vet, Pip's rabbit has her yearly check" is "Vet". The opened event and
+    /// with an ellipsis. "Vet, Percy's rabbit has her yearly check" is "Vet". The opened event and
     /// VoiceOver keep the whole title.
     public static func shortTitle(_ title: String) -> String {
         var text = title.trimmingCharacters(in: .whitespacesAndNewlines)

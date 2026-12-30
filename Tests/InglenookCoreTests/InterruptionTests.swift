@@ -3,10 +3,10 @@ import Testing
 
 @Suite("Talking over Inglenook")
 struct InterruptionTests {
-    private let saying = "Swimming is at half past four on Tuesday, and Pip needs her kit."
+    private let saying = "Swimming is at half past four on Tuesday, and Percy needs her kit."
 
     @Test("Its own voice in the microphone never stops it", arguments: [
-        "swimming is at half past four", "half past four on Tuesday and Pip", "Pip needs her kit", "", "four",
+        "swimming is at half past four", "half past four on Tuesday and Percy", "Percy needs her kit", "", "four",
     ])
     func itself(_ heard: String) {
         #expect(Interruption.read(heard, over: saying) == .carryOn)
@@ -42,7 +42,7 @@ struct InterruptionTests {
     @Test("Its own words are taken out of yours, wherever they are")
     func kept() {
         #expect(Interruption.kept("swimming is at half actually what about Thursday", over: saying) == "actually what about Thursday")
-        #expect(Interruption.kept("and what about Saturday Pip needs her kit", over: saying) == "and what about Saturday")
+        #expect(Interruption.kept("and what about Saturday Percy needs her kit", over: saying) == "and what about Saturday")
         #expect(Interruption.kept("is it raining Thursday", over: saying) == "is it raining Thursday")
         #expect(Interruption.kept("swimming is at half past four", over: saying) == "")
         #expect(Interruption.kept("mm", over: saying) == "")

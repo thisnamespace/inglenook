@@ -3,8 +3,9 @@ import Foundation
 /// One nudge to move, ready to hand to iOS. It says the same at every briefing level, since it holds no
 /// title, name or figure: Health can't be read while the phone is locked, so it never says how many.
 public struct MovementNudge: Sendable, Hashable, Identifiable {
-    /// `week` is a health plan's look back at the week (`PlanNudge`).
-    public enum Kind: String, Sendable, CaseIterable { case walk, stand, week }
+    /// `week` is a health plan's look back at the week (`PlanNudge`). `nextWeek` isn't about moving: it is the one
+    /// question about next week (`NextWeekBook`), which needs the same things, fixed words and the room left over.
+    public enum Kind: String, Sendable, CaseIterable { case walk, stand, week, nextWeek }
 
     public var kind: Kind
     public var fire: Date

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-/// Today's "Around the house". Invented family: Pip, Sam and Ella.
+/// Today's "Around the house". Invented family: Percy, Sam and Ella.
 @Suite("Around the house")
 struct AroundTheHouseTests {
     var london: Calendar {

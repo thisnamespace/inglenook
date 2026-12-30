@@ -157,6 +157,8 @@ struct CaptureView: View {
                     .lookRows()
                 }
 
+                if hasRead, drafts.isEmpty { DishListFoundSection(text: captured) }
+
                 if hasRead, let gift = giftFound {
                     Section {
                         Text("Sounds like a gift idea: \(gift.what)" + (gift.who.isEmpty ? "" : ", for \(gift.who)")).fixedSize(horizontal: false, vertical: true)
@@ -170,7 +172,9 @@ struct CaptureView: View {
                 if !drafts.isEmpty {
                     Section {
                         ForEach(drafts) { draft in
-                            CaptureDraftRow(draft: draft) { add(draft) } onSkip: { remove(draft) }
+                            CaptureDraftRow(draft: draft) { seed in
+                                form = CaptureForm(draftID: draft.id, kind: .event(seed))
+                            } onReminder: { addReminder(draft) } onSkip: { remove(draft) }
                         }
                     } header: {
                         SectionHeader("Found")
@@ -414,14 +418,9 @@ struct CaptureView: View {
     }
 
     /// Add opens the form filled in. Nothing is added until it is saved there.
-    private func add(_ draft: CaptureDraft) {
-        switch draft.kind {
-        case .event:
-            form = CaptureForm(draftID: draft.id, kind: .event(EditorSeed(draft: draft.eventDraft)))
-        case .reminder:
-            form = CaptureForm(draftID: draft.id, kind: .reminder(
-                ReminderSeed(person: draft.person, title: draft.title, due: draft.start, dueHasTime: !draft.isAllDay)))
-        }
+    private func addReminder(_ draft: CaptureDraft) {
+        form = CaptureForm(draftID: draft.id, kind: .reminder(
+            ReminderSeed(person: draft.person, title: draft.title, due: draft.start, dueHasTime: !draft.isAllDay)))
     }
 
     /// The form opened by Add was saved: its draft is done.
@@ -506,7 +505,9 @@ struct CaptureForm: Identifiable {
 
 struct CaptureDraftRow: View {
     let draft: CaptureDraft
-    let onAdd: () -> Void
+    /// Opens the event form: on a new event, or on one already in the calendar that this is about.
+    let onOpen: (EditorSeed) -> Void
+    let onReminder: () -> Void
     let onSkip: () -> Void
 
     var body: some View {
@@ -531,8 +532,8 @@ struct CaptureDraftRow: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            ConfirmSkipButtons(confirmTitle: draft.kind == .event ? "Add event" : "Add reminder",
-                               onConfirm: onAdd, onSkip: onSkip)
+            FoundDayActions(found: FoundDay(draft, on: Date(), calendar: .current), draft: draft.eventDraft,
+                            onAddReminder: draft.kind == .reminder ? onReminder : nil, onOpen: onOpen, onSkip: onSkip)
         }
         .padding(.vertical, 6)
     }

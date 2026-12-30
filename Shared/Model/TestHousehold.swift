@@ -12,7 +12,7 @@ import InglenookCore
 /// "-InglenookSaveHousehold <file>" writes that family's vault as plain JSON, for `Tests/Household/Vaults`.
 /// It refuses any vault but this invented one.
 enum TestHousehold {
-    static let people = ["Sam", "Ella", "Pip"]
+    static let people = ["Sam", "Ella", "Percy"]
 
     static var statements: URL? { path(after: "-InglenookTestHousehold") }
     static var savesTo: URL? { path(after: "-InglenookSaveHousehold") }
@@ -56,12 +56,12 @@ enum TestHousehold {
         for name in people { ids["calendar-\(name)"] = calendars[name]?.calendarIdentifier }
         // Title, whose, days from today, hour (nil for all day), minutes, weeks between, place.
         let events: [(String, String, Int, Int?, Int, Int?, String?)] = [
-            ("Swimming lesson", "Pip", 0, 16, 60, 1, "Leisure centre"), ("Dentist", "Sam", 0, 17, 30, nil, "High Street"),
+            ("Swimming lesson", "Percy", 0, 16, 60, 1, "Leisure centre"), ("Dentist", "Sam", 0, 17, 30, nil, "High Street"),
             ("Call the plumber", "Sam", 0, 17, 30, nil, nil), ("Choir practice", "Ella", 0, 19, 90, 1, "Village hall"),
             ("Recycling goes out", "Home", 1, nil, 0, 2, nil), ("Park run", "Ella", 1, 9, 60, 1, nil),
-            ("Robin's party", "Pip", 1, 14, 120, nil, "Soft play"), ("Farmers' market", "Home", 3, nil, 0, nil, nil),
+            ("Robin's party", "Percy", 1, 14, 120, nil, "Soft play"), ("Farmers' market", "Home", 3, nil, 0, nil, nil),
             ("Parents' evening", "Home", 5, 18, 60, nil, "School"), ("Film night", "Home", 8, 19, 120, nil, nil),
-            ("Gran to stay", "Home", 12, nil, 0, nil, nil), ("Pip's birthday", "Pip", 20, nil, 0, nil, nil)
+            ("Gran to stay", "Home", 12, nil, 0, nil, nil), ("Percy's birthday", "Percy", 20, nil, 0, nil, nil)
         ]
         for (title, who, days, hour, minutes, weeks, place) in events {
             let event = EKEvent(eventStore: store)

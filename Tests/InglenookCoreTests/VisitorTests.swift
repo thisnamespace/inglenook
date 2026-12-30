@@ -25,11 +25,11 @@ import Testing
 
     func tags(_ words: String...) -> [ProfileTag] { words.map { ProfileTag(text: $0) } }
 
-    /// A vault with Sam and Pip in the family and Gran visiting.
+    /// A vault with Sam and Percy in the family and Gran visiting.
     func vault(allergies: [ProfileTag] = [], avoids: [ProfileTag] = [], haveIn: [ProfileTag] = []) throws -> (vault: Vault, gran: Visitor.ID) {
         var vault = Vault()
         try vault.profiles.addProfile(named: "Sam")
-        try vault.profiles.addProfile(named: "Pip", stage: .child)
+        try vault.profiles.addProfile(named: "Percy", stage: .child)
         vault.personTags = ["cal": "Sam"]
         let gran = Visitor(name: "Gran", kind: .grandparent, allergies: allergies, avoids: avoids, haveIn: haveIn)
         vault.visitors = VisitorBook(people: [gran])
@@ -223,7 +223,7 @@ import Testing
         #expect(vault.visitPlan(visit.id)?.toAdd == ["Oat milk"])
     }
 
-    /// A vault with a cottage pie planned for Saturday's dinner, for Sam and Pip.
+    /// A vault with a cottage pie planned for Saturday's dinner, for Sam and Percy.
     func withPie(allergies: [ProfileTag] = [], avoids: [ProfileTag] = []) throws -> (vault: Vault, gran: Visitor.ID, pie: Dish) {
         var (vault, gran) = try vault(allergies: allergies, avoids: avoids)
         let recipe = Recipe(title: "Cottage pie", serves: 2, ingredients: [
@@ -288,7 +288,7 @@ import Testing
             vault.meals.proposal(for: [saturday], people: vault.profiles.people, visitors: vault.visitors).needs.toBuy
                 .first { $0.name == "Beef mince" }?.amount.grams
         }
-        // Sam has a portion and Pip half, of a recipe for two.
+        // Sam has a portion and Percy half, of a recipe for two.
         #expect(mince() == 300)
         #expect(vault.visitPlan(visit.id)?.meals.allSatisfy { !$0.countedIn } == true)
         // A meal that isn't theirs to be counted in for is ignored.
@@ -416,7 +416,7 @@ import Testing
         #expect(!toAnApp.words.question.contains("Ottilie"))
         #expect(!vault.nameMask.masking("Gran and Ottilie").contains("Gran"))
         // The family's own labels don't move when someone is added.
-        #expect(vault.nameMask.masking("Pip") == NameMask(profiles: vault.profiles, people: vault.people).masking("Pip"))
+        #expect(vault.nameMask.masking("Percy") == NameMask(profiles: vault.profiles, people: vault.people).masking("Percy"))
         // A web search only ever says "someone".
         let people = vault.webSearchPeople(query: "cake for Ottilie", now: now, calendar: calendar)
         #expect(people.contains { $0.names == ["Ottilie"] && $0.description == "someone" })

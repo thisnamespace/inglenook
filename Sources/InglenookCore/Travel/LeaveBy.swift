@@ -154,7 +154,8 @@ public enum LeaveByPlanner {
         var result: [String: Date] = [:]
         for event in events where wantsTravelTime(event, now: now) {
             guard let known = estimates[event.id], known.eventStart == event.start, known.mode == mode else { continue }
-            result[event.id] = leaveBy(start: event.start, travel: known.seconds, marginMinutes: marginMinutes)
+            // "Be there by" on the event comes before its start (`EventLines`).
+            result[event.id] = leaveBy(start: event.arrival(), travel: known.seconds, marginMinutes: marginMinutes)
         }
         return result
     }

@@ -213,16 +213,16 @@ struct PrivacyLinesTests {
         let line = OnboardingStep.briefingLine(.off)
         #expect(!line.contains("Nothing shows outside Inglenook"))
         // What still shows: a check-in's notification, with no question, title or name (rule 10).
-        let checkIn = CheckIn(subject: .own(question: "Has Pip taken the inhaler?"), person: "Pip", start: 8 * 60, lastAsk: 9 * 60,
+        let checkIn = CheckIn(subject: .own(question: "Has Percy taken the inhaler?"), person: "Percy", start: 8 * 60, lastAsk: 9 * 60,
                               created: Date(timeIntervalSince1970: 1_800_000_000))
         let shown = CheckInPlanner.wording(checkIn, step: .banner, level: .off)
-        #expect(!"\(shown.title) \(shown.body)".contains("Pip"))
+        #expect(!"\(shown.title) \(shown.body)".contains("Percy"))
         #expect(!"\(shown.title) \(shown.body)".contains("inhaler"))
         #expect(shown.body.contains("A check-in is waiting"))
         #expect(line.contains("says only that one is waiting"))
         #expect(line.contains("Done works without unlocking"))
         // What doesn't: the list the widget and Siri read is empty, and no clip is made.
-        #expect(LockScreenSettings.make(briefing: BriefingSettings(level: .off), calendarReadable: true, personTags: ["c1": "Pip"]) == .off)
+        #expect(LockScreenSettings.make(briefing: BriefingSettings(level: .off), calendarReadable: true, personTags: ["c1": "Percy"]) == .off)
         #expect(line.contains("No titles, names or counts"))
     }
 
