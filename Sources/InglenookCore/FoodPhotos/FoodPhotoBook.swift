@@ -134,7 +134,8 @@ public enum FoodPhotos {
     /// Why it can't be used yet, or nil when it can.
     public static func problem(in book: ProfileBook) -> String? {
         guard let person = book.ownerProfile else { return "Say which one is you: this is for an adult's own meals." }
-        return person.stage == .child ? "Food photos are for an adult's own meals, so there are none for a child's profile." : nil
+        if person.stage == .child { return "Food photos are for an adult's own meals, so there are none for a child's profile." }
+        return person.mayBeChild ? "Say whether \(person.name) is an adult or a child first: food photos are for an adult's own meals." : nil
     }
 
     static func isClaude(_ model: String) -> Bool {

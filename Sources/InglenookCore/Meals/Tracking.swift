@@ -186,15 +186,15 @@ public struct TrackingSettings: Codable, Sendable, Hashable {
 
     public var isOff: Bool { people.values.allSatisfy(\.isOff) }
 
-    /// What this person tracks. For a child it is always cut down to the counts-only picks,
-    /// whatever was saved, so a child who was an adult in an older copy still has no figures.
+    /// What this person tracks. For a child, or someone nobody has said is an adult, it is always cut down to the
+    /// counts-only picks, whatever was saved, so a child who was an adult in an older copy still has no figures.
     public func tracking(for person: FamilyProfile) -> PersonTracking {
         let saved = people[person.id.uuidString] ?? .off
-        return person.stage == .child ? saved.forAChild : saved
+        return person.mayBeChild ? saved.forAChild : saved
     }
 
     public mutating func set(_ tracking: PersonTracking, for person: FamilyProfile) {
-        let kept = person.stage == .child ? tracking.forAChild : tracking
+        let kept = person.mayBeChild ? tracking.forAChild : tracking
         people[person.id.uuidString] = kept.isOff && kept.sources.isEmpty ? nil : kept
     }
 

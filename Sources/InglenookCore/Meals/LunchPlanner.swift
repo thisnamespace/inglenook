@@ -91,7 +91,7 @@ extension MealBook {
         // A dish with nobody named is everyone's lunch.
         if planned?.dishes.contains(where: \.eaters.isEmpty) == true { return (nil, []) }
         var eaters: [UUID] = [], ask: [FamilyProfile] = []
-        for person in people where planned?.eaters.contains(person.id) != true && !(onlyOne && person.stage == .child) {
+        for person in people where planned?.eaters.contains(person.id) != true && !(onlyOne && person.mayBeChild) {
             let theirs = Dish(title: title, eaters: [person.id], leftoverOf: source)
             guard !MealCheck.warnings(for: theirs, in: self, people: people).contains(where: { $0.kind != .notKnown }) else { continue }
             if let place = lunchPlace(of: person.id, on: day, calendar: calendar) {
@@ -159,7 +159,7 @@ extension MealBook {
 
     /// The one adult's lunch that "Some" still covers, so it isn't cooked afresh: the first planned from the dish.
     func lunchStillCovered(by source: UUID, from day: String, people: [FamilyProfile]) -> UUID? {
-        let adults = Set(people.filter { $0.stage != .child }.map(\.id))
+        let adults = Set(people.filter { !$0.mayBeChild }.map(\.id))
         for meal in plan.meals where meal.slot == .lunch && meal.day >= day {
             if let dish = meal.dishes.first(where: { $0.leftoverOf == source }) {
                 return dish.eaters.count == 1 && adults.isSuperset(of: dish.eaters) ? dish.id : nil

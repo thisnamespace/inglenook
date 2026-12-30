@@ -195,7 +195,7 @@ public enum HealthPlates {
         var plates: [HealthPlate] = []
         for person in people where dish.eaters.contains(person.id) {
             // Never a child's, and never a portion the family set for this dish by hand.
-            guard let fit = fits[person.id], person.stage != .child, dish.portions[person.id] == nil else { continue }
+            guard let fit = fits[person.id], !person.mayBeChild, dish.portions[person.id] == nil else { continue }
             var next = result
             guard let words = plate(fit, for: person, at: &next, recipe: recipe, in: book, people: people) else { continue }
             let after = MealCheck.warnings(for: next, in: book, people: people)

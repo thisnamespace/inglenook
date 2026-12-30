@@ -354,9 +354,9 @@ extension MealBook {
         return using.isEmpty ? nil : "Uses the " + Recipients.list(using.prefix(2).map(\.nameInSentence))
     }
 
-    /// Whether a child is eating. A dish with nobody named is for everyone.
+    /// Whether a child is eating, or someone who may be one. A dish with nobody named is for everyone.
     func isForAChild(_ eaters: [UUID], people: [FamilyProfile]) -> Bool {
-        people.contains { $0.stage == .child && (eaters.isEmpty || eaters.contains($0.id)) }
+        people.contains { $0.mayBeChild && (eaters.isEmpty || eaters.contains($0.id)) }
     }
 
     /// What to cook more of, because a later meal is planned from this one: "Cook enough for Tuesday's lunch too, 1.5 more

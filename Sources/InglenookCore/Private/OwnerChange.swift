@@ -74,9 +74,9 @@ extension Vault {
         return .nothing
     }
 
-    /// What making this person an adult or a child takes.
+    /// What making this person an adult or a child takes. The first answer for someone nobody had said it of is one too.
     public func ownerChange(making id: FamilyProfile.ID, _ stage: FamilyProfile.Stage) -> OwnerChange {
-        guard let owner = profiles.ownerProfile, owner.id == id, owner.stage != stage else { return .nothing }
+        guard let owner = profiles.ownerProfile, owner.id == id, owner.stage != stage || owner.stageIsGuessed == true else { return .nothing }
         return changeOfOwner
     }
 }

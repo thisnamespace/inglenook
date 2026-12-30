@@ -266,8 +266,8 @@ extension Vault {
         shown && homeLink?.isRefused == false && isAnAdultsPhone && policy.allows(.write, on: .homeControl)
     }
 
-    /// True when the person whose phone this is, is an adult. Not knowing whose it is isn't enough.
-    public var isAnAdultsPhone: Bool { profiles.ownerProfile?.stage == .adult }
+    /// True when the person whose phone this is, is an adult. Not knowing whose it is, or whether they are one, isn't enough.
+    public var isAnAdultsPhone: Bool { profiles.ownerProfile.map { !$0.mayBeChild } ?? false }
 
     /// The linked home's own address, or its two, and nothing else, and only while control is on.
     public var homeControlGuard: NetworkGuard { homeControlGuard(shown: HomeLink.isShown) }

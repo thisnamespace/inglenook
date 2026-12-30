@@ -202,7 +202,7 @@ private struct FridgeFindSection: View {
         Toggle("Needs using up", isOn: binding(\.needsUsing))
         dated("Has a use by", "Use by", binding(\.useBy))
         dated("Know when it was bought", "Bought", binding(\.boughtOn), isPast: true)
-        if find.needsAgeForAChild, model.mealPeople.contains(where: { $0.stage == .child }) {
+        if find.needsAgeForAChild, model.mealPeople.contains(where: { $0.mayBeChild }) {
             Text("With no date, it isn't planned for children.")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)

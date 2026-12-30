@@ -78,7 +78,7 @@ public enum HealthPlanSafety {
     }
 
     public static func isAdult(_ person: FamilyProfile, now: Date, calendar: Calendar) -> Bool {
-        person.stage != .child && (person.age(on: now, calendar: calendar).map { $0 >= adultAge } ?? true)
+        !person.mayBeChild && (person.age(on: now, calendar: calendar).map { $0 >= adultAge } ?? true)
     }
 
     /// The bottom of the healthy range for a height in centimetres, rounded up to a tenth of a kilogram.

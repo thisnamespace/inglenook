@@ -182,7 +182,7 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
     /// The profiles at home this phone may show: its owner's and the children's. Never another adult's.
     public func looker(_ profiles: ProfileBook, now: Date, calendar: Calendar) -> HomeLooker {
         let owner = profiles.ownerProfile
-        guard owner?.stage != .child else {
+        guard owner?.mayBeChild != true else {
             let theirs = people.filter { $0.value == owner?.id }.map(\.key)
             return HomeLooker(theirs: Set(theirs), childAge: owner?.age(on: now, calendar: calendar) ?? 0)
         }

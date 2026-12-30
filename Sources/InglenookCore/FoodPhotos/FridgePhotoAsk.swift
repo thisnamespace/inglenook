@@ -69,7 +69,9 @@ public enum FridgePhotoAsk {
 extension Vault {
     /// Why Fridge photos can't be switched on here, or nil when it can.
     public var fridgePhotosProblem: String? {
-        profiles.ownerProfile?.stage == .child ? "Fridge photos are for an adult's own device, so they can't be switched on for a child's." : nil
+        guard let owner = profiles.ownerProfile, owner.mayBeChild else { return nil }
+        return owner.stage == .child ? "Fridge photos are for an adult's own device, so they can't be switched on for a child's."
+            : "Say in Settings, People and invites, whether \(owner.name) is an adult or a child first: fridge photos are for an adult's own device."
     }
 
     /// Switched on by itself, whatever Food photos is, with Use what we have on, and not on a child's own device.
