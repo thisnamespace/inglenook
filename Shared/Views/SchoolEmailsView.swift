@@ -17,6 +17,8 @@ struct SchoolEmailsView: View {
     @State private var problem: String?
     @State private var testProblem: String?
     @State private var copied: WatchedSender.ID?
+    @State private var hands = EmailWatch.Hands.details
+    @State private var copiedWords = false
     #if os(iOS)
     @State private var picking = false
     #endif
@@ -24,7 +26,8 @@ struct SchoolEmailsView: View {
     private static let facts = [
         "Apple's Mail app gets your email as it always has. When one comes from a sender you chose, the Shortcuts app hands it to Inglenook on this device. Nobody signs in to anything, and nothing is sent.",
         "It works with every account in Mail: iCloud, Gmail, Hotmail, Outlook and your own domain.",
-        "Each email waits sealed, so only Inglenook can open it, for up to 3 days. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
+        "With Only the details, Apple's AI reads the email inside Shortcuts, on this device while you choose On-Device there. Inglenook gets what it picked out, the subject and the sender.",
+        "What comes waits sealed, so only Inglenook can open it, for up to 3 days. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
         "Nothing goes in a calendar or a list until you add it. Links in an email are never opened, and a one-time code or a sign-in message is never kept.",
         "No AI off this device is shown them. With Apple's on-device brain chosen for Capture, it looks for dates in them here.",
         "Inglenook can't check who really sent an email. If one asks for money, look at it in Mail first.",
@@ -125,8 +128,21 @@ struct SchoolEmailsView: View {
 
     private var steps: some View {
         Section {
-            ForEach(Array(EmailWatch.steps.enumerated()), id: \.offset) { step in
+            Picker("What Inglenook gets", selection: $hands) {
+                ForEach(EmailWatch.Hands.allCases) { Text($0.title).tag($0) }
+            }
+            .tint(Brand.inkMuted)
+            .accessibilityIdentifier("emails-hands")
+            Text(hands.line).font(.footnote).foregroundStyle(Brand.inkMuted).fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(EmailWatch.steps(hands).enumerated()), id: \.offset) { step in
                 Text("\(step.offset + 1). \(step.element)").fixedSize(horizontal: false, vertical: true)
+            }
+            if hands == .details {
+                Button(copiedWords ? "Copied" : "Copy the words for Use Model") {
+                    Clipboard.copy(EmailWatch.wordsForTheModel, for: 600)
+                    copiedWords = true
+                }
+                .accessibilityIdentifier("emails-copy-words")
             }
             Button("Open Shortcuts") { open(EmailWatch.newShortcut) { problem = $0 } }
                 .accessibilityIdentifier("emails-open-shortcuts")
