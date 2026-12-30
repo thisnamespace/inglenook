@@ -244,6 +244,38 @@ private struct PantryItemEditor: View {
         _isThere = State(initialValue: item.sure(on: MealDay.stamp(today, calendar: calendar)) != .notSure)
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var name: String
+        var amount: String
+        var isThere: Bool
+        var needsUsing: Bool
+        var isFrozen: Bool
+        var knowsBought: Bool
+        var bought: Date
+        var hasUseBy: Bool
+        var useBy: Date
+        var hasBestBefore: Bool
+        var bestBefore: Date
+    }
+
+    private var typed: Typed {
+        get { Typed(name: name, amount: amount, isThere: isThere, needsUsing: needsUsing, isFrozen: isFrozen, knowsBought: knowsBought, bought: bought, hasUseBy: hasUseBy, useBy: useBy, hasBestBefore: hasBestBefore, bestBefore: bestBefore) }
+        nonmutating set {
+            name = newValue.name
+            amount = newValue.amount
+            isThere = newValue.isThere
+            needsUsing = newValue.needsUsing
+            isFrozen = newValue.isFrozen
+            knowsBought = newValue.knowsBought
+            bought = newValue.bought
+            hasUseBy = newValue.hasUseBy
+            useBy = newValue.useBy
+            hasBestBefore = newValue.hasBestBefore
+            bestBefore = newValue.bestBefore
+        }
+    }
+
     var body: some View {
         Form {
             if let problem {
@@ -291,7 +323,7 @@ private struct PantryItemEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .wayOut(askingAbout: name, amount, isThere, needsUsing, isFrozen, knowsBought, bought, hasUseBy, useBy, hasBestBefore, bestBefore)
+        .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .pantry, of: item.id.uuidString) { $0.name }
         .saveButton(missing: WhatIsMissing.words(name, says: "Say what the food is."), action: save)
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)

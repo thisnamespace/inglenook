@@ -269,6 +269,32 @@ struct ReplaceForm: View {
         _note = State(initialValue: item?.note ?? "")
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var name: String
+        var hasOneDate: Bool
+        var count: Int
+        var unit: HouseEvery.Unit
+        var by: Date
+        var knowsLast: Bool
+        var last: Date
+        var note: String
+    }
+
+    private var typed: Typed {
+        get { Typed(name: name, hasOneDate: hasOneDate, count: count, unit: unit, by: by, knowsLast: knowsLast, last: last, note: note) }
+        nonmutating set {
+            name = newValue.name
+            hasOneDate = newValue.hasOneDate
+            count = newValue.count
+            unit = newValue.unit
+            by = newValue.by
+            knowsLast = newValue.knowsLast
+            last = newValue.last
+            note = newValue.note
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -327,7 +353,7 @@ struct ReplaceForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: name, hasOneDate, by, count, unit, knowsLast, last, note)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .replace, of: item?.id.uuidString) { $0.name }
             .saveButton(missing: nil, action: save)
         }
         #if os(macOS)
@@ -509,6 +535,28 @@ struct BinsForm: View {
         !takesTurns || ![first, second].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var collected: Int
+        var takesTurns: Bool
+        var first: String
+        var second: String
+        var evening: Date
+        var turns: ChoreTurns?
+    }
+
+    private var typed: Typed {
+        get { Typed(collected: collected, takesTurns: takesTurns, first: first, second: second, evening: evening, turns: turns) }
+        nonmutating set {
+            collected = newValue.collected
+            takesTurns = newValue.takesTurns
+            first = newValue.first
+            second = newValue.second
+            evening = newValue.evening
+            turns = newValue.turns
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -540,7 +588,7 @@ struct BinsForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: collected, evening, takesTurns, first, second, turns)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .bins) { $0.first }
             .saveButton("Add", missing: WhatIsMissing.bins(takesTurns ? [first, second] : [], mayAdd: model.canWriteReminders), action: add)
         }
         #if os(macOS)

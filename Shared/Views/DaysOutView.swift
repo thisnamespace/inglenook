@@ -483,6 +483,24 @@ private struct OutingForm: View {
         _day = State(initialValue: outing.date(calendar: .current) ?? Date())
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var outing: Outing
+        var name: String
+        var day: Date
+        var onlyMe: Bool
+    }
+
+    private var typed: Typed {
+        get { Typed(outing: outing, name: name, day: day, onlyMe: onlyMe) }
+        nonmutating set {
+            outing = newValue.outing
+            name = newValue.name
+            day = newValue.day
+            onlyMe = newValue.onlyMe
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -520,7 +538,7 @@ private struct OutingForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: outing, name, day, onlyMe)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .dayOut, of: outing.id.uuidString) { $0.name }
             .saveButton(missing: WhatIsMissing.outing(place: name, who: outing.who.count)) {
                 var saved = outing
                 // The place's position stays only while it is the same place.

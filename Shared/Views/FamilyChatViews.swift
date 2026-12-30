@@ -574,7 +574,7 @@ private struct FamilyChatBox: View {
 }
 
 /// A name, a price, one line and a link.
-private struct FamilyChatOptionForm: View {
+struct FamilyChatOptionForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let chatID: FamilyChat.ID
@@ -582,6 +582,14 @@ private struct FamilyChatOptionForm: View {
     /// Added: what was being typed is in it now.
     let added: () -> Void
     @State private var problem: String?
+
+    private var typed: [String] {
+        get { [draft.name, draft.price, draft.line, draft.link] }
+        nonmutating set {
+            guard newValue.count == 4 else { return }
+            draft = ChatOptionDraft(name: newValue[0], price: newValue[1], line: newValue[2], link: newValue[3])
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -608,7 +616,7 @@ private struct FamilyChatOptionForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: draft.name, draft.price, draft.line, draft.link)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .chatOption, within: chatID.uuidString) { $0.first ?? "" }
             .saveButton("Add", missing: WhatIsMissing.name(draft.name)) {
                 problem = model.addOption(draft, to: chatID)
                 guard problem == nil else { return }

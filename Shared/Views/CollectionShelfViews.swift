@@ -260,7 +260,7 @@ struct NewCollectionSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: name)
+            .wayOut(keeping: $name, as: .collection) { $0 }
             .saveButton("Start", missing: person == nil ? "Add your family in Settings, People first." : WhatIsMissing.name(name)) {
                 if let person { start(person) }
             }

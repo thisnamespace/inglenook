@@ -46,6 +46,8 @@ private struct ReopensKeptForm: ViewModifier {
                         ReminderEditorView(kept: reminder)
                     case .book(let book):
                         BookForm(kept: book)
+                    case .typed(let typed):
+                        KeptFormView(kept: typed)
                     case .recipe:
                         // Reopened as a screen on its tab instead.
                         EmptyView()
@@ -72,13 +74,19 @@ private struct KeepsPlaceOnLock: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.keepsNoPlace) private var keepsNoPlace
     @State private var id = UUID()
+    let isMoney: Bool
     let write: PlaceKeeper.Write
 
     func body(content: Content) -> some View {
         content
-            .onAppear { if !keepsNoPlace { model.placeKeeper.join(id, write) } }
+            .onAppear { if !keepsNoPlace { model.placeKeeper.join(id, isMoney: isMoney, write) } }
             // Going while locked is the lock itself, which has already read the place.
-            .onDisappear { if model.state == .unlocked { model.placeKeeper.leave(id) } }
+            .onDisappear {
+                guard model.state == .unlocked else { return }
+                model.placeKeeper.leave(id)
+                // Saved or let go, so what was sealed as money locked under it is done with.
+                if isMoney { model.dropKeptMoneyForm() }
+            }
     }
 }
 
@@ -97,7 +105,8 @@ extension View {
     /// writes nothing while nothing is unsaved, so that the screen doesn't come back for no reason.
     /// It reads the screen's state as it is at that moment, so it should read `@State` and bindings,
     /// not values copied when the screen appeared.
-    func keepsPlaceOnLock(_ write: @escaping PlaceKeeper.Write) -> some View {
-        modifier(KeepsPlaceOnLock(write: write))
+    /// - Parameter isMoney: it may hold an amount, so with the money lock on it is kept behind that lock.
+    func keepsPlaceOnLock(isMoney: Bool = false, _ write: @escaping PlaceKeeper.Write) -> some View {
+        modifier(KeepsPlaceOnLock(isMoney: isMoney, write: write))
     }
 }

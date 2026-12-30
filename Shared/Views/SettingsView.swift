@@ -1746,11 +1746,13 @@ struct KnowsView: View {
             }
 
             // Where you were when Inglenook locked, waiting to be put back (Michael's decision, 23 Dec 2026).
-            if let kept = model.vault.keptPlace {
+            let kept = model.vault.keptPlace, sealedAt = model.vault.moneyLock?.formKeptAt
+            if let savedAt = kept?.savedAt ?? sealedAt {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(kept.listings, id: \.self) { Text($0) }
-                        Text("Kept \(kept.savedAt.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()))")
+                        ForEach(kept?.listings ?? [], id: \.self) { Text($0) }
+                        if sealedAt != nil { Text("A money form, behind the money lock") }
+                        Text("Kept \(savedAt.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()))")
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
                     }
@@ -1920,7 +1922,7 @@ struct FactEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .wayOut(.page(hasChanges: changed))
+        .wayOut(keeping: $text, as: .fact, of: item.id.uuidString, onAPage: true) { $0 }
         .saveButton(missing: WhatIsMissing.words(text, says: "Type the fact, or delete it.")) { if changed { save() } else { dismiss() } }
     }
 

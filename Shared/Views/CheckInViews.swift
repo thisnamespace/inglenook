@@ -328,11 +328,6 @@ struct CheckInEditor: View {
     @State private var chime: CheckInChime?
     private let original: CheckIn
     private let isNew: Bool
-    /// The check-in as the form showed it on opening, so only the person's own changes make
-    /// Cancel ask first.
-    @State private var baseline: CheckIn?
-
-    private var hasChanges: Bool { baseline.map { edited != $0 } ?? false }
 
     init(checkIn: CheckIn) {
         original = checkIn
@@ -359,6 +354,27 @@ struct CheckInEditor: View {
         _planned = State(initialValue: checkIn.planned ?? 0)
         _asksOn = State(initialValue: checkIn.asksOn ?? "")
         _chime = State(initialValue: checkIn.chime)
+    }
+
+    /// The boxes put back after a lock, from the check-in as it stood.
+    private func putBack(_ checkIn: CheckIn) {
+        if case .own(let text) = checkIn.subject { question = text }
+        person = checkIn.person ?? ""
+        weekdays = checkIn.weekdays
+        start = Self.date(checkIn.start)
+        last = Self.date(checkIn.lastAsk)
+        keepAsking = checkIn.keepAsking
+        gap = checkIn.gap
+        voiceSteps = checkIn.steps.contains(.voiceTwice) ? 2 : checkIn.steps.contains(.voice) ? 1 : 0
+        shrinkingGap = checkIn.shrinkingGap
+        alarm = checkIn.finishesWithAlarm
+        maxTries = checkIn.maxTries
+        isMedication = checkIn.isMedication
+        routine = checkIn.routineSteps
+        afterLastEvent = checkIn.startsAfterLastEvent
+        planned = checkIn.planned ?? 0
+        asksOn = checkIn.asksOn ?? ""
+        chime = checkIn.chime
     }
 
     var body: some View {
@@ -516,9 +532,10 @@ struct CheckInEditor: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.cancel(hasChanges: hasChanges))
+            .wayOut(keeping: Binding(get: { edited }, set: { putBack($0) }), as: .checkIn, of: original.id) { checkIn in
+                if case .own(let text) = checkIn.subject { text } else { "" }
+            }
             .saveButton(missing: missing) { save() }
-            .onAppear { if baseline == nil { baseline = edited } }
         }
     }
 

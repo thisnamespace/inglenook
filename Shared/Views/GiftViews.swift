@@ -93,6 +93,24 @@ struct GiftDraftView: View {
 
     private var priceIsWrong: Bool { !price.isEmpty && Bills.pence(from: price) == nil }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var who: String
+        var what: String
+        var size: String?
+        var price: String
+    }
+
+    private var typed: Typed {
+        get { Typed(who: who, what: what, size: draft.size, price: price) }
+        nonmutating set {
+            who = newValue.who
+            what = newValue.what
+            draft.size = newValue.size
+            price = newValue.price
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -129,7 +147,7 @@ struct GiftDraftView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: who, what, price, draft.size)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .gift, mayKeep: draft.source == .typed) { $0.what }
             .saveButton("Add", missing: WhatIsMissing.gift(who: who, what: what, priceIsWrong: priceIsWrong), action: add)
             .onAppear {
                 who = draft.personID.flatMap { model.vault.gifts.person($0)?.name } ?? draft.who

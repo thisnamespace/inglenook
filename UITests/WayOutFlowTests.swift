@@ -105,6 +105,20 @@ extension FlowTests {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stayed up after Send.")
     }
 
+    /// A form half filled in as the phone locked comes back over Home's day, on what was typed, and still asks.
+    @MainActor
+    func testWhatWasTypedComesBackAfterALock() throws {
+        try launch(arguments: Self.home + ["-InglenookComeBack", "nextweek"])
+        let bar = app.navigationBars["Next week"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "The form didn't come back.")
+        let typed = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "Fewer clubs")).firstMatch
+        XCTAssertTrue(typed.waitForExistence(timeout: 5), "What was typed didn't come back.")
+        snap("Put back after a lock")
+        discardForm()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Today"].exists, "It didn't come back over the day.")
+    }
+
     /// Something typed is never dropped without a word, and Save says what is missing.
     @MainActor
     func testAFormAsksBeforeItDropsWhatWasTyped() throws {

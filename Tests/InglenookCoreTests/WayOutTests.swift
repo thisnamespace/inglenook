@@ -79,7 +79,8 @@ import Testing
 
     /// A Mac's sheet can't be swiped away, but an iPhone's needs a button as much: Today over Home had one on the Mac only.
     @Test func noWayOutIsForTheMacAlone() {
-        for file in Self.views {
+        // The Mac's own share sheet stands in for iOS's, so it is on the Mac alone.
+        for file in Self.views where file.name != "OutboundSheet.swift" {
             var conditions: [String] = []
             for line in file.code.split(separator: "\n", omittingEmptySubsequences: false).map({ $0.trimmingCharacters(in: .whitespaces) }) {
                 if line.hasPrefix("#if ") {
@@ -111,7 +112,7 @@ import Testing
     @Test func aScreenKeepsAPlaceOnlyForSomethingUnsaved() {
         var count = 0
         for file in Self.views where file.name != "ReopenKeptPlace.swift" {
-            for found in Self.matches(#"\.keepsPlaceOnLock \{"#, in: file.code) {
+            for found in Self.matches(#"\.keepsPlaceOnLock(?:\([^)]*\))? \{"#, in: file.code) {
                 count += 1
                 let write = Self.block(file.code, from: found.end - 1)
                 // Capture's own function gives nothing back once every draft is dealt with.
@@ -119,6 +120,20 @@ import Testing
             }
         }
         #expect(count > 5)
+    }
+
+    /// A PIN, a password, a key or a recovery code is never on a form that is kept.
+    @Test func nothingSecretIsKeptAcrossALock() {
+        var secret = 0
+        for file in Self.views {
+            for found in Self.matches(#"struct (\w+)[^{]*: [^{]*\bView\b[^{]*\{"#, in: file.code) {
+                let screen = Self.block(file.code, from: found.end - 1)
+                guard ["SecureField(", "MoneySecretField(", "RecoveryCode", "CopySecretButton("].contains(where: { screen.contains($0) }) else { continue }
+                secret += 1
+                #expect(!screen.contains("wayOut(keeping:") && !screen.contains("keepsPlaceOnLock"), "\(found.words[0]) keeps something secret")
+            }
+        }
+        #expect(secret > 3)
     }
 
     // MARK: Reading the source

@@ -631,6 +631,7 @@ struct HomeFactEditor: View {
             .lookRows()
         }
         .pushedTitle("Learned from your home")
+        .wayOut(askingAbout: text, onAPage: true)
         .lookPage()
     }
 }

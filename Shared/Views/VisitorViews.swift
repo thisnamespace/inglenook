@@ -405,6 +405,24 @@ struct ComingSheet: View {
     @State private var events: [FamilyEvent] = []
     @State private var problem: String?
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var day: Date
+        var hasTime: Bool
+        var staysOver: Bool
+        var last: Date
+    }
+
+    private var typed: Typed {
+        get { Typed(day: day, hasTime: hasTime, staysOver: staysOver, last: last) }
+        nonmutating set {
+            day = newValue.day
+            hasTime = newValue.hasTime
+            staysOver = newValue.staysOver
+            last = newValue.last
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -445,7 +463,7 @@ struct ComingSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: day, hasTime, staysOver, last)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .visit, within: visitor.id.uuidString) { _ in visitor.name }
             .saveButton(missing: nil, action: save)
             .onAppear(perform: start)
         }

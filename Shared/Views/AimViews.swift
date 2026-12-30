@@ -373,6 +373,26 @@ struct AimForm: View {
         model.vault.profiles.people.filter { $0.stage == .child && people.contains($0.id) && model.vault.stars.collects($0.name) }
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var title: String
+        var people: Set<UUID>
+        var times: Int
+        var ends: Date
+        var givesStars: Bool
+    }
+
+    private var typed: Typed {
+        get { Typed(title: title, people: people, times: times, ends: ends, givesStars: givesStars) }
+        nonmutating set {
+            title = newValue.title
+            people = newValue.people
+            times = newValue.times
+            ends = newValue.ends
+            givesStars = newValue.givesStars
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -423,7 +443,7 @@ struct AimForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: title, people, times, ends, givesStars)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .aim, of: subject.aim?.id.uuidString) { $0.title }
             .saveButton(missing: nil, action: save)
             .onAppear {
                 guard !started else { return }

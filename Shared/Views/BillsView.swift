@@ -346,7 +346,7 @@ struct BillForm: View {
         }
     }
 
-    private struct Fields: Equatable {
+    private struct Fields: Codable, Equatable {
         var kind: DueKind
         var title: String
         var hasDate: Bool
@@ -366,7 +366,6 @@ struct BillForm: View {
     let subject: Subject
     /// Told once it is saved, as Capture takes its card off the list.
     private let onSaved: (() -> Void)?
-    private let opened: Fields
     @State private var fields: Fields
     @State private var error: String?
     @State private var moneySheet: MoneySheet?
@@ -401,7 +400,6 @@ struct BillForm: View {
                 start.period = email.period ?? extras?.price?.period ?? period
             }
         }
-        opened = start
         _fields = State(initialValue: start)
     }
 
@@ -531,7 +529,13 @@ struct BillForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.cancel(hasChanges: fields != opened))
+            // What a statement or an email filled in goes with it: neither's words are kept.
+            .wayOut(keeping: $fields, as: .bill, of: subject.item?.id, mayKeep: subject.found == nil && subject.email == nil,
+                    title: { $0.title }, withoutAmounts: { fields in
+                        var bare = fields
+                        bare.price = ""
+                        return bare
+                    })
             .saveButton(subject.item == nil ? "Add" : "Save",
                         missing: WhatIsMissing.bill(name: name, priceIsWrong: priceIsWrong, mayAdd: model.canWriteReminders), action: save)
             .onAppear { if !model.moneyIsLocked { wasOpen = true } }

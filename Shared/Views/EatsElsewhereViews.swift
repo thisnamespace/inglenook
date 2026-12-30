@@ -115,6 +115,24 @@ private struct EatsElsewhereEditor: View {
         EatsElsewhere(id: id, person: person, place: place, weekdays: weekdays, slots: slots)
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var person: UUID
+        var place: String
+        var weekdays: Set<Int>
+        var slots: Set<MealSlot>
+    }
+
+    private var typed: Typed {
+        get { Typed(person: person, place: place, weekdays: weekdays, slots: slots) }
+        nonmutating set {
+            person = newValue.person
+            place = newValue.place
+            weekdays = newValue.weekdays
+            slots = newValue.slots
+        }
+    }
+
     var body: some View {
         Form {
             Section {
@@ -169,7 +187,7 @@ private struct EatsElsewhereEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .lookPage()
-        .wayOut(askingAbout: person, place, weekdays, slots)
+        .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .eatsElsewhere, of: id.uuidString) { $0.place }
         .saveButton(missing: WhatIsMissing.eatsElsewhere(draft)) {
             let entry = draft
             model.setMeals { $0.setElsewhere(entry, today: MealDay.stamp(Date(), calendar: .current), calendar: .current) }

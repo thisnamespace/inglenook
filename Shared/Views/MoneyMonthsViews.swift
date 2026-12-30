@@ -292,7 +292,7 @@ struct MoneyMonthsView: View {
 }
 
 /// A budget for each category, all of them optional.
-private struct MoneyBudgetsForm: View {
+struct MoneyBudgetsForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let opened: [MoneyCategory: String]
@@ -349,7 +349,7 @@ private struct MoneyBudgetsForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.cancel(hasChanges: hasChanges))
+            .wayOut(keeping: $typed, as: .budgets, title: { _ in "" }, withoutAmounts: { _ in nil })
             .saveButton(missing: model.moneyIsLocked ? "Unlock money first."
                             : Self.categories.contains { isWrong($0) } ? "Type each amount as a number, such as 400." : nil) {
                 if hasChanges { save() } else { dismiss() }

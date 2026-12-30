@@ -308,6 +308,24 @@ struct StoryForm: View {
         _justMe = State(initialValue: subject.story?.justMe ?? false)
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var title: String
+        var justMe: Bool
+        var isFamily: Bool
+        var people: Set<UUID>
+    }
+
+    private var typed: Typed {
+        get { Typed(title: title, justMe: justMe, isFamily: isFamily, people: people) }
+        nonmutating set {
+            title = newValue.title
+            justMe = newValue.justMe
+            isFamily = newValue.isFamily
+            people = newValue.people
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -320,7 +338,7 @@ struct StoryForm: View {
                 .lookRows()
                 if let story = subject.story { existing(story) } else { who }
             }
-            .wayOut(askingAbout: title, justMe, isFamily, people)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .story, of: subject.story?.id.uuidString) { $0.title }
             .saveButton(missing: nil, action: save)
             .lookPage()
             .navigationTitle(subject.story == nil ? "A story" : "Change it")
@@ -437,6 +455,37 @@ struct StoryMomentForm: View {
         _justMe = State(initialValue: moment?.justMe ?? false)
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`). The picture by its identifier, as the story keeps it.
+    private struct Typed: Codable, Equatable {
+        var words: String
+        var title: String
+        var saidBy: String
+        var day: Date
+        var exactness: String
+        var chapterID: UUID?
+        var picture: StoryPicture?
+        var isQuiet: Bool
+        var justMe: Bool
+    }
+
+    private var typed: Typed {
+        get {
+            Typed(words: words, title: title, saidBy: saidBy, day: day, exactness: exactness.rawValue, chapterID: chapterID, picture: picture,
+                  isQuiet: isQuiet, justMe: justMe)
+        }
+        nonmutating set {
+            words = newValue.words
+            title = newValue.title
+            saidBy = newValue.saidBy
+            day = newValue.day
+            exactness = StoryWhen.Exactness(rawValue: newValue.exactness) ?? .day
+            chapterID = newValue.chapterID
+            picture = newValue.picture
+            isQuiet = newValue.isQuiet
+            justMe = newValue.justMe
+        }
+    }
+
     var body: some View {
         let story = subject.storyID.flatMap { model.vault.stories.story($0) }
         NavigationStack {
@@ -482,7 +531,8 @@ struct StoryMomentForm: View {
                 .lookRows()
                 if let moment = subject.moment { place(moment) }
             }
-            .wayOut(askingAbout: words, saidBy, title, exactness, day, chapterID, picture, isQuiet, justMe)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .storyMoment, of: subject.moment?.id.uuidString,
+                    within: subject.storyID?.uuidString) { $0.words }
             .saveButton(missing: nil, action: save)
             .lookPage()
             .navigationTitle(subject.moment == nil ? "A moment" : "Change it")

@@ -96,7 +96,7 @@ struct NextWeekSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(isAnswered ? .close : .cancel(hasChanges: WhatIsMissing.words(words, says: "") == nil))
+            .wayOut(keeping: $words, as: .nextWeek, isDone: isAnswered) { $0 }
             .saveButton("Keep it", missing: nil, isShown: !isAnswered, identifier: "next-week-keep", action: keep)
             .onAppear { if answersAtOnce, kept == nil, !isHard { keep() } }
             .sheet(item: $card) { DistressCardView(carryOn: $0.carryOn, about: aboutEating ? .eating : .distress) }

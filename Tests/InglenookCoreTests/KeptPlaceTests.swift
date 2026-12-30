@@ -172,8 +172,13 @@ struct KeptPlaceTests {
         var changed = opened
         changed.location = "Swimming baths"
         #expect(changed.isWorthKeeping(started: opened))
-        // A new event is kept as it is, even untouched.
+        // A new event is kept once it says something, and not when the form was only opened.
         #expect(Self.event.isWorthKeeping(started: Self.event))
+        var blank = Self.event
+        blank.title = " "
+        blank.location = ""
+        blank.notes = nil
+        #expect(!blank.isWorthKeeping(started: blank))
 
         #expect(!Self.reminder.isWorthKeeping(started: Self.reminder))
         var moved = Self.reminder

@@ -107,7 +107,7 @@ private struct FavouriteRowLabel: View {
 }
 
 /// A favourite that is only a name: put right, given its recipe, or taken off.
-private struct FavouriteEditor: View {
+struct FavouriteEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let favourite: FavouriteDish
@@ -144,7 +144,7 @@ private struct FavouriteEditor: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.cancel(hasChanges: title != favourite.title))
+            .wayOut(keeping: $title, as: .favourite, of: favourite.id.uuidString) { $0 }
             .saveButton(missing: WhatIsMissing.name(title)) {
                 model.setMeals { $0.renameFavourite(favourite.id, to: title) }
                 dismiss()
@@ -170,8 +170,12 @@ struct DishListSheet: View {
     @State private var lines: [DishLine] = []
     @ScaledMetric(relativeTo: .body) private var boxHeight: CGFloat = 140
 
+    /// It came from Capture, so its words may be someone else's and aren't kept across a lock.
+    private let isShared: Bool
+
     init(text: String = "", done: @escaping ([FavouriteDish.ID]) -> Void) {
         self.done = done
+        isShared = !text.isEmpty
         _text = State(initialValue: text)
     }
 
@@ -225,7 +229,7 @@ struct DishListSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.cancel(hasChanges: !text.isEmpty))
+            .wayOut(keeping: $text, as: .dishList, mayKeep: !isShared) { $0 }
             .saveButton("Add \(chosen)", missing: chosen == 0 ? "Switch on at least one dinner to add." : nil, isShown: !lines.isEmpty,
                         identifier: "dish-list-add", action: add)
         }

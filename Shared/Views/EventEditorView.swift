@@ -357,7 +357,7 @@ struct EventEditorView: View {
             // A lock keeps the form as it is, to open again after Face ID (Michael's decision, 23 Dec 2026).
             .keepsPlaceOnLock { place in
                 let now = kept
-                if started.map({ now.isWorthKeeping(started: $0) }) ?? true { place.form = .event(now) }
+                if hasChanges || started.map({ now.isWorthKeeping(started: $0) }) ?? true { place.form = .event(now) }
             }
             .lookPage()
         }

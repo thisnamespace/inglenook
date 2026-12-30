@@ -225,6 +225,28 @@ struct FirstForm: View {
         _justMe = State(initialValue: subject.first?.justMe ?? false)
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var line: String
+        var words: String
+        var day: Date
+        var kind: FirstKind?
+        var childID: UUID?
+        var justMe: Bool
+    }
+
+    private var typed: Typed {
+        get { Typed(line: line, words: words, day: day, kind: kind, childID: childID, justMe: justMe) }
+        nonmutating set {
+            line = newValue.line
+            words = newValue.words
+            day = newValue.day
+            kind = newValue.kind
+            childID = newValue.childID
+            justMe = newValue.justMe
+        }
+    }
+
     var body: some View {
         let children = model.firstsChildren
         NavigationStack {
@@ -275,7 +297,7 @@ struct FirstForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: line, words, day, childID, kind, justMe)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .first, of: subject.first?.id.uuidString) { $0.line }
             .saveButton(missing: nil, action: save)
             .onAppear {
                 if childID == nil, children.count == 1 { childID = children[0].id }
@@ -444,6 +466,26 @@ struct QuestionForm: View {
         _justMe = State(initialValue: subject.question?.justMe ?? false)
     }
 
+    /// Every box on the form, kept across a lock and put back (`KeptTyped`).
+    private struct Typed: Codable, Equatable {
+        var text: String
+        var to: QuestionFor
+        var childID: UUID?
+        var answer: String
+        var justMe: Bool
+    }
+
+    private var typed: Typed {
+        get { Typed(text: text, to: to, childID: childID, answer: answer, justMe: justMe) }
+        nonmutating set {
+            text = newValue.text
+            to = newValue.to
+            childID = newValue.childID
+            answer = newValue.answer
+            justMe = newValue.justMe
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -489,7 +531,7 @@ struct QuestionForm: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: text, to, childID, answer, justMe)
+            .wayOut(keeping: Binding(get: { typed }, set: { typed = $0 }), as: .question, of: subject.question?.id.uuidString) { $0.text }
             .saveButton(missing: nil, action: save)
         }
         #if os(macOS)

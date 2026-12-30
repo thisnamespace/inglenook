@@ -283,7 +283,7 @@ struct DinnerShoppingSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(askingAbout: text)
+            .wayOut(keeping: $text, as: .dinnerShopping, of: dinner.id.uuidString, within: dinner.day) { _ in dinner.title }
             .saveButton("Add", missing: WhatIsMissing.words(text, says: "Type what to buy."), action: add)
         }
         #if os(macOS)

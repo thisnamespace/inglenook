@@ -29,6 +29,10 @@ public struct MoneyLock: Codable, Sendable, Hashable {
         self.biometrics = biometrics
     }
 
+    /// When a money form part-way through was sealed in the store as money locked. The form itself is only in there
+    /// (`MoneyStore.form`). Nil means there is none to put back, whatever the store still holds.
+    public var formKeptAt: Date?
+
     public var hasKeptCode: Bool { codeKept == true }
 
     /// How long it stays open after it was opened. It also locks as soon as Inglenook is left.
@@ -51,6 +55,9 @@ public struct MoneyStore: Codable, Sendable, Hashable {
     var paymentsKey: Data?
     /// The picture the person chose for a place (`PlaceLooks`). Here since it names where they spend.
     public var looks: PlaceLooks?
+    /// A bill or budgets part-way through being filled in as money locked, with its amounts, put back once when
+    /// money is next opened (Michael's decision, 30 Dec 2026).
+    public var form: KeptTyped?
     /// The rules its months were last added up by (`PayeeRules.version`).
     var rules: Int?
     /// When each amount no bill has was first seen to be, so it goes a month later.

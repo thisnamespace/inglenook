@@ -10,6 +10,8 @@ public enum KeptForm: Codable, Sendable, Equatable {
     case reminder(KeptReminder)
     case recipe(KeptRecipe)
     case book(KeptBook)
+    /// Any other form (Michael's decision, 30 Dec 2026).
+    case typed(KeptTyped)
 
     /// What Settings, What Inglenook knows says about it.
     public var listing: String {
@@ -22,6 +24,8 @@ public enum KeptForm: Codable, Sendable, Equatable {
             KeptText.line(recipe.recipeID == nil ? "A new recipe" : "Changes to a recipe", title: recipe.title)
         case .book(let book):
             KeptText.line(book.bookID == nil ? "A new book" : "Changes to a book", title: book.book.title)
+        case .typed(let typed):
+            typed.listing
         }
     }
 }
@@ -70,10 +74,10 @@ public struct KeptEvent: Codable, Sendable, Equatable {
                    repeats: repeats, alerts: alerts, notes: notes)
     }
 
-    /// A new event is kept as it is. A change to one already in the calendar is kept only once
+    /// A new event is kept once it says something, so a form merely opened doesn't come back. A change to one already in the calendar is kept only once
     /// something on the form differs from the event, so an event merely opened isn't copied (rule 6).
     public func isWorthKeeping(started: KeptEvent) -> Bool {
-        existingID == nil || self != started
+        existingID == nil ? KeptText.saysAnything(title, location, notes ?? "") : self != started
     }
 }
 
@@ -105,9 +109,9 @@ public struct KeptReminder: Codable, Sendable, Equatable {
         self.listID = listID
     }
 
-    /// As for an event: a change to a reminder already in Reminders is kept only once it differs.
+    /// As for an event: a new one once it has a title, and a change to one already in Reminders only once it differs.
     public func isWorthKeeping(started: KeptReminder) -> Bool {
-        existingID == nil || self != started
+        existingID == nil ? KeptText.saysAnything(title) : self != started
     }
 }
 
@@ -235,6 +239,10 @@ public struct KeptSwap: Codable, Sendable, Hashable {
 
 /// Wording for What Inglenook knows.
 enum KeptText {
+    static func saysAnything(_ texts: String...) -> Bool {
+        texts.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     /// Long enough to recognise, short enough for a line.
     static let shown = 60
 
