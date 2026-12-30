@@ -56,6 +56,8 @@ struct CostMark: Sendable {
     let model: String
     let what: CostFeature
     let key: String?
+    /// The family's key it goes with, or nil for the person's own (`FamilyKeyHere`).
+    var familyKey: UUID? = nil
     let request: Data?
 }
 
@@ -93,7 +95,7 @@ extension AppModel {
     func costMark(_ request: URLRequest, for what: CostFeature) -> CostMark? {
         guard let kind = request.url?.host.flatMap({ WebSearch.kind(forHost: $0) }) else { return nil }
         return CostMark(kind: kind, model: AnswerUsage.model(askedFor: request) ?? kind.defaultModel, what: what,
-                        key: CostBook.mark(of: vault.brainKey(for: kind)), request: request.httpBody)
+                        key: CostBook.mark(of: vault.ownBrainKey(for: kind)), familyKey: vault.familyAIKeyID(in: request, kind: kind), request: request.httpBody)
     }
 
     /// `GuardedHTTP.send`, for a brain: the same guard, and what the answer used is counted however it ends.
@@ -110,7 +112,7 @@ extension AppModel {
             return CountedAnswer(data: sent.data, host: sent.host, bytesSent: sent.bytesSent, cost: cost)
         } catch {
             if let mark, let usage = UsageMeter(kind: mark.kind).used(after: error, written: "", request: mark.request) { count(usage, from: mark) }
-            throw error
+            throw familyKeyError(error, from: mark)
         }
     }
 
@@ -132,7 +134,7 @@ extension AppModel {
         }
         let use = vault.costs.use(usage, for: mark.what, askedFor: mark.model, kind: mark.kind, at: now, calendar: .current)
         let name = vault.ownDevices?.deviceName ?? ""
-        update { $0.costs.record(use, keyMark: mark.key, deviceName: name) }
+        update { $0.countUse(use, familyKeyID: mark.familyKey, keyMark: mark.key, deviceName: name) }
         return CostSum(uses: 1, cost: use.cost ?? 0, estimates: use.isEstimate ? 1 : 0, unpriced: use.cost == nil ? 1 : 0)
     }
 
@@ -152,7 +154,7 @@ extension AppModel {
 
     /// What stops something from going now, or nil.
     func costStop(_ job: CostJob, now: Date = Date()) -> CostStop? {
-        CostGate.stop(job, book: vault.costs, asker: vault.costAsker, now: now, calendar: .current)
+        vault.costStop(job, now: now, calendar: .current)
     }
 
     /// Asks before something that would go past a limit, over whatever is in front. Gives the brain to send it
@@ -181,6 +183,10 @@ extension AppModel {
             update { $0.costs.carryOn(settings.kind, now: Date(), calendar: .current) }
             return settings
         case .onDevice: return .onDevice
+        case .ownKey:
+            // Their own key has limits of its own, looked at in the same way.
+            useOwnKeyForNow(for: settings.kind)
+            return try await agreeCost(settings, guess, onDevice: onDevice)
         case .raise, .givePrice, .newConversation, .askOwner, .notNow: throw CostNotAgreed()
         }
     }
@@ -237,6 +243,10 @@ extension AppModel {
         case .forToday:
             update { $0.costs.carryOn(turn.job.kind, now: Date(), calendar: .current) }
             await send(id, turn)
+        case .ownKey:
+            // Not agreed past their own key's limits: those are looked at next.
+            useOwnKeyForNow(for: turn.job.kind)
+            await send(id, turn, agreed: false)
         case .thisConversation:
             costs.conversationAgreed = CostGate.agreed(after: turn.job.conversation)
             await send(id, turn)
@@ -253,9 +263,9 @@ extension AppModel {
     }
 
     /// Sends what waited, once.
-    private func send(_ id: Exchange.ID?, _ turn: CostTurn) async {
+    private func send(_ id: Exchange.ID?, _ turn: CostTurn, agreed: Bool = true) async {
         if let id { drop(id) }
-        costs.agreedOnce = true
+        costs.agreedOnce = agreed
         defer { costs.agreedOnce = false }
         switch turn.waiting {
         case .question(let words, let feature, let brain, let handedOver):
@@ -269,7 +279,8 @@ extension AppModel {
 
     /// The quiet line, once a day, under the answer that used most of today's share. Never for a child.
     func quietCostLine(_ kind: BrainKind) -> String? {
-        guard state == .unlocked, kind.usesYourKey, vault.costAsker == .owner else { return nil }
+        // The family's key has only its month, and says nothing until that is used.
+        guard state == .unlocked, kind.usesYourKey, vault.costAsker == .owner, vault.keyPayer(for: kind) == .own else { return nil }
         var isDue = false
         let now = Date()
         // Looked at in a copy first, so an ordinary answer doesn't write the vault.

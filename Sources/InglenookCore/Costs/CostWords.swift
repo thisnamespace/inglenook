@@ -60,6 +60,7 @@ public enum CostWords {
         }
         return switch stop {
         case .month(let amount, _): "The month's \(dollars(amount)) is used."
+        case .familyMonth(let amount, _, _, _): "The family key's \(dollars(amount)) for the month is used."
         case .today(let share, _, _): "You've used today's \(dollars(share)). Carry on?"
         case .conversation(let used): "This conversation has used \(dollars(used))."
         case .costly(let least, let most): "This will probably cost \(dollars(from: least, to: most)). Go ahead?"
@@ -75,6 +76,8 @@ public enum CostWords {
         }
         return switch stop {
         case .month(_, let next): "It starts again on \(next.words)."
+        case .familyMonth(_, let next, let isMine, let hasOwn): "It starts again on \(next.words)." + (hasOwn ? " Your own key can answer until then, and what it costs is yours."
+            : isMine ? "" : " A key of your own can answer until then. Add one in Settings, Brain.")
         case .today(_, let amount, let coming): forecast(coming, amount: amount)
         case .conversation: "A new one costs less, because the whole conversation is sent each time."
         case .costly: "That is more than you usually let one thing cost. It is a guess, from how much there is to read and look up."
@@ -87,6 +90,8 @@ public enum CostWords {
         if asker == .child { return title(stop, asker: asker) + (stop.isConversation ? "" : " Ask a grown-up, or try again tomorrow.") }
         return switch stop {
         case .month(let amount, _): "You've used the month's \(dollars(amount)). Shall I ask just this one?"
+        case .familyMonth(let amount, _, let isMine, let hasOwn): "The family key's \(dollars(amount)) for the month is used." + (hasOwn ? " Say use my own key, or not now."
+            : isMine ? " Shall I ask just this one?" : "")
         case .today(let share, _, _): "You've used today's \(dollars(share)). Shall I carry on?"
         case .conversation(let used): "This conversation has used \(dollars(used)). Shall I carry on, or start a new one?"
         case .costly(let least, let most): "This will probably cost \(dollars(from: least, to: most)). Shall I go ahead?"
@@ -104,6 +109,7 @@ public enum CostWords {
         case .thisConversation: "Carry on"
         case .onDevice: "Use the AI on this device instead"
         case .askOwner: "Ask whose key it is"
+        case .ownKey: "Use my own key"
         case .notNow: "Not now"
         }
     }
@@ -118,6 +124,7 @@ public enum CostWords {
         if asker == .child { return "Waiting. A grown-up can run it." }
         return switch stop {
         case .month(_, let next): "Waiting: the month's amount for AI is used. It starts again on \(next.words)."
+        case .familyMonth(_, let next, _, _): "Waiting: the family key's amount for the month is used. It starts again on \(next.words)."
         case .today: "Waiting: today's share for AI is used, or this would go past it. It tries again tomorrow."
         case .costly: "Waiting: this would probably cost more than you let one question. Run it yourself, or change the limit in Settings, Brain, Spending."
         case .noPrice(let model): "Waiting: Inglenook doesn't know what \(model) costs. Type its price in Settings, Brain, Spending."

@@ -23,8 +23,10 @@ private struct CostChoiceRows: View {
             ForEach(choices, id: \.self) { choice in
                 switch choice {
                 case .raise:
-                    NavigationLink(CostWords.label(choice, for: stop)) { SpendingLimitsView(kind: job.kind) }
-                        .accessibilityIdentifier("cost-raise")
+                    NavigationLink(CostWords.label(choice, for: stop)) {
+                        if case .familyMonth = stop { FamilyAIKeyView() } else { SpendingLimitsView(kind: job.kind) }
+                    }
+                    .accessibilityIdentifier("cost-raise")
                 case .givePrice:
                     NavigationLink(CostWords.label(choice, for: stop)) { ModelPriceView(kind: job.kind, model: job.model) }
                         .accessibilityIdentifier("cost-givePrice")

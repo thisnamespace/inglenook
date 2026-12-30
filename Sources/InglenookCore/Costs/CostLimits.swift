@@ -168,8 +168,8 @@ extension CostBook {
 
 // MARK: Who may go over
 
-/// Whether someone who isn't the key's owner may go past their share. Nobody can use another person's key yet:
-/// a key never leaves the device it was typed on. This is what a shared one would follow.
+/// Whether someone who isn't the key's owner may go past their share. A person's own key never leaves the device it was
+/// typed on. The family's has one limit for everyone and no parts (`FamilyKeyHere`).
 public enum GoingOver: String, Codable, Sendable, CaseIterable {
     case yes, askMe, no
 }
@@ -195,6 +195,9 @@ extension Vault {
 public enum CostStop: Sendable, Equatable {
     /// The month's amount is used.
     case month(amount: Int, next: CostDay)
+    /// The same for the family's key, across every phone. `isMine`: this person added it. `hasOwn`: they have a key of
+    /// their own for this company, to use in its place if they say so.
+    case familyMonth(amount: Int, next: CostDay, isMine: Bool, hasOwn: Bool)
     /// Today's share is used.
     case today(share: Int, amount: Int, forecast: CostForecast)
     /// The conversation has cost more than its limit.
@@ -219,6 +222,8 @@ public enum CostChoice: String, Sendable, CaseIterable {
     case onDevice
     /// Ask the adult whose key it is.
     case askOwner
+    /// This person's own key, in place of the family's, until the family's month starts again.
+    case ownKey
     case notNow
 }
 
@@ -246,7 +251,10 @@ public struct CostJob: Sendable {
 public enum CostGate {
     /// What stops this from going, or nil when nothing does. The month's amount comes before today's share, and
     /// a limit on the whole before a limit on one conversation or question.
-    public static func stop(_ job: CostJob, book: CostBook, asker: CostAsker = .owner, now: Date, calendar: Calendar) -> CostStop? {
+    /// - Parameter elsewhere: spent this month and not in the book, for the family's key.
+    /// - Parameter daily: whether the month is shared out over its days. The family's key has only the month.
+    public static func stop(_ job: CostJob, book: CostBook, asker: CostAsker = .owner, elsewhere: Int = 0, daily: Bool = true,
+                            now: Date, calendar: Calendar) -> CostStop? {
         guard job.kind.usesYourKey else { return nil }
         let limits = book.limits(for: job.kind)
         let standing = book.standing(job.kind, now: now, calendar: calendar)
@@ -260,8 +268,8 @@ public enum CostGate {
             let amount = whole * part / 100, share = day * part / 100
             // What nobody asked for has to fit in what is left, and not only start before it runs out.
             let ahead = job.byItself ? guess?.upperBound ?? 0 : 0
-            if standing.spent.cost + ahead >= amount { return .month(amount: amount, next: standing.month.next) }
-            if !carriesOn, standing.spentToday.cost + ahead >= share { return .today(share: share, amount: amount, forecast: standing.forecast) }
+            if standing.spent.cost + elsewhere + ahead >= amount { return .month(amount: amount, next: standing.month.next) }
+            if daily, !carriesOn, standing.spentToday.cost + ahead >= share { return .today(share: share, amount: amount, forecast: standing.forecast) }
             if price == nil, !carriesOn { return .noPrice(model: job.model) }
         }
         if let limit = limits.conversationLimit, job.conversation >= max(limit, job.conversationAgreed), job.conversation > 0 {
@@ -289,6 +297,10 @@ public enum CostGate {
         }
         switch stop {
         case .month: return [.raise, .once] + device + [.notNow]
+        case .familyMonth(_, _, let isMine, let hasOwn):
+            // Going over is for whoever's money it is. Anyone else has their own key, if they have one.
+            let own: [CostChoice] = hasOwn ? [.ownKey] : []
+            return (isMine ? [.raise] + own + [.once] : own) + device + [.notNow]
         case .today: return [.once, .forToday] + device + [.notNow]
         case .costly: return [.once] + device + [.notNow]
         case .noPrice: return [.givePrice, .once, .forToday] + device + [.notNow]
@@ -301,7 +313,7 @@ public enum CostGate {
 
     /// Every word an answer to a stop is made of.
     private static let answering = Set(("no nope nah not don't never stop cancel leave it now thanks thank you use the ai on this my phone device instead "
-        + "start a new one again afresh conversation just only yes yeah yep ok okay sure please carry go ahead do keep going for today then and that's fine").split(separator: " ").map(String.init))
+        + "start a new one again afresh conversation just only yes yeah yep ok okay sure please carry go ahead do keep going for today then and that's fine own key mine").split(separator: " ").map(String.init))
 
     /// What someone said to a stop read out to them, or nil when it is no answer. A no anywhere wins, and
     /// nothing goes on anything less than a plain yes.
@@ -314,6 +326,8 @@ public enum CostGate {
         let no: Set<String> = ["no", "nope", "nah", "not", "don't", "never", "stop", "cancel", "leave"]
         if words.contains(where: no.contains) { return .notNow }
         if [" on this phone ", " on my phone ", " on the phone ", " on this device ", " on device "].contains(where: text.contains) { return offers(.onDevice) }
+        // Only when it is asked for by name: it is their own money.
+        if [" own key ", " my key "].contains(where: text.contains) { return offers(.ownKey) }
         if [" new one ", " start again ", " start afresh ", " new conversation "].contains(where: text.contains) { return offers(.newConversation) }
         if [" just this one ", " only this one ", " this one "].contains(where: text.contains) { return offers(.once) }
         let yes = [" yes ", " yeah ", " yep ", " ok ", " okay ", " sure ", " please ", " carry on ", " go on ", " go ahead ", " do it ", " keep going ", " for today "]

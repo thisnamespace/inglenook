@@ -229,6 +229,7 @@ private struct FamilyMemberSections: View {
         FamilyFirstsChoiceSection()
         FamilyStoriesChoiceSection()
         FamilySettingsLinkSection()
+        FamilyAIKeyLinkSection()
         invite
         sync
         leave
@@ -311,7 +312,7 @@ private struct FamilyMemberSections: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(removing?.role == .child ? "They go from every adult's phone." : FamilyRules.removeWarning)
+            Text(removing?.role == .child ? "They go from every adult's phone." : FamilyRules.removeWarning + model.familyKeyLeavingNote)
         }
     }
 
@@ -442,7 +443,7 @@ private struct FamilyMemberSections: View {
             Button(organiser ? "Stop the family" : "Leave", role: .destructive) { Task { problem = await model.leaveFamily() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(organiser ? FamilyRules.stopWarning : FamilyRules.removeWarning)
+            Text((organiser ? FamilyRules.stopWarning : FamilyRules.removeWarning) + model.familyKeyLeavingNote)
         }
     }
 }

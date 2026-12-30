@@ -2162,6 +2162,40 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The family's AI key (30 Dec 2026): none yet, one Sam added, one Robin added beside Sam's own, one with its month
+    /// used and one that has gone; the Brain screen and What Inglenook knows with it; at both sizes (`FamilyKeySeed`).
+    @MainActor
+    func testTheFamilysAIKeyPassesTheAudit() throws {
+        var findings: [String] = []
+        func seed(_ mode: String) -> [String] { ["-InglenookSeedBoard", "-InglenookSeedFamilyKey", mode] }
+        let shown: [(screen: String, name: String, seed: [String])] = [
+            ("familykey", "Family AI key, none yet", seed("none")), ("familykey", "Family AI key, yours", seed("mine")),
+            ("familykey", "Family AI key, someone else's", seed("theirs")), ("familykey", "Family AI key, month used", seed("used")),
+            ("familykey", "Family AI key, gone", seed("gone")), ("familykey", "Family AI key, no family", []),
+            ("brain", "Brain, on the family's key", seed("used")),
+            ("knows", "Known, with the family's key", seed("theirs"))
+        ]
+        for (screen, name, seed) in shown {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                closeSidebarOverContent(app)
+                settle(app)
+                if screen == "knows" {
+                    XCTAssertTrue(reveal(app.buttons["family-key-delete"].firstMatch, in: app, below: true, reach: 20), "The family's key isn't in What Inglenook knows")
+                }
+                let key = NSPredicate(format: "label CONTAINS 'an-invented-key' OR value CONTAINS 'an-invented-key'")
+                XCTAssertFalse(app.descendants(matching: .any).matching(key).firstMatch.exists, "\(name) shows a key")
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Spending (30 Dec 2026): a month under way with today's share used, a quiet day, a key with no limit yet, and no key
     /// at all; the limits, a day's uses, and What Inglenook knows; at both sizes (`CostSeed`).
     @MainActor

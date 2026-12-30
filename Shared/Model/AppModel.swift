@@ -241,6 +241,8 @@ final class AppModel {
         var alternatives: [BrainSettings] = []
         /// The shield stopped it: nothing was sent, and the words can be changed and sent again.
         var stoppedByShield = false
+        /// The family's key couldn't pay for it, and the person has one of their own to use instead (`FamilyKeyStopped`).
+        var offersOwnKey = false
         /// An answer the user pasted back from the Claude app, rather than a question.
         var pasted = false
         /// A turn web search answered, or that waits for "yes" or "skip". In memory only.
@@ -761,7 +763,7 @@ final class AppModel {
         var moved = false
         for kind in BrainKind.allCases where kind.needsAPIKey {
             guard let old = oldKeychainKeys.key(for: kind.rawValue) else { continue }
-            if vault.brainKey(for: kind) == nil { vault.setBrainKey(old, for: kind) }
+            if vault.ownBrainKey(for: kind) == nil { vault.setBrainKey(old, for: kind) }
             moved = true
         }
         guard moved else { return }
@@ -1090,7 +1092,7 @@ final class AppModel {
         case .privateCloud:
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
         case .claude, .openAI, .gemini:
-            guard vault.brainKey(for: settings.kind) != nil else { throw BrainError.missingAPIKey }
+            guard vault.brainKey(for: settings.kind) != nil else { throw vault.missingKey(for: settings.kind) }
         case .ollama:
             guard HostName.host(of: settings.ollamaHost) != nil else { throw BrainError.badHost }
         }
@@ -1256,7 +1258,7 @@ final class AppModel {
         let typed = typedKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let purpose = settings.kind == .ollama ? "Checked the connection" : "Checked the key"
         do {
-            let request = try BrainKeyCheck.request(settings: settings, apiKey: typed.isEmpty ? brainKey(for: settings.kind) : typed)
+            let request = try BrainKeyCheck.request(settings: settings, apiKey: typed.isEmpty ? vault.ownBrainKey(for: settings.kind) : typed)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: [],
                                                      bytesSent: request.httpBody?.count ?? 0)) {
@@ -1264,7 +1266,7 @@ final class AppModel {
             }
             let models = BrainKeyCheck.models(in: sent.data, kind: settings.kind)
             // Kept for each feature's model choice, only when the key checked is the one saved.
-            if state == .unlocked, typed.isEmpty || typed == brainKey(for: settings.kind) {
+            if state == .unlocked, typed.isEmpty || typed == vault.ownBrainKey(for: settings.kind) {
                 update { $0.setOfferedModels(models, for: settings.kind) }
             }
             return (BrainKeyCheck.worked(settings.kind, models: models.count), models)
@@ -2070,6 +2072,7 @@ final class AppModel {
             exchanges[index].error = reason
             exchanges[index].partial = nil
             exchanges[index].stoppedByShield = error is CloudShieldStop
+            exchanges[index].offersOwnKey = (error as? FamilyKeyStopped)?.hasOwn == true
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each. The phone's own
             // may be had with a word.
@@ -2224,7 +2227,10 @@ final class AppModel {
     /// Asks a turn that failed again, with a brain the user tapped. The failed turn stays in the
     /// thread with its reason; the new one is asked as a fresh question to that brain.
     func retry(_ exchange: Exchange, with brain: BrainSettings, spoken: Bool = false) async {
-        if let index = exchanges.firstIndex(where: { $0.id == exchange.id }) { exchanges[index].alternatives = [] }
+        if let index = exchanges.firstIndex(where: { $0.id == exchange.id }) {
+            exchanges[index].alternatives = []
+            exchanges[index].offersOwnKey = false
+        }
         await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: brain, spoken: spoken, handedOver: exchange.handedOver)
     }
 
@@ -2754,7 +2760,7 @@ final class AppModel {
                     } catch {
                         // What it had used by then still counts.
                         count(stream, from: counting, after: error)
-                        throw error
+                        throw familyKeyError(error, from: counting)
                     }
                     result.spent = count(stream, from: counting)
                     if counting != nil { result.usage = stream.usage.used(written: stream.text, request: request.httpBody) }

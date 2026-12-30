@@ -62,6 +62,7 @@ extension AppModel {
         // Whether or not Family is still switched on: what was shared doesn't outstay its 30 days.
         var family = vault.family
         if family?.clearIfSpaceLongGone() == true { update { $0.family = family } }
+        settleFamilyAIKey()
         guard MultiDevice.allows(.family, switchedOn: vault.family != nil && vault.policy.allows(.read, on: .family)) else { return }
         Task { await syncFamily() }
     }
@@ -93,6 +94,7 @@ extension AppModel {
         if readsFirsts { family.shareFirsts(firsts, people: aimPeople) }
         let stories = vault.stories
         if readsStories { family.shareStories(stories, people: aimPeople) }
+        family.shareAISpend(vault.familyKey)
         let report = await family.sync(over: transport, marks: familyMarks)
         familyActivity.syncing = false
         // CloudKit made the requests itself, so this line is how they are listed (rule 1). Held in
@@ -126,6 +128,7 @@ extension AppModel {
             vault.stories = storyBook
             vault.stars = stars
             if mealsChanged { vault.meals = latest }
+            vault.settleFamilyAIKey()
             // Conversations the other adults shared, under Family in Past conversations.
             if let replica = family.replica { vault.conversations.receive(from: replica, keep: vault.app.keepConversations, now: Date()) }
         }
@@ -499,14 +502,20 @@ extension AppModel {
         } catch {
             return FamilyWords.words(for: error)
         }
-        update { $0.family = family }
+        update {
+            $0.family = family
+            $0.settleFamilyAIKey()
+        }
         return nil
     }
 
     /// The family's space in iCloud has gone, and the user chose not to wait for it: what was shared goes
     /// from this phone now.
     func clearGoneFamily() {
-        update { $0.family?.clearGoneSpace() }
+        update {
+            $0.family?.clearGoneSpace()
+            $0.settleFamilyAIKey()
+        }
     }
 
     /// The user has read why this phone is out of the family: everything of the family's goes,
@@ -517,6 +526,7 @@ extension AppModel {
         update { vault in
             vault.family = nil
             vault.stepsTogether = .off
+            vault.settleFamilyAIKey()
             vault.conversations.leftFamily()
         }
     }

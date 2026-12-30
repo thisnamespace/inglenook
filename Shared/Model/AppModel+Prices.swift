@@ -111,6 +111,8 @@ extension AppModel {
             return error.errorDescription ?? "Not sent."
         } catch is PriceCheck.Refusal {
             return priceCheckProblem ?? "Nothing was sent."
+        } catch let stopped as FamilyKeyStopped {
+            return stopped.localizedDescription
         } catch BrainError.provider(let status, _) {
             // The request reached the provider: its line in the Sent log says Refused.
             return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."

@@ -176,6 +176,8 @@ public enum FamilyShareGate {
                 return .refused("A story about another grown-up is theirs to share.")
             }
             return aboutSomeonesHealth(shared.texts, members: members)
+        case .aiKey(let shared):
+            return check(shared, me: me, members: members)
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.
             if fact.text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil {

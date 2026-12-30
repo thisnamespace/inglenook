@@ -57,7 +57,10 @@ struct FamilyModelTests {
         .stories(.moment(SharedStoryMoment(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000E3")!,
                                            storyID: UUID(uuidString: "00000000-0000-0000-0000-0000000000E2")!, whose: SharedStoryOf(memberIDs: [ella], isFamily: false),
                                            chapterID: nil, when: "2026-07", title: "", words: "Sang to the ducks", saidBy: "", liked: "", kind: .other,
-                                           order: nil, at: Date(timeIntervalSince1970: 1_800_000_060))))
+                                           order: nil, at: Date(timeIntervalSince1970: 1_800_000_060)))),
+        .aiKey(.key(SharedAIKey(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000F0")!, kind: .claude, key: "an-invented-family-key", addedBy: sam,
+                                addedAt: Date(timeIntervalSince1970: 1_800_000_000), month: 20_000_000))),
+        .aiKey(.spent(SharedAISpend(keyID: UUID(uuidString: "00000000-0000-0000-0000-0000000000F0")!, deviceID: phone, month: "2027-01", cents: 320)))
     ]
 
     // MARK: Off by default, no host
