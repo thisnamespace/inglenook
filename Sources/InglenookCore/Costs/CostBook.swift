@@ -271,8 +271,10 @@ public struct CostBook: Codable, Sendable, Equatable {
         uses.removeAll { $0.day < oldestUse }
         let month = today.parts, whole = month.year * 12 + month.month - 1 - (Self.months - 1)
         let oldestDay = CostDay(year: whole / 12, month: whole % 12 + 1, day: 1).key
-        for id in devices.keys {
-            devices[id]?.days = devices[id]?.days.filter { $0.key >= oldestDay } ?? [:]
+        devices = devices.mapValues { costs in
+            var costs = costs
+            costs.days = costs.days.filter { $0.key >= oldestDay }
+            return costs
         }
         // A device with nothing left, such as one given away long ago, goes from the list.
         devices = devices.filter { $0.key == device || !$0.value.days.isEmpty }
