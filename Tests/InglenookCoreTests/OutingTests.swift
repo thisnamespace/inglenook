@@ -206,7 +206,7 @@ struct OutingTests {
     /// The words sent to Apple Maps are the kind of place and nothing else.
     @Test func aSearchSaysNothingAboutTheFamily() {
         for kind in OutingKind.allCases {
-            #expect(!kind.search.contains(where: \.isNumber) && kind.search == kind.search.lowercased())
+            #expect(!kind.search.contains { $0.isNumber } && kind.search == kind.search.lowercased())
         }
         let manifest = ConnectorManifest.manifest(for: .daysOut)
         #expect(manifest.maxCloudVisibility == .none && manifest.ownKeyMaxCloudVisibility == .none && manifest.hosts.isEmpty)

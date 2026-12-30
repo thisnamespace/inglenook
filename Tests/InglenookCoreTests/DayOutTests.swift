@@ -355,7 +355,7 @@ struct DayOutTests {
         }
         let home = ideas(.home, [Self.ella])
         #expect(home.count == SmallDay.show && home.allSatisfy { !$0.isOutdoors && !$0.need.isEmpty })
-        #expect(ideas(.nearby, [Self.ella]).allSatisfy(\.isOutdoors))
+        #expect(ideas(.nearby, [Self.ella]).allSatisfy { $0.isOutdoors })
         #expect(ideas(.nearby, [Self.ella], Self.weather(rain: 0.9)).isEmpty)
         let more = ideas(.home, [Self.ella], skipping: Set(home.map(\.title)))
         #expect(Set(more.map(\.title)).isDisjoint(with: home.map(\.title)))

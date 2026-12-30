@@ -347,7 +347,7 @@ struct NudgeTests {
             #expect(!json.contains(secret))
         }
         for key in second.history.scheduled.keys {
-            #expect(key.count == 32 && key.allSatisfy(\.isHexDigit))
+            #expect(key.count == 32 && key.allSatisfy { $0.isHexDigit })
         }
     }
 

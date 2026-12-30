@@ -37,7 +37,7 @@ struct AmountsToBrainsTests {
     func anAmountNeverGoes(_ words: String) throws {
         for shield in Self.shields() {
             let clean = try shield.plainClean(CloudWords(question: words))
-            #expect(!clean.words.question.contains(where: \.isNumber) || clean.words.question.contains("[amount 1]"), "\(clean.words.question)")
+            #expect(!clean.words.question.contains { $0.isNumber } || clean.words.question.contains("[amount 1]"), "\(clean.words.question)")
             #expect(clean.words.question.contains("[amount 1]"), "\(words) went as \(clean.words.question)")
             #expect(clean.removed.contains(.amount))
             // The answer has it put back on this device.

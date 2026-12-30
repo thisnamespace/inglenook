@@ -120,7 +120,7 @@ struct CraftTests {
         let one = found.first { $0.missing.count == 1 }
         #expect(one?.missingWords.hasPrefix("Needs one thing: ") == true)
         // Before anything is ticked, nothing is said to be missing.
-        #expect(Self.ideas([Self.ella], book: CraftBook()).allSatisfy(\.missing.isEmpty))
+        #expect(Self.ideas([Self.ella], book: CraftBook()).allSatisfy { $0.missing.isEmpty })
     }
 
     @Test func atMostThreeWithinTheTimeTheMessAndTheWeather() {
