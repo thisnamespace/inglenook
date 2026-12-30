@@ -150,7 +150,9 @@ struct HomeStepsTests {
         let letters = try sam.seal(StepsTogetherTests.figure())
         let stray = try HomeLink.json().encode(HomeStepsCarrier.Message(put: letters.map(\.envelope), for: []))
         let object = try #require(JSONSerialization.jsonObject(with: stray) as? [String: Any])
-        let answer = try JSONSerialization.data(withJSONObject: ["put": ["made-up"], "found": try #require(object["put"] as? [Any]) + ["odd"]])
+        let envelopes = try #require(object["put"] as? [Any])
+        let fields: [String: Any] = ["put": ["made-up"], "found": envelopes + ["odd" as Any]]
+        let answer = try JSONSerialization.data(withJSONObject: fields)
         let carrier = HomeStepsCarrier(name: "homeassistant.local") { _, _ in answer }
         let found = try await carrier.collect([String(repeating: "a", count: 32)]), put = try await carrier.put(letters)
         #expect(found.isEmpty && put.isEmpty)
