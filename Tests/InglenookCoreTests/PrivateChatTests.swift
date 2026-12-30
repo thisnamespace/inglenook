@@ -200,7 +200,7 @@ import Testing
         let vault = try Self.family().vault
         for said in ["Add to Ella's story: she sang to the ducks today", "Ella took her first steps today", "Remind me to ask the nursery about her shoes",
                      "I've finished The Quiet Harbour, loved it", "Next week would be easier if we had fewer clubs", "We get to ballet on the 43 bus", "We've run out of glue",
-                     "We're low on nappies", "Home is Leeds"] {
+                     "We're low on nappies", "Add milk to the shopping list", "Home is Leeds"] {
             #expect(Self.keeps(said, in: vault), "\(said)")
         }
         #expect(Self.keeps("fewer clubs after school", after: .init(nextWeek: .question), in: vault))

@@ -417,9 +417,29 @@ import Testing
     }
 
     @Test(arguments: ["We're running low on time", "We're out of touch", "Are we low on nappies?", "We're low on ideas for Saturday", "I'm out of office tomorrow",
-                      "What's on tomorrow?", "Add nappies to the list", "Tell me about football every week", "We need to leave every week", "Tell me about nappies every day",
+                      "What's on tomorrow?", "Add paint to the list", "Tell me about football every week", "We need to leave every week", "Tell me about nappies every day",
                       "I bought a car", "We changed the plan", "Remind me to ring Gran every week", ""])
     func whatIsNotAboutTheHouseIsLeftAlone(_ text: String) throws {
+        #expect(try read(text) == nil)
+    }
+
+    /// Asked for by name, it goes on the list as said, however it is asked.
+    @Test func askedForByName() throws {
+        #expect(try read("Add milk to the shopping list") == .low(["milk"], isOut: false))
+        #expect(try read("Can you add milk, some eggs and washing powder to the shopping list please?") == .low(["milk", "eggs", "washing powder"], isOut: false))
+        #expect(try read("Put 2 pints of milk on our shopping list.") == .low(["2 pints of milk"], isOut: false))
+        #expect(try read("Pop bread on the shopping") == .low(["bread"], isOut: false))
+        #expect(try read("Add to the shopping list milk and bread") == .low(["milk", "bread"], isOut: false))
+        // "The list" could be any, so it has to be something bought in a shop, or something the family says it buys.
+        #expect(try read("Add milk to the list") == .low(["milk"], isOut: false))
+        #expect(try read("Add nappies to the list") == .low(["nappies"], isOut: false))
+    }
+
+    @Test(arguments: ["Add it to the shopping list", "Add the ingredients for fish pie to the shopping list", "Should I add milk to the shopping list?",
+                      "Did you add milk to the shopping list?", "Remind me to add milk to the shopping list", "Don't add milk to the shopping list",
+                      "Add milk to the shopping list and tell Gran", "Add milk to the shopping list on Friday", "Add everything for tonight to the shopping list",
+                      "What's on the shopping list?", "Add the orchid to Ella's list", "Take milk off the shopping list"])
+    func whatIsNotJustShoppingIsLeftAlone(_ text: String) throws {
         #expect(try read(text) == nil)
     }
 
