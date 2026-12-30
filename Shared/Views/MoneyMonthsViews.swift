@@ -127,18 +127,22 @@ struct MoneyMonthsView: View {
         List {
             if model.moneyLockIsOn { MoneyLockedSection(sheet: $sheet) }
             if let kept = model.moneyMonths {
-                let months = Set(kept.months + [MoneyMonth(today)]).sorted(by: >)
-                let month = chosen.flatMap { months.contains($0) ? $0 : nil } ?? kept.months.first ?? MoneyMonth(today)
-                let page = MoneyMonthPage(kept, month: month, today: today)
+                let soFar = model.spentSoFar
+                let months = Set(kept.months + soFar.months + [MoneyMonth(today)]).sorted(by: >)
+                let newest = (kept.months + soFar.months).max() ?? MoneyMonth(today)
+                let month = chosen.flatMap { months.contains($0) ? $0 : nil } ?? newest
+                let page = MoneyMonthPage(kept, month: month, today: today, soFar: soFar)
                 summary(page, months: months)
-                if let book = model.keptPayments, book.months.contains(month) {
+                SpentAsksSections()
+                if let book = model.keptPayments, book.showsEach(in: month, kept: kept) {
                     SpendingSections(month: month, book: book, kept: kept, bills: bills)
                 } else {
                     if !page.rows.isEmpty { categories(page) }
                     if !page.isEmpty { SpendingOffer() }
                 }
-                if !page.isEmpty { accounts(page) }
+                if !page.accounts.isEmpty || !page.missing.isEmpty { accounts(page) }
                 due(in: month)
+                if model.moneyLockIsOn { AddPaymentSection() }
                 adding(kept)
                 if !page.isEmpty { deleting(month) }
             }
@@ -147,6 +151,7 @@ struct MoneyMonthsView: View {
             }
             .lookRows()
             StatementReminderPicker()
+            SavePaymentsLink()
         }
         .pushedTitle("Months and budgets")
         .moneySheet($sheet)
@@ -166,13 +171,16 @@ struct MoneyMonthsView: View {
             if page.isEmpty {
                 EmptyState(title: "No statement in for \(page.month.label)", systemImage: "chart.bar.doc.horizontal",
                            message: "Read a bank or card statement and choose to keep its totals. They show here by category, a month at a time.")
+                if let upToDate = page.upToDate { Text(upToDate) }
             } else {
                 Text(page.headline).font(.headline)
+                if let upToDate = page.upToDate { Text(upToDate).accessibilityIdentifier("money-up-to-date") }
                 if let against = page.against { Text(against).foregroundStyle(Brand.inkMuted) }
+                ForEach(page.budgetLines, id: \.self) { NoticeRow($0) }
                 ForEach(page.whySoFar, id: \.self) { NoticeRow($0) }
             }
         } header: {
-            SectionHeader(page.month.label)
+            SectionHeader(page.isRunning && !page.isEmpty ? "This month so far, \(page.month.label)" : page.month.label)
         } footer: {
             if !page.isEmpty {
                 FooterText("Refunds are taken off, and money moved between your own accounts isn't counted."
@@ -427,7 +435,7 @@ struct MoneyMonthsKnownSection: View {
                     if !kept.budgeted.isEmpty {
                         NavigationLink { MoneyMonthsView() } label: { ValueRow("Budgets", value: "\(kept.budgeted.count)") }
                     }
-                    if let book = model.keptPayments, !book.isEmpty {
+                    if let book = model.keptPayments, !book.payments.isEmpty {
                         ValueRow("Payments kept", value: "\(book.payments.count)")
                         Button("Delete every payment, and keep the totals", role: .destructive) {
                             do { try model.deleteKeptPayments() } catch { problem = error.localizedDescription }

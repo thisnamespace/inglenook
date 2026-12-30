@@ -1784,6 +1784,31 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Payments as you spend: the switch before anything is set up, off and on, what isn't on a statement yet with
+    /// some and with none, and the month they count in, at both sizes.
+    @MainActor
+    func testPaymentsAsYouSpendPassTheAudit() throws {
+        var findings: [String] = []
+        for (screen, seed, name) in [("savepayments", [], "Save payments, nothing set up"), ("savepayments", ["-InglenookSeedSpentOff"], "Save payments, off"),
+                                     ("savepayments", ["-InglenookSeedSpent"], "Save payments, on"), ("spent", ["-InglenookSeedSpent"], "Not on a statement yet"),
+                                     ("spent", ["-InglenookSeedSpentNone"], "Not on a statement yet, empty"), ("months", ["-InglenookSeedSpent"], "The month so far"),
+                                     ("months", ["-InglenookSeedSpentNone"], "The month so far, empty")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Stickers (29 Dec 2026): the sheet a child picks from, a child's theme and frame, what is kept, and
     /// asking for a new one, at both sizes, and the first two again with nothing earned yet.
     @MainActor

@@ -16,6 +16,8 @@ struct SpendingSections: View {
     struct Worked {
         let all: [Payment]
         let spending: SpendingMonth
+        /// The person's words about a payment, by its id.
+        let notes: [String: String]
     }
 
     private struct Asked: Hashable {
@@ -38,8 +40,8 @@ struct SpendingSections: View {
         .task(id: Asked(month: month, book: book, kept: kept, bills: bills)) {
             let month = month, book = book, kept = kept, bills = bills
             let made = await Task.detached(priority: .userInitiated) {
-                let all = book.all(accounts: kept.accounts)
-                return Worked(all: all, spending: SpendingMonth(all, month: month, bills: bills, kept: kept))
+                let all = book.everything(accounts: kept.accounts)
+                return Worked(all: all, spending: SpendingMonth(all, month: month, bills: bills, kept: kept), notes: book.notes)
             }.value
             if !Task.isCancelled { worked = made }
         }
@@ -172,6 +174,8 @@ struct SpendingPlaceView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         ValueRow(MoneyText.day(payment.day), value: MoneyText.payment(payment.pence))
                         if let account = payment.origin.account { Text(account).font(.footnote).foregroundStyle(Brand.inkMuted) }
+                        if payment.origin.isSpent { Text("Not on a statement yet").font(.footnote).foregroundStyle(Brand.inkMuted) }
+                        if let note = worked.notes[payment.id] { Text(note).font(.footnote).foregroundStyle(Color.primary) }
                     }
                     .accessibilityElement(children: .combine)
                 }

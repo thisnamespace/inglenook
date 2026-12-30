@@ -23,6 +23,8 @@ extension AppModel {
 
     /// The user's choice of how much may wait, and for how long.
     func setQuietLimits(_ limits: QuietInbox.Limits) {
+        var limits = limits
+        limits.payments = savingPayments
         try? quietInbox?.setLimits(limits, now: Date())
     }
 
@@ -36,6 +38,7 @@ extension AppModel {
             inbox.erase()
             if vault.captureInboxKey != nil { update { $0.captureInboxKey = nil } }
             quietWaiting = 0
+            savingPayments = false
             QuietNotice.clear()
             return
         }
@@ -49,6 +52,7 @@ extension AppModel {
             update { $0.captureInboxKey = key.rawRepresentation }
         }
         try? inbox.publish(key.publicKey)
+        takeInPayments(with: key, now: now)
 
         let shared = inbox.drain(with: key, now: now)
         // Then what a Shortcut saved, as much as Capture reads at once. The rest stays sealed, and
@@ -76,5 +80,6 @@ extension AppModel {
     /// Erase everything: the inbox and its public key go with the vault.
     func eraseCaptureInbox() {
         captureInbox?.erase()
+        savingPayments = false
     }
 }

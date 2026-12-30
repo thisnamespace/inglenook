@@ -401,6 +401,28 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(all.waitForNonExistence(timeout: 5), "The totals are still listed after Delete all.")
     }
 
+    /// Payments saved as they were spent: the month is up to date to today and says a budget is nearly spent, the two
+    /// questions are answered, one is typed by hand, and money locked shows none of it.
+    @MainActor
+    func testPaymentsAsYouSpendCountInTheMonth() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookOpenSettings", "months"])
+        XCTAssertTrue(app.navigationBars["Months and budgets"].waitForExistence(timeout: 8), "Months and budgets didn't open.")
+        XCTAssertTrue(text(containing: "Up to date to today").waitForExistence(timeout: 5), "The month doesn't say it's up to date.")
+        XCTAssertTrue(find(text(containing: "Eating out is near its budget")), "A budget nearly spent isn't said.")
+        snap("The month so far, as you spend")
+        reach(app.buttons["The same payment"].firstMatch)
+        XCTAssertTrue(app.buttons["The same payment"].waitForNonExistence(timeout: 5), "It's still asked about.")
+        reach(app.buttons["Remove it"].firstMatch)
+        XCTAssertTrue(app.buttons["Remove it"].waitForNonExistence(timeout: 5), "It's still asked about.")
+        let add = app.buttons["payment-add"].firstMatch
+        XCTAssertTrue(find(add, swipes: 10), "There's no way to add a payment by hand.")
+        let field = app.textViews["payment-words"].firstMatch.exists ? app.textViews["payment-words"].firstMatch : app.textFields["payment-words"].firstMatch
+        type("£12 at the butcher's", into: field)
+        reach(add)
+        XCTAssertTrue(text(containing: "Added £12 at Butcher").waitForExistence(timeout: 5), "The payment typed wasn't added.")
+        snap("A payment by hand")
+    }
+
     /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
     /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
     @MainActor

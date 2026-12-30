@@ -170,7 +170,11 @@ public enum CaptureInbox {
     public static func seal(_ item: Item, to publicKey: Curve25519.KeyAgreement.PublicKey) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        let plain = try encoder.encode(item)
+        return try seal(plain: try encoder.encode(item), to: publicKey)
+    }
+
+    /// The sealing itself, for anything small. `info` names what it is for, so one kind can't be opened as another.
+    static func seal(plain: Data, to publicKey: Curve25519.KeyAgreement.PublicKey, info: Data = CaptureInbox.info) throws -> Data {
         var sender = try HPKE.Sender(recipientKey: publicKey, ciphersuite: suite, info: info)
         let sealed = try sender.seal(plain, authenticating: magic)
         return magic + sender.encapsulatedKey + sealed
@@ -178,6 +182,12 @@ public enum CaptureInbox {
 
     /// Opens a sealed item with the private key from the vault. Throws for another key or any change.
     public static func open(_ data: Data, with privateKey: Curve25519.KeyAgreement.PrivateKey) throws -> Item {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return try decoder.decode(Item.self, from: try open(sealed: data, with: privateKey))
+    }
+
+    static func open(sealed data: Data, with privateKey: Curve25519.KeyAgreement.PrivateKey, info: Data = CaptureInbox.info) throws -> Data {
         let bytes = Data(data)
         guard bytes.count > magic.count + encapsulatedKeyBytes, bytes.prefix(magic.count) == magic else {
             throw Problem.malformed
@@ -186,10 +196,7 @@ public enum CaptureInbox {
         let sealed = bytes.dropFirst(magic.count + encapsulatedKeyBytes)
         var recipient = try HPKE.Recipient(privateKey: privateKey, ciphersuite: suite, info: info,
                                            encapsulatedKey: Data(encapsulated))
-        let plain = try recipient.open(Data(sealed), authenticating: magic)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        return try decoder.decode(Item.self, from: plain)
+        return try recipient.open(Data(sealed), authenticating: magic)
     }
 
     // MARK: Expiry
@@ -236,11 +243,12 @@ public struct CaptureInboxFolder: Sendable {
         return try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: data)
     }
 
-    /// Leaves the public key where the extension can read it. Not secret, but written like the rest.
+    /// Leaves the public key where the extension and the Shortcuts actions can read it. It isn't secret, and
+    /// an action may run while the phone is locked, so it can be read then. Written each time, so one an
+    /// earlier version left unreadable while locked is put right.
     public func publish(_ key: Curve25519.KeyAgreement.PublicKey) throws {
-        if publicKey()?.rawRepresentation == key.rawRepresentation { return }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try Self.write(key.rawRepresentation, to: publicKeyURL)
+        try Self.write(key.rawRepresentation, to: publicKeyURL, whileLocked: true)
     }
 
     // MARK: What is waiting
@@ -330,8 +338,8 @@ public struct CaptureInboxFolder: Sendable {
 
     // MARK: Files
 
-    /// - Parameter whileLocked: for the quiet inbox, which a Shortcut may run while the phone is
-    ///   locked. Readable once the phone has been unlocked after starting up; what it holds is sealed
+    /// - Parameter whileLocked: for the quiet inbox and the public key, which a Shortcut may need while the
+    ///   phone is locked. Readable once the phone has been unlocked after starting up; what it holds is sealed
     ///   to a key only the vault has, so that opens nothing.
     static func write(_ data: Data, to url: URL, whileLocked: Bool = false) throws {
         #if os(iOS)

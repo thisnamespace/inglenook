@@ -157,6 +157,8 @@ final class AppModel {
     /// What the Save for Inglenook action couldn't keep, said once in Capture, and what is still sealed.
     var quietMissed = 0
     var quietWaiting = 0
+    /// "Save payments as you spend" is on (`AppModel+Spent.swift`). Kept in the quiet inbox's settings.
+    var savingPayments = false
     @ObservationIgnored var searchAreaFound: (source: SearchAreaSource, area: SearchArea, at: Date)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?
@@ -320,6 +322,8 @@ final class AppModel {
             if arguments.contains("-InglenookSeedCloudBrain") { vault = Self.seededWithCloudBrain(vault) }
             // "-InglenookSeedHealthPlan" is a health plan under way, for whoever "-InglenookOwner" names.
             if arguments.contains("-InglenookSeedHealthPlan") { vault = Self.seededWithHealthPlan(vault) }
+            // "-InglenookSeedSpent" is money locked, open, with payments saved as they were spent (`SpentSeed`).
+            if SpentSeed.isOn { seedSpent() }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {

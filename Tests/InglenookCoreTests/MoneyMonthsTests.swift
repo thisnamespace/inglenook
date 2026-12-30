@@ -428,6 +428,8 @@ import Testing
             "AppModel+Money.swift", "AppModel+Backup.swift", "MoneyMonthsSeed.swift", "AppModel+BoardSeed.swift",
             // The invented family on a test simulator, in a debug build only.
             "TestHousehold.swift",
+            // Payments saved as they are spent: matched to a statement and added to the month's page.
+            "SpentPayment.swift", "SpentMatch.swift", "AppModel+Spent.swift", "SpentSeed.swift", "SpentViews.swift",
             "MoneyMonthsViews.swift", "MoneySavingsView.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift"
         ]
         let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
