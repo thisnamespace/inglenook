@@ -81,7 +81,7 @@ struct AskPage: View {
             IntentInbox.shared.pendingPhrase = nil
             if model.brainAvailable {
                 // Siri or a Shortcut wrote the phrase, so whatever it leads to waits for your Confirm.
-                Task { await model.say("Add this to the calendar: \(phrase)", handedOver: true) }
+                Task { await model.say("Add this to the calendar: \(phrase)", from: .handedOver, handedOver: true) }
             } else {
                 quickAdd(phrase)
             }
@@ -95,7 +95,7 @@ struct AskPage: View {
             // The speaking mark brought the conversation forward: nothing to ask.
             if ask == .onlyOpens { return }
             if model.brainAvailable(for: ask.feature) {
-                Task { await model.say(ask.prompt, feature: ask.feature, handedOver: true) }
+                Task { await model.say(ask.prompt, from: .handedOver, feature: ask.feature, handedOver: true) }
             }
         }
         // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
@@ -224,7 +224,7 @@ struct ConversationThread: View {
                     }
                 }
 
-                if let picked = model.pickedUp, picked.carriedOn { PickedUpRows(picked: picked, thinking: thinking) }
+                if let left = model.leftBehind, model.exchanges.count == 1 { LeftBehindRows(left: left, thinking: thinking) }
 
                 ForEach(model.exchanges) { exchange in
                     // The turn itself: your words on one side, the answer on the other.
@@ -282,7 +282,10 @@ struct ConversationThread: View {
                     .lookRows()
                 }
 
-                if let picked = model.pickedUp, !picked.carriedOn, !thinking { PickedUpRows(picked: picked, thinking: thinking) }
+                if let picked = model.pickedUp, model.exchanges.count == 1, !thinking { PickedUpRows(picked: picked) }
+
+                // Offered once, where the long one is, or where there is nothing else to read.
+                if !thinking, model.splitOffer?.id == nil || model.exchanges.isEmpty { SplitThreadRows() }
 
                 if !model.exchanges.isEmpty {
                     // An answer has its badge, and what was sent is behind it (`AnswerBadge`). A turn that
@@ -344,7 +347,7 @@ struct ConversationThread: View {
                     Button {
                         let typed = question
                         question = ""
-                        sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown, handedOver: true) } }
+                        sendUnlessDistressed(typed) { Task { await model.say(prompt, from: .reply, feature: .breakDown, handedOver: true) } }
                     } label: {
                         Label("Sort into tasks", systemImage: "list.bullet")
                     }
@@ -373,6 +376,8 @@ struct ConversationThread: View {
                 confirmed = []
                 withAnimation { scrollToNewest(proxy) }
             }
+            // A new conversation of one question can take the place of another of one.
+            .onChange(of: model.exchanges.first?.id) { _, _ in confirmed = [] }
             .onChange(of: thinking) { _, _ in
                 withAnimation { scrollToNewest(proxy) }
             }
@@ -608,7 +613,7 @@ struct ConversationThread: View {
         model.askDraftPasted = false
         // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
         typing = false
-        sendUnlessDistressed(text) { Task { await model.say(text, handedOver: pasted) } }
+        sendUnlessDistressed(text) { Task { await model.say(text, from: .reply, handedOver: pasted) } }
     }
 
     /// Sends, unless `DistressCheck` spots the words: clear words about wanting to die, self-harm or not

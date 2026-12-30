@@ -233,7 +233,7 @@ private struct VoiceButtons: View {
             .accessibilityIdentifier("ask-dictate")
             Button {
                 Task {
-                    if call.isOn { await call.end() } else { await begin(.talk) }
+                    if call.isOn { await call.end() } else { await begin(.talk, from: .reply) }
                 }
             } label: {
                 AskRoundLabel(fill: fill(when: call.isOn)) {
@@ -256,7 +256,7 @@ private struct VoiceButtons: View {
             // Looked at again: home's own button may have taken it in this same moment.
             guard go, IntentInbox.shared.startTalking else { return }
             IntentInbox.shared.startTalking = false
-            Task { await begin(.talk) }
+            Task { await begin(.talk, from: .talk) }
         }
         // A conversation begun on the home screen's day carries on here, sent from here.
         .onAppear { call.carryOn { talked($0) } }
@@ -266,9 +266,10 @@ private struct VoiceButtons: View {
         on ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Brand.tileWash)
     }
 
-    private func begin(_ use: Use) async {
+    /// - Parameter way: from the box, a reply to what is on screen. From Siri, a conversation of its own.
+    private func begin(_ use: Use, from way: ThreadWay = .reply) async {
         // Whatever is in front offers Apple's speech model, and starts this again once it has arrived.
-        home.startAgain = { await begin(use) }
+        home.startAgain = { await begin(use, from: way) }
         // The binding and the send outlive this tab being on screen, so the conversation goes on
         // from any tab.
         let text = $text
@@ -276,7 +277,7 @@ private struct VoiceButtons: View {
         case .dictate:
             await call.dictate(after: text.wrappedValue) { text.wrappedValue = $0 }
         case .talk:
-            await call.begin { talked($0) }
+            await call.begin(from: way) { talked($0) }
         }
     }
 

@@ -52,14 +52,22 @@ final class HandsFreeCall {
     private var send: ((String) -> Void)?
     private var watchdog: Task<Void, Never>?
 
+    /// How this conversation was begun, and how many things have been said in it: what says which thread the
+    /// next thing goes in (`ThreadWay.spoken`).
+    private var begunBy = ThreadWay.talk
+    private var turnsSaid = 0
+    var way: ThreadWay { .spoken(turn: turnsSaid, begunBy: begunBy) }
+
     /// Starts listening. Each pause sends what was said to `send`; the answer is read aloud, then
     /// Inglenook listens again.
-    func begin(send: @escaping (String) -> Void) async {
+    func begin(from way: ThreadWay, send: @escaping (String) -> Void) async {
         // First, since iOS's question puts Inglenook out of front for a moment, which ends a conversation.
         await speech.askForMicrophone()
         if dictating { await end() }
         AnswerSpeaker.shared.stop()
         self.send = send
+        begunBy = way
+        turnsSaid = 0
         speech.onHeard = { [weak self] words in self?.heardOver(words) }
         speech.onPause = { [weak self] in
             guard let self else { return }
@@ -194,6 +202,7 @@ final class HandsFreeCall {
         startedOver = false
         guard words.contains(where: { $0.isLetter || $0.isNumber }) else { return await listenAgain() }
         answering = true
+        turnsSaid += 1
         send?(words)
         guard canTalkOver, answering, isOn else { return }
         await speech.start()

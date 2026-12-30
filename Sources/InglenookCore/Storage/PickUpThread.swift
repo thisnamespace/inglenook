@@ -1,19 +1,12 @@
 import Foundation
 
 // Picking up an earlier conversation (Michael, 26 Dec 2026): ask about something you talked about
-// before and Ask carries on from there, as a person who remembers would, in place of starting again.
+// before and Ask offers to carry on from there. It used to carry on by itself when it was sure, and one
+// long thread, with nearly every word in it, matched nearly every question: that is one way everything went
+// into the same conversation. A new question starts a new one, and going back is a tap (30 Dec 2026).
 //
 // Plain code on the device, over the words of past conversations. No brain is asked, and what was said
 // before still goes only to the brain it was said to (`Conversation.history`).
-
-/// What to do with a question that starts a new conversation.
-public enum PickUp: Sendable, Equatable {
-    /// Sure enough to carry on in it, said on screen with a way to start afresh.
-    case carryOn(PastConversation.ID)
-    /// Likely enough to offer under the answer.
-    case offer(PastConversation.ID)
-    case none
-}
 
 extension ConversationShelf {
     /// Words that say nothing about the subject. Days and diary words are here because "what's on this
@@ -46,19 +39,16 @@ extension ConversationShelf {
         return word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss") ? String(word.dropLast()) : word
     }
 
-    /// Whether a new question belongs to a conversation on the list.
-    /// - Parameters:
-    ///   - names: the family's names. They are in many conversations, so they say little about which.
-    ///   - continues: whether the brain about to answer may be sent that conversation's earlier turns.
-    ///     If not, it is only offered: carrying on would show words the brain can't see.
-    public func pickUp(_ question: String, names: [String], continues: (PastConversation) -> Bool) -> PickUp {
+    /// The conversation on the list a new question seems to go back to, to offer under its answer.
+    /// - Parameter names: the family's names. They are in many conversations, so they say little about which.
+    public func pickUp(_ question: String, names: [String]) -> PastConversation.ID? {
         let ignored = Set(names.flatMap { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(separator: " ").map(String.init) })
         let wanted = Self.subject(question, ignoring: ignored)
-        guard !wanted.isEmpty else { return .none }
+        guard !wanted.isEmpty else { return nil }
         let past = listed.map { conversation in
             (conversation, Self.subject(conversation.thread.named().exchanges.map { $0.question + " " + $0.reply }.joined(separator: " "), ignoring: ignored))
         }
-        guard !past.isEmpty else { return .none }
+        guard !past.isEmpty else { return nil }
         // A word in few conversations says more about which one is meant than a word in most of them.
         var weight: [String: Double] = [:]
         for word in wanted {
@@ -73,16 +63,11 @@ extension ConversationShelf {
         .filter { $0.shared > 0 }
         // `listed` is newest first, and a stable order keeps the newer of two that match alike.
         .enumerated().sorted { ($1.element.share, $0.offset) < ($0.element.share, $1.offset) }.map(\.element)
-        guard let best = ranked.first else { return .none }
+        guard let best = ranked.first else { return nil }
 
         let text = " " + question.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         let returning = Self.goingBack.contains { text.contains(" " + $0) }
-        let clear = ranked.count < 2 || best.share > ranked[1].share * 1.25
-        let sure = clear && best.share >= 0.6 && (best.shared >= 2 || returning)
-        // A family conversation has no brain of its own here, so it is only ever offered: carrying on
-        // would put words another adult's brain saw in front of this one.
-        if sure, best.conversation.family == nil, continues(best.conversation) { return .carryOn(best.conversation.id) }
         let likely = best.share >= 0.5 && (best.shared >= 2 || returning || best.share >= 0.99)
-        return likely ? .offer(best.conversation.id) : .none
+        return likely ? best.conversation.id : nil
     }
 }

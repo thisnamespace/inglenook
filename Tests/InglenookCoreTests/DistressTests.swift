@@ -99,7 +99,7 @@ struct DistressSourceTests {
         let send = try #require(OutsideClearingSourceTests.body(of: "private func send()", in: ask))
         #expect(send.contains("sendUnlessDistressed(text)"))
         #expect(!send.contains("Task { await model.say(text) }\n    }"))
-        #expect(ask.contains("sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown"))
+        #expect(ask.contains("sendUnlessDistressed(typed) { Task { await model.say(prompt, from: .reply, feature: .breakDown"))
         #expect(ask.contains("sendUnlessDistressed(words, spoken: true) { model.sayAloud(words) }"))
         // Someone talking with the phone down hears it, in words that name the numbers.
         #expect(ask.contains("if spoken { AnswerSpeaker.shared.speak(DistressCard.aloud"))

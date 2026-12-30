@@ -275,7 +275,7 @@ struct HomeTalkBar: View {
     #if os(iOS)
     private func begin() async {
         talk.startAgain = { await begin() }
-        await HandsFreeCall.shared.begin { said($0) }
+        await HandsFreeCall.shared.begin(from: .talk) { said($0) }
     }
 
     /// What was said, once there is a pause.

@@ -44,6 +44,7 @@ struct BoardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+                .fadesUnderHeader()
                 // The same ground as the lists on the other tabs, with the cards raised on it.
                 .background(Surface.page)
                 .navigationTitle("Board")

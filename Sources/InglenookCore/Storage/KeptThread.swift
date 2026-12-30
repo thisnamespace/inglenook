@@ -97,17 +97,19 @@ public struct KeptExchange: Codable, Sendable, Equatable {
     public var proposed: [UUID]
     /// The brain was shown something another person wrote, such as an invitation.
     public var sawOthers: Bool
+    /// When it was asked. Nil for a turn kept before 30 Dec 2026, when a thread had one time for all of it.
+    public var at: Date?
     /// The answer holds Apple Health's figures, which are never kept: `KeptThread` drops the turn. So it
     /// is never true of a turn in the vault, and isn't written.
     public var sawHealth = false
 
     enum CodingKeys: String, CodingKey {
-        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers
+        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at
     }
 
     public init(question: String, feature: BrainFeature = .ask, handedOver: Bool = false, brain: BrainSettings? = nil,
                 pasted: Bool = false, reply: String, done: [String] = [], refused: [String] = [], sentTo: String? = nil,
-                proposed: [UUID] = [], sawOthers: Bool = false, refusedSources: [Int: ConnectorID]? = nil, sawHealth: Bool = false) {
+                proposed: [UUID] = [], sawOthers: Bool = false, refusedSources: [Int: ConnectorID]? = nil, sawHealth: Bool = false, at: Date? = nil) {
         self.question = ShownAsk.short(question)
         self.feature = feature
         self.handedOver = handedOver
@@ -121,6 +123,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         self.proposed = proposed
         self.sawOthers = sawOthers
         self.sawHealth = sawHealth
+        self.at = at
     }
 
     /// A turn kept when the thread showed the whole of an instruction Inglenook wrote opens with the short
@@ -139,6 +142,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         sentTo = try c.decodeIfPresent(String.self, forKey: .sentTo)
         proposed = try c.decode([UUID].self, forKey: .proposed)
         sawOthers = try c.decode(Bool.self, forKey: .sawOthers)
+        at = try? c.decodeIfPresent(Date.self, forKey: .at)
     }
 }
 
