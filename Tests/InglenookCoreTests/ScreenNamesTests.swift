@@ -2,13 +2,18 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-/// The tabs are Home, To do, Board and Settings, and Home holds the conversation. Words on screen
-/// once sent people to an Ask tab that had gone (29 Dec 2026), so this reads the source for them.
+/// The tabs are Home, Calendar, Family and Settings, and Home holds the conversation. Words on screen
+/// once sent people to an Ask tab that had gone (29 Dec 2026), so this reads the source for them, and for
+/// the pages that have moved since (30 Dec 2026).
 /// Comments don't count: only what someone could see or hear.
 @Suite("Screens named in the words people see")
 struct ScreenNamesTests {
     /// Ask as a place. As a verb, a button or the start of a name it is fine.
     static let gone = [#"\bin Ask\b"#, #"\bAsk tab\b"#]
+
+    /// Paths to pages that aren't in Settings any more, or have another name there, and menus that have gone.
+    static let moved = [#"Settings, (Brain|Meals|Travel|Briefing|Voice|Look|Money|The house|Week names|Chore stars|Check-ins|Extra support|Sent log|What Inglenook knows|Encrypted copy|Find a setting)\b"#,
+                        #"\bMore menu\b"#, #"\bToday in full\b"#, #"\b(Board|To do|Today) tab\b"#]
 
     /// Names that hold the same words and are real.
     static let allowed = ["in Ask AI to build it"]
@@ -22,6 +27,13 @@ struct ScreenNamesTests {
         for file in files {
             let found = Self.lines(naming: Self.gone, in: file.source)
             #expect(found.isEmpty, "\(file.path) names Ask as a place. Say \"in the conversation\": \(found)")
+        }
+    }
+
+    @Test func nothingSendsAnyoneWhereAPageUsedToBe() throws {
+        for file in try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders) {
+            let found = Self.lines(naming: Self.moved, in: file.source)
+            #expect(found.isEmpty, "\(file.path) names an old place (see SettingsPlace.path): \(found)")
         }
     }
 

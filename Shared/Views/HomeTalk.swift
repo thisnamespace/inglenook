@@ -8,7 +8,7 @@ import SwiftUI
 // went wrong or waits for a tap. The conversation has the words, for whoever wants them. Nothing here is a
 // new way to a brain: what is said goes the way Ask's own Talk button sends it, through the same distress
 // check, consent and shield. You can talk over it (`Interruption`).
-// The Board and To do have the same foot (`asksFromHere`).
+// Every tab has the same bar, and so has every page inside one (`asksFromHere`).
 
 /// One window's talking, shared by the foot of every screen in it and by the conversation: what was said,
 /// the words held back by the distress card until the person chooses, and which sheet is in front to show
@@ -138,15 +138,15 @@ private struct HomeTalkSheets: ViewModifier {
     }
 }
 
-/// The foot of home, the Board and To do: Talk, which says how the conversation stands while there is one,
-/// and the way to its words.
+/// The bar above the tabs, the same on all four: "Ask or tell Inglenook", which opens the conversation, with a
+/// microphone that starts listening where you are. While there is a conversation out loud it says how that stands
+/// instead, with the way to its words beside it.
 struct HomeTalkBar: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeTalk.self) private var talk
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
-    /// Home's own takes up Siri's "Talk to Inglenook", so that it starts once. With no brain it is Quick
-    /// add, which the other screens have buttons of their own for.
+    /// Home's own takes up Siri's "Talk to Inglenook", so that it starts once.
     var isHome = false
     let openConversation: () -> Void
 
@@ -156,9 +156,15 @@ struct HomeTalkBar: View {
         VStack(spacing: 0) {
             // Only heard here, so what was just added has its Undo over the button.
             JustMadeRow()
+            // While Apple's speech model comes there is a wait with its Cancel, and never a grey microphone.
+            if isGettingModel, model.brainAvailable { SpeechModelWait().padding(.bottom, 10) }
             HStack(spacing: 10) {
-                if isGettingModel { SpeechModelWait() } else { mainButton }
-                if hasConversationButton { conversationButton }
+                if TalkNow.standing == .idle {
+                    askBar
+                } else {
+                    mainButton
+                    conversationButton
+                }
             }
         }
         .canBeTalkedTo(isHome ? .home : .screen(UUID()))
@@ -203,8 +209,79 @@ struct HomeTalkBar: View {
         #endif
     }
 
-    /// Not where the main button opens the conversation already.
-    private var hasConversationButton: Bool { model.brainAvailable || isHome }
+    /// Nothing is being said: a box to tap for the conversation, and a microphone in it.
+    private var askBar: some View {
+        let isLarge = typeSize.isAccessibilitySize, waiting = model.pending.count, isPrivate = model.privateChat != nil
+        return HStack(spacing: 4) {
+            Button(action: openConversation) {
+                HStack(spacing: 8) {
+                    if isPrivate { Image(systemName: "eye.slash") }
+                    // One word at the largest text, so the box stays small.
+                    Text(askWords(short: isLarge))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // The changes waiting for a tap, which only the conversation or Home can take.
+                    if waiting > 0 {
+                        Text("\(waiting)")
+                            .font(.headline)
+                            .monospacedDigit()
+                            .foregroundStyle(Brand.tileInk)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(Brand.tileWash, in: .capsule)
+                    }
+                }
+                .foregroundStyle(Brand.inkMuted)
+                .padding(.leading, 18)
+                .padding(.trailing, model.brainAvailable ? 0 : 18)
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(askLabel(waiting: waiting))
+            .accessibilityHint("Opens the conversation, to type or read")
+            .accessibilityIdentifier("home-conversation")
+            #if os(iOS)
+            if model.brainAvailable, !isGettingModel { microphone }
+            #endif
+        }
+        .background(Surface.card, in: .rect(cornerRadius: 24))
+        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Brand.inkMuted, lineWidth: 1) }
+    }
+
+    /// No brain can run here, so there is nobody to ask: a typed line still becomes an event (rule 12). A thread
+    /// another feature's brain began can still be gone back to.
+    private func askWords(short: Bool) -> String {
+        if model.privateChat != nil { return short ? "Private" : "Private chat" }
+        if model.brainAvailable { return short ? "Ask" : "Ask or tell \(name)" }
+        return model.exchanges.isEmpty ? "Quick add" : short ? "Back" : "Back to your conversation"
+    }
+
+    /// The words on it first, as Voice Control hears them. The count is only a number, so it says what it counts.
+    private func askLabel(waiting: Int) -> String {
+        let words = askWords(short: false)
+        return waiting == 0 ? words : "\(words). \(waiting) \(waiting == 1 ? "change" : "changes") waiting for you"
+    }
+
+    #if os(iOS)
+    private var microphone: some View {
+        Button { Task { await begin() } } label: {
+            Image(systemName: "mic.fill")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Brand.onTile)
+                .padding(8)
+                .frame(minWidth: 36, minHeight: 36)
+                .background(.tint, in: .circle)
+                // 44 points to tap, round a smaller disc.
+                .frame(minWidth: 48, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label(.begin))
+        .accessibilityHint("Starts listening. A pause sends what you said, and the answer is read aloud")
+        .accessibilityIdentifier("home-talk")
+    }
+    #endif
 
     private var conversationButton: some View {
         let waiting = model.pending.count
@@ -228,48 +305,31 @@ struct HomeTalkBar: View {
         .accessibilityIdentifier("home-conversation")
     }
 
-    /// How the conversation stands, on the button itself: there is nothing else on screen to say it.
+    /// How the conversation stands, on the button itself: there is nothing else on screen to say it. An answer can be
+    /// read out with no conversation going, and with nothing to talk to: this stops it.
     @ViewBuilder private var mainButton: some View {
-        // An answer can be read out with no conversation going, and with nothing to talk to: this stops it.
         let standing = TalkNow.standing
         let tap = TalkNow.tap
-        #if os(iOS)
-        if model.brainAvailable || standing != .idle {
-            Button(standing != .idle ? standing.words : typeSize.isAccessibilitySize ? "Talk" : "Talk to \(name)", systemImage: symbol(standing)) {
-                // While it thinks or speaks a tap stops it, as saying "stop" does. Talking over it doesn't:
-                // that waits its turn. While it listens a tap ends the conversation.
-                Task {
-                    switch TalkNow.tap {
-                    case .begin: await begin()
-                    case .interrupt: await HandsFreeCall.shared.interrupt()
-                    case .end: await HandsFreeCall.shared.end()
-                    case .hush: AnswerSpeaker.shared.stop()
-                    }
+        Button(standing.words, systemImage: symbol(standing)) {
+            #if os(iOS)
+            // While it thinks or speaks a tap stops it, as saying "stop" does. Talking over it doesn't:
+            // that waits its turn. While it listens a tap ends the conversation.
+            Task {
+                switch TalkNow.tap {
+                case .begin: await begin()
+                case .interrupt: await HandsFreeCall.shared.interrupt()
+                case .end: await HandsFreeCall.shared.end()
+                case .hush: AnswerSpeaker.shared.stop()
                 }
             }
-            .buttonStyle(CollectionFootButtonStyle(prominent: true))
-            .accessibilityLabel(label(tap))
-            .accessibilityValue(standing == .idle ? "" : standing.words)
-            .accessibilityHint(tap == .begin ? "Starts listening. A pause sends what you said, and the answer is read aloud" : "")
-            .accessibilityIdentifier("home-talk")
-        } else {
-            withNoBrain
+            #else
+            AnswerSpeaker.shared.stop()
+            #endif
         }
-        #else
-        if standing != .idle {
-            Button(standing.words, systemImage: symbol(standing)) { AnswerSpeaker.shared.stop() }
-                .buttonStyle(CollectionFootButtonStyle(prominent: true))
-                .accessibilityLabel(label(tap))
-                .accessibilityValue(standing.words)
-                .accessibilityIdentifier("home-talk")
-        } else if model.brainAvailable {
-            Button("Ask \(name)", systemImage: "bubble.left", action: openConversation)
-                .buttonStyle(CollectionFootButtonStyle(prominent: true))
-                .accessibilityIdentifier("home-talk")
-        } else {
-            withNoBrain
-        }
-        #endif
+        .buttonStyle(CollectionFootButtonStyle(prominent: true))
+        .accessibilityLabel(label(tap))
+        .accessibilityValue(standing.words)
+        .accessibilityIdentifier("home-talk")
     }
 
     /// The stop square wherever a tap leaves it quiet. Thinking, there is nothing to hear yet.
@@ -286,21 +346,6 @@ struct HomeTalkBar: View {
         case .interrupt: "Interrupt"
         case .end: "Stop the conversation"
         case .hush: "Stop reading aloud"
-        }
-    }
-
-    /// No brain can run here, so there is nobody to talk to: a typed line still becomes an event (rule 12).
-    /// On the other screens it is only there for a thread another feature's brain began.
-    @ViewBuilder private var withNoBrain: some View {
-        if isHome {
-            Button("Quick add", systemImage: "plus", action: openConversation)
-                .buttonStyle(CollectionFootButtonStyle(prominent: true))
-                .accessibilityHint("Type an event, and Inglenook reads the date and time")
-                .accessibilityIdentifier("home-talk")
-        } else {
-            Button("Back to your conversation", systemImage: "bubble.left", action: openConversation)
-                .buttonStyle(CollectionFootButtonStyle(prominent: true))
-                .accessibilityIdentifier("home-talk")
         }
     }
 

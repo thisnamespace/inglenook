@@ -24,7 +24,7 @@ public enum PlaceSorter {
         public var message: String {
             switch self {
             case .off: "Sorting places with Claude is off, so nothing was sent."
-            case .noKey: "This needs a Claude key of your own. Add it in Settings, Brain."
+            case .noKey: "This needs a Claude key of your own. Add it in Settings, AI."
             case .nothing: "There is nothing to send."
             }
         }

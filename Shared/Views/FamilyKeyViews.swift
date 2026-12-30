@@ -1,9 +1,9 @@
 import InglenookCore
 import SwiftUI
 
-// The family's AI key (Michael, 26 and 30 Dec 2026): Settings, Family, Family AI key. One adult adds a key made for the
+// The family's AI key (Michael, 26 and 30 Dec 2026): Settings, People and invites, Family AI key. One adult adds a key made for the
 // family, once. After that no phone shows it: only the company, who added it and when. The rows about which key pays are
-// in Settings, Brain, beside the person's own key.
+// in Settings, AI, beside the person's own key.
 
 /// The way in, from Family. Nothing shows where Family isn't available, or on a child's phone.
 struct FamilyAIKeyLinkSection: View {
@@ -34,7 +34,7 @@ struct FamilyAIKeyView: View {
             if model.vault.costAsker == .child {
                 Section { Text("A grown-up looks after this part.") }.lookRows()
             } else if !model.familyAIKeyAvailable {
-                Section { NoticeRow("The family's AI key is for the adults in a family. Start or join one in Settings, Family first.") }.lookRows()
+                Section { NoticeRow("The family's AI key is for the adults in a family. Start or join one in Settings, People and invites first.") }.lookRows()
             } else {
                 if let gone = model.vault.familyKey.gone { FamilyKeyGoneSection(kind: gone) }
                 if let key = model.familyAIKey {

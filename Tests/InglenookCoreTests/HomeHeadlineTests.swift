@@ -157,7 +157,7 @@ struct HomeHeadlineTests {
 
     @Test("What is ticked into the bag stays ticked for that day only")
     func kit() {
-        let today = HomeNeed(eventID: "pe", name: "trainers", day: at(0)), nextWeek = HomeNeed(eventID: "pe", name: "trainers", day: at(0, day: 12))
+        let today = HomeDayNeed(eventID: "pe", name: "trainers", day: at(0)), nextWeek = HomeDayNeed(eventID: "pe", name: "trainers", day: at(0, day: 12))
         #expect(today.name == "Trainers")
         var ticks = KitTicks()
         ticks.set(today, true)

@@ -171,10 +171,10 @@ public struct FamilyKeyStopped: Error, Equatable, LocalizedError {
         switch why {
         case .ranOut:
             return "The family's \(name) key has run out at \(company), so it didn't answer. "
-                + (hasOwn ? "Your own key can answer instead if you choose it, in Settings, Brain. What it costs is yours."
-                    : "Whoever added it can top it up there, or you can add a key of your own in Settings, Brain.")
+                + (hasOwn ? "Your own key can answer instead if you choose it, in Settings, AI. What it costs is yours."
+                    : "Whoever added it can top it up there, or you can add a key of your own in Settings, AI.")
         case .gone:
-            return "The family's \(name) key has gone, so nothing was sent. Your own key isn't used until you choose it, in Settings, Brain."
+            return "The family's \(name) key has gone, so nothing was sent. Your own key isn't used until you choose it, in Settings, AI."
         }
     }
 }

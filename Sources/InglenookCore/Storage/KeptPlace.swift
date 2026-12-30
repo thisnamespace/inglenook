@@ -11,7 +11,7 @@ import Crypto
 // screen part-way through some work would start again. Instead, as the app locks, the screen's place
 // is written into the vault, sealed with the vault's key like everything else in it. After Face ID it
 // is put back and deleted from the vault, and it is thrown away unread after a day. One that couldn't
-// be put back (Photos switched off meanwhile, say) is listed in Settings, What Inglenook knows, where
+// be put back (Photos switched off meanwhile, say) is listed in Settings, Privacy, What Inglenook knows, where
 // it can be cleared.
 //
 // What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
@@ -110,7 +110,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         return merged
     }
 
-    /// What Settings, What Inglenook knows says about it, a line for each part.
+    /// What Settings, Privacy, What Inglenook knows says about it, a line for each part.
     public var listings: [String] {
         var lines: [String] = []
         if let cleanUp {

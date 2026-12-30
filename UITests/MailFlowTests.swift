@@ -7,7 +7,7 @@ final class MailFlowTests: FlowTestCase {
     /// forged sender is warned about, a one-time code is never offered, and Skip puts one away.
     @MainActor
     func testADateInAnEmailWaitsForAdd() throws {
-        try launch(arguments: ["-InglenookSeedMail", "-InglenookConversationFirst", "YES"])
+        try launch(arguments: ["-InglenookSeedMail"])
         let waiting = app.buttons["home-mail-dates"].firstMatch
         XCTAssertTrue(find(waiting), "Home doesn't say there are dates in email.")
         snap("Dates in email, on Home")

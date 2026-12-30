@@ -76,7 +76,7 @@ struct FoundDayActions: View {
                     }
                 }
             } message: {
-                Text("Remembered for next time. Change it in Settings, What Inglenook knows.")
+                Text("Remembered for next time. Change it in Settings, Privacy, What Inglenook knows.")
             }
         }
     }

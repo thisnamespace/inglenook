@@ -3,12 +3,12 @@ import SwiftUI
 
 // The family's chat (Michael, 26 and 30 Dec 2026), switched off with the rest of Family in this build. Both adults write
 // in it, and Inglenook answers only when one of them asks. Reached from Past conversations, Family; from a conversation
-// under way, with Ask Robin too; from Home's More menu; and from the notice. What a chat may hold is decided in
+// under way, with Ask Robin too; from Family; and from the notice. What a chat may hold is decided in
 // `FamilyChatRules` and at the family's gate, never here.
 
 // MARK: Switching it on
 
-/// Settings, Family: the chat and its notice, both off to start with.
+/// Settings, People and invites: the chat and its notice, both off to start with.
 struct FamilyChatChoiceSection: View {
     @Environment(AppModel.self) private var model
 
@@ -37,7 +37,7 @@ struct FamilyChatChoiceSection: View {
                     Toggle("Say when there's a new message", isOn: Binding(get: { model.vault.family?.chatNotice == true },
                                                                           set: { on in Task { await model.setFamilyChatNotice(on) } }))
                     if model.vault.family?.chatNotice == true, model.vault.lockScreenSettings.level == .off {
-                        NoticeRow("The briefing is Off, so nothing shows outside Inglenook. Change that in Settings, Briefing.", kind: .note)
+                        NoticeRow("The briefing is Off, so nothing shows outside Inglenook. Change that in Notifications, under your face on Home.", kind: .note)
                     }
                     if let problem = model.familyChatDesk.noticeProblem { NoticeRow(problem, kind: .warning) }
                 } footer: {
@@ -68,7 +68,7 @@ struct FamilyChatsView: View {
                 if !model.mayUseFamilyChat {
                     Section {
                         EmptyState(title: "No family chat yet", systemImage: "bubble.left.and.bubble.right",
-                                   message: model.isGrownUpsDevice ? "Start or join a family in Settings, Family first." : FamilyChatWords.adultsOnly)
+                                   message: model.isGrownUpsDevice ? "Start or join a family in Settings, People and invites first." : FamilyChatWords.adultsOnly)
                     }
                     .lookRows()
                 }

@@ -82,7 +82,7 @@ public enum GiftPlanner {
     /// or bought, nothing known to cost more than the budget, and nothing like a gift already given.
     /// - Parameters:
     ///   - gaps: from Collections, for this person.
-    ///   - profileLikes: their likes in Settings, People, when they are linked to a profile.
+    ///   - profileLikes: their likes in Settings, People and invites, when they are linked to a profile.
     public static func suggest(for person: GiftPerson, in book: GiftBook, budgetPence: Int?, gaps: [GiftGap] = [],
                                profileLikes: [String] = []) -> [GiftSuggestion] {
         let theirs = book.ideas(for: person.id)

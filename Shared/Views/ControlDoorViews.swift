@@ -55,7 +55,7 @@ struct OpensFromControls: ViewModifier {
     #endif
 }
 
-/// What can be put where, in Settings, Briefing: the widgets, the controls, Siri and the share sheet.
+/// What can be put where, in Notifications: the widgets, the controls, Siri and the share sheet.
 struct OutsidePlacesView: View {
     var body: some View {
         Form {

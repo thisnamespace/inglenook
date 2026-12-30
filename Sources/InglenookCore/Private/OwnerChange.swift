@@ -1,6 +1,6 @@
 import Foundation
 
-// Whose device this is, and who may change it (Michael's decision, 30 Dec 2026). "You are" in Settings, People decides
+// Whose device this is, and who may change it (Michael's decision, 30 Dec 2026). "You are" in Settings, People and invites decides
 // whose Just me things show here, so changing it asks for the phone's owner first, with Face ID, Touch ID or the
 // passcode. So does claiming or deleting Just me things kept aside. Deleting your own profile, or making yourself an adult
 // or a child, changes who this device is for as well, so each asks too, and so does
@@ -33,7 +33,7 @@ public enum OwnerChange: Sendable, Equatable {
 
     /// Why someone's profile stays.
     public static func staysWords(_ name: String) -> String {
-        "\(name) marked some firsts or stories Just me, and they're kept here for \(name). Delete those first, in Settings, What Inglenook knows."
+        "\(name) marked some firsts or stories Just me, and they're kept here for \(name). Delete those first, in Settings, Privacy, What Inglenook knows."
     }
 
     /// Where a copy is made.

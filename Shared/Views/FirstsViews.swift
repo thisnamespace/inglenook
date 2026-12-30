@@ -2,20 +2,8 @@ import InglenookCore
 import SwiftUI
 
 // Firsts, and questions to ask (agreed by Michael, 30 Dec 2026): a private place for each child, for the parents.
-// Reached from Home's More menu, Settings, People and What Inglenook knows, or by saying it. Nothing here counts,
+// Reached from Family, Settings, People and invites and What Inglenook knows, or by saying it. Nothing here counts,
 // scores or compares, and no screen says what should have happened. Printed or shared only by the person's own tap.
-
-/// Both halves over home, with a way out.
-struct FirstsSheet: View {
-    var body: some View {
-        NavigationStack {
-            FirstsView().wayOut(.close)
-        }
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 560)
-        #endif
-    }
-}
 
 /// Each child's firsts, and the questions waiting to be asked.
 struct FirstsView: View {
@@ -33,7 +21,7 @@ struct FirstsView: View {
                 Section {
                     if children.isEmpty {
                         EmptyState(title: "Who is it for?", systemImage: "book.closed",
-                                   message: "Add a child in Settings, People, and you can keep the things they do for the first time.")
+                                   message: "Add a child in Settings, People and invites, and you can keep the things they do for the first time.")
                         NavigationLink("Open People") { PeopleView() }
                     } else {
                         ForEach(children) { child in

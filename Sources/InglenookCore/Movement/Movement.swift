@@ -139,7 +139,7 @@ public struct MovementSettings: Codable, Sendable, Hashable {
                   standDays: read(.standDays, or: fresh.standDays))
     }
 
-    /// What Settings, What Inglenook knows says of it, a line for each thing chosen. Empty when nothing is.
+    /// What Settings, Privacy, What Inglenook knows says of it, a line for each thing chosen. Empty when nothing is.
     public var listings: [String] {
         var lines: [String] = []
         if let stepGoal { lines.append("Step goal: \(MovementWords.number(stepGoal)) a day") }

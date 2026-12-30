@@ -211,7 +211,7 @@ struct WebSearchSettingsView: View {
                     if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
                 } footer: {
                     FooterText(model.vault.brainKey(for: ask) == nil
-                               ? "Add your \(WebSearch.searcher(ask) ?? ask.name) key in Settings, Brain first."
+                               ? "Add your \(WebSearch.searcher(ask) ?? ask.name) key in Settings, AI first."
                                : "Off until you tap this. You can switch it off here at any time.")
                 }
                 .lookRows()

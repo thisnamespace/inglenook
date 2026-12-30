@@ -66,7 +66,7 @@ public enum LockScreenItem: String, CaseIterable, Sendable {
     public var isLiveActivity: Bool { self == .taskTimer || self == .sitWithMe }
 }
 
-/// What to do when the level outside the lock changes: in Settings, Briefing, or because Calendars
+/// What to do when the level outside the lock changes: in Notifications, or because Calendars
 /// was switched off. Nothing already scheduled or showing may say more than the new level allows
 /// (rule 10). Plain code; the app does what it says.
 public struct OutsideLevelChange: Equatable, Sendable {

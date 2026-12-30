@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Only me: the calendars and lists that are private, and each single thing marked, all in
+/// Settings, Privacy, Only me: the calendars and lists that are private, and each single thing marked, all in
 /// one place to change or delete (rule 6). It says plainly what Inglenook can't hide.
 struct OnlyMeView: View {
     @Environment(AppModel.self) private var model
@@ -10,7 +10,7 @@ struct OnlyMeView: View {
     var body: some View {
         Form {
             Section {
-                Text("For presents and other private things. They stay on your own Home, marked Only me, and off the Board, the widget, the Lock Screen, Siri and a day you share. No AI off this device sees them.")
+                Text("For presents and other private things. They stay on your own Home, marked Only me, and out of Everyone in Calendar, the Board as a screen, the widget, the Lock Screen, Siri and a day you share. No AI off this device sees them.")
                     .fixedSize(horizontal: false, vertical: true)
             } footer: {
                 FooterText("Don't use it for anything someone else needs to keep a child safe, such as an allergy or who is picking them up.")
@@ -113,7 +113,7 @@ struct OnlyMeEventRow: View {
             if isOn, let openedIn, !model.vault.onlyMe.calendars.contains(openedIn.id) {
                 FooterText("Saving moves it out of \(openedIn.title). Anyone you share \(openedIn.title) with may have seen it already.")
             } else if isOn {
-                FooterText("Off the Board, the widget, the Lock Screen and Siri, and no AI off this device sees it. Once it's saved, open it to show the family Doctor or Busy instead. Don't use it for something that keeps a child safe, such as a pick-up.")
+                FooterText("Out of Everyone in Calendar, the Board as a screen, the widget, the Lock Screen and Siri, and no AI off this device sees it. Once it's saved, open it to show the family Doctor or Busy instead. Don't use it for something that keeps a child safe, such as a pick-up.")
             } else if model.privateCalendarID == nil {
                 FooterText("Makes a calendar called Private in your own account and puts this in it.")
             }

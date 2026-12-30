@@ -11,7 +11,7 @@ extension AppModel {
         setMeals { $0.tracking.set(tracking, for: person) }
     }
 
-    /// Whose tracking this device shows: with a person set in Settings, Meals, their own and the
+    /// Whose tracking this device shows: with a person set in Meals, Recipes and choices, their own and the
     /// children's; with none, everyone's who has it on. An adult's figures aren't shown on
     /// another adult's device.
     var trackedPeople: [FamilyProfile] {
@@ -21,7 +21,7 @@ extension AppModel {
     }
 }
 
-/// Settings, Meals, Tracking: each person, and what they track.
+/// Health, What each person tracks: each person, and what they track.
 struct TrackingSettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -30,7 +30,7 @@ struct TrackingSettingsView: View {
         Form {
             Section {
                 if people.isEmpty {
-                    NoticeRow("Add the family in Settings, People first")
+                    NoticeRow("Add the family in Settings, People and invites first")
                     NavigationLink("Open People") { PeopleView() }
                 }
                 ForEach(people) { person in

@@ -2,7 +2,7 @@ import Foundation
 
 /// Someone who eats somewhere else on the same days each week (Michael, 26 Dec 2026): a child who has
 /// lunch at nursery on Mondays and Tuesdays. The family meal is then planned, portioned and shopped for
-/// without them, and the week says where they are. Entered by the family, listed in Settings, Meals to
+/// without them, and the week says where they are. Entered by the family, listed in Meals, Recipes and choices to
 /// change or delete (rule 6), and shown to no brain.
 public struct EatsElsewhere: Codable, Sendable, Hashable, Identifiable {
     public static let maxPlaceLength = 40

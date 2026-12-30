@@ -76,9 +76,9 @@ struct FormWhoTests {
     @Test("The footer says the person has no calendar or list, and where it stays")
     func note() {
         #expect(FormWhoMatcher.note(for: .person("Percy"), reminder: false, stayingIn: "Home")
-                == "Percy has no calendar of their own, so the event stays in Home. Choose whose each calendar is in Settings, People.")
+                == "Percy has no calendar of their own, so the event stays in Home. Choose whose each calendar is in Settings, People and invites.")
         #expect(FormWhoMatcher.note(for: .person("Sam"), reminder: true, stayingIn: "House jobs")
-                == "Sam has no list of their own, so the reminder stays in House jobs. Choose whose each list is in Settings, People.")
+                == "Sam has no list of their own, so the reminder stays in House jobs. Choose whose each list is in Settings, People and invites.")
         #expect(FormWhoMatcher.note(for: .everyone, reminder: false, stayingIn: "Sam's calendar")
                 == "Every calendar here is someone's, so the event stays in Sam's calendar.")
     }

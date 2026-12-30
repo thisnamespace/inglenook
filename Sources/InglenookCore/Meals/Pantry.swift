@@ -253,7 +253,7 @@ public struct Pantry: Codable, Sendable, Hashable {
     static let marksKept = 14
     public static let leftoverChoices = 0...7
 
-    /// "Use what we have" in Settings, Meals. Off to start with, and nothing is noted or asked while it is.
+    /// "Use what we have" in Meals, Recipes and choices. Off to start with, and nothing is noted or asked while it is.
     public private(set) var isOn = false
     /// The day it was switched on. Dinners before it are left alone.
     public private(set) var since: String?

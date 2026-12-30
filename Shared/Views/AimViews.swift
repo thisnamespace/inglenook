@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 
 // Family aims (health plan, H5, agreed by Michael 28 Dec 2026): something to do together, one total for the
-// whole family, and a kind word when you get there. Reached from Settings, People, from What Inglenook knows and
+// whole family, and a kind word when you get there. Reached from Settings, People and invites, from What Inglenook knows and
 // from its card on home. The Board has one small line, if you say so. Nothing here says who did it, who didn't,
 // or that a workout offered the tick.
 
@@ -79,7 +79,7 @@ struct AimsView: View {
     @ViewBuilder private var choices: some View {
         let aims = model.vault.aims
         Section {
-            Toggle("Show on the Board", isOn: Binding(get: { aims.onBoard }, set: { on in model.changeAims { $0.onBoard = on } }))
+            Toggle("Show in Calendar, Everyone", isOn: Binding(get: { aims.onBoard }, set: { on in model.changeAims { $0.onBoard = on } }))
         } footer: {
             FooterText("One line on this device's Board: what you're doing and the family's total.")
         }
@@ -407,7 +407,7 @@ struct AimForm: View {
                 .lookRows()
 
                 Section {
-                    if model.vault.profiles.people.isEmpty { NoticeRow("Add names in Settings, People first.") }
+                    if model.vault.profiles.people.isEmpty { NoticeRow("Add names in Settings, People and invites first.") }
                     ForEach(model.vault.profiles.people) { person in
                         Toggle(person.name, isOn: Binding(
                             get: { people.contains(person.id) },

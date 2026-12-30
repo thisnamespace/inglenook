@@ -37,7 +37,7 @@ public enum VoiceAccent: String, Codable, Sendable, CaseIterable, Identifiable {
     public var language: String { self == .british ? "en-GB" : "en-US" }
 }
 
-/// A voice someone made. Kept in the vault and listed in Settings, Voice, to change or delete (rule 6).
+/// A voice someone made. Kept in the vault and listed in Look and voice, Voice, to change or delete (rule 6).
 public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     public struct Part: Codable, Sendable, Hashable, Identifiable {
         public var voice: BuiltInVoice

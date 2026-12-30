@@ -31,7 +31,7 @@ struct SitterSheetView: View {
             if children.isEmpty {
                 Section {
                     EmptyState(title: "No children yet", systemImage: "figure.and.child.holdinghands",
-                               message: "Mark someone as a child in Settings, People, and their allergies, likes and food come here.")
+                               message: "Mark someone as a child in Settings, People and invites, and their allergies, likes and food come here.")
                 }
                 .lookRows()
             }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What is kept for the days that matter: choices the person made, listed in Settings, What Inglenook knows, to change
+/// What is kept for the days that matter: choices the person made, listed in Settings, Privacy, What Inglenook knows, to change
 /// or delete (rule 6). Nothing in it is a copy of an event, a letter or an email.
 public struct DaysThatMatter: Codable, Sendable, Hashable {
     /// The calendar the family already shares, chosen once, by its identifier.

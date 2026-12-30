@@ -79,7 +79,7 @@ extension AppModel {
         await retry(exchange, with: settings)
     }
 
-    /// Settings, Brain's list of keys.
+    /// Settings, AI's list of keys.
     func keyStanding(for kind: BrainKind) -> String {
         if vault.ownBrainKey(for: kind) != nil { return "Added" }
         return vault.keyPayer(for: kind) == .family ? "The family's" : "Not added"

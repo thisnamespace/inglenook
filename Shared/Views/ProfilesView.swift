@@ -5,7 +5,7 @@ import SwiftUI
 // What a brain sees of them is set in Connections, Profiles. Each is one person: their profile, their calendars and
 // their place in a linked family (`PeopleList.swift` in InglenookCore).
 
-/// Everyone in Settings, People: one row each, and a field to add someone.
+/// Everyone in Settings, People and invites: one row each, and a field to add someone.
 struct ProfilesSection: View {
     @Environment(AppModel.self) private var model
     @State private var newName = ""
@@ -344,12 +344,6 @@ struct ProfileEditor: View {
             }
 
             if profile.stage == .child { RoutineSection(profile: profile) }
-
-            PersonOutingsSection(person: profileID)
-
-            PersonCollectionsSection(profile: profile)
-
-            PersonWishesSection(profile: profile)
 
             Section {
                 TextField("Such as gets tired after 2 hours", text: $notes, axis: .vertical)
@@ -724,7 +718,7 @@ struct FindTimeView: View {
                     SectionHeader("Who")
                 } footer: {
                     FooterText(people.isEmpty
-                        ? "Name the person for each calendar in Settings, People, to choose who."
+                        ? "Name the person for each calendar in Settings, People and invites, to choose who."
                         : "Events on a calendar with no person count for everyone.")
                 }
                 .lookRows()

@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 
 /// What a cloud brain gets for one capture, shown in full before anything goes. Nothing is sent
-/// until you tap Send, and the send is listed in Settings, Sent log, without the text.
+/// until you tap Send, and the send is listed in Settings, Privacy, Sent log, without the text.
 /// What comes back is a list of drafts on the Capture sheet, each waiting for your Add (rule 4).
 struct CaptureAskSheet: View {
     @Environment(AppModel.self) private var model
@@ -56,7 +56,7 @@ struct CaptureAskSheet: View {
                     } header: {
                         SectionHeader("Also sent")
                     } footer: {
-                        FooterText("The send is listed in Settings, Sent log, without the text.")
+                        FooterText("The send is listed in Settings, Privacy, Sent log, without the text.")
                     }
                     .lookRows()
                 } else if case .failure(let refusal) = model.captureShare(for: text, brain: brain) {

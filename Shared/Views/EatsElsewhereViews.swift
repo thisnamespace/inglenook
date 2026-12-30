@@ -1,13 +1,16 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Meals, Eats elsewhere: who has which meals somewhere else, on the same days each week.
+/// Eats elsewhere, from a person's page: which meals they have somewhere else, on the same days each week.
 struct EatsElsewhereView: View {
     @Environment(AppModel.self) private var model
+    /// Only theirs. Nil is everyone's.
+    var person: UUID?
     @State private var editing: EatsElsewhere?
 
     var body: some View {
-        let entries = model.meals.eatsElsewhere
+        let all = model.meals.eatsElsewhere
+        let entries = all.filter { person == nil || $0.person == person }
         Form {
             if entries.isEmpty {
                 Section {
@@ -31,10 +34,10 @@ struct EatsElsewhereView: View {
             }
             Section {
                 Button("Add") {
-                    guard let person = model.mealPeople.last else { return }
+                    guard let person = model.mealPeople.first(where: { $0.id == person }) ?? model.mealPeople.last else { return }
                     editing = EatsElsewhere(person: person.id, place: "", weekdays: [], slots: [.lunch])
                 }
-                .disabled(entries.count >= EatsElsewhere.most || model.mealPeople.isEmpty)
+                .disabled(all.count >= EatsElsewhere.most || model.mealPeople.isEmpty)
             }
             .lookRows()
         }

@@ -37,7 +37,7 @@ public struct LearnedHistory: Sendable, Hashable {
             switch self {
             case .off: "This is off. Switch it on first."
             case .profilesNotShared: "Profiles aren't shared with cloud AI. Choose Ages and interests in Settings, Connections, Profiles."
-            case .onlyOnDevice: "This needs Claude, ChatGPT or Gemini, on your own key. Choose it for Questions in Settings, Brain."
+            case .onlyOnDevice: "This needs Claude, ChatGPT or Gemini, on your own key. Choose it for Questions in Settings, AI."
             case .notEnough: "Rate at least \(LearnedHistory.fewestOutings) days out first. With fewer, any pattern would be chance."
             case .shieldStopped: "The shield couldn't finish its check, so nothing can go."
             }

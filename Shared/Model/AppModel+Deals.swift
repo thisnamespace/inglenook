@@ -64,7 +64,7 @@ extension AppModel {
         } catch let stopped as FamilyKeyStopped {
             return .stopped(stopped.localizedDescription)
         } catch BrainError.provider(let status, _) {
-            return .stopped(status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain." : "\(name) answered with an error (\(status)).")
+            return .stopped(status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI." : "\(name) answered with an error (\(status)).")
         } catch is NetworkGuardError {
             return .stopped("Web search isn't switched on for \(name), so nothing was sent.")
         } catch {

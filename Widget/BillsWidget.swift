@@ -32,7 +32,7 @@ struct BillsProvider: TimelineProvider {
     static func entry(at date: Date) -> BillsEntry {
         let settings = LockScreenStore.load()
         guard settings.level != .off else {
-            return BillsEntry(date: date, board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")
+            return BillsEntry(date: date, board: nil, message: "Choose what to show: open Inglenook, tap your face, then Notifications.")
         }
         return BillsEntry(date: date, board: BillsBoard.build(settings.bills ?? [], level: settings.level, now: date, calendar: .current))
     }
@@ -44,7 +44,7 @@ extension BillsEntry {
         lines: [.init(id: 0, title: "Council tax", when: "Tomorrow"), .init(id: 1, title: "Film service", when: "Friday"),
                 .init(id: 2, title: "MOT", when: "20 March")], count: "2 bills due this week"))
     static let sampleCounts = BillsEntry(date: Date(), board: BillsBoard(lines: [], count: "1 bill due this week"))
-    static let sampleOff = BillsEntry(date: Date(), board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")
+    static let sampleOff = BillsEntry(date: Date(), board: nil, message: "Choose what to show: open Inglenook, tap your face, then Notifications.")
 }
 
 struct BillsWidgetView: View {

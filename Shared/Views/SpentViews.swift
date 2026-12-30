@@ -386,7 +386,7 @@ struct SpentPaymentView: View {
 
 // MARK: What Inglenook knows
 
-/// Settings, What Inglenook knows: payments on no statement yet, and those that wait for money to be unlocked, to see
+/// Settings, Privacy, What Inglenook knows: payments on no statement yet, and those that wait for money to be unlocked, to see
 /// or delete (rule 6).
 struct SpentKnownSection: View {
     @Environment(AppModel.self) private var model

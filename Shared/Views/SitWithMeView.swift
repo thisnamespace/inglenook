@@ -295,7 +295,7 @@ struct SitWithMeView: View {
         } footer: {
             FooterText(model.brainAvailable(for: .sitWithMe)
                 ? whereItGoes + " Nothing said here is kept."
-                : "\u{201C}I'm stuck\u{201D} needs a brain, chosen in Settings, Brain. The countdown and the spoken lines carry on without one.")
+                : "\u{201C}I'm stuck\u{201D} needs a brain, chosen in Settings, AI. The countdown and the spoken lines carry on without one.")
         }
         .lookRows()
     }
@@ -325,9 +325,9 @@ struct SitWithMeView: View {
         case .onDevice:
             return "\u{201C}I'm stuck\u{201D} asks Apple's on-device brain for the next small step. Nothing is sent anywhere."
         case .privateCloud:
-            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with cloud brains, to Apple's Private Cloud Compute. Every send is listed in Settings, Sent log."
+            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with cloud brains, to Apple's Private Cloud Compute. Every send is listed in Settings, Privacy, Sent log."
         default:
-            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with it, to \(brain.kind.name) at \(brain.hosts.joined(separator: ", ")). Every send is listed in Settings, Sent log."
+            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with it, to \(brain.kind.name) at \(brain.hosts.joined(separator: ", ")). Every send is listed in Settings, Privacy, Sent log."
         }
     }
 
@@ -348,7 +348,7 @@ struct SitWithMeView: View {
         case .conversation:
             return model.brainAvailable(for: .sitWithMe)
                 ? "As spoken lines, with \u{201C}I'm stuck\u{201D}, which asks \(model.brain(for: .sitWithMe).kind.noun) for the next small step, and a box to say something. Answers are read aloud. Nothing said is kept."
-                : "Talking to a brain needs one, chosen in Settings, Brain. Without one the session runs with spoken lines."
+                : "Talking to a brain needs one, chosen in Settings, AI. Without one the session runs with spoken lines."
         }
     }
 

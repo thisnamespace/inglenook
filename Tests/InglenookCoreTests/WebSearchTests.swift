@@ -192,11 +192,11 @@ struct WebSearchCapTests {
 
     @Test func theCapsAreSaidPlainly() {
         #expect(WebSearchSettings(perQuestion: 3, perDay: 20).capsText
-                == "Each search is charged to your Claude key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at 20 a day and 3 a question.")
+                == "Each search is charged to your Claude key. Until you set an amount for the month in Settings, AI, Spending, searches stop at 20 a day and 3 a question.")
         #expect(WebSearchSettings(perQuestion: 1, perDay: 5).capsText
-                == "Each search is charged to your Claude key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at 5 a day and 1 a question.")
+                == "Each search is charged to your Claude key. Until you set an amount for the month in Settings, AI, Spending, searches stop at 5 a day and 1 a question.")
         #expect(WebSearchSettings(kind: .openAI, perQuestion: 2, perDay: 10).capsText
-                == "Each search is charged to your ChatGPT key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at 10 a day and 2 a question.")
+                == "Each search is charged to your ChatGPT key. Until you set an amount for the month in Settings, AI, Spending, searches stop at 10 a day and 2 a question.")
         // Gemini can't be told a number, so it says so rather than promise one.
         #expect(WebSearchSettings(kind: .gemini, perQuestion: 3, perDay: 20).capsText.hasSuffix("searches stop at 20 a day. Gemini decides how many a question needs, and Inglenook can't limit that."))
     }
@@ -218,7 +218,7 @@ struct WebSearchCapTests {
         let agreed = WebSearchSettings(agreedAt: ShieldFamily.now)
         #expect(WebSearch.problem(agreed, brain: .claude, on: false, hasKey: true)?.hasPrefix("Web search is off") == true)
         #expect(WebSearch.problem(WebSearchSettings(), brain: .claude, on: true, hasKey: true)?.hasPrefix("Web search is off") == true)
-        #expect(WebSearch.problem(agreed, brain: .claude, on: true, hasKey: false) == "Add your Claude key in Settings, Brain.")
+        #expect(WebSearch.problem(agreed, brain: .claude, on: true, hasKey: false) == "Add your Claude key in Settings, AI.")
         #expect(WebSearch.problem(agreed, brain: .claude, on: true, hasKey: true, now: ShieldFamily.now, calendar: ShieldFamily.calendar) == nil)
         #expect(WebSearch.problem(agreed, brain: .onDevice, on: true, hasKey: true)
                 == "Apple's on-device brain can't search the web. Claude, ChatGPT and Gemini on your own key can.")

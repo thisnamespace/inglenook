@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 
 // People who visit (Michael, 29 Dec 2026): who they are, when they are coming, and getting ready for them.
-// Kept apart from the family. Reached from Settings, People and What Inglenook knows, and shown on the home
+// Kept apart from the family. Reached from Settings, People and invites and What Inglenook knows, and shown on the home
 // day by one card in the days before a visit.
 
 /// Everyone who visits, with a line to add someone.

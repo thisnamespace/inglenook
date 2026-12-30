@@ -130,7 +130,7 @@ public struct ItemCollection: Codable, Sendable, Hashable, Identifiable {
 
     public var id: UUID
     public var name: String
-    /// Whose it is: a name, and their profile when they are in Settings, People.
+    /// Whose it is: a name, and their profile when they are in Settings, People and invites.
     public var owner: String
     public var profileID: FamilyProfile.ID?
     public var items: [CollectionItem]

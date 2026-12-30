@@ -21,8 +21,8 @@ extension AppModel {
             let made = try build.apply(to: &book)
             update { $0.profiles = book }
             let message = made.before == nil
-                ? "Added \(build.name) to People. You can change anything on their page in Settings, People."
-                : "Added to \(build.name)'s profile in Settings, People."
+                ? "Added \(build.name) to People. You can change anything on their page in Settings, People and invites."
+                : "Added to \(build.name)'s profile in Settings, People and invites."
             return (message, .restoreProfile(id: made.id, before: made.before))
         } catch let problem as PersonBuild.Problem {
             throw DeviceSourceError.invalid("The brain \(problem.reason).")

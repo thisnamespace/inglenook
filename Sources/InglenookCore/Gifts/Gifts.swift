@@ -6,14 +6,14 @@ import Foundation
 // the widget, and never shown to a brain. Each is listed in Settings, where it can be changed,
 // deleted and exported (rule 6). Everything in the tests is invented (rule 7).
 
-/// Someone gifts are for. A friend needs only a name; someone in Settings, People is linked to
+/// Someone gifts are for. A friend needs only a name; someone in Settings, People and invites is linked to
 /// their profile, so their likes help.
 public struct GiftPerson: Codable, Sendable, Hashable, Identifiable {
     public static let maxNameLength = 60
 
     public var id: UUID
     public var name: String
-    /// Their profile in Settings, People, when they have one.
+    /// Their profile in Settings, People and invites, when they have one.
     public var profileID: FamilyProfile.ID?
     /// A birthday you added. The calendar's birthdays are read live and never copied here.
     public var birthday: GiftBirthday?
@@ -220,7 +220,7 @@ public struct GiftBook: Codable, Sendable, Hashable {
         return person
     }
 
-    /// The profile in Settings, People with this name, or this first name when only one has it.
+    /// The profile in Settings, People and invites with this name, or this first name when only one has it.
     public static func profile(named name: String, in profiles: ProfileBook) -> FamilyProfile? {
         let wanted = ProfileText.folded(name)
         if let exact = profiles.people.first(where: { ProfileText.folded($0.name) == wanted }) { return exact }

@@ -63,7 +63,7 @@ final class SitWithMeSession {
         return started.addingTimeInterval(TimeInterval(plan.minutes * 60))
     }
 
-    /// - Parameter voice: the voice chosen in Settings, Voice.
+    /// - Parameter voice: the voice chosen in Look and voice, Voice.
     func start(_ plan: SitPlan, voice: VoiceSettings, speak: Bool = true, now: Date = Date()) async {
         cancel()
         #if os(iOS)

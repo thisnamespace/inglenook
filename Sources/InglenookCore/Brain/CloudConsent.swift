@@ -46,7 +46,7 @@ public struct ConsentSummary: Sendable, Equatable {
                    : "Today's date, and your family as labels such as Child B, never their names"
     }
 
-    /// Settings, Brain, under what this brain gets.
+    /// Settings, AI, under what this brain gets.
     public var withEveryQuestion: String {
         sendsNames
             ? "Your question, family names and today's date go too. Change what it sees in Settings, Connections."

@@ -1,14 +1,14 @@
 import InglenookCore
 import SwiftUI
 
-// Days out that learn (Michael, 26 Dec 2026), from Home's More menu: who is going, when, and up to three whole
+// Days out that learn (Michael, 26 Dec 2026), a place in Family: who is going, when, and up to three whole
 // days that suit exactly those people (30 Dec 2026; `DayOutViews.swift`), or something small.
 
 struct DaysOutView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Shown as a sheet, with its own bar and Done. Pushed, as Settings does, it has only Back.
+    /// Shown as a sheet, with its own bar and Done. Pushed, as Family does, it has only Back.
     let inSheet: Bool
     @State private var start: Date
     @State private var end: Date
@@ -71,7 +71,7 @@ struct DaysOutView: View {
             if people.isEmpty {
                 Section {
                     EmptyState(title: "Who is in the family?", systemImage: "person.2",
-                               message: "Add profiles with what each person likes in Settings, People, and ideas are chosen to suit them.")
+                               message: "Add profiles with what each person likes in Settings, People and invites, and ideas are chosen to suit them.")
                     NavigationLink("Open People") { PeopleView() }
                 }
                 .lookRows()
@@ -90,6 +90,11 @@ struct DaysOutView: View {
                     ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
                 }
                 NavigationLink("What have you noticed?") { NoticedView() }
+                // At home, it is offered among the answers as well.
+                NavigationLink("Things to make") { CraftsView() }
+                    .accessibilityIdentifier("days-out-crafts")
+                NavigationLink("Where home is, how far and how much") { DaysOutChoicesView() }
+                    .accessibilityIdentifier("days-out-choices")
             } footer: {
                 FooterText(model.vault.outings.mayAskWhatWasNoticed
                            ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
@@ -243,7 +248,7 @@ struct DaysOutView: View {
         let found = model.dayOuts
         if size == .big {
             if found.size == .big, found.plan != nil, !found.isLooking, found.problem == nil, found.days.isEmpty {
-                Section { NoticeRow("Nothing fits that time and distance. Try a longer day, change how far you'll travel in Settings, People, or pick something smaller.") }
+                Section { NoticeRow("Nothing fits that time and distance. Try a longer day, change how far you'll travel under Where home is, or pick something smaller.") }
                 .lookRows()
             }
             ForEach(found.days) { day in
@@ -554,6 +559,26 @@ private struct OutingForm: View {
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 480)
         #endif
+    }
+}
+
+/// Days out, its choices: the town ideas start from, how far you'll go and what to spend.
+struct DaysOutChoicesView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink { HomePlaceView() } label: { ValueRow("Home", value: HomePlaceView.value(in: model.vault)) }
+                    .accessibilityIdentifier("days-out-home")
+            } footer: {
+                FooterText("Ideas start from here.")
+            }
+            .lookRows()
+            DaysOutSection()
+        }
+            .pushedTitle("Home and days out")
+            .lookPage()
     }
 }
 

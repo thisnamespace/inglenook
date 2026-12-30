@@ -3,7 +3,7 @@ import Foundation
 // Who an event is for, chosen on the event's screen when its calendar is no one's (Michael's
 // decision under rule 6, 26 Dec 2026). Only the event's identifier, the day for one day of a
 // repeating event, and the profile are kept: never its title, time or anything else of it, so it
-// is not a copy of the calendar (rule 6's third test). Listed in Settings, What Inglenook knows,
+// is not a copy of the calendar (rule 6's third test). Listed in Settings, Privacy, What Inglenook knows,
 // where it can be changed and deleted, and deleted once the event is gone (`Vault.forgetGoneEventOwners`).
 
 /// One choice: this event, or this day of it, is for this person.

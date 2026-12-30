@@ -507,7 +507,7 @@ public struct CheckInAsk: Sendable, Equatable, Identifiable {
     public var id: String { key }
 }
 
-/// How long a check-in's history is kept, chosen in Settings, Check-ins.
+/// How long a check-in's history is kept, chosen in To do, Check-ins.
 public enum CheckInHistoryLength: String, Codable, Sendable, CaseIterable, Identifiable {
     case threeMonths
     case oneYear
@@ -540,7 +540,7 @@ public enum CheckInPlanner {
     /// No gap is shorter than this.
     public static let shortestGap = 5
     /// How far back an unanswered day is written up as Not marked, and how long history is kept
-    /// unless Settings, Check-ins says otherwise (`CheckInHistoryLength`).
+    /// unless To do, Check-ins says otherwise (`CheckInHistoryLength`).
     public static let keepDays = 365
 
     /// The asks still to come for one check-in on the day of `now`. None when it isn't due, is

@@ -349,7 +349,7 @@ extension AppModel {
                                    days: CheckInScheduler.daysAhead, alarms: checkInAlarmsReady, calendar: .current)
     }
 
-    /// The last ask planned for each check-in, by its id, for "Planned until" in Settings, Check-ins.
+    /// The last ask planned for each check-in, by its id, for "Planned until" in To do, Check-ins.
     var checkInsPlannedUntil: [String: Date] {
         CheckInPlanner.plannedUntil(plannedCheckInAsks(log: vault.checkInLog))
     }

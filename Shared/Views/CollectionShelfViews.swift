@@ -252,7 +252,7 @@ struct NewCollectionSheet: View {
                     AskToBuildSection(build: .collection(owner: person.name, named: nil))
                 } else {
                     EmptyState(title: "Nobody to give it to yet", systemImage: "person.2",
-                               message: "Add your family in Settings, People, then start a collection for one of them.")
+                               message: "Add your family in Settings, People and invites, then start a collection for one of them.")
                 }
             }
             .lookPage()
@@ -261,7 +261,7 @@ struct NewCollectionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .wayOut(keeping: $name, as: .collection) { $0 }
-            .saveButton("Start", missing: person == nil ? "Add your family in Settings, People first." : WhatIsMissing.name(name)) {
+            .saveButton("Start", missing: person == nil ? "Add your family in Settings, People and invites first." : WhatIsMissing.name(name)) {
                 if let person { start(person) }
             }
         }

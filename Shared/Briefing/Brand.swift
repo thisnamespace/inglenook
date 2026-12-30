@@ -56,7 +56,7 @@ enum Brand {
     }
 }
 
-/// The colours of the look chosen in Settings, Look, or nil for each the system draws. The app sets
+/// The colours of the look chosen in Look and voice, or nil for each the system draws. The app sets
 /// them as the vault opens; the widget and the share extension never do, so they keep the standard
 /// look. Kept free of InglenookCore, since the share extension compiles this file without it.
 /// Observable, so a view that read a colour is drawn again when the look changes.

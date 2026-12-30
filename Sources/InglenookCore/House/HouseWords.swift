@@ -316,7 +316,7 @@ public enum HouseSays {
 }
 
 extension HouseBook {
-    /// What Settings, What Inglenook knows says is kept. Empty when nothing is.
+    /// What Settings, Privacy, What Inglenook knows says is kept. Empty when nothing is.
     public func listings(calendar: Calendar) -> [String] {
         var lines: [String] = []
         for item in running {

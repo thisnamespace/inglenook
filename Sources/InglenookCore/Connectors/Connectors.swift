@@ -187,7 +187,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeAssistant, name: "Home Assistant",
-            reads: "The names of your to-do lists, and the open items on the one you pick in Settings, Meals, Add by voice",
+            reads: "The names of your to-do lists, and the open items on the one you pick in Family, Shopping list, Add by voice",
             writes: "Items on that list: adds them and ticks them off. Nothing else in your home is read or changed",
             // The address is the user's own (rule 1). No brain sees anything from it.
             hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
@@ -298,7 +298,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .meals, name: "Meals",
             reads: "The meals planned for the next two weeks and who each is for, and your recipes. The names of foods you have in, only when you ask for a dish for them. Never what anyone tracks, the shopping list, your shops or prices",
-            writes: "Puts a dish on the plan, saves a recipe, or adds to the shopping list, when you say yes. Each recipe a brain suggests is marked as its own in Settings, Meals, Recipes",
+            writes: "Puts a dish on the plan, saves a recipe, or adds to the shopping list, when you say yes. Each recipe a brain suggests is marked as its own in Family, Meals, Recipes",
             // Kept in the vault, so no host. A cloud brain gets at most titles, with people as labels
             // such as "Child B"; ingredients go only to a brain on the user's own key, if they choose
             // Everything. Off until switched on: meals work with no brain (rule 12).
@@ -306,7 +306,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             ownKeyMaxCloudVisibility: .full),
         ConnectorManifest(
             id: .profiles, name: "Profiles",
-            reads: "The family profiles you keep in Settings, People: ages, likes, dislikes, food, allergies, access needs, memberships and notes, and your home area, travel and budget for days out",
+            reads: "The family profiles you keep in Settings, People and invites: ages, likes, dislikes, food, allergies, access needs, memberships and notes, and your home area, travel and budget for days out",
             writes: "Adds a like, food, allergy or other tag to a profile, or a collection you asked for, when you say yes, or, if you choose, under Learn and show me. A person you ask AI to build always waits for your yes. Each one is listed in What Inglenook knows",
             // Kept in the vault, so no host. A cloud brain gets at most ages and interests under labels
             // such as "Child B, 9", with every allergy; names and notes go only to a brain on the
@@ -315,7 +315,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             ownKeyMaxCloudVisibility: .full),
         ConnectorManifest(
             id: .travel, name: "Travel times",
-            reads: "The place of each event in the next day, and your home if you save it in Settings, Travel, or where this device is while Inglenook is open",
+            reads: "The place of each event in the next day, and your home if you save it in Travel, under your face on Home, or where this device is while Inglenook is open",
             writes: "Nothing. Leave-by times are worked out while Inglenook is open and kept in memory only",
             // MapKit makes the request itself, as Apple Maps does, so there is no host for NetworkGuard
             // (rule 1 names Apple Maps, 13 Dec 2026). Apple gets the start and end of each journey.
@@ -324,7 +324,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .weather, name: "Weather",
-            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People. In the conversation, any other place you ask about. For a whole day out, each place shown",
+            reads: "The week's forecast for your area: home if you save it in Travel, under your face on Home, or the home area in Family, Days out. In the conversation, any other place you ask about. For a whole day out, each place shown",
             writes: "Nothing. The forecast is kept in memory only, while Inglenook is open, or outside the lock while the Board is up as a screen on an iPad",
             // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
             // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre, or as rough as
@@ -421,7 +421,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none, ownKeyMaxCloudVisibility: .summary),
         ConnectorManifest(
             id: .watch, name: "Apple Watch",
-            reads: "Nothing new. What the widget may show, at the level chosen in Settings, Briefing: today's and tomorrow's events, leave-by times and the check-ins waiting. The shopping list too, if you switch that on. A question or a note you say to the watch goes to this phone",
+            reads: "Nothing new. What the widget may show, at the level chosen in Notifications, under your face on Home: today's and tomorrow's events, leave-by times and the check-ins waiting. The shopping list too, if you switch that on. A question or a note you say to the watch goes to this phone",
             writes: "Done on a check-in, and things ticked off the shopping list. A note is sealed for Capture. Anything else you ask for waits on this phone for your tap",
             // Device to device, by Apple's WatchConnectivity, which iOS runs itself, so no host for NetworkGuard (rule 1).
             // Each day's sends are a line in the Sent log. What may go is decided in `WatchRules`. No brain is shown it.

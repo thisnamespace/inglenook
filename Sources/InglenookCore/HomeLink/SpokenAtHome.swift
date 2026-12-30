@@ -5,7 +5,7 @@ import Foundation
 // each adult's phone as it is asked. This phone collects them, keeps them in the vault for as long as was chosen, and only
 // then tells the home it has them.
 //
-// It is off until switched on. It is listed in Settings, What Inglenook knows, with Clear, and goes with the link. No brain
+// It is off until switched on. It is listed in Settings, Privacy, What Inglenook knows, with Clear, and goes with the link. No brain
 // is told a word of it and nothing is learned from it.
 
 /// How long what was asked aloud is kept.

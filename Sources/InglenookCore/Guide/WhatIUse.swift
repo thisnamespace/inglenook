@@ -232,7 +232,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         for area in HelpArea.allCases where areas.contains(area) && !hasSettledSupports(area) { supported.append(area.rawValue) }
     }
 
-    /// What Settings, What Inglenook knows says of it. Empty while nothing is kept.
+    /// What Settings, Privacy, What Inglenook knows says of it. Empty while nothing is kept.
     public var listings: [String] {
         var lines: [String] = []
         if let chosen { lines.append(chosen.isEmpty ? "You chose nothing" : "You chose: \(HelpArea.list(chosen))") }

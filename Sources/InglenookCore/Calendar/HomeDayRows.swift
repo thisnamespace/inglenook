@@ -4,7 +4,7 @@ import Foundation
 // is taking them, and tonight's dinner (30 Dec 2026). Worked out from what is read already, so nothing is kept.
 
 /// Something an event needs, to tick off as it goes in the bag.
-public struct HomeNeed: Sendable, Hashable, Identifiable {
+public struct HomeDayNeed: Sendable, Hashable, Identifiable {
     public let eventID: String
     /// As the family wrote it, with a capital: "PE kit", "Form to sign".
     public let name: String
@@ -36,7 +36,7 @@ public struct HomeDinner: Sendable, Hashable {
 }
 
 public enum HomeDayRow: Sendable, Hashable, Identifiable {
-    case event(FamilyEvent, needs: [HomeNeed], taking: String?)
+    case event(FamilyEvent, needs: [HomeDayNeed], taking: String?)
     case dinner(HomeDinner)
 
     public var id: String {
@@ -68,7 +68,7 @@ public enum HomeDayRows {
             .sorted { ($0.start, $0.title, $0.id) < ($1.start, $1.title, $1.id) }
         var rows = left.map { event -> HomeDayRow in
             let things = needs.first { $0.id == event.id }?.items ?? []
-            return .event(event, needs: things.prefix(mostNeeds).map { HomeNeed(eventID: event.id, name: $0, day: calendar.startOfDay(for: event.start)) },
+            return .event(event, needs: things.prefix(mostNeeds).map { HomeDayNeed(eventID: event.id, name: $0, day: calendar.startOfDay(for: event.start)) },
                           taking: taking(event, people: people, me: me))
         }
         if let dinner, calendar.component(.hour, from: now) < dinnerUntil {
@@ -99,16 +99,16 @@ public struct KitTicks: Sendable, Equatable {
 
     public init() {}
 
-    private static func number(_ need: HomeNeed) -> Int {
+    private static func number(_ need: HomeDayNeed) -> Int {
         // The seed is new each time the app starts.
         var hasher = Hasher()
         hasher.combine(need)
         return hasher.finalize()
     }
 
-    public func isIn(_ need: HomeNeed) -> Bool { done.contains(Self.number(need)) }
+    public func isIn(_ need: HomeDayNeed) -> Bool { done.contains(Self.number(need)) }
 
-    public mutating func set(_ need: HomeNeed, _ isIn: Bool) {
+    public mutating func set(_ need: HomeDayNeed, _ isIn: Bool) {
         if isIn { done.insert(Self.number(need)) } else { done.remove(Self.number(need)) }
     }
 }

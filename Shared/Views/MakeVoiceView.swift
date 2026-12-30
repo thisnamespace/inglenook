@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings, Voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it, then
+/// Look and voice, Voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it, then
 /// Make a voice. The voices made here come first, then the starters and any private voice in this build
 /// not made yet. Tapping one makes it the voice that reads; a starter is saved as a made voice to do so.
 /// Each made voice is kept in the vault and listed here, to change or delete (rule 6).
@@ -106,7 +106,7 @@ struct MadeVoicesSection: View {
     }
 }
 
-/// One voice in Settings, Voice: its name and mix, a tick when it reads, and Hear it.
+/// One voice in Look and voice, Voice: its name and mix, a tick when it reads, and Hear it.
 private struct VoiceRow: View {
     let voice: MadeVoice
     let made: Bool

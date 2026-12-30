@@ -3,7 +3,7 @@ import SwiftUI
 
 // The stage beside the conversation (docs/plans/conversation-first.md). What it shows is picked by
 // `StagePicker` in InglenookCore and drawn here from what is on the device, with the same rows and
-// screens as Today, To do, Meals and the rest. A brain never draws it or puts words on it. Confirm
+// screens as Calendar, To do, Meals and the rest. A brain never draws it or puts words on it. Confirm
 // on the stage is `PendingRow`, the same path as everywhere else, through `ActionValidator` (rule 4).
 
 /// The stage: Home's day, or what is being talked about. Something opened by a tap wins over the next answer
@@ -408,7 +408,7 @@ private struct StageToDoList: View {
     }
 }
 
-/// One person: their week's events, their to-dos and their collections, with their page a tap away.
+/// One person: their week's events and their to-dos, with their own page a tap away.
 private struct StagePersonList: View {
     @Environment(AppModel.self) private var model
     let profile: FamilyProfile
@@ -424,7 +424,7 @@ private struct StagePersonList: View {
         List {
             StageWaitingSection(items: model.pending)
             Section {
-                NavigationLink { ProfileEditor(profileID: profile.id) } label: {
+                NavigationLink { PersonPage(personID: profile.id) } label: {
                     ProfileRow(profile: profile)
                 }
             }
@@ -449,7 +449,6 @@ private struct StagePersonList: View {
                 }
                 .lookRows()
             }
-            PersonCollectionsSection(profile: profile)
         }
         .lookPage()
         .opensEvents($viewing)

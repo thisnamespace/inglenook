@@ -55,7 +55,7 @@ struct NewsHeadlinesView: View {
     }
 }
 
-/// Settings, Briefing, Mornings and evenings: what comes after the day.
+/// Notifications, Mornings and evenings: what comes after the day.
 struct AfterTheMorningSection: View {
     @Environment(AppModel.self) private var model
 

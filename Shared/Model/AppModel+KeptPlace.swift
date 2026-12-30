@@ -182,7 +182,7 @@ extension AppModel {
         reopenScreen = nil
     }
 
-    /// Settings, What Inglenook knows: Clear.
+    /// Settings, Privacy, What Inglenook knows: Clear.
     func forgetKeptPlace() {
         dropKeptMoneyForm()
         guard vault.keptPlace != nil else { return }

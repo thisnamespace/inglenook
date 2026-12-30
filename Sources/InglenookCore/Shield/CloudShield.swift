@@ -65,7 +65,7 @@ public enum CloudShieldStop: Error, Equatable, Sendable, LocalizedError {
             "Your words look like they hold a security code or a sign-in message, so nothing was sent. Take it out and try again."
         case .modelUnavailable:
             "Apple's on-device model isn't available, so Inglenook couldn't finish checking your words for names, and nothing was sent. "
-                + "Try again later, or switch that check off in Settings, Brain, What is taken out."
+                + "Try again later, or switch that check off in Settings, AI, What is taken out."
         case .modelFailed:
             "Apple's on-device model couldn't finish checking your words, so nothing was sent. Change them a little and try again."
         case .tooLong:

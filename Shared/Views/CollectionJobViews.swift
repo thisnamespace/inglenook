@@ -245,7 +245,7 @@ private struct CollectionJobSetUp: View {
         VStack(alignment: .leading, spacing: 16) {
             if kind == .fix, !model.mayFixCollections {
                 Text(model.brainAvailable(for: .ask) ? "Choose Read and write for Profiles, and AI can correct the names and add the rest of the range, for you to check first."
-                                                    : "Fix needs an AI to ask. Choose one in Settings, Brain.")
+                                                    : "Fix needs an AI to ask. Choose one in Settings, AI.")
                     .foregroundStyle(Color.primary)
                 if model.brainAvailable(for: .ask) {
                     NavigationLink("Let AI fix this") { ConnectorView(manifest: ConnectorManifest.manifest(for: .profiles)) }

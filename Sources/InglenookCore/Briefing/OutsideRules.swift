@@ -148,7 +148,7 @@ public enum NotificationPreview: String, CaseIterable, Sendable {
 /// saying how to show more. It goes on whichever of Inglenook's waiting notifications comes first,
 /// and once that time has passed it is never added again.
 public enum OutsideHint {
-    public static let line = "To show more here, open Inglenook and choose Settings, Briefing."
+    public static let line = "To show more here, open Inglenook, tap your face, then Notifications."
 
     /// True once the notification that carried the line has come.
     public static func given(hintAt: Date?, now: Date) -> Bool {
@@ -174,7 +174,7 @@ public enum OutsideHint {
     }
 }
 
-/// iOS's Show Previews for Inglenook, as Settings, Briefing describes it.
+/// iOS's Show Previews for Inglenook, as Notifications describes it.
 public enum ShowPreviews: String, Sendable {
     case always, whenUnlocked, never
 

@@ -180,9 +180,9 @@ extension AppModel {
     /// "Home is Leeds": the family's own words, saved as the home area, then any question that waited for it.
     private func saveHome(town: String, waiting: WeatherQuestion?, in id: Exchange.ID, spoken: Bool) async -> Bool {
         guard vault.travel.home == nil else {
-            answer(id, reply: "Home is already saved as an address. Change it in Settings, People, Home.", web: nil, plainly: true)
+            answer(id, reply: "Home is already saved as an address. Change it in Settings, People and invites, Home.", web: nil, plainly: true)
             if spoken || vault.readAnswersAloud {
-                AnswerSpeaker.shared.speak("Home is already saved as an address. Change it in Settings, People, Home.", voice: vault.voice)
+                AnswerSpeaker.shared.speak("Home is already saved as an address. Change it in Settings, People and invites, Home.", voice: vault.voice)
             }
             return true
         }
@@ -190,7 +190,7 @@ extension AppModel {
         update { $0.profiles.homeArea = area }
         // The forecast was for the area before.
         forgetWeather()
-        let saved = "Home is \(area). You can change it in Settings, People, Home."
+        let saved = "Home is \(area). You can change it in Settings, People and invites, Home."
         guard let waiting, weatherOn else {
             answer(id, reply: saved, web: nil, plainly: true)
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(saved, voice: vault.voice) }

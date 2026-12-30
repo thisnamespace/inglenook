@@ -19,7 +19,7 @@ public struct VisitBuild: Sendable, Hashable {
         public var reason: String {
             switch self {
             case .noName: "left out who is coming"
-            case .unknown(let name): "named \(ProposalSentence.clean(name)), who isn't in Settings, People, People who visit. Add them there first"
+            case .unknown(let name): "named \(ProposalSentence.clean(name)), who isn't in Settings, People and invites, People who visit. Add them there first"
             case .badDay: "left out which day they're coming, or sent one Inglenook can't use"
             case .dayGone: "sent a day that has gone"
             }

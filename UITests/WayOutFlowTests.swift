@@ -3,7 +3,7 @@ import XCTest
 /// Every screen can be left: one button, at the top left, that is always there. The rule itself is read from the
 /// source by `WayOutTests`, and these tap it.
 extension FlowTests {
-    private static let home = ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedExtras"]
+    private static let home = ["-InglenookSeedBoard", "-InglenookSeedExtras"]
 
     /// The sheets that open by themselves for a test, each with its seed: the button is there, takes a tap, and the
     /// screen goes. At the usual text size and the largest.
@@ -43,28 +43,37 @@ extension FlowTests {
         }
     }
 
-    /// The sheets from Home's More menu, upright and on its side.
+    /// The sheets from Calendar's menu, and You from your face, upright and on its side.
     @MainActor
-    func testHomesSheetsCanBeLeft() throws {
+    func testCalendarsSheetsAndYouCanBeLeft() throws {
         try launch(arguments: Self.home)
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         for side in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = side
-            for entry in ["Days out", "Share the day", "Edit home"] {
-                let more = app.buttons["home-more"].firstMatch
-                XCTAssertTrue(more.waitForExistence(timeout: 8), "Home isn't on show.")
-                more.tap()
+            openTab("Calendar")
+            for entry in ["Find a time", "Share the day", "Go to date"] {
+                let menu = app.buttons["calendar-menu"].firstMatch
+                XCTAssertTrue(menu.waitForExistence(timeout: 8), "Calendar isn't on show.")
+                menu.tap()
                 let item = app.buttons[entry].firstMatch
-                XCTAssertTrue(item.waitForExistence(timeout: 5), "Home's More menu has no \(entry).")
+                XCTAssertTrue(item.waitForExistence(timeout: 5), "Calendar's menu has no \(entry).")
                 item.tap()
-                let bar = app.navigationBars[entry].firstMatch
-                XCTAssertTrue(bar.waitForExistence(timeout: 5), "\(entry) didn't open.")
-                let out = bar.buttons["way-out"].firstMatch
-                XCTAssertTrue(out.waitForExistence(timeout: 5) && out.isHittable, "\(entry) has no way out in reach.")
-                out.tap()
-                XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "\(entry) didn't go.")
+                leave(entry)
             }
+            openTab("Home")
+            app.buttons["home-face"].firstMatch.tap()
+            leave("You")
         }
+    }
+
+    @MainActor
+    private func leave(_ title: String) {
+        let bar = app.navigationBars[title].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "\(title) didn't open.")
+        let out = bar.buttons["way-out"].firstMatch
+        XCTAssertTrue(out.waitForExistence(timeout: 5) && out.isHittable, "\(title) has no way out in reach.")
+        out.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "\(title) didn't go.")
     }
 
     /// Bills on Home has Back at the top left, named Home, and so does the conversation. Tapping Home's tab does the same.
@@ -77,7 +86,7 @@ extension FlowTests {
         XCTAssertEqual(back.label, "Back to Home")
         snap("Bills on Home, with Back")
         back.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Back doesn't lead to the day.")
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 5), "Back doesn't lead to the day.")
         XCTAssertFalse(back.exists, "The day has a Back to itself.")
 
         // An iPad has the conversation beside the day.
@@ -87,12 +96,12 @@ extension FlowTests {
         XCTAssertEqual(back.label, "Back to Home")
         snap("The conversation, with Back")
         back.tap()
-        XCTAssertTrue(app.buttons["home-more"].firstMatch.waitForExistence(timeout: 5), "Back doesn't lead to the day.")
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 5), "Back doesn't lead to the day.")
 
         app.buttons["home-conversation"].firstMatch.tap()
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         app.tab("Home").tap()
-        XCTAssertTrue(app.buttons["home-more"].firstMatch.waitForExistence(timeout: 5), "Tapping Home's tab doesn't lead to the day.")
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 5), "Tapping Home's tab doesn't lead to the day.")
     }
 
     /// Send puts the keyboard away, so the tabs are in reach again.
@@ -116,7 +125,7 @@ extension FlowTests {
         snap("Put back after a lock")
         discardForm()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.navigationBars["Today"].exists, "It didn't come back over the day.")
+        XCTAssertTrue(homeHeadline.exists, "It didn't come back over the day.")
     }
 
     /// Something typed is never dropped without a word, and Save says what is missing.
@@ -146,7 +155,7 @@ extension FlowTests {
     @MainActor
     func testARecoveryCodeNotKeptIsOfferedAgain() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
-        openSettings()
+        open("Money")
         reach(button(startingWith: "Money lock"))
         reach(app.buttons["Set up the lock"].firstMatch)
         type("482915", into: app.secureTextFields["PIN"].firstMatch)
@@ -184,18 +193,14 @@ extension FlowTests {
     /// An event opened from Home can be deleted there, after a second tap, with Undo.
     @MainActor
     func testAnEventOpenedFromHomeCanBeDeleted() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES"])
+        // The next full hour is tomorrow's in the last hour of the day, and Home's day is today.
+        try XCTSkipIf(Calendar.current.component(.hour, from: Date()) == 23, "No full hour is left today.")
+        try launch()
         turnOn("Calendars")
-        open("Home")
         let title = unique("Swimming")
-        app.buttons["Add event"].firstMatch.tap()
-        type(title, into: app.textFields["Title"].firstMatch)
-        app.navigationBars["New event"].buttons["Add"].firstMatch.tap()
-        // The day's own list has it whatever the hour, and Home's cards may not.
-        let today = app.buttons["day-0"].firstMatch
-        XCTAssertTrue(find(today) || findAbove(today), "Home has no week.")
-        today.tap()
-        let row = eventRow(title)
+        addEvent(title)
+        open("Home")
+        let row = app.buttons.matching(NSPredicate(format: "identifier == 'home-event' AND label CONTAINS %@", title)).firstMatch
         reach(row)
         reach(app.buttons["Edit"].firstMatch)
         reach(app.buttons["Delete event"].firstMatch)
@@ -207,15 +212,17 @@ extension FlowTests {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The event is still there after Delete.")
     }
 
-    /// Any day at all is reached from Home, now that it has Today's place.
+    /// Any day at all is reached from Calendar, whichever way it is shown, and opens on Day.
     @MainActor
-    func testHomeGoesToADate() throws {
+    func testCalendarGoesToADateFromAnyView() throws {
         try launch(arguments: Self.home)
-        XCTAssertTrue(app.buttons["Show"].firstMatch.waitForExistence(timeout: 8))
-        app.buttons["Show"].firstMatch.tap()
-        app.buttons["Go to date"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
-        app.buttons["goToDate.today"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Its Today didn't show today.")
+        for shows in ["Week", "Everyone"] {
+            open(shows)
+            app.buttons["calendar-menu"].firstMatch.tap()
+            app.buttons["Go to date"].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
+            app.buttons["goToDate.today"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Its Today didn't show today.")
+        }
     }
 }

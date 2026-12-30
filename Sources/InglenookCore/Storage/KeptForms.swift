@@ -13,7 +13,7 @@ public enum KeptForm: Codable, Sendable, Equatable {
     /// Any other form (Michael's decision, 30 Dec 2026).
     case typed(KeptTyped)
 
-    /// What Settings, What Inglenook knows says about it.
+    /// What Settings, Privacy, What Inglenook knows says about it.
     public var listing: String {
         switch self {
         case .event(let event):
@@ -178,7 +178,7 @@ public struct MealWeekPlace: Codable, Sendable, Equatable {
         return Int((Double(days) / 7).rounded())
     }
 
-    /// What Settings, What Inglenook knows says about it.
+    /// What Settings, Privacy, What Inglenook knows says about it.
     public var listing: String {
         var line = "Meals for the week of \(KeptText.day(week))"
         if let dish {

@@ -499,8 +499,8 @@ struct BillForm: View {
                         get: { fields.compareFirst ?? (fields.kind == .insurance) },
                         set: { fields.compareFirst = $0 == (fields.kind == .insurance) ? nil : $0 }))
                 } footer: {
-                    FooterText("It shows on Home and the Board from then. "
-                        + (model.vault.nudges.bills ? "A notification comes that morning." : "For a notification too, turn on Bills and renewals in Settings, Briefing."))
+                    FooterText("It shows on Home and in Calendar from then. "
+                        + (model.vault.nudges.bills ? "A notification comes that morning." : "For a notification too, turn on Bills and renewals in Notifications, under your face on Home."))
                 }
                 .lookRows()
 
@@ -658,33 +658,7 @@ private struct FoundBillsView: View {
     }
 }
 
-/// On Today: what is inside its notice, with no amounts. A tap opens the list.
-struct BillsTodaySection: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let _ = model.tickMoments
-        let lines = model.billsComingUp
-        StatementReminderSection()
-        if !lines.isEmpty {
-            Section {
-                ForEach(lines.prefix(3)) { line in
-                    NavigationLink { BillsView() } label: {
-                        Marked(PlaceFace(kind: line.kind, names: [line.text])) { Text(line.text) }
-                    }
-                }
-                if lines.count > 3 {
-                    NavigationLink("And \(lines.count - 3) more") { BillsView() }
-                }
-            } header: {
-                SectionHeader("Coming up")
-            }
-            .lookRows()
-        }
-    }
-}
-
-/// Settings, What Inglenook knows: Inglenook's own note on each bill or renewal, to clear (rule 6).
+/// Settings, Privacy, What Inglenook knows: Inglenook's own note on each bill or renewal, to clear (rule 6).
 struct BillsKnownSection: View {
     @Environment(AppModel.self) private var model
 

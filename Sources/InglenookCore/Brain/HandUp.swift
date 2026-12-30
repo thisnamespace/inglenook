@@ -31,7 +31,7 @@ public enum HandUp {
 /// Asking Apple's on-device AI for one label, where plain code isn't sure (Michael, 30 Dec 2026: "I don't know if Apple on
 /// device ai is good enough to review the request and say what model is needed"). Apple made it for summing up, picking
 /// out and sorting, and not for hard thinking, so it is asked to sort and nothing more, its answer is only a hint, and it
-/// is off until its own figures are good. See them in a Debug build: Settings, Brain, Choose the model for me, Check sizes.
+/// is off until its own figures are good. See them in a Debug build: Settings, AI, Choose the model for me, Check sizes.
 public enum SizeByDevice {
     /// Off until a real iPhone's figures pass `Score.isGoodEnough` and Michael says so.
     public static let isOn = false

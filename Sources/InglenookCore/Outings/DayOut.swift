@@ -60,7 +60,7 @@ public struct DayOutWishes: Codable, Sendable, Equatable {
     }
 }
 
-/// A child's usual nap, in Settings, People. Days out go round it.
+/// A child's usual nap, in Settings, People and invites. Days out go round it.
 public struct NapTime: Codable, Sendable, Hashable {
     public static let lengths = [30, 45, 60, 90, 120, 150, 180]
 

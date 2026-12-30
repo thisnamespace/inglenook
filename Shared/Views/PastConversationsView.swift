@@ -85,7 +85,7 @@ struct PastConversationsView: View {
                     }
                 }
             } footer: {
-                FooterText(shelf.tidying.mode.footer + " Kept for: \(model.vault.app.keepConversations.label.lowercased()). Change it in Settings, Keep conversations for.")
+                FooterText(shelf.tidying.mode.footer + " Kept for: \(model.vault.app.keepConversations.label.lowercased()). Change it in Settings, Privacy, Keep conversations for.")
             }
             .lookRows()
 
@@ -343,7 +343,7 @@ struct DeletedConversationsView: View {
                         }
                 }
             } footer: {
-                FooterText("Each goes for good 30 days after it was deleted, or sooner if its time in Settings, Keep conversations for runs out.")
+                FooterText("Each goes for good 30 days after it was deleted, or sooner if its time in Settings, Privacy, Keep conversations for runs out.")
             }
             .lookRows()
             if !deleted.isEmpty {

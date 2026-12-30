@@ -64,7 +64,7 @@ struct MissedItemSection: View {
 }
 
 /// How much each person has of one dish, where it isn't their usual: a big plate after football, or
-/// half of something new. It sets how much the list buys, as the usual sizes in Settings, Meals do.
+/// half of something new. It sets how much the list buys, as the usual sizes in Meals, Recipes and choices do.
 struct DishPortionsSection: View {
     @Environment(AppModel.self) private var model
     @Binding var dish: Dish
@@ -85,7 +85,7 @@ struct DishPortionsSection: View {
             } header: {
                 SectionHeader("Portions of this dish")
             } footer: {
-                TipText("For this dish only, and the list buys to match. Usual sizes are in Settings, Meals.")
+                TipText("For this dish only, and the list buys to match. Usual sizes are in Meals, Recipes and choices.")
             }
             .lookRows()
         }

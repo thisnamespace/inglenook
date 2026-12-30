@@ -24,13 +24,13 @@ struct InglenookApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                // The look chosen in Settings, Look. Standard sets nothing.
+                // The look chosen in Look and voice. Standard sets nothing.
                 .lookRoot()
                 // The sheet a child picks a sticker from, after a chore is ticked on any screen.
                 .asksForStickers()
                 .environment(model)
                 // An event added elsewhere, or by someone the calendar is shared with, shows on an
-                // open Today or Board, and a new day is read as it starts.
+                // open Home or Calendar, and a new day is read as it starts.
                 .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
                     model.calendarStoreChanged()
                 }
@@ -115,10 +115,12 @@ struct InglenookApp: App {
 }
 
 extension EnvironmentValues {
-    /// Switches this window's tab, as tapping it in the tab bar does.
+    /// Switches this window's tab, as tapping it in the tab bar does, or opens a page inside one.
     @Entry var openTab = OpenTabAction(window: nil)
     /// How many times Home's tab was tapped with Home already in front (`WindowTab.homeTaps`).
     @Entry var homeTaps = 0
+    /// Opens You, from your face on Home: what only changes things for you.
+    @Entry var openYou = OpenYouAction(window: nil)
 }
 
 /// Switches a window's tab. It holds the window's own `WindowTab`, compared by identity, rather
@@ -128,7 +130,32 @@ struct OpenTabAction {
     fileprivate let window: WindowTab?
 
     @MainActor func callAsFunction(_ tab: AppTab) {
-        window?.selected = tab
+        window?.show(tab)
+    }
+
+    /// One of Family's nine places, with Back to Family.
+    @MainActor func callAsFunction(_ place: FamilyPlace) {
+        window?.open(.place(place))
+    }
+
+    /// Someone's own page in Family.
+    @MainActor func callAsFunction(person: FamilyProfile.ID) {
+        window?.open(.person(person))
+    }
+
+    /// Calendar, on the day, the week or everyone.
+    @MainActor func callAsFunction(_ shows: CalendarShow) {
+        window?.calendarShows = shows
+        window?.show(.calendar)
+    }
+}
+
+/// Opens You over the window. It holds the window for the reason `OpenTabAction` does.
+struct OpenYouAction {
+    fileprivate let window: WindowTab?
+
+    @MainActor func callAsFunction() {
+        window?.showsYou = true
     }
 }
 
@@ -137,26 +164,44 @@ struct OpenTabAction {
 @MainActor
 @Observable
 final class WindowTab {
-    /// With the conversation-first home screen there is no Ask tab: whatever opens Ask opens Home,
-    /// where the conversation is.
     var selected: AppTab {
-        didSet {
-            if ConversationHome.isOn, selected == .ask {
-                selected = .today
-            } else if oldValue == .today, selected == .today {
-                homeTaps += 1
-            }
-        }
+        // Home's tab, tapped with Home in front.
+        didSet { if oldValue == .today, selected == .today { homeTaps += 1 } }
     }
     /// Counts each tap on Home's tab while Home is in front, which goes back to the day.
     private(set) var homeTaps = 0
+    /// Calendar's day, week or everyone, as last chosen in this window.
+    var calendarShows = CalendarShow.week
+    /// What Family was last asked to open from outside it. `familyVisit` goes up each time, which starts
+    /// Family's pages again from there.
+    private(set) var familyStop: FamilyStop?
+    private(set) var familyVisit = 0
+    var showsYou = false
 
-    init(_ selected: AppTab) {
-        self.selected = ConversationHome.isOn && selected == .ask ? .today : selected
+    /// - Parameter start: test mode only, where "-InglenookOpenTab" asked to begin.
+    init(_ selected: AppTab, start: StartingPlace? = nil) {
+        self.selected = selected
+        switch start {
+        case .calendar(let shows): calendarShows = shows
+        case .family(let place?): familyStop = .place(place)
+        case .you: showsYou = true
+        default: break
+        }
+    }
+
+    /// Shows a tab that wasn't tapped, so it isn't counted as a tap on Home's.
+    func show(_ tab: AppTab) {
+        if selected != tab { selected = tab }
+    }
+
+    func open(_ stop: FamilyStop) {
+        familyStop = stop
+        familyVisit += 1
+        show(.family)
     }
 }
 
-/// On an iPad at the accessibility text sizes the top tab bar has no room for all five tabs, and
+/// On an iPad at the accessibility text sizes the top tab bar may have no room for every tab, and
 /// Settings went behind its arrow. There, the other tabs' toolbars carry a Settings button. Making
 /// the tabs a sidebar instead stopped sheets opening from inside Settings (25 Dec 2026), so the
 /// tab bar itself is left as iOS draws it.
@@ -191,7 +236,7 @@ extension View {
     }
 }
 
-/// The focused window's tab and Find, for the menu commands. Find is a counter To do watches,
+/// The focused window's tab and Find, for the menu commands. Find is a counter the window watches,
 /// not a closure: a closure can't be compared, so it would refresh the menus on every update.
 extension FocusedValues {
     @Entry var selectedTab: Binding<AppTab>?
@@ -205,8 +250,8 @@ struct InglenookCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Go") {
-            ForEach(Array(AppTab.shown.enumerated()), id: \.element) { index, tab in
-                Button(tab == .today && ConversationHome.isOn ? "Home" : tab.title) { selectedTab?.wrappedValue = tab }
+            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                Button(tab.title) { selectedTab?.wrappedValue = tab }
                     .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
                     .disabled(selectedTab == nil)
             }
@@ -225,7 +270,7 @@ struct InglenookCommands: Commands {
 extension InglenookCommands {
     private var findInToDo: some View {
         Button("Find in To do") {
-            selectedTab?.wrappedValue = .toDo
+            // The window opens To do in Family with its search open.
             findRequest?.wrappedValue += 1
         }
         .keyboardShortcut("f")
@@ -306,23 +351,27 @@ extension RootView where Unlocked == MainTabs {
     init() { self.init(unlocked: { MainTabs() }) }
 }
 
+/// The four tabs (Michael, 30 Dec 2026). Home holds the day and the conversation, and You opens from the face on it.
 enum AppTab: Hashable, CaseIterable {
-    case today, toDo, board, ask, settings
+    case today, calendar, family, settings
+
+    init(_ place: MainPlace) {
+        switch place {
+        case .home, .you: self = .today
+        case .calendar: self = .calendar
+        case .family: self = .family
+        case .settings: self = .settings
+        }
+    }
 
     var title: String {
         switch self {
-        case .today: "Today"
-        case .toDo: "To do"
-        case .board: "Board"
-        case .ask: "Ask"
-        case .settings: "Settings"
+        case .today: MainPlace.home.title
+        case .calendar: MainPlace.calendar.title
+        case .family: MainPlace.family.title
+        case .settings: MainPlace.settings.title
         }
     }
-}
-
-extension AppTab {
-    /// The tabs there are. The conversation-first home screen does Ask's job, so Ask has none.
-    @MainActor static var shown: [AppTab] { allCases.filter { !($0 == .ask && ConversationHome.isOn) } }
 }
 
 struct MainTabs: View {
@@ -331,7 +380,7 @@ struct MainTabs: View {
     var body: some View {
         // A window opens on the tab the model has: Home after a lock (`packKeptPlace`), and in a second
         // window the one last in front. Read here, once a window's tabs are made.
-        WindowTabs(opening: model.selectedTab)
+        WindowTabs(opening: model.selectedTab, start: model.startingPlace)
     }
 }
 
@@ -342,56 +391,72 @@ private struct WindowTabs: View {
     @Environment(AppModel.self) private var model
     @State private var window: WindowTab
     @State private var findRequest = 0
+    /// Test mode only: where "-InglenookOpenTab" asked to begin.
+    private let start: StartingPlace?
 
-    init(opening tab: AppTab) {
-        _window = State(initialValue: WindowTab(tab))
+    init(opening tab: AppTab, start: StartingPlace?) {
+        self.start = start
+        _window = State(initialValue: WindowTab(tab, start: start))
     }
 
     private var selection: Binding<AppTab> { Bindable(window).selected }
 
     /// Shows the conversation itself, the way a question handed over does: Home may be on the day.
     private func openConversation() {
-        window.selected = .ask
+        window.show(.today)
         if IntentInbox.shared.pendingAsk == nil { IntentInbox.shared.pendingAsk = .onlyOpens }
     }
 
-    var body: some View {
-        // A tab bar on iPhone; a sidebar on iPad and Mac.
+    /// A tab bar on iPhone; a sidebar on iPad and Mac. One bar to ask or tell Inglenook sits above the tabs on
+    /// every one of them, and on the pages inside them (`asksFromHere`). Home has it from the same place.
+    private var tabs: some View {
         TabView(selection: selection) {
-            // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
-            // The home screen, with the day and the conversation. Today and Ask are tabs of their own
-            // only for UI tests written for them (`ConversationHome`).
-            if ConversationHome.isOn {
-                Tab("Home", systemImage: "house", value: AppTab.today) { ConversationHomeView().onDisappear { model.homeControl.stopFollowing() } }
-                    // As on Ask below, whose place it takes.
-                    .badge(model.pending.count)
-            } else {
-                Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView().onDisappear { model.homeControl.stopFollowing() } }
+            Tab(AppTab.today.title, systemImage: "house", value: AppTab.today) {
+                ConversationHomeView().onDisappear { model.homeControl.stopFollowing() }
             }
-            Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
-            Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
-            if !ConversationHome.isOn {
-                Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView().onDisappear { model.homeControl.stopFollowing() } }
-                    // The changes waiting for a tap, so every tab says something waits, and Settings
-                    // too, which has no Ask bar. Inside the app only: nothing shows while locked (rule 10).
-                    .badge(model.pending.count)
+            // The changes waiting for a tap, so every tab says something waits. Inside the app only: nothing
+            // shows while locked (rule 10).
+            .badge(model.pending.count)
+            Tab(AppTab.calendar.title, systemImage: "calendar", value: AppTab.calendar) {
+                CalendarTabView(shows: Bindable(window).calendarShows).asksFromHere()
             }
-            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
+            Tab(AppTab.family.title, systemImage: "person.2", value: AppTab.family) {
+                FamilyTabView(stop: window.familyStop).id(window.familyVisit).asksFromHere()
+            }
+            Tab(AppTab.settings.title, systemImage: "gearshape", value: AppTab.settings) {
+                SettingsView().asksFromHere()
+            }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // You, over whatever is showing. On a view of its own: two sheets on one view get in each other's way.
+        .background {
+            Color.clear.sheet(isPresented: Bindable(window).showsYou) { YouView().talksInFront() }
+        }
         .environment(\.openTab, OpenTabAction(window: window))
         .environment(\.homeTaps, window.homeTaps)
+        .environment(\.openYou, OpenYouAction(window: window))
+    }
+
+    var body: some View {
+        tabs
         // The model keeps the tab last in front, for after a lock and for the kept place.
         .onChange(of: window.selected, initial: true) { before, tab in
             if before != tab { model.putAwayReopenedScreen() }
             if model.selectedTab != tab { model.selectedTab = tab }
         }
+        // Find in To do: Family, on To do, with its search open.
+        .onChange(of: findRequest) { window.open(.finding) }
         #if DEBUG
+        .onAppear {
+            // Once: unlocking again returns to where you were.
+            model.startingPlace = nil
+            if start == .conversation { openConversation() }
+        }
         // Test mode only: opens what a screenshot asked for (`AppModel+ShotsForTests.swift`).
         .task { await model.openForScreenshot() }
         #endif
-        // Everything was erased: every window goes back to Today, where the welcome opens.
-        .onChange(of: model.erasures) { window.selected = .today }
+        // Everything was erased: every window goes back to Home, where the welcome opens.
+        .onChange(of: model.erasures) { window.show(.today) }
         // After a lock, the event or reminder form you were filling in opens again (Michael's decision, 23 Dec 2026).
         .reopensKeptForm()
         .focusedSceneValue(\.selectedTab, selection)
@@ -404,26 +469,28 @@ private struct WindowTabs: View {
         // A hands-free conversation carries on from any tab, like a call.
         .handsFreeCall()
         #endif
-        // Siri handed over an event to add: show Ask, which picks it up.
+        // The family's chat, for a tap on its notice, from Family or by name, over whatever is showing.
+        .familyChatSheets()
+        // Siri handed over an event to add: show Home, whose conversation picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
-            if phrase != nil { window.selected = .ask }
+            if phrase != nil { window.show(.today) }
         }
-        // "Break this down" on a to-do: show Ask, which asks it.
+        // "Break this down" on a to-do: show Home, whose conversation asks it.
         .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
-            if ask != nil { window.selected = .ask }
+            if ask != nil { window.show(.today) }
         }
-        // "Talk to Inglenook": show Ask, where the mic starts listening.
+        // "Talk to Inglenook": show Home, where the mic starts listening.
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
-            if talk { window.selected = .ask }
+            if talk { window.show(.today) }
         }
-        // Siri handed over a chore: show To do, which opens the form.
+        // Siri handed over a chore: show To do in Family, which opens the form.
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
-            if chore != nil { window.selected = .toDo }
+            if chore != nil { window.open(.place(.toDo)) }
         }
-        // A check-in's notification was tapped: show Today and record the button pressed.
+        // A check-in's notification was tapped: show Home and record the button pressed.
         .onChange(of: NotificationResponder.shared.pendingCheckIn, initial: true) { _, response in
             guard response != nil else { return }
-            window.selected = .today
+            window.show(.today)
             Task { await model.takeCheckInResponse() }
         }
         // Done was pressed on a check-in's notification without opening Inglenook: take it in now
@@ -434,12 +501,12 @@ private struct WindowTabs: View {
         #if os(iOS)
         // A control was pressed: Home, which opens what it asked for.
         .onChange(of: ControlDoor.shared.wanted, initial: true) { _, place in
-            if place != nil { window.selected = .today }
+            if place != nil { window.show(.today) }
         }
         #endif
-        // "Read this in Inglenook" handed something over: show Today, which opens Capture.
+        // "Read this in Inglenook" handed something over: show Home, which opens Capture.
         .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
-            if pending { window.selected = .today }
+            if pending { window.show(.today) }
         }
     }
 }
@@ -508,7 +575,7 @@ struct LockView: View {
 
     /// What happened and what helps, for each way the vault can fail to open.
     private var whatToDo: String? {
-        let copy = "If you saved an encrypted copy, start again, then restore it in Settings, Encrypted copy. Your calendars, reminders and photos are not touched."
+        let copy = "If you saved an encrypted copy, start again, then restore it in Settings, Backup. Your calendars, reminders and photos are not touched."
         switch model.vaultFailure {
         case .keyMissing: return "This happens when the phone's passcode is turned off, which deletes the key. " + copy
         case .cannotOpen: return "The file may be damaged. Try again first. " + copy

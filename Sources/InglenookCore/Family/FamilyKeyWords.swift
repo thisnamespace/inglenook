@@ -5,7 +5,7 @@ import Foundation
 public enum FamilyKeyWords {
     static let adultsOnly = "The family's AI key is for the adults."
     static let onlyWhoeverAdded = "Only whoever added the key can change it."
-    static let itsOwnScreen = "The family's AI key is added and removed in Settings, Family, Family AI key."
+    static let itsOwnScreen = "The family's AI key is added and removed in Settings, People and invites, Family AI key."
     static let oneAtATime = "The family has a key already. It has to go before another takes its place."
     static let none = "The family has no AI key on this phone."
     static let notInFamily = "This phone isn't in a family."
@@ -21,7 +21,7 @@ public enum FamilyKeyWords {
 
     /// Having it is not using it.
     public static func switchesNothingOn(_ kind: BrainKind) -> String {
-        "Having the key switches nothing on. To use \(name(kind)), each of you chooses it in Settings, Brain, and agrees to it first. The model and what it may see are your own choices."
+        "Having the key switches nothing on. To use \(name(kind)), each of you chooses it in Settings, AI, and agrees to it first. The model and what it may see are your own choices."
     }
 
     /// What the other adults can see.

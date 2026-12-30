@@ -33,7 +33,7 @@ public struct LockScreenMeal: Codable, Sendable, Equatable, Identifiable {
 
 /// The meals copied outside the vault, and whose this device is.
 public struct LockScreenMeals: Codable, Sendable, Equatable {
-    /// The name of the person this device belongs to, from Settings, Meals. Nil when none is set.
+    /// The name of the person this device belongs to, from Meals, Recipes and choices. Nil when none is set.
     public var person: String?
     public var items: [LockScreenMeal]
     /// At Counts only: for each day, how many meals are planned and how many of them are shared,

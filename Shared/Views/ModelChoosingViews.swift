@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// Settings, Brain, Choose the model for me (Michael, 30 Dec 2026), the row under an answer that asks a stronger one, and
+// Settings, AI, Choose the model for me (Michael, 30 Dec 2026), the row under an answer that asks a stronger one, and
 // what is kept about either. What is chosen, and why, is in the core (`SizeChooser`, `ModelSizing`).
 
 /// The way in, on the Brain screen, once there is a key. It is also the offer: it starts off.
@@ -34,7 +34,7 @@ struct ModelChoosingView: View {
             if kinds.isEmpty {
                 Section {
                     EmptyState(title: "No key yet", systemImage: "key",
-                               message: "This is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, Brain, and you can switch it on here.")
+                               message: "This is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, AI, and you can switch it on here.")
                 }
                 .lookRows()
             } else {

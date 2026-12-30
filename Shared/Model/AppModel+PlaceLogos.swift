@@ -88,7 +88,7 @@ extension AppModel {
         } catch let stopped as FamilyKeyStopped {
             websites.problem = stopped.localizedDescription
         } catch BrainError.provider(let status, _) {
-            websites.problem = status == 401 || status == 403 ? "Claude refused the key. Check it in Settings, Brain." : "Claude answered with an error (\(status))."
+            websites.problem = status == 401 || status == 403 ? "Claude refused the key. Check it in Settings, AI." : "Claude answered with an error (\(status))."
         } catch is NetworkGuardError {
             websites.problem = PlaceLogos.Refusal.off.message
         } catch {

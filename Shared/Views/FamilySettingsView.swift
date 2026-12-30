@@ -18,7 +18,7 @@ struct FamilySettingsLinkSection: View {
     }
 }
 
-/// Settings, Family, Family settings: each one the family may share, who changed it last and when, with
+/// Settings, People and invites, Family settings: each one the family may share, who changed it last and when, with
 /// Undo, and what this phone does with it.
 struct FamilySettingsView: View {
     @Environment(AppModel.self) private var model
@@ -96,7 +96,7 @@ private struct FamilySettingSection: View {
             Button("Use the family's") { model.useFamilySetting(key) }
             shareButton("Make this phone's the family's")
         case .offered:
-            NoticeRow("Using it only fills in the address on this phone. It connects nothing: you still add a token of your own in Settings, Meals, Add by voice.")
+            NoticeRow("Using it only fills in the address on this phone. It connects nothing: you still add a token of your own in Family, Shopping list, Add by voice.")
             Button("Use this address") { problem = model.takeFamilyHomeAddress() }
             if model.vault.hasSetting(key) { shareButton("Make this phone's the family's") }
         }
@@ -128,7 +128,7 @@ struct FamilySettingNote: View {
         if model.familySettingsAvailable, let shown = model.vault.family?.replica?.familySetting(key) {
             switch model.vault.familySettingStanding(key) {
             case .fromFamily: NoticeRow("From the family. \(FamilySettingLines.changed(shown)) Change it here and it's this phone's own.")
-            case .yours: NoticeRow("This phone's own. The family has another, in Settings, Family, Family settings.")
+            case .yours: NoticeRow("This phone's own. The family has another, in Settings, People and invites.")
             case .notShared, .offered: EmptyView()
             }
         }

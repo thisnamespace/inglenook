@@ -204,7 +204,7 @@ private struct FittingMealsView: View {
             .lookRows()
 
             Section {
-                if meals.isEmpty { Text("No saved recipe suits everyone eating. Add some in Settings, Meals, Recipes.").foregroundStyle(Brand.inkMuted) }
+                if meals.isEmpty { Text("No saved recipe suits everyone eating. Add some in Family, Meals, Recipes.").foregroundStyle(Brand.inkMuted) }
                 if let added { NoticeRow(added, kind: .done) }
                 ForEach(meals) { meal in
                     VStack(alignment: .leading, spacing: 6) {
@@ -267,7 +267,7 @@ private struct MealGoalSheet: View {
                     } header: {
                         SectionHeader("What \(MealGoalNote.recipient(brain)) keeps")
                     } footer: {
-                        FooterText("Each send is in Settings, Sent log. Switch this off at any time in your health plan. You'll be asked again if the brain changes, or what would be sent.")
+                        FooterText("Each send is in Settings, Privacy, Sent log. Switch this off at any time in your health plan. You'll be asked again if the brain changes, or what would be sent.")
                     }
                     .lookRows()
                     Section {

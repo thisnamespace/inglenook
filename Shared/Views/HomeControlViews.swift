@@ -59,7 +59,7 @@ struct HomeControlView: View {
                     NoticeRow(problem, kind: waits ? .note : .warning)
                 }
                 if !model.vault.homeControlOn {
-                    NoticeRow("Control of your home is off on this phone. Switch it on in Settings, Home.")
+                    NoticeRow("Control of your home is off on this phone. Switch it on in Settings, Home Assistant.")
                 } else if session.home == nil, session.reading {
                     NoticeRow("Asking your home.")
                 } else if let home = session.home, home.on, home.things.isEmpty, home.also.isEmpty {

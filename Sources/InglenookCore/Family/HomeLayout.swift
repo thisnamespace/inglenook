@@ -38,7 +38,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
         case .house: "The house"
         case .aims: "Family aims"
         case .movement: "Steps and standing"
-        case .support: "Sit with me and Rough day"
+        case .support: "Sit with me, Rough day and Now"
         case .meals: "Tonight's dinner"
         case .shopping, .bills, .money, .chores, .daysOut, .collections, .gifts: feature?.title ?? rawValue
         }
@@ -188,7 +188,7 @@ public struct HomeLayout: Codable, Sendable, Equatable {
         isNever(.toDos) ? [] : Array(toDos.prefix(Self.mostToDos))
     }
 
-    /// What Settings, What Inglenook knows says of it. Empty for Home as it starts.
+    /// What Settings, Privacy, What Inglenook knows says of it. Empty for Home as it starts.
     public var listings: [String] {
         HomeChoice.allCases.compactMap { choice in
             let titles = all.filter { self.choice(for: $0) == choice }.map(\.title)

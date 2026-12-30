@@ -2,7 +2,7 @@ import AVFoundation
 import InglenookCore
 import SwiftUI
 
-/// Settings, Voice: its own screen, under This device, since the voices are the device's own.
+/// Look and voice, Voice: its own screen, under This device, since the voices are the device's own.
 struct VoiceSettingsView: View {
     /// Where the speech model can't run, Apple's voices are the only ones that read.
     @State private var modelRuns = KokoroSpeechEngine.shared.mightRun
@@ -24,7 +24,7 @@ struct VoiceSettingsView: View {
     }
 }
 
-/// Settings, Voice: the family's voice (stage 3, switched off in this build). On the organiser's phone,
+/// Look and voice, Voice: the family's voice (stage 3, switched off in this build). On the organiser's phone,
 /// sharing the voice that reads; on another adult's, the organiser's voice offered, used only on a tap
 /// (rule 4). Nothing shows outside a family.
 private struct FamilyVoiceSection: View {
@@ -81,7 +81,7 @@ private struct FamilyVoiceSection: View {
     }
 }
 
-/// Settings, Voice: what the assistant is called. Checked as it is entered, and saved only if it passes.
+/// Look and voice, Voice: what the assistant is called. Checked as it is entered, and saved only if it passes.
 private struct AssistantNameSection: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""
@@ -119,7 +119,7 @@ private struct AssistantNameSection: View {
     }
 }
 
-/// Settings, Voice: reading answers aloud, and Apple's voices on this device. Where the speech model
+/// Look and voice, Voice: reading answers aloud, and Apple's voices on this device. Where the speech model
 /// runs, one of these reads only if it is chosen here; where it can't, the best one reads.
 struct VoiceSettingsSection: View {
     @Environment(AppModel.self) private var model

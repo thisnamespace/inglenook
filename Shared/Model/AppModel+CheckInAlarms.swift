@@ -46,7 +46,7 @@ extension AppModel {
         #endif
     }
 
-    /// Why a check-in here that finishes with an alarm wouldn't, for Settings, Check-ins.
+    /// Why a check-in here that finishes with an alarm wouldn't, for To do, Check-ins.
     func checkInAlarmNotice() async -> String? {
         #if os(iOS)
         guard checkInsAskedHere.contains(where: \.finishesWithAlarm) else { return nil }

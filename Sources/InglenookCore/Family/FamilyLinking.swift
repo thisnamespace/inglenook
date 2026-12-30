@@ -1,7 +1,7 @@
 import Foundation
 
 // Joining a family meets the people already on a phone (Michael, 26 Dec 2026). Each family member is
-// matched to a profile in Settings, People, and the user is asked before they are linked: never a
+// matched to a profile in Settings, People and invites, and the user is asked before they are linked: never a
 // second Ella. Profiles are never shared, so each adult keeps their own, with their own allergies.
 
 /// What to ask about one family member on this phone.

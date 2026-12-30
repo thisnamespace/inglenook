@@ -138,7 +138,7 @@ public struct LookVoices: Sendable, Hashable {
     }
 }
 
-/// A look: how Inglenook sits on the system, chosen in Settings, Look.
+/// A look: how Inglenook sits on the system, chosen in Look and voice.
 /// Light, dark or as the device is set (Michael, 26 Dec 2026). Any look works with any of them.
 public enum LookAppearance: String, Codable, Sendable, CaseIterable, Identifiable {
     case automatic, light, dark
@@ -167,7 +167,7 @@ public enum Look: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// One line under its name in Settings, Look.
+    /// One line under its name in Look and voice.
     public var summary: String {
         switch self {
         case .standard: "As Apple's own apps look. The system draws every page."

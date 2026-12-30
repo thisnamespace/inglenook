@@ -7,7 +7,7 @@ import Crypto
 
 // The family's voice (stage 3, D3, switched off in this build; Michael's yes to question 89, 27 Dec
 // 2026): the organiser shares the voice Inglenook reads with, and the other adult's phone offers it in
-// Settings, Voice. Nothing changes there until they tap Use this voice (rule 4).
+// Look and voice, Voice. Nothing changes there until they tap Use this voice (rule 4).
 //
 // What travels is a recipe, never a sound: a made voice as its mix of the voices that come with
 // Inglenook, with its accent, pace, pitch and manner; or a voice pack by its fingerprint, and never the
@@ -99,7 +99,7 @@ public struct SharedVoicePick: Codable, Sendable, Hashable {
     }
 }
 
-/// The organiser's voice, offered on this phone in Settings, Voice until the user answers.
+/// The organiser's voice, offered on this phone in Look and voice, Voice until the user answers.
 public struct FamilyVoiceOffer: Sendable, Equatable, Identifiable {
     public var pick: SharedVoicePick
     public var fromName: String
@@ -121,15 +121,15 @@ public enum FamilyVoiceResult: Sendable, Equatable {
     case applied(MadeVoice.ID)
     /// The organiser's voice is a pack this phone hasn't got. Nothing changed.
     case packMissing
-    /// Settings, Voice holds as many voices as it can. Nothing changed.
+    /// Look and voice, Voice holds as many voices as it can. Nothing changed.
     case full
 
     public var message: String? {
         switch self {
         case .applied: nil
         case .packMissing:
-            "This phone hasn't got that voice pack, so your voice hasn't changed. Ask for the file, then add it in Settings, Voice, Add a voice pack."
-        case .full: "Settings, Voice holds \(VoiceSettings.mostMade) voices. Delete one, then try again."
+            "This phone hasn't got that voice pack, so your voice hasn't changed. Ask for the file, then add it in Look and voice, under your face on Home, then Reading voice."
+        case .full: "Reading voice holds \(VoiceSettings.mostMade) voices. Delete one, then try again."
         }
     }
 }
@@ -184,7 +184,7 @@ extension FamilyReplica {
 }
 
 extension FamilyState {
-    /// The family's voice to offer in Settings, Voice: nil when there is none, it was answered, or this
+    /// The family's voice to offer in Look and voice, Voice: nil when there is none, it was answered, or this
     /// phone already reads with it.
     public func voiceOffer(current: VoiceSettings) -> FamilyVoiceOffer? {
         guard let replica, replica.phase == .member, let offer = replica.voiceOffers().first,
@@ -202,7 +202,7 @@ extension FamilyState {
 public enum FamilyVoiceWords {
     static let organiserOnly = "Only the person who started the family can share a voice."
     public static let recorded = "A voice made from someone's recording stays on this device."
-    public static let shareFooter = "Your family's phones offer this voice in Settings, Voice. Only the mix is sent, never a sound, and it changes nothing there until they tap. A voice pack is named, not sent: they need the same file."
+    public static let shareFooter = "Your family's phones offer this voice in Look and voice, under your face on Home. Only the mix is sent, never a sound, and it changes nothing there until they tap. A voice pack is named, not sent: they need the same file."
 }
 
 extension FamilyItem {

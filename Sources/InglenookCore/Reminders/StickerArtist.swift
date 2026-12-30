@@ -29,7 +29,7 @@ public enum StickerArtist {
             case .mayBePrivate: "That may hold something private, such as a name or a place. Only say what to draw."
             case .character(let instead): "Inglenook doesn't draw characters from films, TV or games. Try one of your own, such as \u{201C}\(instead)\u{201D}."
             case .off: "New stickers is off. Switch it on first."
-            case .noKey: "Add your Claude key in Settings, Brain."
+            case .noKey: "Add your Claude key in Settings, AI."
             }
         }
     }

@@ -6,42 +6,14 @@ import SwiftUI
 // Built function first (Michael, 22 Dec 2026), then given the design pass of 23 Dec 2026: a
 // sentence under each row with the rest behind "How this works", and forms with Cancel and Save.
 
-/// Settings, Meals.
+/// Meals, Recipes and choices: what the week of meals is made from, and how it is worked out. The shopping list, food
+/// photos and tracking are places of their own in Family, and who eats somewhere else is on that person's page.
 struct MealsSettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let people = model.mealPeople
         Form {
-            Section {
-                NavigationLink {
-                    MealWeekView()
-                } label: {
-                    SettingsRow("This week's meals", systemImage: "calendar", tint: .accentColor)
-                }
-            } footer: {
-                TipText("Who is eating what, for every meal of the week.")
-            }
-            .lookRows()
-
-            Section {
-                NavigationLink {
-                    GroceryListView()
-                } label: {
-                    SettingsRow("Shopping list", value: model.meals.list.summary, systemImage: "cart", tint: .accentColor)
-                }
-                NavigationLink {
-                    OutsideListsView()
-                } label: {
-                    let on = model.meals.outsideLists.filter { $0.access != .off }
-                    SettingsRow("Add by voice", value: on.isEmpty ? "Off" : on.map(\.kind.label).joined(separator: ", "),
-                                systemImage: "mic", tint: .accentColor)
-                }
-            } footer: {
-                TipText("One list for what the meals need and anything you add.")
-            }
-            .lookRows()
-
             Section {
                 NavigationLink {
                     WhatWeHaveView()
@@ -75,70 +47,9 @@ struct MealsSettingsView: View {
             }
             .lookRows()
 
-            Section {
-                NavigationLink {
-                    TrackingSettingsView()
-                } label: {
-                    let on = model.mealPeople.filter { !model.meals.tracking.tracking(for: $0).isOff }.count
-                    SettingsRow("Tracking", value: on == 0 ? "Off" : on == 1 ? "1 person" : "\(on) people",
-                                systemImage: "chart.bar", tint: .accentColor)
-                }
-            } footer: {
-                FooterText("Off for everyone until switched on.")
-            }
-            .lookRows()
-
-            Section {
-                NavigationLink {
-                    FoodLabelsView()
-                } label: {
-                    let count = model.meals.labels.count
-                    SettingsRow("Food labels", value: count > 0 ? String(count) : model.foodLabelsOn ? "On" : "Off",
-                                systemImage: "barcode", tint: .accentColor)
-                }
-            } footer: {
-                FooterText("Off until switched on, then looks a packet up by its barcode at Open Food Facts.")
-            }
-            .lookRows()
-
-            Section {
-                NavigationLink {
-                    FoodPhotosView()
-                } label: {
-                    SettingsRow("Food photos", value: model.foodPhotosOn ? "On" : "Off", systemImage: "camera", tint: .accentColor)
-                }
-            } footer: {
-                FooterText("Off until switched on. For your own meals: what is on your plate, from a photo.")
-            }
-            .lookRows()
-
-            Section {
-                NavigationLink {
-                    ShopsSettingsView()
-                } label: {
-                    SettingsRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count),
-                                systemImage: "storefront", tint: .accentColor)
-                }
-            } footer: {
-                TipText("Where you shop, so the list splits into one for each shop.")
-            }
-            .lookRows()
-
             PortionsSection()
 
             if !people.isEmpty {
-                Section {
-                    NavigationLink {
-                        EatsElsewhereView()
-                    } label: {
-                        let count = model.meals.eatsElsewhere.count
-                        SettingsRow("Eats elsewhere", value: count == 0 ? "No one" : String(count), systemImage: "building.2", tint: .accentColor)
-                    }
-                } footer: {
-                    TipText("Meals someone has at nursery, school or work each week. The family meal is planned without them.")
-                }
-                .lookRows()
-
                 Section {
                     Picker("Meals to show", selection: Binding(
                         get: { model.meals.thisPerson.flatMap { id in people.contains { $0.id == id } ? id : nil } },
@@ -157,22 +68,15 @@ struct MealsSettingsView: View {
             // The longer account of each row, with every privacy fact in full.
             Section {
                 HowThisWorksLink(paragraphs: [
-                    "This week's meals: who is eating what, for every meal of the week. Home shows tonight's, and opens the week and the shopping list.",
-                    "Shopping list: one list for everything, what the meals need and anything you add. Add by voice keeps it in step with a Reminders list, for Siri, or with Alexa's list through Home Assistant.",
                     "Use what we have: off until switched on. What you tick off the shopping list is probably in, cooking a planned dinner takes its ingredients off, and you can say the rest, such as \u{201C}We've got half a cabbage\u{201D}. After dinner, home asks whether any is left. Kept in the vault, listed in What Inglenook knows, and worked out on this device.",
                     "Recipes: what the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.",
                     "Favourites: dinners you like, some of them only a name. Ask \u{201C}What shall we eat?\u{201D} on Home, in Meals or in the conversation. Which to offer, and when you last had each, is worked out on this device from your own meals. No AI sees the favourites.",
-                    "Tracking: off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.",
-                    "Food labels: what is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on. A lookup sends the barcode's digits and nothing else, and each one is in the Sent log.",
-                    "Food photos: for an adult's own meals. Names the foods in a photo and gives a rough range of calories, on this device. Off until switched on. A picture goes to Claude only if you tap Ask Claude, look at it and tap Send.",
-                    "Eats elsewhere: who has which meals somewhere else, such as nursery, on the same days each week. They start off the family's dishes, so portions and shopping leave them out, and the week says where they are. Kept in the vault, and shown to no brain.",
-                    "Shops: where you shop, and which kinds of item come from where. The list then splits into a list for each shop.",
                     "Meals to show: this person's, with a mark beside the ones they share. Everyone's shows every dish.",
                 ])
             }
             .lookRows()
         }
-        .navigationTitle("Meals")
+        .pushedTitle("Recipes and choices")
         .lookPage()
     }
 }

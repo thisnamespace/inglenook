@@ -2,7 +2,7 @@ import Foundation
 import InglenookCore
 
 // Use what we have (Michael, 29 Dec 2026): what is in, leftovers and the dinners planned from them. Off until
-// switched on in Settings, Meals, in the vault, and all plain code (`Pantry`, `DinnerPlanner`). The one thing a brain
+// switched on in Meals, Recipes and choices, in the vault, and all plain code (`Pantry`, `DinnerPlanner`). The one thing a brain
 // may be asked is a dish for a few foods, by their names alone, on a tap (`OddBits`).
 extension AppModel {
     func setUsesWhatWeHave(_ on: Bool) {

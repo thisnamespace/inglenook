@@ -18,8 +18,8 @@ public enum ProposalNotes {
     public static func skillsNotKept(_ count: Int) -> String? {
         switch count {
         case ..<1: nil
-        case 1: "The brain proposed a skill that couldn't be kept: it was too long, has the name of one you have, or Settings, Skills is full"
-        default: "The brain proposed \(count) skills that couldn't be kept: too long, named like ones you have, or Settings, Skills is full"
+        case 1: "The brain proposed a skill that couldn't be kept: it was too long, has the name of one you have, or Settings, AI, Skills is full"
+        default: "The brain proposed \(count) skills that couldn't be kept: too long, named like ones you have, or Settings, AI, Skills is full"
         }
     }
 

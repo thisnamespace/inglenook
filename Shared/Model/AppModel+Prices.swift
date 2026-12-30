@@ -13,7 +13,7 @@ extension AppModel {
         return PriceCheck.problem(kind: kind, hasKey: vault.brainKey(for: kind) != nil, policy: vault.policy)
     }
 
-    /// The brain that checks prices: the one chosen for Price checks in Settings, Brain, or the
+    /// The brain that checks prices: the one chosen for Price checks in Settings, AI, or the
     /// standard brain. Consent and the network guard follow it too.
     var priceCheckBrain: BrainSettings { brain(for: .priceChecks) }
 
@@ -115,7 +115,7 @@ extension AppModel {
             return stopped.localizedDescription
         } catch BrainError.provider(let status, _) {
             // The request reached the provider: its line in the Sent log says Refused.
-            return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
+            return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI."
                                                   : "\(name) answered with an error (\(status)). No prices were changed."
         } catch is NetworkGuardError {
             return "\(name) is switched off, so nothing was sent."

@@ -1,8 +1,7 @@
 import Foundation
 
-/// A screen Settings can open, with the words people look for it by. Settings' front page leaves out what a person has
-/// said they don't use, and Find a setting lists every one of them, so nothing is ever lost. The sources in Connections
-/// are found by the same words (`sources(for:)`).
+/// A page with settings on it, with the words people look for it by, for the search in Family, which finds every one of
+/// them wherever it is (`path`). The sources in Connections are found by the same words (`sources(for:)`).
 public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiable {
     case brain, connections, skills, sentLog, knows, madeByAI, doneWithoutAsking, spending
     case whatIUse, editHome, people, onlyMe, briefing, evenings, weekNames, travel, visitors, checkIns
@@ -15,7 +14,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
 
     public var title: String {
         switch self {
-        case .brain: "Brain"
+        case .brain: "AI"
         case .connections: "Connections"
         case .skills: "Skills"
         case .sentLog: "Sent log"
@@ -24,13 +23,13 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .doneWithoutAsking: "Done without asking"
         case .spending: "Spending"
         case .whatIUse: "Change what I use"
-        case .editHome: "Edit home"
-        case .people: "People"
+        case .editHome: "What Home shows"
+        case .people: "People and invites"
         case .onlyMe: "Only me"
-        case .briefing: "Briefing"
+        case .briefing: "Notifications"
         case .evenings: "Mornings and evenings"
         case .weekNames: "Week names"
-        case .travel: "Travel"
+        case .travel: "Home, work and travel"
         case .visitors: "People who visit"
         case .checkIns: "Check-ins"
         case .meals: "Meals"
@@ -60,7 +59,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .look: "Look"
         case .voice: "Voice"
         case .lock: "Lock when you leave"
-        case .backup: "Encrypted copy"
+        case .backup: "Backup"
         case .watch: "Apple Watch"
         case .about: "About"
         }
@@ -69,7 +68,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
     /// Other words for it. Never shown.
     private var otherWords: String {
         switch self {
-        case .brain: "ai model claude chatgpt gemini apple intelligence api key answers assistant"
+        case .brain: "brain model claude chatgpt gemini apple intelligence api key answers assistant"
         case .connections: "sources calendars reminders photos health weather mail gmail permission access allow switch on off several"
         case .skills: "routines automations"
         case .sentLog: "privacy private sent servers data internet"
@@ -78,10 +77,10 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .doneWithoutAsking: "undo changes history"
         case .spending: "what ai costs cost money limit tokens"
         case .whatIUse: "help hide simple less home set up choose guide start"
-        case .editHome: "cards order pin widgets arrange move"
+        case .editHome: "edit home cards order pin widgets arrange move"
         case .people: "family names children kids partner invite birthdays age allergies profile add person whose calendar home town where i live postcode"
         case .onlyMe: "private hidden secret"
-        case .briefing: "notification alert nudge morning widget lock screen siri quiet show previews"
+        case .briefing: "briefing notification alert nudge morning widget lock screen siri quiet show previews"
         case .evenings: "quiet tomorrow night good morning do not disturb bedtime sleep"
         case .weekNames: "week a b timetable school"
         case .travel: "leave by car walk maps directions journey location home address"
@@ -114,13 +113,13 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .look: "colour color theme dark light mode appearance font"
         case .voice: "speak speech aloud sound listen name read language"
         case .lock: "face id touch id passcode password pin security unlock privacy"
-        case .backup: "backup back up restore new phone transfer export passphrase devices"
+        case .backup: "encrypted copy back up restore new phone transfer export passphrase devices"
         case .watch: "wrist devices"
         case .about: "version app help licences"
         }
     }
 
-    /// Which of the things a person may want a hand with it is for. With none, it is always on the front page.
+    /// Which of the things a person may want a hand with it is for. None for what is for everyone.
     public var areas: Set<HelpArea> {
         switch self {
         case .brain, .connections, .skills, .sentLog, .knows, .madeByAI, .doneWithoutAsking, .spending, .whatIUse, .editHome, .people, .onlyMe,

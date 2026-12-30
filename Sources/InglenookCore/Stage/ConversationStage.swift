@@ -18,7 +18,7 @@ public enum StageView: Hashable, Sendable {
     case meals
     case shoppingList
     case bills
-    /// A person in Settings, People, by their profile's id.
+    /// A person in Settings, People and invites, by their profile's id.
     case person(UUID)
     case collection(UUID)
     /// The events, reminders and facts an answer is about, from what the brain was shown. Each is

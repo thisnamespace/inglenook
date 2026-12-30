@@ -33,7 +33,7 @@ public struct Wish: Codable, Sendable, Hashable, Identifiable {
     public static let maxPrices = 10
 
     public var id: UUID
-    /// Whose it is: a profile in Settings, People.
+    /// Whose it is: a profile in Settings, People and invites.
     public var person: FamilyProfile.ID
     public var what: String
     /// The most they'd pay, in pence.

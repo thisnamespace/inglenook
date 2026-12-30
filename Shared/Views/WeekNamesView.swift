@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Week names: names that take turns week by week, for two-week timetables and shared care.
+/// Calendar, Week names: names that take turns week by week, for two-week timetables and shared care.
 struct WeekNamesView: View {
     @Environment(AppModel.self) private var model
     @State private var newName = ""
@@ -16,7 +16,7 @@ struct WeekNamesView: View {
                     set: { on in model.setWeekCycle { $0.on = on } }))
                 FamilySettingNote(.weekNames)
             } footer: {
-                FooterText("For a two-week timetable or shared care. The name shows beside the date on the Board, and when you open Today in full.")
+                FooterText("For a two-week timetable or shared care. The name shows beside the date in Calendar.")
             }
             .lookRows()
 
@@ -76,7 +76,7 @@ struct WeekNamesView: View {
                 Section {
                     FooterText(model.vault.briefing.level == .details
                                ? "The widget and the morning notification say this week's name."
-                               : "The widget and the morning notification say this week's name only when Briefing is set to Titles, times and names.")
+                               : "The widget and the morning notification say this week's name only when Notifications is set to Titles, times and names.")
                 }
                 .lookRows()
             }

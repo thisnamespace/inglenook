@@ -1,8 +1,15 @@
 import InglenookCore
 import SwiftUI
 
-struct TodayView: View {
+/// Calendar's day: the week in a strip, then one day's events, what is due and its meals. A tap on an event
+/// opens it, and a swipe edits or deletes it. Calendar has the bar round it (`CalendarTabView`).
+struct CalendarDayView: View {
     @Environment(AppModel.self) private var model
+    /// The day picked in the week strip or with Go to date. Nil for today, so the day follows the date over
+    /// midnight. Calendar holds it, in memory only: after a lock it is today.
+    @Binding var chosenDay: Date?
+    /// Calendar's own sheet, for any day at all.
+    let goToDate: () -> Void
     /// The week of meals, and Bills and renewals, opened from the line at the top.
     @State private var showingMeals = false
     @State private var showingBills = false
@@ -11,32 +18,14 @@ struct TodayView: View {
     @State private var messageIsProblem = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditorSeed?
-    @State private var capturing = false
-    @State private var captureOff = false
-    @State private var checkIn: CheckIn?
     @State private var now = Date()
-    @State private var roughDay: RoughDayProposal?
-    @State private var showingNow = false
-    @State private var sitting = false
-    @State private var findingTime = false
-    @State private var findingDayOut = false
-    @State private var showingGifts = false
-    @State private var sharingDay = false
-    /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
-    @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
     @State private var deleting: FamilyEvent?
     /// Asked for on the form, and asked about once it has closed.
     @State private var deleteAfterEditing: FamilyEvent?
-    /// Clean up, Find or Tidy, opened from the More menu.
-    @State private var tool: AskShortcut?
-    /// The day picked in the week strip or with Go to date. Nil for today, so Today follows the
-    /// date over midnight. In memory only: after a lock Today opens on today.
-    @State private var chosenDay: Date?
     /// The events of a week paged to, read live as it comes on show and dropped as it goes
     /// (rule 6). The week that starts today is `model.events`, and is not held twice.
     @State private var weekEvents: [FamilyEvent] = []
-    @State private var goingToDate = false
     /// The event open to read.
     @State private var viewing: FamilyEvent?
     /// The event whose form opens once the sheet that shows it has closed.
@@ -76,8 +65,8 @@ struct TodayView: View {
                 ? selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
                 : selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
         }
-        // The day in full and the month short: "Wednesday 30 December" left no room for Now and
-        // More beside it, and iOS moved them into the bar's overflow menu (26 Dec 2026).
+        // The day in full and the month short: "Wednesday 30 December" left no room for the
+        // buttons beside it, and iOS moved them into the bar's overflow menu (26 Dec 2026).
         return sameYear
             ? selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
             : selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).year())
@@ -122,10 +111,10 @@ struct TodayView: View {
     }
 
     @ViewBuilder private var page: some View {
-        NavigationStack {
+        Group {
             // One column, kept to a reading width. In a wide window, the week, the summary and the
-            // day's events and clashes (marked `.readingColumn(.first)`) beside the rest: what waits
-            // for you, check-ins, to do and meals, in the order they have here.
+            // day's events and clashes (marked `.readingColumn(.first)`) beside the rest: to do and
+            // meals, in the order they have here.
             ReadingList(split: .marked) {
                 // The week first, as in Calendar: a tap on a day shows that day.
                 if calendarOn {
@@ -159,8 +148,6 @@ struct TodayView: View {
             // The week straight under the title, with no empty band above it.
             .contentMargins(.top, 0, for: .scrollContent)
             #endif
-            // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
-            .reopensKeptPlace()
             // The day on show, the one place its date is said.
             .navigationTitle(title)
             #if os(iOS)
@@ -168,23 +155,10 @@ struct TodayView: View {
             // Apple's Calendar. A large title took a quarter of the screen before the first event.
             .toolbarTitleDisplayMode(.inline)
             #endif
-            .settingsWithinReach()
             .navigationSubtitle(subtitle)
-            .navigationDestination(item: $tool) { tool in
-                switch tool {
-                case .cleanUpPhotos: PhotoCleanupView()
-                case .findPhotos: PhotoFindView()
-                case .tidy: TidyView()
-                case .mailDates: MailDatesView()
-                case .cleanUpMail: MailCleanUpView()
-                case .pinAtHome: HomePinsView()
-                }
-            }
             .navigationDestination(isPresented: $showingMeals) { MealWeekView() }
             .navigationDestination(isPresented: $showingBills) { BillsView() }
-            .navigationDestination(isPresented: $showingGifts) { GiftsView() }
-            .asksFromHere()
-            // Moves the now line and the countdowns along while Today is on screen.
+            // Moves the now line and the countdowns along while the day is on screen.
             .task {
                 now = Date()
                 while !Task.isCancelled {
@@ -203,21 +177,19 @@ struct TodayView: View {
                 }
             }
             .toolbar { dayMenu }
-            .toolbar { actions }
             .sheet(item: $editor, onDismiss: {
                 if let event = deleteAfterEditing {
                     deleteAfterEditing = nil
                     deleting = event
                 }
             }) { seed in
-                // Today moves to the day the event is now on, so it is there to see.
+                // The day moves to the one the event is now on, so it is there to see.
                 EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleteAfterEditing = event } },
                                 onSaved: { show($0) })
                     .talksInFront()
             }
-            .sheet(isPresented: $goingToDate) {
-                GoToDateSheet(day: selectedDay) { show($0) }.talksInFront()
-            }
+            // A day picked with Go to date, or the one an event was added to.
+            .onChange(of: chosenDay) { loadWeek(showing: selectedDay) }
             // The week Inglenook holds was read again, after a change or a pull to refresh: a
             // week paged to is read again with it.
             .onChange(of: model.calendarReads) { loadWeek(showing: selectedDay) }
@@ -252,11 +224,11 @@ struct TodayView: View {
                 }
                 let list = WeekStrip.events(model.events, on: day, calendar: .current)
                 let event = list.first { $0.notes != nil } ?? list.first
-                // A moment later: a sheet asked for while Today is still being laid out is sometimes dropped.
+                // A moment later: a sheet asked for while the day is still being laid out is sometimes dropped.
                 Task {
                     try? await Task.sleep(for: .milliseconds(700))
                     if TodaySeed.opensEvent { viewing = event }
-                    if TodaySeed.opensGoToDate { goingToDate = true }
+                    if TodaySeed.opensGoToDate { goToDate() }
                     switch TodaySeed.opensForm {
                     case "new": editor = EditorSeed(draft: model.blankDraft(on: day))
                     case "edit": editor = event.map { EditorSeed(editing: $0) }
@@ -265,132 +237,15 @@ struct TodayView: View {
                 }
             }
             #endif
-            // The short set-up, once, on the first run, as over Home. Putting it away any way counts as seen.
-            .sheet(isPresented: Binding(
-                get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
-                set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
-            )) { WhatIUseView().talksInFront() }
             .sheet(item: $editingReminder) { seed in ReminderEditorView(seed: seed).talksInFront() }
-            .sheet(isPresented: $capturing) { CaptureView().talksInFront() }
-            .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item).talksInFront() }
-            .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal).talksInFront() }
-            .sheet(isPresented: $showingNow) { NowView().talksInFront() }
-            .sheet(isPresented: $sharingDay) { DayShareSheet().talksInFront() }
-            .sheet(isPresented: $sitting) { SitWithMeView().talksInFront() }
-            .sheet(isPresented: $findingDayOut) { DaysOutView(inSheet: true).talksInFront() }
-            .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView().talksInFront() }
-            // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
-            .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
-                guard pending else { return }
-                if model.captureOn {
-                    capturing = true
-                } else {
-                    IntentInbox.shared.pendingCapture = nil
-                    captureOff = true
-                }
-            }
-            .alert("Capture is off", isPresented: $captureOff) {
-                Button("OK") {}
-            } message: {
-                Text("Inglenook didn't read what you shared and hasn't kept it. To use Read this in Inglenook, turn on Capture in Settings, Connections.")
-            }
             .refreshable {
                 await model.refresh()
                 loadWeek(showing: selectedDay)
             }
             .asksToDelete($deleting) { loadWeek(showing: selectedDay) }
-            // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
-            .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
-                feedback.map { $0.refused ? .warning : .success }
-            }
             .resultBanner($message, problem: messageIsProblem)
             .undoesDeletedReminder()
             .undoesTick()
-        }
-    }
-
-    /// Now, the More menu and Add event.
-    /// Today's buttons. Add event has the high visibility priority: with a long day in the title
-    /// ("Wednesday 30 December") iOS moved it into the bar's own overflow menu (26 Dec 2026).
-    @ToolbarContentBuilder private var actions: some ToolbarContent {
-        // Now, as a clock: a word on the toolbar's glass fails the audit. Only on today,
-        // which is where now is, and so the bar keeps room for Today and Add on another day.
-        if model.extraSupport.has(.nowView), showsToday {
-            ToolbarItem(placement: .primaryAction) {
-                Button { showingNow = true } label: {
-                    Label("Now", systemImage: "clock")
-                }
-                .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
-            }
-        }
-        // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
-        // Always there: gift ideas need no source.
-        ToolbarItem(placement: .primaryAction) {
-            moreMenu
-        }
-        .keptInBar(first: false)
-        if calendarOn {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    // On the day on show, so an event for Saturday starts on Saturday.
-                    editor = EditorSeed(draft: model.blankDraft(on: selectedDay))
-                } label: {
-                    Label("Add event", systemImage: "plus")
-                }
-                .keyboardShortcut("n")
-            }
-            .keptInBar(first: true)
-        }
-    }
-
-    private var moreMenu: some View {
-        Menu {
-            if calendarOn {
-                Button {
-                    findingTime = true
-                } label: {
-                    Label("Find a time", systemImage: "calendar.badge.clock")
-                }
-                .accessibilityHint("Finds when everyone is free")
-                Button {
-                    findingDayOut = true
-                } label: {
-                    Label("Days out", systemImage: "figure.walk")
-                }
-                .accessibilityHint("Ideas that suit who is going, with drive times")
-                Button {
-                    sharingDay = true
-                } label: {
-                    Label("Share the day", systemImage: "square.and.arrow.up")
-                }
-            }
-            if model.captureOn {
-                Button {
-                    capturing = true
-                } label: {
-                    Label("Capture", systemImage: "text.viewfinder")
-                }
-            }
-            Button {
-                showingGifts = true
-            } label: {
-                Label("Gift ideas", systemImage: "gift")
-            }
-            // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
-            if !tools.isEmpty {
-                Section {
-                    ForEach(tools, id: \.self) { item in
-                        Button {
-                            tool = item
-                        } label: {
-                            Label(item.menuTitle, systemImage: item.systemImage)
-                        }
-                    }
-                }
-                .lookRows()
-            }
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
         }
     }
 
@@ -401,7 +256,7 @@ struct TodayView: View {
         if calendarOn {
             ToolbarTitleMenu {
                 Button {
-                    goingToDate = true
+                    goToDate()
                 } label: {
                     Label("Go to date", systemImage: "calendar")
                 }
@@ -477,10 +332,10 @@ struct TodayView: View {
         }
     }
 
-    /// Today itself, in the order it is needed: what waits for you, the day's events, what is
-    /// still to do, support, then Around the house.
+    /// Today itself: the day's events, clashes on other days, what is still to do and the meals. What waits for
+    /// you, check-ins and the rest are on Home.
     @ViewBuilder private var todaySections: some View {
-        // Never asked: the choice comes first, since without it Today has no days to show
+        // Never asked: the choice comes first, since without it there are no days to show
         // (`SwitchOnInPlace.swift`).
         if !calendarOn, model.vault.whyOff(.calendar) != .chosen {
             Section {
@@ -488,26 +343,6 @@ struct TodayView: View {
             }
             .lookRows()
         }
-
-        TaskTimerSection(onError: { showProblem($0) })
-
-        if !model.pending.isEmpty {
-            Section {
-                ForEach(model.pending) { item in
-                    PendingRow(item: item) { result, refused in
-                        confirmFeedback = ConfirmFeedback(refused: refused)
-                        messageIsProblem = refused
-                        message = result
-                    }
-                }
-            } header: {
-                // The colour of every other header (`SectionHeader`), not the system's paler grey.
-                WaitingForYouLabel().foregroundStyle(Brand.inkMuted)
-            }
-            .lookRows()
-        }
-
-        SkillResultsSection()
 
         // What is on, with the line for now.
         if calendarOn {
@@ -538,8 +373,6 @@ struct TodayView: View {
             .lookRows()
         }
 
-        CheckInSection(open: $checkIn)
-
         if !toDoNow.isEmpty {
             Section {
                 ForEach(toDoNow.prefix(maxToDo)) { reminder in
@@ -548,8 +381,7 @@ struct TodayView: View {
                                 onError: { showProblem($0) })
                 }
                 if toDoNow.count > maxToDo {
-                    Text("\(toDoNow.count - maxToDo) more in To do")
-                        .foregroundStyle(Brand.inkMuted)
+                    Button("\(toDoNow.count - maxToDo) more in To do") { openTab(.toDo) }
                         .contentTransition(.numericText())
                 }
             } header: {
@@ -558,51 +390,7 @@ struct TodayView: View {
             .lookRows()
         }
 
-        AfterDinnerSection()
-
-        HowWasItSection()
-
-        GiftPromptSection()
-
-        BillsTodaySection()
-
-        if !model.extraSupport.asked {
-            ExtraSupportQuestion()
-        }
-
-        if model.extraSupport.has(.sitWithMe)
-            || (model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty) {
-            Section {
-                // Their words are in ink: the tint on the system's grey fill fails the contrast audit.
-                // Two real buttons side by side, stacked at the largest text sizes, in place
-                // of two lines of tinted text in a card.
-                let layout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: 8))
-                    : AnyLayout(HStackLayout(spacing: 12))
-                layout {
-                    if model.extraSupport.has(.sitWithMe) {
-                        SitWithMeButton(now: now) { sitting = true }
-                    }
-                    if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
-                        Button { roughDay = model.roughDayProposal() } label: {
-                            Text("Rough day?").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
-                        }
-                        .accessibilityHint("Moves what can wait to tomorrow")
-                    }
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-            .lookRows()
-        }
-
-        // At the foot, in place of the Meals section: a way in to every family feature, each
-        // opened within Today (design pass, 26 Dec 2026). In a wide window it is in the second
-        // column, beside the day.
-        AroundTheHouseSection(openDaysOut: { findingDayOut = true })
+        MealsTodaySection(day: selectedDay)
 
         if !calendarOn, model.vault.whyOff(.calendar) == .chosen {
             // Off by choice: one line, which opens Calendars in Settings (`SwitchOnInPlace.swift`).
@@ -613,8 +401,7 @@ struct TodayView: View {
         }
     }
 
-    /// Another day from the strip: its events, what is due, and its meals. What waits for you,
-    /// clashes and check-ins stay on today.
+    /// Another day from the strip: its events, what is due, and its meals. Clashes stay on today.
     @ViewBuilder private var otherDaySections: some View {
         daySection(selectedDay).readingColumn(.first)
 
@@ -641,11 +428,6 @@ struct TodayView: View {
     private func showProblem(_ text: String) {
         messageIsProblem = true
         message = text
-    }
-
-    /// Clean up, Find and Tidy, for the sources that are switched on.
-    private var tools: [AskShortcut] {
-        AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
     }
 
     /// One day's events, with the line for now on today's. A tap opens one to read.
@@ -712,7 +494,7 @@ struct TodayView: View {
 }
 
 extension AskShortcut {
-    /// The name in Today's More menu, where "Open" would be one word too many.
+    /// The name in Tidy up, where "Open" would be one word too many.
     var menuTitle: String {
         switch self {
         case .cleanUpPhotos: "Clean up photos"
@@ -736,7 +518,7 @@ extension AskShortcut {
     }
 }
 
-/// Go to date: a calendar to pick any day from, past or to come. A tap on a day shows it on Today.
+/// Go to date: a calendar to pick any day from, past or to come. A tap on a day shows it.
 struct GoToDateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var day: Date
@@ -958,17 +740,4 @@ struct WaitingForYouLabel: View {
 struct ConfirmFeedback: Equatable {
     let id = UUID()
     let refused: Bool
-}
-
-private extension ToolbarContent {
-    /// Keeps an item out of the bar's overflow menu longer than the system would: first for Add
-    /// event, then the More menu. iOS only, where the bar runs out of room; the Mac's window
-    /// toolbar has space, and the API is newer than the Mac app's target.
-    func keptInBar(first: Bool) -> some ToolbarContent {
-        #if os(iOS)
-        return visibilityPriority(first ? .high : ToolbarItemVisibilityPriority(higherThan: .automatic))
-        #else
-        return self
-        #endif
-    }
 }

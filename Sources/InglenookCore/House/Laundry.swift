@@ -184,7 +184,7 @@ public enum LaundryAdvice {
 
     // MARK: "When should I do the washing?"
 
-    public static let notSetUp = "Tell me your wash days and where it dries first, in Settings, The house. It takes under a minute."
+    public static let notSetUp = "Tell me your wash days and where it dries first, in Family, The house. It takes under a minute."
 
     public static func answer(_ plan: LaundryPlan, visitors: VisitorBook, weather: [WeatherDay], now: Date, calendar: Calendar) -> String {
         guard plan.isSetUp else { return notSetUp }

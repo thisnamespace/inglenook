@@ -4,7 +4,7 @@ import SwiftUI
 import VisionKit
 #endif
 
-// Meals and groceries, step 9 (docs/plans/meals.md, section 6): Settings, Meals, Food labels. A
+// Meals and groceries, step 9 (docs/plans/meals.md, section 6): Shopping list, Food labels. A
 // barcode is scanned with the camera, read on the device, or typed; only its digits go to Open
 // Food Facts, and only with Food labels on. Each label is listed here to change or delete.
 

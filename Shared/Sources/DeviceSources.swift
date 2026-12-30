@@ -853,7 +853,7 @@ final class DeviceSources {
     }
 
     /// The names with a Reminders list of their own that Inglenook may write to, as tagged in
-    /// Settings, People. A name only on a calendar isn't one.
+    /// Settings, People and invites. A name only on a calendar isn't one.
     func reminderListPeople(personTags: [String: String]) -> [String] {
         guard remindersAllowed else { return [] }
         let names = store.calendars(for: .reminder).filter(\.allowsContentModifications)

@@ -28,7 +28,7 @@ struct HomeExtrasStatus: View {
         Section {
             if let note = session.note { NoticeRow(note.words, kind: note.failed ? .problem : .done) }
             if !model.vault.homeControlOn {
-                NoticeRow("Control of your home is off on this phone. Switch it on in Settings, Home.")
+                NoticeRow("Control of your home is off on this phone. Switch it on in Settings, Home Assistant.")
             } else if let problem = session.problem {
                 NoticeRow(problem, kind: .warning)
             } else if !isRead {
@@ -532,7 +532,7 @@ struct HomeOwnStickersView: View {
                 let ready = model.vault.stickers.drawn.filter { drawn in !charts.own.contains { $0.id == HomeOwnSticker.id(for: drawn.id) } }
                 Section {
                     if ready.isEmpty {
-                        Text(model.vault.stickers.drawn.isEmpty ? "None drawn yet. Add them in Settings, Chore stars, New stickers." : "Your home has all of them.")
+                        Text(model.vault.stickers.drawn.isEmpty ? "None drawn yet. Add them in Family, To do, Chore stars, New stickers." : "Your home has all of them.")
                             .foregroundStyle(Brand.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }

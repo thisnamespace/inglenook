@@ -35,8 +35,8 @@ public struct WatchPage: Codable, Sendable, Equatable {
 
         public var line: String {
             switch self {
-            case .switchedOff: "Switch on Apple Watch in Inglenook on your iPhone, in Settings."
-            case .briefingOff: "Nothing may show here yet. On your iPhone, open Inglenook, Settings, Briefing."
+            case .switchedOff: "Switch on Apple Watch in Inglenook on your iPhone, in Settings, Screens."
+            case .briefingOff: "Nothing may show here yet. On your iPhone, open Inglenook, tap your face, then Notifications."
             case .noCalendar: "Inglenook can't read your calendars. Open it on your iPhone."
             }
         }

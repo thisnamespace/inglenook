@@ -1,7 +1,7 @@
 import Foundation
 
 // Just me, and whose it is (30 Dec 2026). What is marked Just me in the firsts and the stories belongs to the person whose
-// device this is. When the vault becomes someone else's, by a copy opened on their device or by "You are" in Settings, People,
+// device this is. When the vault becomes someone else's, by a copy opened on their device or by "You are" in Settings, People and invites,
 // it is put aside with who wrote it: kept whole, and read by no screen, answer, search, print or share. It comes back for the
 // person who wrote it. A copy made before that was noted doesn't say who, so What Inglenook knows asks.
 

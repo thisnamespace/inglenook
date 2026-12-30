@@ -13,7 +13,7 @@ struct WishListsView: View {
         List {
             if people.isEmpty {
                 Section {
-                    EmptyState(title: "Who is in the family?", systemImage: "person.2", message: "Add people in Settings, People, and each can have a wish list.")
+                    EmptyState(title: "Who is in the family?", systemImage: "person.2", message: "Add people in Settings, People and invites, and each can have a wish list.")
                     NavigationLink("Open People") { PeopleView() }
                 }
                 .lookRows()
@@ -295,31 +295,6 @@ struct WishView: View {
             kept = true
         }
         notice = kept ? "Kept in Gift ideas, only for you" : "It's in Gift ideas already"
-    }
-}
-
-/// The way in from Settings, People.
-struct WishListsLink: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let open = model.vault.wishes.wishes.filter { $0.gotAt == nil }.count
-        NavigationLink { WishListsView() } label: { ValueRow("Wish lists", value: open == 0 ? "None yet" : String(open)) }
-    }
-}
-
-/// On a person's page.
-struct PersonWishesSection: View {
-    @Environment(AppModel.self) private var model
-    let profile: FamilyProfile
-
-    var body: some View {
-        Section {
-            NavigationLink { WishListView(personID: profile.id) } label: {
-                ValueRow("Wish list", value: WishListsView.count(model.vault.wishes.open(for: profile.id).count))
-            }
-        }
-        .lookRows()
     }
 }
 

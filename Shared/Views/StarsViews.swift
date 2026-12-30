@@ -42,7 +42,7 @@ enum StarWords {
     }
 }
 
-/// Settings, People, Chore stars: the switch, who collects stars, the rewards and what each chore is
+/// To do, Chore stars and rewards: the switch, who collects stars, the rewards and what each chore is
 /// worth. Kept in the vault; no brain sees it.
 struct StarsSettingsView: View {
     @Environment(AppModel.self) private var model
@@ -98,7 +98,7 @@ struct StarsSettingsView: View {
                     } header: {
                         SectionHeader("Their lists")
                     } footer: {
-                        FooterText("Each child's chores, stars and rewards on one screen. The Board opens it too.")
+                        FooterText("Each child's chores, stars and rewards on one screen. Their page in Family opens it too.")
                     }
                     .lookRows()
                 }
@@ -379,7 +379,7 @@ struct ChildChoresView: View {
             .accessibilityLabel(starsLabel(total: total))
         } footer: {
             if !book.collects(person) {
-                FooterText("\(person) doesn't collect stars. Settings, People, Chore stars changes that.")
+                FooterText("\(person) doesn't collect stars. Family, To do, Chore stars changes that.")
             }
         }
         .lookRows()
@@ -422,7 +422,7 @@ struct ChildChoresView: View {
             // What they have enough for first.
             let rewards = book.rewardsAffordableFirst(for: person)
             if rewards.isEmpty {
-                NoticeRow("No rewards yet. Add them in Settings, People, Chore stars.")
+                NoticeRow("No rewards yet. Add them in Family, To do, Chore stars.")
                 NavigationLink("Open Chore stars") { StarsSettingsView() }
             }
             ForEach(rewards) { reward in

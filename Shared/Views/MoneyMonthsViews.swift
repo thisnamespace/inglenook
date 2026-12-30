@@ -423,7 +423,7 @@ private struct StatementReminderPicker: View {
 
 // MARK: What Inglenook knows
 
-/// Settings, What Inglenook knows: every month kept, the budgets and the reminder, to open, export or
+/// Settings, Privacy, What Inglenook knows: every month kept, the budgets and the reminder, to open, export or
 /// delete (rule 6). With money locked it says only that there may be some.
 struct MoneyMonthsKnownSection: View {
     @Environment(AppModel.self) private var model

@@ -66,7 +66,7 @@ public struct FoodPhotoBook: Codable, Sendable, Equatable {
 
     /// Newest first.
     public private(set) var meals: [PhotoMeal] = []
-    /// The Claude model chosen in Settings, Brain. Nil for the starting one.
+    /// The Claude model chosen in Settings, AI. Nil for the starting one.
     public private(set) var model: String?
     /// Each month's counts, from the meals that have gone (`FoodMonths.swift`). Read them with `months`.
     var kept: [FoodMonth] = []

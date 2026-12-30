@@ -153,7 +153,7 @@ struct CheckInDayEditor: View {
                     } header: {
                         SectionHeader("Note")
                     } footer: {
-                        FooterText("Your own words, kept in the vault and listed in Settings, What Inglenook knows. A brain sees notes only if you set Check-ins to Everything in Settings, Connections.")
+                        FooterText("Your own words, kept in the vault and listed in Settings, Privacy, What Inglenook knows. A brain sees notes only if you set Check-ins to Everything in Settings, Connections.")
                     }
                     .lookRows()
                 }

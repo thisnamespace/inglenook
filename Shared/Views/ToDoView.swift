@@ -21,7 +21,7 @@ struct ReminderSeed: Identifiable {
 /// Everything here is the user's own action: no brain, nothing to confirm.
 struct ToDoView: View {
     @Environment(AppModel.self) private var model
-    /// Goes up each time Find is chosen from the menu or with Command-F.
+    /// Above 0 where Find or Command-F opened it, with the cursor in Search.
     var findRequest = 0
     /// Whose reminders are showing. Nil for All. This screen's own filter, not kept.
     @State private var person: String? = ToDoView.seeded("-InglenookToDoShow")
@@ -78,7 +78,7 @@ struct ToDoView: View {
     }
 
     @ViewBuilder private var page: some View {
-        // "Me" is the list of whoever this device belongs to (Settings, People, You are). It only
+        // "Me" is the list of whoever this device belongs to (Settings, People and invites, You are). It only
         // narrows this screen, and the choice is not kept.
         let choices = ToDoBoardBuilder.showChoices(people: model.vault.people, reminders: model.reminders,
                                                    owner: model.vault.profiles.ownerProfile?.name)
@@ -102,7 +102,7 @@ struct ToDoView: View {
         // By due date, rows say whose they are. Once any does, the rest say Everyone.
         let saysEveryone = grouping == .dueDate && sections.contains { $0.items.contains { $0.person != nil } }
 
-        NavigationStack {
+        Group {
             // One column, kept to a reading width, or in a wide window the sections in two.
             ReadingList(split: .balanced) {
                 if !model.remindersOn {
@@ -187,16 +187,6 @@ struct ToDoView: View {
 
                     if !model.systemRefusesReminders, search.isEmpty { BrainDumpSection() }
 
-                    // Their own list, by date, with prices: below the to-dos, so the first of those stays at the top.
-                    if search.isEmpty {
-                        Section {
-                            NavigationLink { BillsView() } label: {
-                                ValueRow("Bills and renewals", value: model.nextBillLine ?? "None yet")
-                            }
-                        }
-                        .lookRows()
-                    }
-
                     if !model.canWriteReminders {
                         // Read only by choice says so. Otherwise the change is offered here.
                         Section {
@@ -205,9 +195,14 @@ struct ToDoView: View {
                         .lookRows()
                     }
                 }
+
+                // Below the to-dos, so the first of those stays at the top, and there with Reminders off as well.
+                if search.isEmpty { ToDoMoreSection() }
             }
             .navigationTitle("To do")
-            .settingsWithinReach()
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .modifier(ToDoSearch(isOn: model.remindersOn, text: $search, isPresented: $searching))
             .safeAreaInset(edge: .bottom) {
                 if let award = model.lastStar {
@@ -217,7 +212,6 @@ struct ToDoView: View {
             }
             .animation(.default, value: model.lastStar?.id)
             .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in awarded == nil ? nil : .success }
-            .asksFromHere()
             .undoesDeletedReminder()
             .undoesTick()
             .toolbar {
@@ -323,6 +317,23 @@ extension ToDoView {
         }
         #endif
         return nil
+    }
+}
+
+/// What goes with to-dos and has a page of its own: questions asked at a time, chore stars, and the family's aims.
+private struct ToDoMoreSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            NavigationLink { CheckInsSettingsView() } label: { ValueRow("Check-ins", value: model.checkIns.isEmpty ? "None" : "\(model.checkIns.count)") }
+                .accessibilityIdentifier("todo-check-ins")
+            NavigationLink { StarsSettingsView() } label: { ValueRow("Chore stars and rewards", value: model.vault.stars.on ? "On" : "Off") }
+                .accessibilityIdentifier("todo-stars")
+            NavigationLink { AimsView() } label: { ValueRow("Family aims", value: "\(model.vault.aims.aims.count)") }
+                .accessibilityIdentifier("todo-aims")
+        }
+        .lookRows()
     }
 }
 

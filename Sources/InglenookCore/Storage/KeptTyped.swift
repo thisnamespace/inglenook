@@ -10,7 +10,7 @@ public struct KeptTyped: Codable, Sendable, Hashable {
         case aim, dayOut, visit, first, question, story, storyMoment, gift, size, storedClothes, replace, bins, reward, favourite, dishList,
              pantry, eatsElsewhere, chatOption, nextWeek, dinnerShopping, bill, budgets, checkIn, fact, way, collection
 
-        /// What Settings, What Inglenook knows calls it.
+        /// What Settings, Privacy, What Inglenook knows calls it.
         public var words: String {
             switch self {
             case .aim: "A family aim"

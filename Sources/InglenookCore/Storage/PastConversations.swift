@@ -3,7 +3,7 @@ import Foundation
 // Past conversations in Ask, and tidying the stale ones (Michael's decisions, 26 Dec 2026).
 //
 // Starting a new conversation used to delete the one before. Now it goes on a list, kept in the vault
-// for as long as Settings, Keep conversations for says, which may be for ever. Only the turns are kept:
+// for as long as Settings, Privacy, Keep conversations for says, which may be for ever. Only the turns are kept:
 // changes waiting for a tap stay with Ask itself. Each is held as `KeptThread` holds one, with labels
 // such as "Child B" in place of the family's names.
 //

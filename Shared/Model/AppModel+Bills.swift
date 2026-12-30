@@ -24,12 +24,6 @@ extension AppModel {
         return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: billNotes)), now: Date(), calendar: .current)
     }
 
-    /// "Council tax, Tomorrow", for the row on To do. Nil with nothing ahead.
-    var nextBillLine: String? {
-        guard let next = BillsPage.build(dueItems, now: Date(), calendar: .current).next, let due = next.due else { return nil }
-        return "\(next.title), \(Bills.when(due, now: Date(), calendar: .current))"
-    }
-
     /// The person's own entry from the form, or one they ticked from a picture: a new reminder in
     /// its list, or a change to the one it came from. Needs Reminders set to Read and write.
     func saveBill(title: String, due: Date?, extras: DueExtras, changing existing: FamilyReminder? = nil) throws {

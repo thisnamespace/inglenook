@@ -274,7 +274,7 @@ struct NextWeekTurnRows: View {
 
 // MARK: Settings and What Inglenook knows
 
-/// Settings, People, One question a week: off until this adult switches it on, on this device.
+/// Notifications, One question a week: off until this adult switches it on, on this device.
 struct NextWeekSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var answering = false

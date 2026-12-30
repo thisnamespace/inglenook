@@ -30,7 +30,7 @@ extension AppModel {
         update { $0.meals.deleteRecipe(id) }
     }
 
-    /// The family, as the meal plan knows them: the profiles in Settings, People.
+    /// The family, as the meal plan knows them: the profiles in Settings, People and invites.
     var mealPeople: [FamilyProfile] { vault.profiles.people }
 
     /// Changes the meal book and saves it, if anything changed.

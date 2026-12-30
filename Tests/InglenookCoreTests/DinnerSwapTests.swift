@@ -18,7 +18,8 @@ struct DinnerSwapTests {
         let old = try #require(book.swappableDinner(on: Eat.today))
         let idea = try #require(Eat.choices(book, passed: book.picks(of: old)).first)
         #expect(idea.dish.title != "Leek pie")
-        let swap = try #require(book.swapDinner(for: idea))
+        let made1 = book.swapDinner(for: idea)
+        let swap = try #require(made1)
         #expect(swap.old == "Leek pie" && swap.new == idea.dish.title)
         #expect(book.plan.meal(on: Eat.today, at: .dinner)?.dishes.map(\.title) == [idea.dish.title])
         book.takeBack(swap)
@@ -28,7 +29,8 @@ struct DinnerSwapTests {
     @Test func undoLeavesWhatWasPlannedSince() throws {
         var book = planned
         let idea = try #require(Eat.choices(book).first { $0.dish.title != "Leek pie" })
-        let swap = try #require(book.swapDinner(for: idea))
+        let made2 = book.swapDinner(for: idea)
+        let swap = try #require(made2)
         Eat.had(Eat.satay, "2027-01-14", &book)
         book.takeBack(swap)
         #expect(book.plan.meal(on: Eat.today, at: .dinner)?.dishes.map(\.title) == ["Leek pie"])

@@ -189,7 +189,7 @@ final class AppModel {
     @ObservationIgnored var searchAreaFound: (source: SearchAreaSource, area: SearchArea, at: Date)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?
-    /// Why there are no leave-by times, for Settings, Travel.
+    /// Why there are no leave-by times, for Home, work and travel.
     var travelProblem: String?
     /// How the last sync with each outside shopping list went, by kind. In memory only.
     var outsideListNotes: [String: String] = [:]
@@ -417,14 +417,19 @@ final class AppModel {
             vault = WhatIUseSeed.beforeSupports(vault)
             // Show tips switched off, to look at the quieter screens.
             if ProcessInfo.processInfo.arguments.contains("-InglenookHideTips") { vault.app.showTips = false }
-            // "-InglenookOpenTab Board" opens on that tab, so a screenshot of it needs no taps.
+            // "-InglenookOpenTab Family" opens on that tab, so a screenshot of it needs no taps. A place inside one
+            // works too, such as "To do", "Week" or "You", and so do the tabs there were before (`StartingPlace`).
             let arguments = ProcessInfo.processInfo.arguments
             if let flag = arguments.firstIndex(of: "-InglenookOpenTab"), flag + 1 < arguments.count,
-               let tab = AppTab.allCases.first(where: { $0.title == arguments[flag + 1] }) {
-                selectedTab = tab
+               let start = StartingPlace(named: arguments[flag + 1]) {
+                startingPlace = start
+                selectedTab = AppTab(start.place)
             }
-            // "-InglenookOpenSettings sent" opens that screen in Settings (see `SettingsScreen`).
-            if SettingsScreen.asked != nil { selectedTab = .settings }
+            // "-InglenookOpenSettings sent" opens that screen, on the tab it is in (see `SettingsScreen`).
+            if let asked = SettingsScreen.asked {
+                selectedTab = AppTab(asked.place)
+                startingPlace = asked.place == .you ? .you : nil
+            }
             // "-InglenookSeedConnected" is several sources just switched on together (`ConnectingSeed`).
             if ConnectingSeed.isOn { connecting = ConnectingSeed.desk }
             // "-InglenookSeedSetUp" is the set-up gone through: three invented people, calendars and
@@ -503,7 +508,9 @@ final class AppModel {
     /// The tab last in front. In memory only, and kept through a lock, so unlocking returns to it.
     /// Which tab was open says nothing about the family.
     var selectedTab = AppTab.today
-    /// Set by Today's summary line to open To do at what is overdue; To do puts it back. In memory only.
+    /// Test mode only: the place inside a tab a launch asked to begin on, until the window has it.
+    @ObservationIgnored var startingPlace: StartingPlace?
+    /// Set by the summary line in Calendar to open To do at what is overdue; To do puts it back. In memory only.
     var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
@@ -627,7 +634,7 @@ final class AppModel {
             }
             moveKeysIntoVault()
             // One profile is always you on this device: "Me" until the person renames it or picks
-            // themselves in Settings, People.
+            // themselves in Settings, People and invites.
             // Then a name on a calendar from before there was one list of people is made a person too (`PeopleList.swift`).
             let isNew = vault.profiles.ensureOwner(), isJoined = vault.joinPeople()
             if isNew || isJoined { persist() }
@@ -758,7 +765,7 @@ final class AppModel {
         // The calendars hidden in Inglenook are copied outside the lock as identifiers, so the
         // widget, Siri and nudges leave them out too: written as soon as the choice changes (rule 10).
         if vault.hiddenCalendars.hidden != hiddenBefore { syncLockScreenFile() }
-        // The level outside the lock changed, in Settings, Briefing or by Calendars going off: what
+        // The level outside the lock changed, in Notifications or by Calendars going off: what
         // is already scheduled or showing is brought to the new level (rule 10).
         let outsideAfter = vault.lockScreenSettings.level
         if outsideAfter != outsideBefore {
@@ -1087,7 +1094,7 @@ final class AppModel {
 
     // MARK: A brain for each feature
 
-    /// The brain a feature uses: its own choice in Settings, Brain, or else Standard.
+    /// The brain a feature uses: its own choice in Settings, AI, or else Standard.
     func brain(for feature: BrainFeature) -> BrainSettings { vault.brain(for: feature) }
 
     /// True when this brain could be asked from this device: Apple's models need the device to
@@ -1291,7 +1298,7 @@ final class AppModel {
     /// Asks the chosen provider which models it offers, with the key typed or else the one saved.
     /// The request carries the key and nothing else, goes through the network guard, and is listed
     /// in the Sent log when it reached the provider.
-    /// - Parameter brain: the brain whose key to check, from Settings, Brain's list of keys, or
+    /// - Parameter brain: the brain whose key to check, from Settings, AI's list of keys, or
     ///   else Standard. The guard lets this one request reach that brain's host, and no other:
     ///   the tap on Check key is the user switching that channel on for it.
     func checkBrain(_ brain: BrainSettings? = nil, typedKey: String) async -> (message: String, models: [String]) {
@@ -2603,7 +2610,7 @@ final class AppModel {
         newConversation()
     }
 
-    /// Settings, What Inglenook knows: Clear. The conversation and the changes waiting for a tap go
+    /// Settings, Privacy, What Inglenook knows: Clear. The conversation and the changes waiting for a tap go
     /// from memory and from the vault.
     func forgetKeptThread() {
         clearThread()
@@ -3182,7 +3189,7 @@ final class AppModel {
     private func pastedSummary(_ action: ProposedAction) -> Result<String, PastedRefusal> {
         switch action.tool {
         case "photos.delete", "photos.find":
-            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Settings, Photos, Clean up"))
+            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Tidy up in Family"))
         default:
             return summary(for: action, askedBy: "Claude's answer")
         }
@@ -3444,7 +3451,7 @@ final class AppModel {
                 throw DeviceSourceError.invalid("That's too long to remember as one fact. Keep it to a sentence or two.")
             }
             guard vault.memory.filter({ $0.origin == .brain }).count < MemoryItem.maxBrainItems else {
-                throw DeviceSourceError.invalid("Memory is full. Delete some facts in Settings, What Inglenook knows, first.")
+                throw DeviceSourceError.invalid("Memory is full. Delete some facts in Settings, Privacy, What Inglenook knows, first.")
             }
             let item = MemoryItem(text: text, origin: .brain,
                                   source: LearningSource(proposer: proposer, fromMail: action.fromMail), learnedBy: by)

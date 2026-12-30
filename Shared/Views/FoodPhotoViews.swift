@@ -2,11 +2,11 @@ import InglenookCore
 import PhotosUI
 import SwiftUI
 
-// Food photos (docs/plans/health.md, H6): Settings, Meals, Food photos, and the sheet a meal is logged on.
+// Food photos (docs/plans/health.md, H6): Meals, Recipes and choices, Food photos, and the sheet a meal is logged on.
 // For the adult whose device it is. The picture, the foods and the figures live in `FoodPhotoSession`, never
 // in a view, so a lock takes them all.
 
-/// Settings, Meals, Food photos, and the source's screen in Connections: the switch, this week, and the model.
+/// Meals, Recipes and choices, Food photos, and the source's screen in Connections: the switch, this week, and the model.
 struct FoodPhotosView: View {
     @Environment(AppModel.self) private var model
     @State private var logging = false
@@ -142,14 +142,14 @@ private struct FoodMonthsSection: View {
             } header: {
                 SectionHeader("Month by month")
             } footer: {
-                FooterText(FoodPhotos.monthsFooter + " Delete them in Settings, What Inglenook knows.")
+                FooterText(FoodPhotos.monthsFooter + " Delete them in Settings, Privacy, What Inglenook knows.")
             }
             .lookRows()
         }
     }
 }
 
-/// The Claude model for food photos, here and under Settings, Brain, For each feature.
+/// The Claude model for food photos, here and under Settings, AI, For each feature.
 struct FoodPhotoModelRow: View {
     @Environment(AppModel.self) private var model
     /// A photo of the fridge goes to the same model.

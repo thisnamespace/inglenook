@@ -185,7 +185,7 @@ extension Vault {
     }
 
     /// A new device of someone whose people are here already: the empty profile it made for its owner
-    /// is that person, as their other device says. Settings, People changes it, as on any device.
+    /// is that person, as their other device says. Settings, People and invites changes it, as on any device.
     mutating func takeOwner(from arriving: JSONValue) {
         guard let mine = profiles.ownerProfile, ProfileBook.isUntouchedPlaceholder(mine),
               case .string(let text)? = arriving.fields?[Self.ownerHint], let owner = UUID(uuidString: text), owner != mine.id,

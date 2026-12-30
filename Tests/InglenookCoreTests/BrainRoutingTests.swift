@@ -195,7 +195,7 @@ struct BrainRoutingTests {
 
     @Test func whyABrainCantAnswerNamesIt() {
         let claude = BrainSettings(kind: .claude)
-        #expect(BrainRouting.reason(BrainError.missingAPIKey, brain: claude) == "Claude (Anthropic) has no key on this device. Add one in Settings, Brain.")
+        #expect(BrainRouting.reason(BrainError.missingAPIKey, brain: claude) == "Claude (Anthropic) has no key on this device. Add one in Settings, AI.")
         #expect(BrainRouting.reason(BrainError.provider(status: 401, message: ""), brain: claude).contains("refused the key"))
         #expect(BrainRouting.reason(BrainError.provider(status: 404, message: ""), brain: claude).contains(claude.model))
         #expect(BrainRouting.reason(NetworkGuardError.hostNotAllowed("api.anthropic.com"), brain: claude).contains("nothing was sent"))

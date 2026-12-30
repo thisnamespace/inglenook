@@ -30,7 +30,7 @@ public struct SavedPlace: Codable, Sendable, Hashable {
     }
 }
 
-/// Settings, Travel: which app opens each journey, and how leave-by times are worked out.
+/// Home, work and travel: which app opens each journey, and how leave-by times are worked out.
 /// Kept in the vault.
 public struct TravelSettings: Codable, Sendable, Hashable {
     public static let marginRange = 0...60

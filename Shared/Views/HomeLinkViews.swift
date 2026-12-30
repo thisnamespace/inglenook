@@ -18,13 +18,6 @@ struct HomeLinkSettingsSection: View {
                 SettingsRow(model.vault.homeLink == nil ? "Link this phone to your home" : "Your home", value: value,
                             systemImage: "house.and.flag", tint: Brand.brass)
             }
-            if model.vault.homeControlOn {
-                NavigationLink {
-                    HomeControlView()
-                } label: {
-                    SettingsRow("Rooms", systemImage: "lightbulb", tint: Brand.brass)
-                }
-            }
             if model.vault.homeAbilitiesOn {
                 NavigationLink {
                     HomeAbilitiesView()

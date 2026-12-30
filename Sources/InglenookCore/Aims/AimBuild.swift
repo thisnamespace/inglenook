@@ -20,7 +20,7 @@ public struct AimBuild: Sendable, Hashable {
             switch self {
             case .noTitle: "left out what the aim is"
             case .noPerson(""): "left out who is taking part"
-            case .noPerson(let name): "named \(ProposalSentence.clean(name)), who isn't one of the family in Settings, People"
+            case .noPerson(let name): "named \(ProposalSentence.clean(name)), who isn't one of the family in Settings, People and invites"
             case .badTimes(""): "left out how many times"
             case .badTimes(let words): "said \(ProposalSentence.clean(words)) times, not a whole number from 1 to \(FamilyAim.timesRange.upperBound)"
             case .badDay(let words): "gave \(ProposalSentence.clean(words)) as the last day, which isn't a day in the next year"
@@ -93,5 +93,5 @@ public struct AimBuild: Sendable, Hashable {
     }
 
     /// Said after Confirm.
-    public var done: String { "Started \(ProposalSentence.clean(title)). It's on the home screen, and in Settings, People, Family aims." }
+    public var done: String { "Started \(ProposalSentence.clean(title)). It's on the home screen, and in Family, To do, Family aims." }
 }

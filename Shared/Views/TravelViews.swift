@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// One way of travelling to an event: the app chosen in Settings, Travel, and what opens instead
+/// One way of travelling to an event: the app chosen in Home, work and travel, and what opens instead
 /// when that app isn't installed.
 struct JourneyChoice: Identifiable {
     let mode: TravelMode
@@ -60,7 +60,7 @@ struct DirectionsMenu: View {
     }
 }
 
-/// Settings, Travel: which app opens each journey, and how leave-by times are worked out.
+/// You, Home, work and travel: which app opens each journey, how leave-by times are worked out, and where home is.
 struct TravelSettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -90,7 +90,7 @@ struct TravelSettingsView: View {
             Section {
                 NavigationLink { WaysView() } label: { ValueRow("How we get there", value: WaysView.count(model.vault.ways.ways.count)) }
             } footer: {
-                FooterText("Say once how you get somewhere, and Inglenook can say when there's a problem on the way.")
+                FooterText("Say once how you get somewhere, such as work, and Inglenook can say when there's a problem on the way.")
             }
             .lookRows()
 
@@ -115,7 +115,7 @@ struct TravelSettingsView: View {
                     }
                 }
                 HowThisWorksLink("What Apple Maps gets", paragraphs: [
-                    "For events with a place in the next day, Apple Maps works out how long the journey takes, and Inglenook shows when to leave on the event, the Board and the briefing.",
+                    "For events with a place in the next day, Apple Maps works out how long the journey takes, and Inglenook shows when to leave on the event, in Calendar and in the briefing.",
                     "Apple gets the start and end of each journey, as it does when you use Apple Maps.",
                     "Each lookup is listed in the Sent log, without the places.",
                     "The times are kept only while Inglenook is open."
@@ -150,7 +150,7 @@ struct TravelSettingsView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Travel")
+        .pushedTitle("Home, work and travel")
         .lookPage()
     }
 }

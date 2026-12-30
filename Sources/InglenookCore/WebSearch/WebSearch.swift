@@ -94,7 +94,7 @@ public struct WebSearchSettings: Codable, Sendable, Hashable {
     /// Gemini a question's cap can run over; the day's still stops the next question.
     public func capsText(for kind: BrainKind) -> String {
         let name = WebSearch.searcher(kind) ?? kind.name
-        let stop = "Each search is charged to your \(name) key. Until you set an amount for the month in Settings, Brain, Spending, searches stop at \(perDay) a day"
+        let stop = "Each search is charged to your \(name) key. Until you set an amount for the month in Settings, AI, Spending, searches stop at \(perDay) a day"
         if kind == .gemini { return stop + ". Gemini decides how many a question needs, and Inglenook can't limit that." }
         return stop + " and \(perQuestion) a question."
     }
@@ -217,9 +217,9 @@ public enum WebSearch {
             let before = provider(settings.kind) ?? settings.kind.name, after = provider(brain) ?? brain.name
             return "Web search was switched on for \(searcher(settings.kind) ?? settings.kind.name), so searches went to \(before). Questions now go to \(name), so searches would go to \(after). Switch web search on again for \(name) in Settings, Connections, Web search."
         }
-        guard hasKey else { return "Add your \(name) key in Settings, Brain." }
+        guard hasKey else { return "Add your \(name) key in Settings, AI." }
         guard settings.left(on: now, calendar: calendar) > 0 else {
-            return "That's today's \(settings.perDay) web searches used. Set an amount for the month in Settings, Brain, Spending, and they are held by what they cost instead."
+            return "That's today's \(settings.perDay) web searches used. Set an amount for the month in Settings, AI, Spending, and they are held by what they cost instead."
         }
         return nil
     }

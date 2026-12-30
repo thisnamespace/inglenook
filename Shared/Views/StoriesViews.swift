@@ -3,21 +3,9 @@ import PhotosUI
 import SwiftUI
 
 // Stories (asked for by Michael, 30 Dec 2026): a gentle timeline for a child, for you or for the family. Reached from
-// Home's More menu, Settings, People and What Inglenook knows, or by saying it. The words are the family's own, a picture
+// Family, Settings, People and invites and What Inglenook knows, or by saying it. The words are the family's own, a picture
 // is only drawn from where it is kept, and one chapter at a time is suggested, on the story's own screen and nowhere else.
 // Playing one, and printing or saving it, are in StoryBookViews.swift.
-
-/// All of them over home, with a way out.
-struct StoriesSheet: View {
-    var body: some View {
-        NavigationStack {
-            StoriesView().wayOut(.close)
-        }
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 560)
-        #endif
-    }
-}
 
 struct StoriesView: View {
     @Environment(AppModel.self) private var model
@@ -966,7 +954,7 @@ struct JustMeAsideKnownSection: View {
             } header: {
                 SectionHeader("Just me")
             } footer: {
-                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People. They show again once \u{201C}You are\u{201D} is the person who wrote them. That, putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
+                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People and invites. They show again once \u{201C}You are\u{201D} is the person who wrote them. That, putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
         }

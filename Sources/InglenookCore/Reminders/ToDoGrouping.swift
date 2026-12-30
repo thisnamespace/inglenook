@@ -62,7 +62,7 @@ extension ToDoBoardBuilder {
     /// Me stands in for the owner's name, so the same list isn't offered twice. It is the same
     /// filter under another word: nothing is hidden from anyone, and nothing new is kept.
     ///
-    /// - Parameter owner: the name of the profile marked "You are" in Settings, People, if any.
+    /// - Parameter owner: the name of the profile marked "You are" in Settings, People and invites, if any.
     public static func showChoices(people: [String], reminders: [FamilyReminder], owner: String? = nil) -> [ToDoShowChoice] {
         let names = filters(people: people, reminders: reminders)
         guard !names.isEmpty else { return [] }

@@ -2,7 +2,7 @@ import Foundation
 
 // What this phone keeps about the home's abilities, inside the link and so in the vault only, on this device only, and
 // deleted by Unlink (30 Dec 2026): which were said yes to, whose profile at home is whose, the facts the family tapped to
-// keep, and what those are learned from. Listed in Settings, What Inglenook knows.
+// keep, and what those are learned from. Listed in Settings, Privacy, What Inglenook knows.
 //
 // Never kept: an answer, a title, a picture, a question, or a list of what was watched or asked. A fact is worked out by
 // plain code from the one answer on screen, offered, and kept only on a tap. To offer a routine, one count is kept for an

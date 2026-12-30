@@ -8,19 +8,18 @@ final class PrivacyFlowTests: FlowTestCase {
     @MainActor
     func testACloudBrainAsksBeforeTheFirstSend() throws {
         try launch()
-        openSettings()
-        reach(button(startingWith: "Brain"))
+        openSettings("ai")
         choose("Claude (Anthropic)", for: "Brain")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         snap("Claude chosen with a key")
-        goBack()
+        openSettings("privacy")
         XCTAssertTrue(find(text(containing: "It goes to Anthropic's servers.")),
-                      "Settings doesn't say where the chosen brain sends.")
+                      "Privacy doesn't say where the chosen brain sends.")
         // The host is a row of its own, never in a footer (Michael's answer 97, 27 Dec 2026).
         XCTAssertTrue(find(app.staticTexts["api.anthropic.com"].firstMatch),
-                      "Settings doesn't list the one host the brain may reach.")
+                      "Privacy doesn't list the one host the brain may reach.")
         snap("Only the brain's host is allowed")
 
         open("Ask")
@@ -36,36 +35,30 @@ final class PrivacyFlowTests: FlowTestCase {
                       "Ask doesn't say the question was not sent.")
         snap("Declined, nothing sent")
 
-        openSettings()
-        reach(app.buttons["Sent log"].firstMatch)
+        openPrivacy("Sent log")
         XCTAssertTrue(app.staticTexts["Nothing sent"].waitForExistence(timeout: 5), "The Sent log lists a send that was declined.")
         snap("Sent log is empty")
     }
 
-    /// Settings opens on the brain and the privacy screens: the line under Brain is about the brain
-    /// alone, the Sent log and What Inglenook knows need no scroll, and the guide and tips have a
-    /// section of their own.
+    /// Everything about privacy is on one page, one tap from Settings: what the AI sends in a line, the Sent log and What
+    /// Inglenook knows first, and Erase last. Help has the set-up and the tips.
     @MainActor
-    func testSettingsPutsPrivacyNearTheTop() throws {
+    func testPrivacyIsOnePageAndHelpAnother() throws {
         try launch()
         openSettings()
-        XCTAssertTrue(app.staticTexts["The brain runs on this device and sends nothing."].firstMatch.waitForExistence(timeout: 5),
-                      "Settings doesn't say the on-device brain sends nothing.")
-        let sent = app.buttons["Sent log"].firstMatch
-        let knows = app.buttons["What Inglenook knows"].firstMatch
-        XCTAssertTrue(sent.isHittable, "The Sent log is not on Settings' first screen.")
-        XCTAssertTrue(knows.isHittable, "What Inglenook knows is not on Settings' first screen.")
-        // A row below the screen isn't made yet, so People not existing means it is lower down.
-        let people = button(startingWith: "People")
-        if people.exists {
-            XCTAssertLessThan(sent.frame.minY, people.frame.minY, "Privacy is not above the family's rows.")
-        }
-        snap("Settings opens on the brain and privacy")
-        XCTAssertTrue(find(app.buttons["Done without asking"].firstMatch), "Done without asking is gone from Settings.")
-        XCTAssertTrue(find(button(startingWith: "Keep conversations for")), "Keep conversations for is gone from Settings.")
-        XCTAssertTrue(find(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Help")).firstMatch), "Settings has no Help section.")
-        XCTAssertTrue(find(app.switches["Show tips"].firstMatch), "Show tips is gone from Settings.")
-        reach(app.buttons["Set-up guide"].firstMatch)
+        XCTAssertTrue(app.buttons["settings-privacy"].firstMatch.isHittable, "Privacy is not on Settings' first screen.")
+        openSettings("privacy")
+        XCTAssertTrue(find(app.staticTexts["The brain runs on this device and sends nothing."].firstMatch), "Privacy doesn't say the on-device brain sends nothing.")
+        XCTAssertTrue(app.buttons["Sent log"].firstMatch.isHittable, "The Sent log is not on Privacy's first screen.")
+        XCTAssertTrue(app.buttons["What Inglenook knows"].firstMatch.isHittable, "What Inglenook knows is not on Privacy's first screen.")
+        snap("Privacy")
+        XCTAssertTrue(find(app.buttons["Done without asking"].firstMatch), "Done without asking is gone from Privacy.")
+        XCTAssertTrue(find(button(startingWith: "Keep conversations for")), "Keep conversations for is gone from Privacy.")
+        XCTAssertTrue(find(app.buttons["Erase all Inglenook data"].firstMatch, swipes: 8), "Erase is gone from Privacy.")
+
+        openSettings("help")
+        XCTAssertTrue(find(app.switches["Show tips"].firstMatch), "Show tips is gone from Help.")
+        reach(app.buttons["settings-what-i-use"].firstMatch)
         XCTAssertTrue(app.buttons["use-days"].firstMatch.waitForExistence(timeout: 5), "Help doesn't open the set-up.")
         snap("The set-up from Help")
     }
@@ -77,7 +70,7 @@ final class PrivacyFlowTests: FlowTestCase {
         turnOn("Memory")
         openSettings()
         XCTAssertTrue(button(startingWith: "Connections").label.contains("1 on"))
-        reach(app.buttons["What Inglenook knows"].firstMatch)
+        openPrivacy("What Inglenook knows")
         let fact = "Robin drives on Tuesdays"
         type(fact, into: app.textFields["Add a fact"].firstMatch)
         app.buttons["Remember"].firstMatch.tap()
@@ -90,7 +83,7 @@ final class PrivacyFlowTests: FlowTestCase {
         snap("Erase asks first")
         erase.tap()
 
-        // Back to the start: Today, with the short set-up over it, as on a first run.
+        // Back to the start: Home, with the short set-up over it, as on a first run.
         let skip = app.buttons["use-skip"].firstMatch
         XCTAssertTrue(skip.waitForExistence(timeout: 5), "The short set-up doesn't open after Erase.")
         snap("The short set-up after Erase")
@@ -100,7 +93,7 @@ final class PrivacyFlowTests: FlowTestCase {
         openSettings()
         XCTAssertTrue(find(button(startingWith: "Connections")))
         XCTAssertTrue(button(startingWith: "Connections").label.contains("All off"), "A source is still on after Erase.")
-        reach(app.buttons["What Inglenook knows"].firstMatch)
+        openPrivacy("What Inglenook knows")
         XCTAssertFalse(app.staticTexts[fact].waitForExistence(timeout: 2), "A fact is still in What Inglenook knows after Erase.")
         snap("What Inglenook knows empty after Erase")
     }

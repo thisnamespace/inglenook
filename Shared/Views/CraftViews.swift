@@ -50,7 +50,7 @@ struct CraftsView: View {
                 SectionHeader("Who and how long")
             } footer: {
                 FooterText(children.contains { $0.age(on: Date(), calendar: .current) == nil }
-                           ? "Without a birth year, a child is taken to be under 3, to be safe. Add it in Settings, People."
+                           ? "Without a birth year, a child is taken to be under 3, to be safe. Add it in Settings, People and invites."
                            : "Starts with the children the calendar shows at home. Every idea is safe for the youngest.")
             }
             .lookRows()

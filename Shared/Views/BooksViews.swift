@@ -1,21 +1,9 @@
 import InglenookCore
 import SwiftUI
 
-// My books (30 Dec 2026): one person's own list of what they read and what they thought. Reached from Home's More menu,
-// Settings, People and What Inglenook knows, or by saying it. Nothing here counts days or sets a target, and nothing
+// My books (30 Dec 2026): one person's own list of what they read and what they thought. Reached from Family,
+// Settings, People and invites and What Inglenook knows, or by saying it. Nothing here counts days or sets a target, and nothing
 // leaves but by a tap. Covers are drawn from the title: none is ever fetched.
-
-/// Over home, with a way out.
-struct BooksSheet: View {
-    var body: some View {
-        NavigationStack {
-            BooksView().wayOut(.close)
-        }
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 560)
-        #endif
-    }
-}
 
 /// What is being read, what is next and what was finished lately, each with one tap to move it on.
 struct BooksView: View {
@@ -133,7 +121,7 @@ struct BooksView: View {
                 Button("Add it") { model.keepBookHabit(habit.like) }
                 Button("No thanks") { model.changeBooks { $0.passOver(habit.author) } }
             } footer: {
-                FooterText("Your likes are in Settings, People, for you to change. An AI sees them only as far as Profiles allows.")
+                FooterText("Your likes are in Settings, People and invites, for you to change. An AI sees them only as far as Profiles allows.")
             }
             .lookRows()
         }

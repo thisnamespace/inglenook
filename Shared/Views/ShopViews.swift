@@ -13,7 +13,7 @@ private enum ShopChoice: Hashable {
     case cheapest
 }
 
-/// Settings, Meals, Shops.
+/// Meals, Recipes and choices, Shops.
 struct ShopsSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var newShop = ""
@@ -139,7 +139,7 @@ struct ShopsSettingsView: View {
     }
 }
 
-/// Settings, Meals, Shops: whether prices are checked, and on which day.
+/// Meals, Recipes and choices, Shops: whether prices are checked, and on which day.
 private struct PriceCheckSettingsSection: View {
     @Environment(AppModel.self) private var model
     // Monday first, as `Calendar` numbers the days.
@@ -217,7 +217,7 @@ struct ShopListsSection: View {
                     let count = first.items.filter { !$0.ticked }.count
                     FooterText("Only \(count == 1 ? "1 item is" : "\(count) items are") at \(shop.name). A separate trip may cost more than it saves: open an item there to move it.")
                 } else {
-                    FooterText("Each item is on one shop's list, by the rules in Settings, Meals, Shops.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen, and every price is about." : "")")
+                    FooterText("Each item is on one shop's list, by the rules in Family, Shopping list, Shops.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen, and every price is about." : "")")
                 }
             }
             .lookRows()

@@ -15,7 +15,7 @@ public struct ChoreBuild: Sendable, Hashable {
     /// The name on the person's list, as Inglenook tags it. Nil for the usual list, for everyone.
     public var person: String?
     /// True when the person has no Reminders list of their own yet, so confirming it makes one,
-    /// named `listTitle`, and tags it with their name as Settings, People does (Michael, 27 Dec 2026).
+    /// named `listTitle`, and tags it with their name as Settings, People and invites does (Michael, 27 Dec 2026).
     public var makesList: Bool
     public var repeats: ReminderRepeat
     /// The first day it is due, at the start of that day.
@@ -30,7 +30,7 @@ public struct ChoreBuild: Sendable, Hashable {
         public var reason: String {
             switch self {
             case .noTitle: "left out what the chore is"
-            case .noPerson(let name): "named \(ProposalSentence.clean(name)), who isn't one of the family in Settings, People"
+            case .noPerson(let name): "named \(ProposalSentence.clean(name)), who isn't one of the family in Settings, People and invites"
             case .noRepeat(""): "left out how often the chore comes round"
             case .noRepeat(let words): "said it comes round \(ProposalSentence.clean(words)), not every day, week, 2 weeks or month"
             case .badDay(let words): "gave \(ProposalSentence.clean(words)) as its first day, which isn't today or a day to come"
@@ -42,7 +42,7 @@ public struct ChoreBuild: Sendable, Hashable {
 
     /// Reads a proposal.
     /// - Parameters:
-    ///   - people: the names that have a list of their own in Reminders, tagged in Settings, People.
+    ///   - people: the names that have a list of their own in Reminders, tagged in Settings, People and invites.
     ///   - family: other names Inglenook knows, such as those on a calendar (`Vault.people`). Someone
     ///     here or in `profiles` with no list of their own has one made when the chore is confirmed.
     ///   - profiles: so a label a cloud brain was shown, such as "Child B", finds the person it stands for.
@@ -144,7 +144,7 @@ public struct ChoreBuild: Sendable, Hashable {
         }
         guard collectsStars else { return line }
         let count = earns == 1 ? "1 star" : "\(earns) stars"
-        return line + " It earns \(count). Settings, People, Chore stars changes that."
+        return line + " It earns \(count). Family, To do, Chore stars changes that."
     }
 
     private static func day(_ date: Date, _ calendar: Calendar) -> String {

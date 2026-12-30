@@ -51,7 +51,7 @@ extension ChoiceNote {
             && !PrivacyLines.cloudBrainsSeeing(source, policy: chosen, brains: brains).isEmpty ? [.leavesDevice] : []
         switch access {
         case .off:
-            return ChoiceNote(risk: reminders ? "To do stays empty." : "Home and the Board show no events.")
+            return ChoiceNote(risk: reminders ? "To do stays empty." : "Home and Calendar show no events.")
         case .read:
             return ChoiceNote(effects: [.onlyLooks] + leaves,
                               risk: "Anyone who can unlock Inglenook sees your \(reminders ? "reminders" : "week").")

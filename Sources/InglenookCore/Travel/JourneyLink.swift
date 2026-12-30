@@ -64,7 +64,7 @@ public enum JourneyApp: String, Codable, Sendable, CaseIterable, Hashable {
     }
 }
 
-/// One row of Settings, Travel: a way of travelling, and for public transport, whether the
+/// One row of Home, work and travel: a way of travelling, and for public transport, whether the
 /// destination is in London.
 public enum HandOffRoute: String, Codable, CodingKeyRepresentable, Sendable, CaseIterable, Hashable {
     case transitLondon, transitElsewhere, driving, walking, cycling

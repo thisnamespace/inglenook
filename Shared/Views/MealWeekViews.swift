@@ -282,11 +282,6 @@ struct MealWeekView: View {
             Section {
                 if days.contains(where: { $0 >= today }) { NavigationLink("Put the week's shopping together") { WeekShopView(days: days.filter { $0 >= today }) } }
                 NavigationLink("Add what these meals need to the list") { GroceryBuildView() }
-                // Only once someone has switched tracking on, and only for the people this device shows.
-                if !model.trackedPeople.isEmpty {
-                    NavigationLink("Tracking for this week") { TrackingWeekView(days: days) }
-                }
-                if model.foodPhotosOn { NavigationLink("Log a meal from a photo") { FoodPhotosView() } }
             }
             .lookRows()
 
@@ -315,6 +310,10 @@ struct MealWeekView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("This week") { offset = 0 }
                 }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { MealsSettingsView() } label: { Label("Recipes and choices", systemImage: "book") }
+                    .accessibilityIdentifier("meals-choices")
             }
         }
         .sheet(item: $adding) { new in
@@ -627,7 +626,7 @@ struct DishEditor: View {
                     .accessibilityLabel("Dish name")
             } footer: {
                 FooterText(recipes.isEmpty
-                    ? "A note buys nothing. Add recipes in Settings, Meals, Recipes to have their ingredients put on the list."
+                    ? "A note buys nothing. Add recipes in Family, Meals, Recipes to have their ingredients put on the list."
                     : "A dish from a recipe puts its ingredients on the list. A note, such as Takeaway, buys nothing.")
             }
             .lookRows()
@@ -652,8 +651,8 @@ struct DishEditor: View {
                 SectionHeader("Who's eating")
             } footer: {
                 FooterText(people.isEmpty
-                    ? "Add the family in Settings, People to say who is eating. Until then a recipe is bought as it stands."
-                    : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere in Settings, Meals. A child counts as half a portion.")
+                    ? "Add the family in Settings, People and invites to say who is eating. Until then a recipe is bought as it stands."
+                    : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere on their page in Family. A child counts as half a portion.")
             }
             .lookRows()
 

@@ -5,13 +5,13 @@ import InglenookCore
 enum SpokenVoice: Equatable {
     /// One of Apple's voices on the device: the one saved, or the best for the language with nil.
     case system(identifier: String?)
-    /// A voice made in Settings, Voice, spoken by the bundled model. `fallback` is the Apple voice saved
+    /// A voice made in Look and voice, Voice, spoken by the bundled model. `fallback` is the Apple voice saved
     /// beside it, for when the model can't speak.
     case made(MadeVoice, fallback: String?)
 }
 
 extension VoiceSettings {
-    /// The voice chosen in Settings, Voice. With nothing chosen, Emma or Heart by the device's language,
+    /// The voice chosen in Look and voice, Voice. With nothing chosen, Emma or Heart by the device's language,
     /// and Apple's best voice where the model can't run (design pass, round 2, item 2).
     var spoken: SpokenVoice {
         readingVoice(language: VoiceLibrary.language).map { .made($0, fallback: identifier) } ?? .system(identifier: identifier)
@@ -77,7 +77,7 @@ final class AnswerSpeaker {
         say(more.words, voice: more.voice.spoken) { [weak self] in self?.ended() }
     }
 
-    /// An answer, with the voice chosen in Settings, Voice, in that voice's own way of speaking unless
+    /// An answer, with the voice chosen in Look and voice, Voice, in that voice's own way of speaking unless
     /// it is switched off there.
     /// - Parameter plainly: true for words that are said as they are: a failure, or a session's prompts.
     func speak(_ text: String, voice settings: VoiceSettings, plainly: Bool = false) {

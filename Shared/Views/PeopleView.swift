@@ -5,7 +5,8 @@ import SwiftUI
 // person here, on one page. Whose a calendar is is chosen from this list and never typed beside it, and nothing
 // Inglenook knows already is asked for again. The rules are `PeopleList.swift`, in InglenookCore.
 
-/// Settings, People.
+/// Settings, People and invites: who there is, whose each calendar is, where home is, who visits, and joining another
+/// adult's phone. What there is about one person is on their page in Family (`PersonPage`).
 struct PeopleView: View {
     @Environment(AppModel.self) private var model
 
@@ -27,45 +28,15 @@ struct PeopleView: View {
                 .accessibilityIdentifier("people-home")
             }
             .lookRows()
-            DaysOutSection()
-
             Section {
-                NavigationLink {
-                    OnlyMeView()
-                } label: {
-                    ValueRow("Only me", value: "\(model.vault.onlyMe.calendars.count + model.vault.onlyMe.marks.count)")
-                }
                 NavigationLink {
                     VisitorsView()
                 } label: {
                     ValueRow("People who visit", value: "\(model.vault.visitors.people.count)")
                 }
-                NavigationLink {
-                    GiftsView()
-                } label: {
-                    ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
-                }
-                WishListsLink()
-                NavigationLink { BooksView() } label: {
-                    ValueRow("My books", value: !model.vault.booksAreYours || !model.booksOpen ? "Off" : "\(model.vault.books.books.count)")
-                }
-                NavigationLink {
-                    StarsSettingsView()
-                } label: {
-                    ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
-                }
-                NavigationLink {
-                    AimsView()
-                } label: {
-                    ValueRow("Family aims", value: "\(model.vault.aims.aims.count)")
-                }
-                if model.mayKeepFirsts {
-                    NavigationLink("Firsts and questions") { FirstsView() }
-                    NavigationLink("Stories") { StoriesView() }
-                    NavigationLink { NextWeekSettingsView() } label: { ValueRow("One question a week", value: model.vault.nextWeek.isOn ? "On" : "Off") }
-                }
             }
             .lookRows()
+            FamilySharingLinkSection()
         }
         .navigationTitle("People")
         // Names feed the briefing, so bring the widget and notifications up to date.
@@ -266,7 +237,7 @@ struct CalendarsAndListsView: View {
             section("Reminder lists", for: .reminders)
         }
         .pushedTitle("Calendars and lists")
-        // Whose each is feeds Home, the Board and the briefing.
+        // Whose each is feeds Home, Calendar and the briefing.
         .onDisappear { Task { await model.refresh() } }
         .lookPage()
     }
@@ -345,7 +316,7 @@ struct CalendarsAndListsView: View {
         if item.mayBeOnlyMe {
             Toggle(isOn: Binding(get: { vault.onlyMe.calendars.contains(item.id) },
                                  set: { on in Task { await model.setOnlyMe(item.id, on: on) } })) {
-                line("Only me", "Off the Board, the widget and Siri, and no AI off this device sees it.")
+                line("Only me", "Out of Everyone in Calendar, the widget and Siri, and no AI off this device sees it.")
             }
         }
         Toggle(isOn: Binding(

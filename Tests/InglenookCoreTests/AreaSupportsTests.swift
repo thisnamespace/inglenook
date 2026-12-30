@@ -149,7 +149,7 @@ struct AreaSupportsTests {
         #expect(new == [.sitWithMe, .roughDay] && vault.whatIUse.chosen == [.days, .meals, .myself])
         #expect(vault.extraSupport.features == [.sitWithMe, .roughDay] && vault.supportsToOffer.isEmpty)
         #expect(HelpWords.added([.myself], switchingOn: new).contains("Sit with me and Rough day are on too."))
-        #expect(HelpWords.added([.remembering], switchingOn: [.breakDown]).hasSuffix("Break this down is on too. Settings, Extra support switches it off."))
+        #expect(HelpWords.added([.remembering], switchingOn: [.breakDown]).hasSuffix("Break this down is on too. What Home shows, under your face on Home, switches it off."))
         // Asked for again, it is there already.
         let again = vault.addToWhatIUse([.myself])
         #expect(again.isEmpty)

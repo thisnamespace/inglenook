@@ -82,7 +82,7 @@ public enum FirstsWords {
 
     public static let handedOver = "Those words were pasted, or came from Siri or a Shortcut, so I haven't kept them, and nothing was sent. If they're yours, tap the button and I will."
     public static let whichChild = "Which child was it? Choose on the screen, and I'll keep it. Nothing was sent."
-    public static let noChildYet = "I don't know that child yet. Add them in Settings, People, as a child, and I can keep their firsts. Nothing was sent."
+    public static let noChildYet = "I don't know that child yet. Add them in Settings, People and invites, as a child, and I can keep their firsts. Nothing was sent."
 
     // MARK: Paper
 

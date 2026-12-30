@@ -5,7 +5,7 @@ import SwiftUI
 // lines about them on the week, the shopping list and in What Inglenook knows. Everything is said or ticked,
 // never counted, and all of it can be changed or deleted here (rule 6).
 
-/// Settings, Meals, Use what we have.
+/// Meals, Recipes and choices, Use what we have.
 struct WhatWeHaveView: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""

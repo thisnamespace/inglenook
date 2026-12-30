@@ -26,7 +26,7 @@ public enum VisitorError: Error, Equatable, Sendable, LocalizedError {
         case .emptyName: "Type a name first."
         case .nameTooLong: "Keep the name to \(FamilyProfile.maxNameLength) letters."
         case .nameTaken(let name): "\(name) is already here."
-        case .inTheFamily(let name): "\(name) has a profile in Settings, People, so they're counted with the family already."
+        case .inTheFamily(let name): "\(name) has a profile in Settings, People and invites, so they're counted with the family already."
         case .tooMany: "Inglenook keeps up to \(VisitorBook.maxPeople) people who visit. Delete one first."
         case .emptyTag: "That's empty."
         case .tagTooLong: "Keep it to a few words, up to \(ProfileTag.maxLength) letters."

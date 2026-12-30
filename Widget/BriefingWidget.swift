@@ -4,7 +4,7 @@ import SwiftUI
 import WidgetKit
 
 // The widget can't open Inglenook's encrypted vault. It reads the calendar live, and shows only
-// what the user allowed outside the lock in Settings, Briefing: nothing, counts, or details.
+// what the user allowed outside the lock in Notifications: nothing, counts, or details.
 //
 // Before the phone knows its owner (Michael's decision, 26 Dec 2026). iOS's Show Previews covers
 // notifications, not widgets, so here is exactly what iOS does with this widget, to check on a phone:
@@ -14,7 +14,7 @@ import WidgetKit
 //   phone is locked, only if the owner has switched off Lock Screen Widgets under Allow Access When
 //   Locked in Settings, Face ID & Passcode. Once Face ID or the passcode unlocks, the words show,
 //   even before the Lock Screen is swiped away. With that switch on (iOS's default) the marked parts
-//   show on a locked phone at whatever level Settings, Briefing allows.
+//   show on a locked phone at whatever level Notifications allows.
 // - On the Home Screen and in Today View the phone is already unlocked, so nothing is redacted.
 // - Not used: the Data Protection entitlement (`NSFileProtectionComplete`) would hide the whole
 //   widget behind a placeholder until unlock, whatever iOS's switch says, but it hides the counts as
@@ -67,7 +67,7 @@ struct BriefingProvider: AppIntentTimelineProvider {
         let settings = LockScreenStore.load()
         let person = WidgetPeople.person(forKey: personKey, in: settings)
         if settings.level == .off {
-            return [BriefingEntry(date: now, board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")]
+            return [BriefingEntry(date: now, board: nil, message: "Choose what to show: open Inglenook, tap your face, then Notifications.")]
         }
         guard let snapshot = BriefingReader.widgetSnapshot(settings: settings, now: now) else {
             return [BriefingEntry(date: now, board: nil, message: "Open Inglenook to allow calendar access.")]
@@ -146,7 +146,7 @@ extension BriefingEntry {
         mealCount: "3 meals planned, 2 shared")
 
     /// The briefing switched off: nothing to show but where to switch it on.
-    static let sampleOff = BriefingEntry(date: Date(), board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")
+    static let sampleOff = BriefingEntry(date: Date(), board: nil, message: "Choose what to show: open Inglenook, tap your face, then Notifications.")
 
     static let sampleTomorrow = BriefingEntry(
         date: Date(),

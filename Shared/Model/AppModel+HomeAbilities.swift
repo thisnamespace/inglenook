@@ -353,7 +353,7 @@ extension AppModel {
             vault.skills.append(skill)
             made = true
         }
-        homeAbilitySession.turns[id]?.note = HomeNote(words: made ? "Done. It's in Settings, Skills, to change or stop. It runs when Inglenook is open." : "There are too many skills to add one.", failed: !made)
+        homeAbilitySession.turns[id]?.note = HomeNote(words: made ? "Done. It's in Settings, AI, Skills, to change or stop. It runs when Inglenook is open." : "There are too many skills to add one.", failed: !made)
     }
 
     /// At each unlock: a habit whose week was missed is forgotten.
@@ -413,7 +413,7 @@ extension AppModel {
         }
         guard let chosen else {
             guard aboutPhotos else { return false }
-            finishFromHome("I couldn't tell which photos you meant. Open Photos at home in Settings, Home, to look.", exchange: id, spoken: spoken)
+            finishFromHome("I couldn't tell which photos you meant. Open Photos at home in Settings, Home Assistant, to look.", exchange: id, spoken: spoken)
             return true
         }
         homeAbilitySession.turns = homeAbilitySession.turns.filter { turn in exchanges.contains { $0.id == turn.key } }

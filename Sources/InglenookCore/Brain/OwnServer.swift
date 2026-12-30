@@ -70,7 +70,7 @@ extension HostName {
 }
 
 extension BrainSends {
-    /// Where a brain's words go, for the row in Settings, Brain: this device, Apple, a named company
+    /// Where a brain's words go, for the row in Settings, AI: this device, Apple, a named company
     /// or the family's own server.
     public static func destination(of brain: BrainSettings) -> String {
         switch brain.kind {

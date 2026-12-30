@@ -195,12 +195,11 @@ private struct HomeHouse: Shape {
 /// Your face, at the top right of Home: the way to what only changes things for you.
 struct HomeFace: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openTab) private var openTab
+    @Environment(\.openYou) private var openYou
 
     var body: some View {
         let name = model.homeOwner?.name
-        // Settings until You is a page of its own.
-        Button { openTab(.settings) } label: {
+        Button { openYou() } label: {
             if let initial = EventRowStyle.initial(for: name) {
                 Text(initial).font(.headline).foregroundStyle(Color.primary).frame(minWidth: 28)
             } else {

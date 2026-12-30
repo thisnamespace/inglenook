@@ -290,7 +290,7 @@ private struct HomeClashCard: View {
     }
 }
 
-/// The two buttons for a hard day: there when wanted, and never in front of the day.
+/// The buttons for a hard day, and Now, which shows only this and what is next: there when wanted, and never in front of the day.
 private struct HomeHardDayButtons: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
@@ -300,7 +300,8 @@ private struct HomeHardDayButtons: View {
     var body: some View {
         let sits = model.extraSupport.has(.sitWithMe)
         let rough = model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty
-        if sits || rough {
+        let shows = model.extraSupport.has(.nowView)
+        if sits || rough || shows {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 if sits {
@@ -311,6 +312,13 @@ private struct HomeHardDayButtons: View {
                         Text("Rough day?").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
                     }
                     .accessibilityHint("Moves what can wait to tomorrow")
+                }
+                if shows {
+                    Button { door.sheet = .now } label: {
+                        Text("Now").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                    }
+                    .accessibilityHint("Shows only what is on now and what is next")
+                    .accessibilityIdentifier("home-now")
                 }
             }
             .buttonStyle(.bordered)

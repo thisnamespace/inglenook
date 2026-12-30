@@ -24,7 +24,7 @@ extension AppModel {
         return vault
     }
 
-    /// "-InglenookOwner Ella" marks that profile as you on this device, as Settings, People, You are
+    /// "-InglenookOwner Ella" marks that profile as you on this device, as Settings, People and invites, You are
     /// does, adding the profile if the throwaway vault has none of that name. For a screenshot of
     /// To do's Show menu with Me in it.
     static func seededOwner(_ fresh: Vault) -> Vault {

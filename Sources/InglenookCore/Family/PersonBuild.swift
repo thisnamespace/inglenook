@@ -32,7 +32,7 @@ public struct PersonBuild: Sendable, Hashable {
             case .badStage(""): "left out whether they are an adult or a child"
             case .badStage(let stage): "said they are \(ProposalSentence.clean(stage)), not an adult or a child"
             // Never cut short or left out: a missing allergy is worse than no profile.
-            case .allergy(let text): "wrote an allergy Inglenook can't keep as it is: \(ProposalSentence.clean(text)). Add it by hand in Settings, People"
+            case .allergy(let text): "wrote an allergy Inglenook can't keep as it is: \(ProposalSentence.clean(text)). Add it by hand in Settings, People and invites"
             case .nothing: "sent nothing that isn't on the profile already"
             }
         }

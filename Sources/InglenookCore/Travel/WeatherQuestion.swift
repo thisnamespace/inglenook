@@ -156,7 +156,7 @@ public struct WeatherQuestion: Sendable, Hashable {
     }
 
     /// True when the place is the family's own town, so home's saved point is used.
-    /// - Parameter address: home as it was typed in Settings, Travel, whose town counts too.
+    /// - Parameter address: home as it was typed in Home, work and travel, whose town counts too.
     public func isAbout(home: String, address: String? = nil) -> Bool {
         guard let place else { return true }
         return ([home] + SearchShield.homeTowns(area: home, address: address))
@@ -274,9 +274,9 @@ private extension String {
 }
 
 /// "Home is Leeds" and "We live in Leeds", said or typed in Ask: the family's own words, read by
-/// plain code, saved as the home area in Settings, People (Michael, 27 Dec 2026).
+/// plain code, saved as the home area in Settings, People and invites (Michael, 27 Dec 2026).
 public enum HomeWords {
-    public static let ask = "I don't know where home is yet. Which town is it? You can change it later in Settings, People."
+    public static let ask = "I don't know where home is yet. Which town is it? You can change it later in Family, Days out."
 
     /// The town, or nil when the words don't say one.
     /// - Parameter asked: Inglenook has just asked which town home is, so the town alone will do.

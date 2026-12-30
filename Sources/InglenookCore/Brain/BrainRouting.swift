@@ -5,7 +5,7 @@ import FoundationNetworking
 
 // A brain for each feature (docs/plans/brain-per-feature.md, and Michael's decisions of 22 Dec
 // 2026). Every feature that asks a brain may use its own, picked from the brains already set up.
-// The default for each is Standard, the one brain chosen in Settings, Brain, so an older vault
+// The default for each is Standard, the one brain chosen in Settings, AI, so an older vault
 // behaves as before. What a brain sees and may do still follows the brain the feature actually
 // used: `ContextGate`, `ActionValidator`, the consent sheet and the Sent log are all asked with it.
 
@@ -47,7 +47,7 @@ public enum BrainFeature: String, Codable, Sendable, CaseIterable, Identifiable 
         }
     }
 
-    /// One line on what the feature covers, under its choice in Settings, Brain.
+    /// One line on what the feature covers, under its choice in Settings, AI.
     public var summary: String {
         switch self {
         case .ask: "Questions you type or say, Talk to Inglenook, and events Siri hands over."
@@ -207,16 +207,16 @@ extension BrainRouting {
         let name = brain.kind.noun
         switch error {
         case BrainError.missingAPIKey:
-            return "\(name) has no key on this device. Add one in Settings, Brain."
+            return "\(name) has no key on this device. Add one in Settings, AI."
         case BrainError.badHost:
-            return "Ollama has no address. Add it in Settings, Brain."
+            return "Ollama has no address. Add it in Settings, AI."
         case BrainError.onDeviceHasNoRequest, BrainError.privateCloudHasNoRequest:
             return "\(name) couldn't be asked."
         case BrainError.unreadableResponse(let detail):
             return "\(name) couldn't answer: \(detail)"
         case BrainError.provider(let status, _):
             switch status {
-            case 401, 403: return "\(name) refused the key. Check it in Settings, Brain."
+            case 401, 403: return "\(name) refused the key. Check it in Settings, AI."
             case 404: return "\(name) doesn't offer the model \(brain.model)."
             case 429: return "\(name) is busy or the key has run out of credit. Try again later."
             default: return "\(name) answered with an error (\(status))."

@@ -18,7 +18,7 @@ struct AIMark: View {
     }
 }
 
-/// Settings, Made by AI (Michael, 27 Dec 2026): everything a brain added, to keep, put right or remove,
+/// Settings, Privacy, Made by AI (Michael, 27 Dec 2026): everything a brain added, to keep, put right or remove,
 /// and what those decisions have taught it.
 struct MadeByAIView: View {
     @Environment(AppModel.self) private var model

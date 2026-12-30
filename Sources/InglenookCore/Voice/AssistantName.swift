@@ -24,7 +24,7 @@ public enum AssistantName {
     private static let taken: Set<String> = ["claude", "anthropic", "chatgpt", "gpt", "openai", "gemini", "google", "copilot", "siri", "alexa", "cortana", "bixby", "grok", "llama", "ollama", "apple", "amazon", "microsoft"]
 
     /// The name as it is kept, or nil to go back to Inglenook.
-    /// - Parameter family: the names in Settings, People. "Mary swims on Tuesday" must mean one Mary.
+    /// - Parameter family: the names in Settings, People and invites. "Mary swims on Tuesday" must mean one Mary.
     public static func checked(_ typed: String, family: [String]) throws -> String? {
         let name = ProfileText.oneLine(typed)
         guard !name.isEmpty, ProfileText.folded(name) != ProfileText.folded(standard) else { return nil }

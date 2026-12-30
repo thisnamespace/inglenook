@@ -1,11 +1,11 @@
 import InglenookCore
 import SwiftUI
 
-// How we get there (Michael, 30 Dec 2026): said once, on an event's own screen, in Settings, Travel or in the
+// How we get there (Michael, 30 Dec 2026): said once, on an event's own screen, in Home, work and travel or in the
 // conversation. A problem on the way is one line, only when there is one. Nothing asks for a way twice: an event with
 // a place has one quiet row, and that is all.
 
-/// On an event's screen: the way there, what is wrong on it, and the route in the maps app chosen in Settings, Travel.
+/// On an event's screen: the way there, what is wrong on it, and the route in the maps app chosen in Home, work and travel.
 struct WayRows: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -173,7 +173,7 @@ struct WayForm: View {
                         Stepper(value: Binding(get: { minutes }, set: { usual = $0 }), in: Way.usualRange, step: 5) { Text("Usually \(minutes) minutes") }
                     }
                 } footer: {
-                    FooterText("One figure, kept here and nowhere else. Apple Maps' time with traffic is held against it, with leave-by times on in Settings, Travel.")
+                    FooterText("One figure, kept here and nowhere else. Apple Maps' time with traffic is held against it, with leave-by times on in Travel, under your face on Home.")
                 }
                 .lookRows()
             }
@@ -181,7 +181,7 @@ struct WayForm: View {
             Section {
                 Toggle("Tell me if my way there has a problem", isOn: $tells)
                 if tells, model.vault.briefing.level == .off {
-                    NoticeRow("Notifications are off while Show is Off in Settings, Briefing.", kind: .warning)
+                    NoticeRow("Notifications are off while Show is Off in Notifications, under your face on Home.", kind: .warning)
                 }
                 if model.wayDesk.notificationsRefused { NoticeRow("Notifications are off for Inglenook in the Settings app.", kind: .warning) }
             } footer: {
@@ -262,7 +262,7 @@ private struct WaySourcesSection: View {
     }
 }
 
-/// Settings, Travel, How we get there: each way, the two sources, and when it can look.
+/// Home, work and travel, How we get there: each way, the two sources, and when it can look.
 struct WaysView: View {
     @Environment(AppModel.self) private var model
 

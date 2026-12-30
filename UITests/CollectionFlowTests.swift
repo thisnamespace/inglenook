@@ -197,7 +197,7 @@ extension FlowTests {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookOpenSettings", "collection"] + arguments,
                    files: files.mapValues { $0.base64EncodedString() })
         // A file opens its sheet over the tabs as the screen appears, so there is nothing to tap.
-        if files.isEmpty, !app.tab("Settings").isSelected { open("Settings") }
+        if files.isEmpty, !app.tab("Family").isSelected { openTab("Family") }
     }
 }
 

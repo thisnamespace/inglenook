@@ -110,9 +110,100 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Finding and tapping
 
+    /// The nine places in Family, by name, with the end of each row's identifier.
+    static let familyPlaces = ["To do": "toDo", "Shopping list": "shopping", "Meals": "meals", "The house": "house", "Days out": "daysOut",
+                               "Money": "money", "Health": "health", "Stories": "stories", "Tidy up": "tidyUp"]
+
+    /// Goes to a place by name, the way a person does: one of the four tabs, a place in Family, You, the conversation
+    /// ("Ask"), or one of Calendar's three: the day ("Today"), the week ("Week") and everyone ("Everyone").
+    @MainActor
+    func open(_ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        switch place {
+        case "Today": openCalendar("Day", file: file, line: line)
+        case "Week", "Everyone": openCalendar(place, file: file, line: line)
+        case "Ask": openConversation(file: file, line: line)
+        case "You": openYou(file: file, line: line)
+        default:
+            guard let id = Self.familyPlaces[place] else { return openTab(place, file: file, line: line) }
+            openFamily(file: file, line: line)
+            reach(app.buttons["family-\(id)"].firstMatch, file: file, line: line)
+        }
+    }
+
+    /// Calendar, on Day, Week or Everyone. At the largest text sizes the three are a menu.
+    @MainActor
+    func openCalendar(_ shows: String, file: StaticString = #filePath, line: UInt = #line) {
+        openTab("Calendar", file: file, line: line)
+        // Week names, from Calendar's menu, opens over it.
+        if app.navigationBars["Week names"].exists { goBack() }
+        let segment = app.segmentedControls.buttons[shows].firstMatch
+        if segment.waitForExistence(timeout: 5) {
+            if !segment.isSelected {
+                segment.tap()
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+            XCTAssertTrue(segment.isSelected, "Calendar doesn't show \(shows).", file: file, line: line)
+            return
+        }
+        let menu = app.buttons["calendar-show"].firstMatch
+        XCTAssertTrue(menu.exists, "Calendar has no Day, Week and Everyone.", file: file, line: line)
+        menu.tap()
+        app.buttons[shows].firstMatch.tap()
+    }
+
+    /// The conversation on Home. On an iPhone the bar opens it; on an iPad it is beside the day already.
+    @MainActor
+    func openConversation(file: StaticString = #filePath, line: UInt = #line) {
+        openTab("Home", file: file, line: line)
+        let bar = app.buttons["home-conversation"].firstMatch
+        guard bar.waitForExistence(timeout: 3), bar.isHittable else { return }
+        bar.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "The conversation didn't open.", file: file, line: line)
+    }
+
+    /// You, from the face at the top right of Home.
+    @MainActor
+    func openYou(file: StaticString = #filePath, line: UInt = #line) {
+        if app.descendants(matching: .any)["you-header"].firstMatch.exists { return }
+        openTab("Home", file: file, line: line)
+        reach(app.buttons["home-face"].firstMatch, file: file, line: line)
+        XCTAssertTrue(app.buttons["you-lock"].firstMatch.waitForExistence(timeout: 5), "Your face doesn't open You.", file: file, line: line)
+    }
+
+    /// Family at its first screen: back from whatever was pushed on it, with no search open.
+    @MainActor
+    func openFamily(file: StaticString = #filePath, line: UInt = #line) {
+        openTab("Family", file: file, line: line)
+        var steps = 0
+        while !app.navigationBars["Family"].waitForExistence(timeout: 2) && steps < 5 {
+            goBack()
+            steps += 1
+        }
+        // The rows are only there while nothing is typed.
+        let search = app.searchFields.firstMatch, cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        if !app.buttons["family-toDo"].firstMatch.waitForExistence(timeout: 2) {
+            if cancel.exists { cancel.tap() } else if search.exists { search.buttons.firstMatch.tap() }
+        }
+        XCTAssertTrue(findAbove(app.buttons["family-toDo"].firstMatch, swipes: 4), "Family has no To do.", file: file, line: line)
+    }
+
+    /// Opens any page or setting by looking for it in Family, which finds every one of them.
+    /// - Parameter id: the setting's name in `SettingsPlace`, such as "briefing".
+    @MainActor
+    func openPage(_ id: String, typing words: String, file: StaticString = #filePath, line: UInt = #line) {
+        openFamily(file: file, line: line)
+        type(words, into: app.searchFields.firstMatch, file: file, line: line)
+        let found = app.buttons["find-\(id)"].firstMatch
+        XCTAssertTrue(find(found), "Looking for \(words) in Family doesn't find it.", file: file, line: line)
+        found.tap()
+        XCTAssertTrue(app.navigationBars["Family"].waitForNonExistence(timeout: 5), "\(words) didn't open.", file: file, line: line)
+    }
+
     /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
     @MainActor
-    func open(_ tab: String, file: StaticString = #filePath, line: UInt = #line) {
+    func openTab(_ tab: String, file: StaticString = #filePath, line: UInt = #line) {
+        // You is over the tabs.
+        if app.descendants(matching: .any)["you-header"].firstMatch.exists { app.navigationBars["You"].buttons["way-out"].firstMatch.tap() }
         hideKeyboard()
         let button = app.tab(tab)
         // Without the check, a tap that missed would leave the flow checking the wrong screen. On a
@@ -164,7 +255,7 @@ class FlowTestCase: XCTestCase {
         return plain.exists ? plain : app.descendants(matching: .any).matching(wordsOnScreen).firstMatch
     }
 
-    /// An event's row on Today, the Board or under an answer: its time, then its title. A row
+    /// An event's row in Calendar, on Home or under an answer: its time, then its title. A row
     /// Inglenook may change is a button, since a tap opens it; any other row is text.
     @MainActor
     func eventRow(_ title: String) -> XCUIElement {
@@ -179,12 +270,12 @@ class FlowTestCase: XCTestCase {
             "(?s)^(Tomorrow, |[A-Za-z]+day,? [^,]*, )?[^,]*, \(title)(,.*)?$")).firstMatch
     }
 
-    /// Shows a day in Today's week strip: 0 is today, 1 tomorrow, up to 6. Today lists one day at a
+    /// Shows a day in the week strip over Calendar's day: 0 is today, 1 tomorrow, up to 6. It lists one day at a
     /// time, so an event on a later day is found after its day is tapped.
     @MainActor
     func showDay(_ daysFromNow: Int, file: StaticString = #filePath, line: UInt = #line) {
         let day = app.buttons["day-\(daysFromNow)"].firstMatch
-        XCTAssertTrue(findAbove(day, swipes: 4), "Today's week strip has no day \(daysFromNow) from now.", file: file, line: line)
+        XCTAssertTrue(findAbove(day, swipes: 4), "The week strip has no day \(daysFromNow) from now.", file: file, line: line)
         day.tap()
     }
 
@@ -198,8 +289,9 @@ class FlowTestCase: XCTestCase {
             // A tab bar behind a sheet covers nothing in the sheet: Sit with me's Start is in a
             // bar at the sheet's foot, lower than the tab bar it hides.
             guard !bar.exists || !bar.isHittable || element.frame.midY < bar.frame.minY else { return false }
-            // The same for the foot above it, with Talk: a row half under it gives its tap to Talk.
-            let foot = app.buttons["home-talk"].firstMatch
+            // The same for the bar above it: a row half under it gives its tap to the bar. The words are always
+            // there, and the microphone only with a brain.
+            let foot = app.buttons["home-conversation"].firstMatch
             if foot.exists, foot.isHittable, !["home-talk", "home-conversation"].contains(element.identifier),
                element.frame.maxY > foot.frame.minY, element.frame.minY < foot.frame.maxY {
                 return false
@@ -282,22 +374,35 @@ class FlowTestCase: XCTestCase {
     /// Opens the Settings tab at its first screen, stepping back from whatever was pushed on it.
     @MainActor
     func openSettings() {
-        open("Settings")
+        openTab("Settings")
         var steps = 0
         while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
             goBack()
             steps += 1
         }
-        // Settings keeps its scroll place, and `find` only looks further down. Privacy is near the
-        // top now, so a flow that went to a lower row first starts again from the top.
-        _ = findAbove(button(startingWith: "Brain"), swipes: 4)
+        // Settings keeps its scroll place, and `find` only looks further down, so a flow that went to a lower row
+        // first starts again from the top.
+        _ = findAbove(app.buttons["settings-people"].firstMatch, swipes: 4)
+    }
+
+    /// Opens one of Settings' eight rows: "people", "connections", "home", "ai", "screens", "privacy", "backup" or "help".
+    @MainActor
+    func openSettings(_ row: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettings()
+        reach(app.buttons["settings-\(row)"].firstMatch, file: file, line: line)
+    }
+
+    /// Opens a page in Settings, Privacy, by the name on its row.
+    @MainActor
+    func openPrivacy(_ row: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettings("privacy", file: file, line: line)
+        reach(button(startingWith: row), file: file, line: line)
     }
 
     /// Opens a source's screen in Settings, Connections.
     @MainActor
     func openConnection(_ source: String) {
-        openSettings()
-        reach(button(startingWith: "Connections"))
+        openSettings("connections")
         reach(button(startingWith: source))
     }
 
@@ -335,13 +440,10 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Profiles
 
-    /// Adds a profile in Settings, People, and opens it.
+    /// Adds someone in Settings, People and invites, and opens their profile.
     @MainActor
     func addProfile(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        // From another tab, so Settings opens at its first screen.
-        open("Today", file: file, line: line)
-        openSettings()
-        reach(app.buttons["People"].firstMatch, file: file, line: line)
+        openSettings("people", file: file, line: line)
         let field = app.textFields["Name"].firstMatch
         XCTAssertTrue(find(field), "People has no field for someone new.", file: file, line: line)
         type(name, into: field, file: file, line: line)
@@ -366,16 +468,16 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Events and reminders by hand
 
-    /// Adds an event from Today's plus button. It starts at the next full hour.
+    /// Adds an event from Calendar's plus button, with today on show. It starts at the next full hour.
     @MainActor
     func addEvent(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         open("Today")
         let add = app.buttons["Add event"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "Today has no Add event button.", file: file, line: line)
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "Calendar has no Add event button.", file: file, line: line)
         add.tap()
         type(title, into: app.textFields["Title"].firstMatch, file: file, line: line)
         app.buttons["Add"].firstMatch.tap()
-        XCTAssertTrue(find(eventRow(title)), "\(title) is not on Today.", file: file, line: line)
+        XCTAssertTrue(find(eventRow(title)), "\(title) is not in Calendar.", file: file, line: line)
     }
 
     /// A new event starts at the next full hour. Two added either side of the hour start an hour
@@ -390,20 +492,20 @@ class FlowTestCase: XCTestCase {
         Thread.sleep(forTimeInterval: TimeInterval(toHour + 5))
     }
 
-    /// Deletes an event from its row on Today, with the second tap a delete always takes.
+    /// Deletes an event from its row in Calendar's day, with the second tap a delete always takes.
     @MainActor
     func deleteEvent(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         open("Today")
         let row = eventRow(title)
-        // Today may still be scrolled to where the last step left it, with the row above.
-        XCTAssertTrue(find(row) || findAbove(row), "\(title) is not on Today to delete.", file: file, line: line)
+        // The day may still be scrolled to where the last step left it, with the row above.
+        XCTAssertTrue(find(row) || findAbove(row), "\(title) is not in Calendar to delete.", file: file, line: line)
         row.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
         let confirm = app.buttons["Delete event"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Delete did not ask first.", file: file, line: line)
         confirm.tap()
         dismissResult()
-        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "\(title) is still on Today after Delete.", file: file, line: line)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "\(title) is still in Calendar after Delete.", file: file, line: line)
     }
 
     /// Adds a reminder from To do's plus button. `fillIn` runs with the form open, after the title.
@@ -470,7 +572,7 @@ class FlowTestCase: XCTestCase {
         return message
     }
 
-    /// Puts away the banner that says what just happened on Today, and returns what it said.
+    /// Puts away the banner that says what just happened to an event, and returns what it said.
     @MainActor
     @discardableResult
     func dismissResult(file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -484,7 +586,7 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Ask
 
-    /// Sends a question in Ask and waits for the answer.
+    /// Sends a question in the conversation and waits for the answer.
     @MainActor
     func ask(_ question: String, expecting reply: String, file: StaticString = #filePath, line: UInt = #line) {
         open("Ask")

@@ -117,7 +117,7 @@ public enum HelpWords {
         let words = "\(HelpArea.list(areas)) \(isAre(areas)) on your Home now."
         guard !supports.isEmpty else { return words }
         let one = supports.count == 1
-        return words + " \(ExtraSupportFeature.list(supports)) \(one ? "is" : "are") on too. Settings, Extra support switches \(one ? "it" : "them") off."
+        return words + " \(ExtraSupportFeature.list(supports)) \(one ? "is" : "are") on too. What Home shows, under your face on Home, switches \(one ? "it" : "them") off."
     }
 
     public static func removed(_ areas: [HelpArea]) -> String {

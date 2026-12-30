@@ -89,7 +89,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// The timer running on a to-do, if any. Holds the to-do's id, never its title.
     public var taskTimer: TaskTimer?
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
-    /// in Settings, Brain. No text, no names.
+    /// in Settings, AI. No text, no names.
     public private(set) var cloudConsents: [CloudConsent]
     /// API keys for Claude, ChatGPT and Gemini, by brain. Sealed with the rest of the vault, so
     /// they can only be read after Face ID, Touch ID or the passcode, like everything else here.
@@ -102,12 +102,12 @@ public struct Vault: Codable, Sendable, Equatable {
     /// in them counts as other people's words: a brain shown one has its actions wait (rule 4).
     public var sharedWithOthers: Set<String>
     /// Family profiles, and the home area, travel and budget for days out. Empty by default.
-    /// Listed in Settings, People and What Inglenook knows, where each can be edited or deleted (rule 6).
+    /// Listed in Settings, People and invites and What Inglenook knows, where each can be edited or deleted (rule 6).
     public var profiles: ProfileBook
     /// The private half of Capture's inbox key (`CaptureInbox`), while Capture is on. Its public half
     /// sits in the app group for the share extension; only this one opens what it sealed.
     public var captureInboxKey: Data?
-    /// Settings, Travel: which app opens each journey, how the family usually travels, the margin,
+    /// Home, work and travel: which app opens each journey, how the family usually travels, the margin,
     /// and home if the user saves it as a starting point. Home is listed there, to change or delete.
     public var travel: TravelSettings
     /// How we get there: the ways the family has told Inglenook, by place, and the person's own National Rail key
@@ -115,9 +115,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var ways: WayBook = .empty
     /// Choices about the app itself: when it locks, and whether the first-run list is put away.
     public var app: AppSettings
-    /// Settings, Week names: names that take turns week by week, such as "Week A" and "Week B". Off by default.
+    /// Calendar, Week names: names that take turns week by week, such as "Week A" and "Week B". Off by default.
     public var weekCycle: WeekCycle
-    /// Settings, People, Chore stars: awards, goals and who collects them. Off by default, and no
+    /// To do, Chore stars and rewards: awards, goals and who collects them. Off by default, and no
     /// brain sees it. Travels to a new phone.
     public var stars: StarBook = .off
     /// The stickers children pick for their chores, their themes and their paths to a reward. Off by
@@ -156,7 +156,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Wish lists: what each person would like, the most they'd pay and the prices seen. No brain sees it.
     /// Listed in What Inglenook knows and on each person's page (rule 6).
     public var wishes: WishBook = .empty
-    /// Settings, Brain, What is taken out: what the shield does with each kind of detail and with the
+    /// Settings, AI, What is taken out: what the shield does with each kind of detail and with the
     /// family's own words before anything goes to a brain off the device (`CloudShield`).
     public var shield: ShieldRules = .standard
     /// Words the user marked as places, so web search's shield doesn't take them for names (`PlaceWords`).
@@ -181,7 +181,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// it never forgets an entry only because its reminder or event hasn't come here (`SeenHere`).
     /// Belongs to this device, and each goes with the entry it is for.
     public var seenHere: SeenHere = .nothing
-    /// Settings, Money lock: with it, what each bill costs is in a locked file of its own and not in
+    /// Money, Money lock: with it, what each bill costs is in a locked file of its own and not in
     /// `due`. Nil when it is off. Belongs to this device, whose Keychain has half of the key.
     public var moneyLock: MoneyLock?
     /// Each month's totals by category and the budgets, when the person keeps them (`MoneyMonths`): never a
@@ -206,7 +206,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Their names, for the notice on Today.
     public var unreadNames: [String] { unreadSections.compactMap { VaultLoss.sections[$0] } }
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
-    /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
+    /// rules. Empty by default. Listed in Meals, Recipes and choices and What Inglenook knows (rule 6).
     public var meals: MealBook
     /// Where you were when Inglenook locked, put back and deleted after Face ID, or thrown away after a
     /// day. Photo ids and ticks only. Listed in What Inglenook knows while it waits (rule 6).
@@ -228,7 +228,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// after it has gone from the calendar (rule 6).
     public var eventOwners: EventOwners = .none
     /// Calendars, lists and single things that are Only me (`OnlyMe`): identifiers and marks, never
-    /// words. Listed in Settings, Only me, to change or delete (rule 6).
+    /// words. Listed in Settings, Privacy, Only me, to change or delete (rule 6).
     public var onlyMe: OnlyMe = .none
     /// Gift ideas, yours alone: never shared with family joining or shown to a brain, and nothing of
     /// them outside the lock (`GiftBook`).
@@ -457,7 +457,7 @@ public struct Vault: Codable, Sendable, Equatable {
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
         ownDevices = try? c.decodeIfPresent(OwnDeviceState.self, forKey: .ownDevices)
         homeLink = try? c.decodeIfPresent(HomeLinkState.self, forKey: .homeLink)
-        // A vault saved before there was an owner: whoever Settings, Meals said this device was
+        // A vault saved before there was an owner: whoever Meals, Recipes and choices said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
         if !ownerSaved, let mine = meals.thisPerson, profiles.profile(mine) != nil { profiles.owner = mine }
@@ -769,7 +769,7 @@ public struct Vault: Codable, Sendable, Equatable {
             next.putBackHomeRoutines(from: skills)
         }
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
-        // person to pick themselves in Settings, People.
+        // person to pick themselves in Settings, People and invites.
         if let owner = profiles.owner, next.profiles.profile(owner) != nil { next.profiles.owner = owner }
         next.profiles.ensureOwner()
         if let owner = next.profiles.owner { next.bringBackJustMe(of: owner) }

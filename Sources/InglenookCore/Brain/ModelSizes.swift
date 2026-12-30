@@ -185,7 +185,7 @@ public struct ModelSizing: Codable, Sendable, Equatable {
 
     // MARK: Clearing, and other devices
 
-    /// Something is kept beyond the choices made in Settings, Brain.
+    /// Something is kept beyond the choices made in Settings, AI.
     public var hasCounted: Bool { !counts.isEmpty || !savings.isEmpty || !bigger.isEmpty || !left.isEmpty }
 
     /// Clear, in What Inglenook knows: every count, what they led to, and the savings. The switch and the models stay.

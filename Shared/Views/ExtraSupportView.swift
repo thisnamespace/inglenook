@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Extra support: an accessibility add-on, off until switched on, with a switch per
+/// What Home shows, Extra support: an accessibility add-on, off until switched on, with a switch per
 /// feature. A feature that is off is absent from the rest of Inglenook, not greyed out. Free.
 struct ExtraSupportView: View {
     @Environment(AppModel.self) private var model
@@ -46,7 +46,7 @@ struct ExtraSupportQuestion: View {
             Button("Yes, switch it on") { Task { await model.setExtraSupport(on: true) } }
             Button("Not now") { Task { await model.setExtraSupport(on: false) } }
         } footer: {
-            FooterText("Extra support is designed with ADHD in mind. You can change this in Settings, Extra support.")
+            FooterText("Extra support is designed with ADHD in mind. You can change this in What Home shows, under your face on Home.")
         }
         .lookRows()
     }

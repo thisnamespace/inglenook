@@ -406,7 +406,7 @@ struct HowThisWorksLink: View {
 
 /// The page and card colours of a grouped list, for a screen Inglenook lays out itself (the Board,
 /// Now), so it sits on the same ground as the lists beside it. Both follow the look chosen in
-/// Settings, Look, and are the system's own with Standard.
+/// Look and voice, and are the system's own with Standard.
 enum Surface {
     static var page: Color { Brand.page }
 

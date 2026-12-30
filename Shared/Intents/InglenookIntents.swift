@@ -110,7 +110,7 @@ struct TodayBriefingIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let settings = LockScreenStore.load()
         guard settings.level != .off else {
-            return .result(dialog: "Briefings are off. In Inglenook, open Settings, then Briefing, and choose what Siri may read out.")
+            return .result(dialog: "Briefings are off. In Inglenook, tap your face on Home, then Notifications, and choose what Siri may read out.")
         }
         guard let briefing = BriefingReader.today(settings: settings) else {
             return .result(dialog: "Inglenook can't read your calendars. Open Inglenook and check Settings, Connections.")
@@ -149,7 +149,7 @@ struct LeftToDoIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let settings = LockScreenStore.load()
         guard settings.level != .off else {
-            return .result(dialog: "Briefings are off. In Inglenook, open Settings, then Briefing, and choose what Siri may read out.")
+            return .result(dialog: "Briefings are off. In Inglenook, tap your face on Home, then Notifications, and choose what Siri may read out.")
         }
         guard let briefing = await BriefingReader.leftToDo(settings: settings) else {
             return .result(dialog: "Inglenook can't read your reminders. Open Inglenook and check Settings, Connections.")

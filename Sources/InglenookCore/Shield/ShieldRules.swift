@@ -1,7 +1,7 @@
 import Foundation
 
 // What the shield does with each kind of personal detail, as a list the family can read and change
-// in Settings, Brain, What is taken out (Michael, 26 Dec 2026).
+// in Settings, AI, What is taken out (Michael, 26 Dec 2026).
 
 /// What happens to a detail before anything goes to a brain off the device.
 public enum ShieldTreatment: String, Codable, Sendable, CaseIterable, Identifiable {

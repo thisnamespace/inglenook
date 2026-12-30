@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Your devices: one person's own iPhone, iPad and Mac kept in step through their own
+/// Settings, Screens, Your devices: one person's own iPhone, iPad and Mac kept in step through their own
 /// iCloud, sealed so only their devices can open it (stage 3, switched off in this build; approved
 /// by Michael on 26 Dec 2026). Settings links here only while `MultiDevice` allows it.
 struct OwnDevicesView: View {
@@ -109,7 +109,7 @@ struct OwnDevicesView: View {
         } header: {
             SectionHeader("Approve this device")
         } footer: {
-            FooterText("On a device that's in step already, open Settings, Your devices. It shows the first six groups of this code. Check each is the same as here, type the last two groups there and approve this device. Then tap The codes match here.")
+            FooterText("On a device that's in step already, open Settings, Screens, Your devices. It shows the first six groups of this code. Check each is the same as here, type the last two groups there and approve this device. Then tap The codes match here.")
         }
         .lookRows()
 
@@ -119,7 +119,7 @@ struct OwnDevicesView: View {
         } header: {
             SectionHeader("Lost your other devices?")
         } footer: {
-            FooterText("Only your devices hold the key, so if you've lost every one, nothing can open what they put in iCloud. Restore your encrypted copy in Settings, Encrypted copy first, then start again here.")
+            FooterText("Only your devices hold the key, so if you've lost every one, nothing can open what they put in iCloud. Restore your encrypted copy in Settings, Backup first, then start again here.")
         }
         .lookRows()
     }

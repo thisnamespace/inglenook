@@ -347,7 +347,7 @@ struct SettingsPrivacyLinesTests {
         }
     }
 
-    /// The consent sheet and Settings, Brain say names go only when they do.
+    /// The consent sheet and Settings, AI say names go only when they do.
     @Test func theNamesLineMatchesWhatIsSent() {
         for kind in BrainKind.allCases where kind.leavesDevice {
             for access in [AccessLevel.off, .read] {

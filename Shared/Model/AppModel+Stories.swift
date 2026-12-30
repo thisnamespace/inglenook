@@ -8,9 +8,6 @@ import InglenookCore
 extension AppModel {
     var mayKeepStories: Bool { mayKeepFirsts }
 
-    /// Whether Home's menu has a place for them: a child to begin one for, or one there already.
-    var showsStories: Bool { mayKeepStories && (!firstsChildren.isEmpty || !vault.stories.isEmpty) }
-
     /// Changes them and nothing else. Returns why not, in words for the screen, or nil.
     @discardableResult
     func changeStories(_ change: (inout StoryBook) throws -> Void) -> String? {

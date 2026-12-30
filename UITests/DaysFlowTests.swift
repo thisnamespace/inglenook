@@ -69,10 +69,10 @@ final class DaysFlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Show the family as"].waitForExistence(timeout: 5))
         XCTAssertTrue(find(text(containing: "Never the real title")), "It doesn't say what they never get.")
         snap("Show the family as")
-        // The Board is for everyone, and has only the plain one.
+        // Everyone, in Calendar, is for everyone, and has only the plain one. An old name still opens it.
         app.terminate()
         try launch(arguments: Self.seed + ["-InglenookOpenTab", "Board"])
-        XCTAssertFalse(text(containing: "Fertility clinic").waitForExistence(timeout: 3), "The Board shows the real one.")
+        XCTAssertFalse(text(containing: "Fertility clinic").waitForExistence(timeout: 3), "Everyone shows the real one.")
     }
 
     /// "Good morning" is answered by plain code with the day, whatever brain there is: who is where and what to bring,

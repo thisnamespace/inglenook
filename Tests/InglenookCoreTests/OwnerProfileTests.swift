@@ -164,7 +164,7 @@ struct OwnerProfileTests {
     }
 
     @Test func anOldVaultMakesWhoeverThisDeviceWasTheOwner() throws {
-        // Settings, Meals used to say whose device this was, for Apple Health.
+        // Meals, Recipes and choices used to say whose device this was, for Apple Health.
         var vault = Vault()
         let robin = try vault.profiles.addProfile(named: "Robin")
         vault.meals.thisPerson = robin.id
@@ -174,7 +174,7 @@ struct OwnerProfileTests {
     }
 
     @Test func aVaultSavedWithNoOwnerIsNotGivenOneFromTheMealsChoice() throws {
-        // Once this build has saved it, Today's choice in Settings, Meals is only that.
+        // Once this build has saved it, Today's choice in Meals, Recipes and choices is only that.
         var vault = Vault()
         let percy = try vault.profiles.addProfile(named: "Percy", stage: .child)
         vault.meals.thisPerson = percy.id

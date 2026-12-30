@@ -83,7 +83,7 @@ private struct HomeEventRow: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
     let event: FamilyEvent
-    let needs: [HomeNeed]
+    let needs: [HomeDayNeed]
     let taking: String?
     let day: Date
     let now: Date
@@ -167,7 +167,7 @@ private struct HomeEventRow: View {
         }
     }
 
-    private func tick(_ need: HomeNeed) -> some View {
+    private func tick(_ need: HomeDayNeed) -> some View {
         let isIn = HomeKit.shared.ticks.isIn(need)
         return Button {
             HomeKit.shared.ticks.set(need, !isIn)

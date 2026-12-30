@@ -2,7 +2,7 @@ import Foundation
 
 /// How answers are read aloud. Kept in the vault with the app's other settings.
 public struct VoiceSettings: Codable, Sendable, Equatable {
-    /// The voice the user chose in Settings, Voice. Nil means the best voice installed for their language.
+    /// The voice the user chose in Look and voice, Voice. Nil means the best voice installed for their language.
     public var identifier: String?
     /// Where the speaking mark rests. Top trailing until the user drags it.
     public var markCorner: MarkCorner
@@ -11,7 +11,7 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public var made: [MadeVoice] = []
     public var speaksWith: MadeVoice.ID?
     public static let mostMade = 20
-    /// Settings, Voice, Its own way of speaking: a made voice may add a short phrase of its own before
+    /// Look and voice, Voice, Its own way of speaking: a made voice may add a short phrase of its own before
     /// or after an answer (`VoiceManner`). Only what is said aloud, never the screen. On to start.
     public var ownManner = true
 

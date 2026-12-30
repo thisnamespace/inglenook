@@ -126,7 +126,7 @@ struct CompanyLogosLink: View {
     }
 }
 
-/// Settings, What Inglenook knows: the logos in one line, and the pictures and photos chosen for places, to delete (rule 6).
+/// Settings, Privacy, What Inglenook knows: the logos in one line, and the pictures and photos chosen for places, to delete (rule 6).
 struct CompanyLogosKnownSection: View {
     @Environment(AppModel.self) private var model
     @State private var problem: String?

@@ -1,11 +1,11 @@
 import InglenookCore
 import SwiftUI
 
-// The money lock's screens (Michael, 27 Dec 2026): Settings, Money lock, the sheet that opens it, the
+// The money lock's screens (Michael, 27 Dec 2026): Money, Money lock, the sheet that opens it, the
 // one that sets a PIN or password, and the recovery code, shown once. What they do is in
 // `AppModel+Money.swift`. The PIN, the password and the code are typed here and kept nowhere.
 
-/// Settings, Money lock.
+/// Money, Money lock.
 struct MoneyLockView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: MoneySheet?

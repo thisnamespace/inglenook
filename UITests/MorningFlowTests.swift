@@ -6,7 +6,7 @@ final class MorningFlowTests: FlowTestCase {
     /// An email is one line on Home. A tap opens it, and the date in it waits for Add.
     @MainActor
     func testAnEmailThatCameWaitsForATap() throws {
-        try launch(arguments: ["-InglenookSeedToday", "-InglenookSeedEmails", "-InglenookConversationFirst", "YES"])
+        try launch(arguments: ["-InglenookSeedToday", "-InglenookSeedEmails"])
         let card = app.buttons["home-saved-emails"].firstMatch
         XCTAssertTrue(find(card), "Home doesn't say an email came.")
         XCTAssertFalse(text(containing: "Ballet show").exists, "It says what is in it before it is opened.")
@@ -48,7 +48,7 @@ final class MorningFlowTests: FlowTestCase {
     /// What Siri handed over is one line on Home. A tap opens it, and Add has every field in the form.
     @MainActor
     func testDetailsFromSiriFillTheForm() throws {
-        try launch(arguments: ["-InglenookSeedToday", "-InglenookSeedDetails", "-InglenookConversationFirst", "YES"])
+        try launch(arguments: ["-InglenookSeedToday", "-InglenookSeedDetails"])
         let card = app.buttons["home-saved-details"].firstMatch
         XCTAssertTrue(find(card), "Home doesn't say something is waiting.")
         XCTAssertFalse(text(containing: "Ballet dress-up day").exists, "It says what it is before it is opened.")

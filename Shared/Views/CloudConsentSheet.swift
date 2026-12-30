@@ -32,7 +32,7 @@ struct CloudConsentSheet: View {
                 } header: {
                     SectionHeader("With each question")
                 } footer: {
-                    FooterText("Change what each brain sees in Settings, Connections. Each send is listed in Settings, Sent log, without the text.")
+                    FooterText("Change what each brain sees in Settings, Connections. Each send is listed in Settings, Privacy, Sent log, without the text.")
                 }
                 .lookRows()
                 Section {
@@ -41,8 +41,8 @@ struct CloudConsentSheet: View {
                     SectionHeader("What \(summary.recipient) keeps")
                 } footer: {
                     FooterText(summary.brain == .ollama
-                        ? "You can take this back in Settings, Brain."
-                        : "These are \(summary.recipient)'s terms, not Inglenook's. You can take this back in Settings, Brain.")
+                        ? "You can take this back in Settings, AI."
+                        : "These are \(summary.recipient)'s terms, not Inglenook's. You can take this back in Settings, AI.")
                 }
                 .lookRows()
             }

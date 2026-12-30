@@ -21,7 +21,7 @@ extension AppModel {
         do {
             let chore = try choreBuild(action)
             var listID = sources.reminderListID(forPerson: chore.person, personTags: vault.personTags)
-            // Someone with no list of their own gets one, tagged with their name as Settings, People
+            // Someone with no list of their own gets one, tagged with their name as Settings, People and invites
             // does, as the card said. Undo takes the chore back and leaves the list.
             if let title = chore.newList, let person = chore.person {
                 let made = try sources.choreListID(titled: title)

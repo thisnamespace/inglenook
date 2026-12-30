@@ -295,7 +295,7 @@ public enum WatchRules {
     /// What shows on the watch at a level, for its page in Settings.
     public static func shows(_ level: BriefingLevel) -> String {
         switch level {
-        case .off: "Nothing shows on the watch while Briefing is Off."
+        case .off: "Nothing shows on the watch while Notifications is Off."
         case .summary: "It shows counts, such as 3 events and Next at 17:00, when to leave, and that a check-in is waiting. No titles or names."
         case .details: "It shows what's next, when to leave and who it's for, the rest of today, and check-ins with Done."
         }

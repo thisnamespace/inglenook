@@ -1,7 +1,7 @@
 import Foundation
 
 /// Who an event or a reminder is for, on the event and reminder forms. Nothing of it is kept: it
-/// is read from whose each calendar and list is in Settings, People,
+/// is read from whose each calendar and list is in Settings, People and invites,
 /// so choosing a person picks their calendar, and choosing a calendar shows whose it is.
 public enum FormWho: Hashable, Sendable {
     /// A calendar or list that is no one's, as Today and the Board call it.
@@ -70,7 +70,7 @@ public struct FormWhoMatcher: Sendable, Equatable {
             return "Every \(place) here is someone's, so the \(item) stays in \(stayingIn)."
         case .person(let name):
             return "\(name) has no \(place) of their own, so the \(item) stays in \(stayingIn). "
-                + "Choose whose each \(place) is in Settings, People."
+                + "Choose whose each \(place) is in Settings, People and invites."
         }
     }
 

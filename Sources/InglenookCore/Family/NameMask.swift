@@ -7,7 +7,7 @@ import Foundation
 /// only a brain on the user's own key can be (rule 8, asked of
 /// `AccessPolicy.cloudVisibility(for:yourKey:)`). The labels are the profiles' own (`ProfileLabels`),
 /// so "Child B" means the same person in a profile, an event title and the question. A name given
-/// to a calendar or list in Settings, People that has no profile gets "Person" and the next letter.
+/// to a calendar or list in Settings, People and invites that has no profile gets "Person" and the next letter.
 ///
 /// A name is swapped wherever it stands as a word, with or without its capital, and so are the other names
 /// someone goes by and the first part of a full name. One that is also an ordinary word needs its capital:

@@ -138,7 +138,7 @@ public enum PrivacyLines {
         case .meals:
             return "Off hides your meals and recipes from every brain, Apple's on-device brain too, so no brain offers meal ideas or adds to them. The plan, recipes and shopping list still work, and are still kept."
         case .profiles:
-            return "Off hides the profiles from every brain, Apple's on-device brain too, and no brain can add to them. Inglenook still keeps them, and you can see, change and delete them in Settings, People."
+            return "Off hides the profiles from every brain, Apple's on-device brain too, and no brain can add to them. Inglenook still keeps them, and you can see, change and delete them in Settings, People and invites."
         case .checkIns:
             return "Off hides your check-ins from every brain, Apple's on-device brain too, and no brain can propose a change to them. Your check-ins still ask, and their history is still kept."
         case .myBooks:

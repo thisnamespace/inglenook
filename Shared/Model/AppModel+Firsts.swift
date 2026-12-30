@@ -13,9 +13,6 @@ extension AppModel {
     /// The children in People, in the family's order.
     var firstsChildren: [FamilyProfile] { vault.profiles.people.filter { $0.stage == .child } }
 
-    /// Whether Home's menu has a place for them: a child to keep them for, or something kept.
-    var showsFirsts: Bool { mayKeepFirsts && (!firstsChildren.isEmpty || !vault.firsts.isEmpty) }
-
     /// Changes them and nothing else. Returns why not, in words for the screen, or nil.
     @discardableResult
     func changeFirsts(_ change: (inout FirstsBook) throws -> Void) -> String? {

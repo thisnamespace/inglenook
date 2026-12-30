@@ -2,7 +2,7 @@ import Foundation
 
 // Family profiles (docs/plans/things-to-do.md, section 1): one per family member, kept in the vault.
 // They are Inglenook's own data, not calendar contents, so rule 6 allows them. Every tag a brain
-// adds keeps where it came from, and Settings, What Inglenook knows lists, edits and deletes them.
+// adds keeps where it came from, and Settings, Privacy, What Inglenook knows lists, edits and deletes them.
 
 public enum ProfileError: Error, Equatable, Sendable, LocalizedError {
     case emptyName
@@ -23,7 +23,7 @@ public enum ProfileError: Error, Equatable, Sendable, LocalizedError {
         case .emptyTag: "That's empty."
         case .tagTooLong: "Keep it to a word or two, up to \(ProfileTag.maxLength) letters."
         case .tooManyTags(let field): "There are already \(FamilyProfile.maxTagsPerField) \(field). Delete one first."
-        case .noSuchPerson(let person): "There's no profile for \(ProfileText.clean(person)). Add one in Settings, People."
+        case .noSuchPerson(let person): "There's no profile for \(ProfileText.clean(person)). Add one in Settings, People and invites."
         }
     }
 }
@@ -142,7 +142,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     public var birthMonth: Int?
     public var birthYear: Int?
     public var allergies: [ProfileTag]
-    /// Said in Settings, People: this person has no known allergies. Until it is said or an allergy is
+    /// Said in Settings, People and invites: this person has no known allergies. Until it is said or an allergy is
     /// added, a child in a joined family shows "No allergies entered" in Meals (`FamilyAllergies`).
     public var noKnownAllergies = false
     public var food: [ProfileTag]
@@ -155,7 +155,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     /// Nicknames and other names the person goes by, such as "Izzy" for Isabel. Typed in Settings,
     /// People. Web search's shield replaces these as it does the name; no brain is shown them.
     public var alsoCalled: [String] = []
-    /// A child's usual nap and bedtime, typed in Settings, People, so a day out fits round them. Bedtime is
+    /// A child's usual nap and bedtime, typed in Settings, People and invites, so a day out fits round them. Bedtime is
     /// in minutes after midnight. No brain is shown either.
     public var nap: NapTime?
     public var bedtime: Int?
@@ -316,7 +316,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
     public var travel: TravelLimit
     public var budget: Budget
     /// The profile that is you on this device: whoever owns the iPhone, iPad or Mac. Inglenook marks
-    /// one on the first unlock (`ensureOwner`), and Settings, People changes it. The mark belongs to
+    /// one on the first unlock (`ensureOwner`), and Settings, People and invites changes it. The mark belongs to
     /// this device, so an encrypted copy never carries it (`Vault.forAnotherDevice`): a copy opened
     /// on someone else's phone must not make them you. Nil until then, or once that profile is deleted.
     public var owner: FamilyProfile.ID?

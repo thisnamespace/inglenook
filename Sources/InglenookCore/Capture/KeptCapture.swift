@@ -40,7 +40,7 @@ public struct KeptCapture: Codable, Sendable, Equatable {
         return KeptCapture(drafts: drafts, formDraftID: form, things: things.isEmpty ? nil : things)
     }
 
-    /// What Settings, What Inglenook knows says about it.
+    /// What Settings, Privacy, What Inglenook knows says about it.
     public var listing: String {
         let titles = drafts.map(\.title) + (things ?? []).map(\.title), count = titles.count
         let found = "Capture, \(count) \(count == 1 ? "thing" : "things") found and not added yet"

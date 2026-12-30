@@ -4,7 +4,7 @@ import SwiftUI
 // The family's favourite dinners (asked for by Michael, 30 Dec 2026): the list, when each was last had, and bringing in
 // a list from a notes app. A favourite may be only a name. All of it is changed and deleted here (rule 6).
 
-/// Settings, Meals, Favourites, and the same from Meals and "What shall we eat?".
+/// Meals, Recipes and choices, Favourites, and the same from Meals and "What shall we eat?".
 struct FavouritesView: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""

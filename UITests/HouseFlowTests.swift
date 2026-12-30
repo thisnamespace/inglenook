@@ -6,7 +6,7 @@ extension FlowTests {
     /// Gran's room is put away. Then there is no card.
     @MainActor
     func testTheHouseIsDealtWithFromHome() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedHouse"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedHouse"])
         XCTAssertTrue(find(text(containing: "Nappies may be running low"), swipes: 8), "Home doesn't say what is low.")
         snap("The house on home")
         reach(app.buttons["Add to the list, Nappies"].firstMatch)

@@ -5,7 +5,7 @@ import SwiftUI
 // voice, through a list outside Inglenook. Off until a list is picked. Each outside list has its
 // own setting, and the screen says who will see what before anything is written.
 
-/// Settings, Meals, Add by voice.
+/// Shopping list, Add by voice.
 struct OutsideListsView: View {
     @Environment(AppModel.self) private var model
 

@@ -6,7 +6,7 @@ import Foundation
 // something and glancing away lost it. Now the person chooses in Settings how long they last. As
 // Inglenook locks, the thread is written into the vault, sealed with the vault's key like everything
 // else in it. After Face ID it is put back, and it stays in the vault until its time is up, a new
-// conversation is started, or it is cleared in Settings, What Inglenook knows.
+// conversation is started, or it is cleared in Settings, Privacy, What Inglenook knows.
 //
 // A reply can quote a calendar or a reminder, so for that long the vault holds words that came from a
 // source. That is the one thing rule 6 now allows here, and only for the time chosen. The fuller
@@ -315,7 +315,7 @@ public struct KeptThread: Codable, Sendable, Equatable {
         pending.filter { $0.stillAllowed(by: policy) }
     }
 
-    /// What Settings, What Inglenook knows says about it, a line for each part.
+    /// What Settings, Privacy, What Inglenook knows says about it, a line for each part.
     public var listings: [String] {
         var lines: [String] = []
         if let first = exchanges.first {

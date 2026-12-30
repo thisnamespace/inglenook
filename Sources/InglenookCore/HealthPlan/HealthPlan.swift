@@ -212,7 +212,7 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
         goalConsent = read(MealGoalConsent.self, .goalConsent)
     }
 
-    /// What Settings, What Inglenook knows says of it, a line for each thing chosen. Empty when nothing is.
+    /// What Settings, Privacy, What Inglenook knows says of it, a line for each thing chosen. Empty when nothing is.
     public var listings: [String] {
         var lines: [String] = []
         if let goal { lines.append("Goal: \(goal.label.lowercased())" + (paused ? ", paused" : "")) }

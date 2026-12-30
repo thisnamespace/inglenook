@@ -117,13 +117,14 @@ import Testing
         let foot = try #require(home.range(of: "struct HomeTalkBar: View"))
         #expect(home[foot.upperBound...].contains(".isTalkControl()"))
         #expect(try Self.source("Shared/Views/AskBox.swift").contains(".isTalkControl()"))
-        for path in ["ToDoView", "BoardView", "TodayView"] {
-            #expect(try Self.source("Shared/Views/\(path).swift").contains(".asksFromHere()"), "\(path)")
-        }
         #expect(try Self.source("Shared/Views/AskFromHere.swift").contains("HomeTalkBar("))
         #expect(try Self.source("Shared/Views/ConversationHome.swift").contains("HomeTalkBar(isHome: true"))
-        // Settings has neither, so the tile shows there.
-        let settings = try Self.source("Shared/Views/SettingsView.swift")
-        #expect(!settings.contains("HomeTalkBar(") && !settings.contains(".asksFromHere()"))
+        // One round each tab's pages, and Home's own. A page inside one never has a second.
+        let app = try Self.source("Shared/InglenookApp.swift")
+        #expect(app.components(separatedBy: ".asksFromHere()").count == 4)
+        for file in try RepositoryRulesTests.swiftFiles(in: ["Shared/Views"]) { #expect(!file.source.contains(".asksFromHere()"), "\(file.path)") }
+        // Beside the pages and not over them, so the end of a short page is never under it.
+        let bar = try Self.source("Shared/Views/AskFromHere.swift")
+        #expect(bar.contains("struct OverTheBar") && !bar.contains("safeAreaInset"))
     }
 }

@@ -114,7 +114,7 @@ extension AppModel {
 
     /// Puts a book on this person's own wish list. Says what happened.
     func wishFor(_ book: Book) -> String {
-        guard booksOpen, let me = vault.profiles.owner else { return "Say who you are in Settings, People, first." }
+        guard booksOpen, let me = vault.profiles.owner else { return "Say who you are in Settings, People and invites, first." }
         var added = false
         update { added = $0.wishes.add(book.named, for: me) != nil }
         return added ? "It's on your wish list" : "It's on your wish list already"

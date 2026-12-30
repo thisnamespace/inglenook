@@ -383,7 +383,7 @@ public enum FamilyChatWords {
 
     public static let switchFooter = "A chat for the grown-ups in your family, with Inglenook in it when one of you asks. Each of you switches it on, on your own phone. It is sealed with your family's keys and goes through iCloud. Gift ideas for each other, health details, security codes and anything marked Only me are kept out. iCloud can tell when you write in it, and never what. Switched off, the chats go from this phone and stay on the others, and no company is sent them from there."
     public static let noticeFooter = "While Inglenook is locked this phone says \u{201C}\(FamilyChatNotice.body)\u{201D} and nothing else: never who wrote it or what. Nothing with the briefing Off, or once this phone has gone quiet. It may be about a chat you aren't in. iOS may bring it late, and not at all if you closed Inglenook by swiping it away."
-    public static let keepsNothing = "Settings, Keep conversations for is set to Until Inglenook locks, so no chat can be kept. Choose a longer time to use this."
+    public static let keepsNothing = "Settings, Privacy, Keep conversations for is set to Until Inglenook locks, so no chat can be kept. Choose a longer time to use this."
 
     /// What an adult is asked before the chat's messages may go to a company.
     public static func agreeQuestion(_ recipient: ChatRecipient, in chat: FamilyChat) -> String {

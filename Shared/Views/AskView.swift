@@ -1,23 +1,15 @@
 import InglenookCore
 import SwiftUI
 
-/// The Ask tab: the conversation at full size. It is the main way in: Siri, a Shortcut, "Break this
-/// down", the Go menu and the speaking mark all open it, and with no brain it is Quick add (rule 12).
-/// The conversation button at the foot of To do and the Board opens the same `AskPage` in a sheet (`AskSheet`).
-struct AskView: View {
-    var body: some View {
-        NavigationStack {
-            AskPage(overAnotherScreen: false)
-                .solidHeader()
-        }
-    }
-}
+// The conversation. On Home it is beside the day or in its place, and Siri, a Shortcut, "Break this down" and the
+// speaking mark all open it there. From the bar on any other tab it is a sheet over the page (`AskSheet`). With no
+// brain it is Quick add (rule 12).
 
-/// Ask, whole: the thread or Quick add, and its toolbar. The Ask tab and the sheet over another screen
+/// The conversation, whole: the thread or Quick add, and its toolbar. Home and the sheet over another screen
 /// both show this and nothing else, so the two can't drift apart. The consent sheet and the distress card
 /// are shown by whatever is in front (`HomeTalkSheets`).
 struct AskPage: View {
-    /// True in the sheet that opens over To do or the Board.
+    /// True in the sheet that opens over a page on another tab.
     let overAnotherScreen: Bool
     /// Whether the field takes the keyboard as it opens. Nil for the sheet's way, which does; the
     /// home screen's conversation (`ConversationHomeView`) doesn't.
@@ -29,6 +21,9 @@ struct AskPage: View {
     @State private var editor: EditorSeed?
     /// With no brain: what a typed line has just put on the shopping list.
     @State private var shopped: (words: String, made: AppModel.DoneForYou?)?
+
+    /// With no brain: a letter or a photo to read, by plain code (rule 12).
+    @State private var readsLetter = false
 
     /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
     /// after Face ID (Michael's decision, 23 Dec 2026). The conversation is kept apart from it: see `KeptThread`.
@@ -79,7 +74,7 @@ struct AskPage: View {
         }
         // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
         // the event waits for you to confirm. Without one, the form opens filled in by plain code.
-        // Siri and the screens that hand a question over open the Ask tab, so the tab picks them up.
+        // Siri and the screens that hand a question over open Home, so the conversation there picks them up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
             guard !overAnotherScreen, let phrase else { return }
             IntentInbox.shared.pendingPhrase = nil
@@ -141,6 +136,10 @@ struct AskPage: View {
                         }
                     }
                 }
+                if model.captureOn {
+                    Button("Read a letter or photo") { readsLetter = true }
+                        .accessibilityIdentifier("quick-add-letter")
+                }
                 // The brain's own screen, from here, in place of a trip through Settings.
                 NavigationLink("Choose another brain") { BrainSettingsView() }
             } header: {
@@ -151,6 +150,7 @@ struct AskPage: View {
             .lookRows()
         }
         .lookPage()
+        .sheet(isPresented: $readsLetter) { CaptureView().talksInFront() }
     }
 
     private func quickAdd(_ phrase: String) {
@@ -169,7 +169,7 @@ struct ConversationThread: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var question: String
     /// True in the sheet over another screen: the field takes the keyboard at once, so its button is
-    /// one tap to typing. Not on the Ask tab, where the thread is what you came to read.
+    /// one tap to typing. Not on Home, where the thread is what you came to read.
     var focusesOnAppear = false
     @State private var confirmed: [String] = []
     /// What happened to each change confirmed or skipped under an answer.
@@ -645,7 +645,7 @@ struct ConversationThread: View {
                     .disabled(thinking)
             }
             if result.proposedSkills > 0 {
-                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
+                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, AI, Skills.")
             }
         } else if exchange.error != nil {
             if exchange.stoppedByShield {

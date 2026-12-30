@@ -24,49 +24,7 @@ struct DockedBoardSettingsRow: View {
     }
 }
 
-extension View {
-    /// The Board's own button for it, on an iPad.
-    func offersDockedBoard() -> some View {
-        modifier(OffersDockedBoard())
-    }
-}
-
-private struct OffersDockedBoard: ViewModifier {
-    #if os(iOS)
-    @State private var showing = false
-    #endif
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        content
-            .toolbar {
-                if AppModel.offersDockedBoard {
-                    ToolbarItem {
-                        Button {
-                            showing = true
-                        } label: {
-                            Label("Show the Board as a screen", systemImage: "ipad.landscape")
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $showing) { DockedBoardSheet() }
-        #else
-        content
-        #endif
-    }
-}
-
 #if os(iOS)
-private struct DockedBoardSheet: View {
-    var body: some View {
-        NavigationStack {
-            DockedBoardSettingsView()
-                .wayOut(.close)
-        }
-    }
-}
-
 struct DockedBoardSettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -80,14 +38,14 @@ struct DockedBoardSettingsView: View {
                     SourceSettingsLink(id: .calendar) { Text("Open Calendars") }
                 } else {
                     if level == .off {
-                        Text("Nothing may show outside Inglenook's lock yet. Choose what may in Briefing first.")
+                        Text("Nothing may show outside Inglenook's lock yet. Choose what may in Notifications first.")
                     } else {
                         Button("Show the Board as a screen") { model.showDockedBoard() }
                     }
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
-                        SettingsRow("Briefing", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
+                        SettingsRow("Notifications", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
                     }
                 }
             } footer: {
@@ -147,7 +105,7 @@ struct DockedBoardSettingsView: View {
 
     private static func shows(_ level: BriefingLevel) -> String {
         switch level {
-        case .off: "It shows only what Briefing allows outside the lock. "
+        case .off: "It shows only what Notifications allows outside the lock. "
         case .summary: "It shows the time and counts, such as 3 events today, with no titles or names. "
         case .details: "It shows the time, today and tomorrow for everyone, meals, chores and check-ins, and never an amount of money. "
         }
