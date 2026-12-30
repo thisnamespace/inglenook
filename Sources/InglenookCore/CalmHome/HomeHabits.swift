@@ -2,7 +2,8 @@ import Foundation
 
 // How Home gets better with time (Michael's decision, 30 Dec 2026). Inglenook counts which kind of card was in front
 // and whether it was opened, by the day of the week and the part of the day, and from that a card can come forward, or
-// wait under "more", at one time of the week. Counts only: never a title, a name, a day's date or what a card held.
+// wait under "more", at one time of the week. Counts only: never a title, a name or what a card held. A count has its
+// weekday, its part of the day and which week it was, which together say what day it was, and goes after eight weeks.
 // Kept in the vault for this device only, and listed in What Inglenook knows (rule 6). Plain code, with no brain
 // (rule 12). It never touches the date, the weather, the day or anything that must be seen (`HomeJudge`), and what the
 // person chose for a card always wins.
