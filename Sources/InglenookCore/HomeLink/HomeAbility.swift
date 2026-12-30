@@ -324,7 +324,7 @@ public enum HomeAbilityRules {
     static let secureOrder = "\\b(?:open|close|shut|lock|unlock|arm|disarm|release|bolt|unbolt|set|turn|switch|let)\\b.*\\b(?:doors?|garages?|gates?|alarms?|locks?|bolts?)\\b|^(?:un)?lock\\b|^(?:dis)?arm\\b"
     /// A request, a download or a purchase; anything that destroys; anything that leaves the home for somebody; and
     /// anything that sets something going later.
-    static let waits = "\\b(?:request(?:s|ed)?|downloads?|grab|fetch|order|buy|purchase|pay|rent|subscribe|delete|remove|erase|wipe|clear|empty|purge|forget|cancel|reset|restart|reboot|shut ?down|uninstall|send|email|message|text|post|publish|share|invite|call|notify|announce|broadcast|schedule|automation|automate|routine|every (?:day|night|week))\\b"
+    static let waits = "\\b(?:(?:request|download|grab|fetch|order|buy|purchase|pay|rent|subscribe|delete|remove|erase|wipe|clear|empty|purge|forget|cancel|reset|restart|reboot|uninstall|send|email|message|text|post|publish|share|invite|call|notify|announce|broadcast|schedule|automate)(?:s|es|d|ed|ing)?|bought|empties|notifies|deleting|removing|buying|automations?|routines?|shuts? ?down|every (?:day|night|morning|evening|week|hour))\\b"
 
     /// Plain letters, with what could hide a word taken out: accents, wide letters, marks nobody sees and letters spaced apart.
     static func plain(_ text: String) -> String {

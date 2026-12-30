@@ -144,4 +144,21 @@ enum HomeLinkVectors {
     static let saidPlain = #"""
     {"room":"Kitchen","question":"How long do you boil an egg?","answer":"About eight minutes for a hard one."}
     """#
+
+    // MARK: Company logos, to the home
+
+    static let logosHeader = """
+    inglenook-home-link/1
+    to-home
+    logos
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    15
+    2026-12-30T18:30:00Z
+    """
+    static let logosPlain = #"""
+    {"list":[{"id":"acorn","site":"acorn.example"},{"id":"harbour","site":"harbour.example"}]}
+    """#
+    static let logosEnvelope = #"""
+    {"v":1,"kind":"logos","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":15,"t":"2026-12-30T18:30:00Z","box":"unJ1FOlcWXsXXgbikNOZKa3peaQCa02w3Nw3ZI_qyzVmfV88WfDCaWDDrtdZBf3ljckqmuHYfFptJBiPLuAtyh4UP3ddOfLecrX4Efyc_HjLgWeQcIgOPuQ16KjpR0um4pIUrtvekJG9MjcgN2R3OjM8BUg0TXAxiOw8hRyMax5uNjYyWdVjflH7","sig":"zCxAGP1VmCyX5Oui2Eb7wb2o9xGlJ8gcLZ0BUX9eYyIyNdqmkBAtXAKSdHtaHQxpofOJ7II9K_5E9MwNSAtZBw"}
+    """#
 }

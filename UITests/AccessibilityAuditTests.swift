@@ -2628,6 +2628,43 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// What the home can do through the services it holds, by way of the pretend home (`HomeAbilitySeed`): the list, two
+    /// cards with what came of each, who is who, the photos and what is known, full, new, bare, off and on a child's phone, at
+    /// both sizes.
+    @MainActor
+    func testFromYourHomePassesTheAudit() throws {
+        let full = ["-InglenookSeedHomeLink", "-InglenookSeedFromHome"], bare = full + ["-InglenookSeedHomeBare"], new = full + ["-InglenookSeedFromHomeNew"]
+        let child = full + ["-InglenookSeedFromHomeChild"]
+        var findings: [String] = []
+        for (screen, seed, name) in [("fromhome", full, "From your home"), ("fromhome", new, "From your home, nothing on"), ("fromhome", bare, "From your home, nothing offered"),
+                                     ("fromhome", ["-InglenookSeedHomeLink", "-InglenookSeedHomeAdult"], "From your home, off"), ("fromhome", child, "From your home, a child's phone"),
+                                     ("fromhomeread", full, "One thing it can tell"), ("fromhomechange", full, "One thing it can change"), ("fromhomechange", new, "One thing it can change, off"),
+                                     ("homepeople", full, "Who is who at home"), ("homephotos", full, "Photos at home"), ("homephotos", new, "Photos at home, off"),
+                                     ("homethisday", full, "This day in other years"), ("homealbums", full, "Albums worth making"), ("homeremember", full, "Remember this?"),
+                                     ("homeremember", bare, "Remember this?, not offered"), ("knows", full, "What Inglenook knows, from the home")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                if screen == "fromhomeread" {
+                    tapWhenVisible(app.buttons["home-ability-ask"].firstMatch, in: app)
+                    settle(app)
+                }
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.swipeUp()
+                settle(app)
+                try auditAtLargeText(app, name + ", further down" + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Email (30 Dec 2026), from the pretend mailbox (`MailSeed`): dates waiting and none, newsletters and none,
     /// signed out by Google, and Gmail's own screen in each state, at both sizes.
     @MainActor

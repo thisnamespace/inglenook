@@ -14,7 +14,7 @@ import FoundationNetworking
 
 public enum HomeLink {
     /// False until the home's half is built and both agree the messages. Hidden while it is: no row in
-    /// Settings or Connections, and nothing sent. Before it is true, the two sources' rows in README.md must
+    /// Settings or Connections, and nothing sent. Before it is true, the three sources' rows in README.md must
     /// lose "planned".
     public static let inThisBuild = false
 

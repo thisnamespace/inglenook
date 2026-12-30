@@ -58,7 +58,7 @@ public enum HomePhotos {
     /// - Parameter resting: people not to be brought up, unless they were looked for.
     public static func fit(_ answer: HomeAnswer, for kind: HomePhotoAbility, resting: Set<String>) -> HomeAnswer {
         var copy = answer
-        copy.shapes = answer.shapes.compactMap { shape in
+        copy.shapes = answer.shapes.compactMap { shape -> HomeShape? in
             shape.keeping { item in
                 mayShow(item) && (kind.isLookedFor || item.people.allSatisfy { !resting.contains($0.id) })
             }

@@ -200,31 +200,31 @@ extension HomeShape: Decodable {
             let line = HomeLinkText.line(((try? c.decodeIfPresent(String.self, forKey: key)) ?? nil) ?? "", most: most)
             return line.isEmpty ? nil : line
         }
-        func some<Value>(_ value: Value?) throws -> Value {
+        func must<Value>(_ value: Value?) throws -> Value {
             guard let value else { throw HomeLinkError.unreadable }
             return value
         }
         switch try c.decode(String.self, forKey: .shape) {
         case "line":
-            self = .line(try some(words(.text, 400)))
+            self = .line(try must(words(.text, 400)))
         case "list":
             let items = try c.decode([Lenient<HomeItem>].self, forKey: .items).compactMap(\.value)
             self = .list(words(.title, 60), HomeAnswer.once(items, most: Self.mostItems))
         case "thing":
             self = .thing(try c.decode(HomeItem.self, forKey: .item))
         case "question":
-            let about = try some(HomeQuestion.About(rawValue: try c.decode(String.self, forKey: .about)))
+            let about = try must(HomeQuestion.About(rawValue: try c.decode(String.self, forKey: .about)))
             let unknown = ((try? c.decodeIfPresent(Int.self, forKey: .unknown)) ?? nil) ?? 0
             let child = ((try? c.decodeIfPresent(Bool.self, forKey: .child)) ?? nil) ?? true
             self = .question(HomeQuestion(about: about, photo: try c.decode(HomeItem.self, forKey: .photo), unknown: min(max(unknown, 0), 100), mayBeAChild: child))
         case "figure":
             let value = try c.decode(Double.self, forKey: .value)
             guard value.isFinite, abs(value) < 1e12 else { throw HomeLinkError.unreadable }
-            self = .figure(HomeFigure(name: try some(words(.name, 60)), value: value, unit: words(.unit, 12) ?? "", note: words(.note, HomeItem.longestNote)))
+            self = .figure(HomeFigure(name: try must(words(.name, 60)), value: value, unit: words(.unit, 12) ?? "", note: words(.note, HomeItem.longestNote)))
         case "progress":
             let done = try c.decode(Double.self, forKey: .done)
             guard done.isFinite else { throw HomeLinkError.unreadable }
-            self = .progress(HomeProgress(name: try some(words(.name, HomeItem.longestTitle)), done: Int(min(max(done, 0), 100)), note: words(.note, HomeItem.longestNote)))
+            self = .progress(HomeProgress(name: try must(words(.name, HomeItem.longestTitle)), done: Int(min(max(done, 0), 100)), note: words(.note, HomeItem.longestNote)))
         case "week":
             let read = try c.decode([Lenient<Day>].self, forKey: .days).compactMap(\.value)
             var days: [HomeWeekDay] = []

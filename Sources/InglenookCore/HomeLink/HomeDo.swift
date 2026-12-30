@@ -174,7 +174,7 @@ extension HomeAnswer {
     public func seen(by looker: HomeLooker) -> (answer: HomeAnswer, leftOut: Int) {
         let before = shapes.flatMap(\.items).count
         var copy = self
-        copy.shapes = shapes.compactMap { shape in
+        copy.shapes = shapes.compactMap { shape -> HomeShape? in
             // Words by themselves can't be told whose they are or for what age, so a child's phone goes without.
             if looker.childAge != nil, shape.items.isEmpty { return nil }
             return shape.keeping(looker.maySee)

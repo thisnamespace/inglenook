@@ -77,7 +77,8 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
     public private(set) var yeses: [String: Yes] = [:]
     /// Which of the family each of the home's profiles is.
     public private(set) var people: [String: UUID] = [:]
-    private var learning: [String: LearningMode] = [:]
+    /// By the sort of thing.
+    private var modes: [String: LearningMode] = [:]
     public private(set) var facts: [HomeFact] = []
     /// Offers answered with a no, as scrambled marks, so none is made twice.
     private var passed: [String] = []
@@ -98,9 +99,9 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         yeses = (((try? c.decodeIfPresent([String: Lenient<Yes>].self, forKey: .yeses)) ?? nil) ?? [:]).compactMapValues(\.value)
         people = ((try? c.decodeIfPresent([String: UUID].self, forKey: .people)) ?? nil) ?? [:]
-        let modes = ((try? c.decodeIfPresent([String: String].self, forKey: .learning)) ?? nil) ?? [:]
+        let chosen = ((try? c.decodeIfPresent([String: String].self, forKey: .learning)) ?? nil) ?? [:]
         // A choice this version can't read is Off, never something looser.
-        learning = modes.mapValues { LearningMode(rawValue: $0) == .askMe ? .askMe : .off }
+        modes = chosen.mapValues { LearningMode(rawValue: $0) == .askMe ? .askMe : .off }
         facts = (((try? c.decodeIfPresent([Lenient<HomeFact>].self, forKey: .facts)) ?? nil) ?? []).compactMap(\.value)
         passed = ((try? c.decodeIfPresent([String].self, forKey: .passed)) ?? nil) ?? []
         asked = ((try? c.decodeIfPresent([String: Asked].self, forKey: .asked)) ?? nil) ?? [:]
@@ -114,7 +115,7 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(yeses, forKey: .yeses)
         try c.encode(people, forKey: .people)
-        try c.encode(learning.mapValues(\.rawValue), forKey: .learning)
+        try c.encode(modes.mapValues(\.rawValue), forKey: .learning)
         try c.encode(facts, forKey: .facts)
         try c.encode(passed, forKey: .passed)
         try c.encode(asked, forKey: .asked)
@@ -194,13 +195,13 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
     // MARK: Learning
 
     /// Ask me for a sort the app knows, and Off for one it doesn't. Nothing is ever learned without asking.
-    public func learning(_ sort: HomeSort) -> LearningMode { learning[sort.raw] ?? (sort.isKnown ? .askMe : .off) }
+    public func learning(_ sort: HomeSort) -> LearningMode { modes[sort.raw] ?? (sort.isKnown ? .askMe : .off) }
 
-    public mutating func setLearning(_ mode: LearningMode, _ sort: HomeSort) { learning[sort.raw] = mode == .askMe ? .askMe : .off }
+    public mutating func setLearning(_ mode: LearningMode, _ sort: HomeSort) { modes[sort.raw] = mode == .askMe ? .askMe : .off }
 
     /// The sorts with a switch to show: every one the app knows, and any other the home has or that was chosen.
     public func sorts(with list: [HomeAbility] = []) -> [HomeSort] {
-        let others = list.map(\.sort) + learning.keys.map { HomeSort($0) } + facts.map(\.sort)
+        let others = list.map(\.sort) + modes.keys.map { HomeSort($0) } + facts.map(\.sort)
         return Array(Set(HomeSort.known + others)).filter { !$0.raw.isEmpty }.sorted()
     }
 
