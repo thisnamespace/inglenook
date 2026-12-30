@@ -311,7 +311,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .homeLink, name: "Your home",
             reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap",
-            writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies",
+            writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies. If you share your steps with another adult, a sealed envelope it passes to their phone and can't open",
             // The address is the one the person linked, with a guard of its own (`Vault.homeLinkGuard`), and
             // only one on the home network or their Tailscale (`HomeLink.address`). No brain is shown any of it.
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none),

@@ -30,6 +30,10 @@ public struct PretendHome: Sendable {
     public private(set) var automations: [HomeAutomation] = []
     /// The pass each phone was given last: what for, and until when.
     private var passes: [String: (pass: String, thing: String, act: HomeSecureAct, until: Date)] = [:]
+    /// Envelopes left for another phone, by mailbox. In memory only, as the real home's must be.
+    public private(set) var letters: [String: (from: String, envelope: StepsEnvelope)] = [:]
+    /// False for a home built before `steps`.
+    public var knowsSteps = true
     /// Asked for again in the next answer.
     public var again: [HomeLinkPart] = []
 
@@ -64,6 +68,13 @@ public struct PretendHome: Sendable {
         ], triggers: ["time", "sun", "home"])
     }
 
+    /// A new code, for another phone.
+    public mutating func showAnother(_ code: String, until: Date) {
+        self.code = code
+        self.until = until
+        usedBy = nil
+    }
+
     /// What its QR code holds.
     public func offer() throws -> String {
         let mine = try keys.publicKeys()
@@ -78,7 +89,10 @@ public struct PretendHome: Sendable {
     }
 
     /// The home's administrator takes a phone's link back.
-    public mutating func forget(_ phone: String) { phones[phone] = nil }
+    public mutating func forget(_ phone: String) {
+        phones[phone] = nil
+        letters = letters.filter { $0.value.from != phone }
+    }
 
     /// A phone's own answer to one message, or the refusal as `GuardedHTTP` reports it.
     public mutating func answer(path: String, body: Data, now: Date) throws -> Data {
@@ -160,11 +174,25 @@ public struct PretendHome: Sendable {
             }
             let list = try JSONSerialization.jsonObject(with: HomeLink.json().encode(automations))
             return try reply(["automations": list], to: asked, phone.keys, now)
+        case .steps:
+            guard knowsSteps, let wanted = try? JSONDecoder().decode(HomeStepsCarrier.Message.self, from: plain) else { throw Self.refusal(400, "bad_message") }
+            letters = letters.filter { $0.value.envelope.until > now }
+            guard wanted.put.count <= 32, wanted.for.count <= 64 else { throw Self.refusal(413, "too_big") }
+            var held: [String] = []
+            for envelope in wanted.put where envelope.until > now && envelope.until.timeIntervalSince(now) <= 26 * 3_600 {
+                let there = letters[envelope.mailbox]?.envelope
+                if let there, there.counter > envelope.counter { continue }
+                if there?.counter != envelope.counter { letters[envelope.mailbox] = (asked.phone, envelope) }
+                held.append(envelope.mailbox)
+            }
+            let found = try JSONSerialization.jsonObject(with: HomeLink.json().encode(wanted.for.compactMap { letters[$0]?.envelope }))
+            return try reply(["put": held, "found": found], to: asked, phone.keys, now)
         case .leave:
             phones[asked.phone] = nil
             lines = [:]
             chores = [:]
             automations = []
+            letters = letters.filter { $0.value.from != asked.phone }
             return try reply(["deleted": true], to: asked, phone.keys, now)
         }
     }

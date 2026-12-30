@@ -292,7 +292,7 @@ struct HomeLinkView: View {
         } header: {
             SectionHeader("What else to send")
         } footer: {
-            FooterText("Never sent: a trip away or anything overnight, since that says when the house is empty, anything Only me, notes, places, guests, gifts, money, health and allergies. No AI sees any of this.")
+            FooterText("Never sent: a trip away or anything overnight, since that says when the house is empty, anything Only me, notes, places, guests, gifts, money, health and allergies. If you share steps with another adult, your home passes them on sealed and can't read them. No AI sees any of this.")
         }
         .lookRows()
     }

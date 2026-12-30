@@ -14,9 +14,8 @@ import FoundationNetworking
 
 public enum HomeLink {
     /// False until the home's half is built and both agree the messages. Hidden while it is: no row in
-    /// Settings or Connections, and nothing sent. Before it is true, the camera's reason in `project.yml`
-    /// must say that the home's code is scanned, the Face ID reason that it is asked for a lock, a garage door or
-    /// the alarm, and the two sources' rows in README.md must lose "planned".
+    /// Settings or Connections, and nothing sent. Before it is true, the two sources' rows in README.md must
+    /// lose "planned".
     public static let inThisBuild = false
 
     /// Set only in a Debug build, from the launch argument `-InglenookHomeLink YES`, for the tests and
