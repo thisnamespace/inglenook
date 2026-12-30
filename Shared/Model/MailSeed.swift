@@ -8,7 +8,7 @@ import InglenookCore
 ///
 /// "-InglenookUITestMode -InglenookSeedMail" opens the throwaway vault with Gmail at Read only, signed in, and
 /// Riverside School on the list of senders. A word after the flag changes it: `readwrite` for Read and write,
-/// `empty` for a mailbox with nothing in it, `ended` for a sign-in Google has ended, `off` for Gmail off in a
+/// `empty` for a mailbox with nothing in it, `ended` for a sign-in Google has ended, `days` for two emails about what is in the calendar (`DaysSeed`), `off` for Gmail off in a
 /// build that is set up. With "-InglenookOpenSettings" `maildates`, `mailcleanup` or `gmail` it opens there.
 @MainActor
 enum MailSeed {
@@ -73,6 +73,14 @@ enum MailSeed {
                 body: "Your one-time passcode for your appointment on \(day(2)) is 482913. Never share it.")
     ]
 
+    /// What a class asks people to wear, and a visit whose time has changed.
+    private static let dayLetters: [Message] = [
+        Message(id: "m-ballet", name: "Riverside School", address: "office@riverside-school.example.com", subject: "Dress-up day at ballet",
+                body: "Our dress-up day is on \(day(1)).\nPlease wear a fairy outfit.\nPlease bring a drink and £2 for the raffle."),
+        Message(id: "m-museum", name: "Riverside School", address: "office@riverside-school.example.com", subject: "Science Museum booking",
+                body: "Your new slot is on \(day(3)) at 10:30.\nPlease arrive 15 minutes before.")
+    ]
+
     private static let newsletters: [Message] = {
         var all: [Message] = []
         for number in 1...9 {
@@ -112,7 +120,7 @@ enum MailSeed {
         case "messages":
             return try json(["messages": found(query).map { ["id": $0.id] }])
         default:
-            guard let message = (letters + newsletters).first(where: { $0.id == url.lastPathComponent }) else {
+            guard let message = (letters + dayLetters + newsletters).first(where: { $0.id == url.lastPathComponent }) else {
                 throw BrainError.provider(status: 404, message: "Not found")
             }
             return try json(whole(message))
@@ -122,7 +130,7 @@ enum MailSeed {
     private static func found(_ query: String) -> [Message] {
         guard kind != "empty" else { return [] }
         if query.contains("-is:starred") { return newsletters.filter { !archived.contains($0.id) } }
-        if query.contains("in:inbox") { return letters }
+        if query.contains("in:inbox") { return kind == "days" ? dayLetters : letters }
         return query.contains("\"trip\"") ? letters.filter { $0.id == "m-trip" } : []
     }
 

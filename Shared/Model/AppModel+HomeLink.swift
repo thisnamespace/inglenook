@@ -77,7 +77,7 @@ extension AppModel {
     }
 
     private var homeLinkSeen: HomeLinkSeen {
-        HomeLinkSeen(events: events, reminders: reminders, meals: vault.meals, onlyMe: vault.onlyMe,
+        HomeLinkSeen(events: eventsForOthers, reminders: reminders, meals: vault.meals, onlyMe: vault.onlyMe,
                      readsCalendars: vault.policy.allows(.read, on: .calendar) && !systemRefusesCalendars,
                      readsReminders: remindersOn && !systemRefusesReminders, now: Date(), calendar: .current)
     }

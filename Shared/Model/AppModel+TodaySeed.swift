@@ -35,10 +35,11 @@ enum TodaySeed {
 
     /// The calendars the form offers, in place of the device's: the ones the seeded events are in.
     static var calendars: [DeviceSources.CalendarInfo] {
-        [.init(id: "seed-family", title: "Home", account: "Seed"),
+        let family: [DeviceSources.CalendarInfo] = [.init(id: "seed-family", title: "Home", account: "Seed"),
          .init(id: "seed-ella", title: "Ella's calendar", account: "Seed"),
          .init(id: "seed-pip", title: "Pip's calendar", account: "Seed"),
          .init(id: "seed-sam", title: "Sam's calendar", account: "Seed")]
+        return DaysSeed.isOn ? family + [DeviceSources.CalendarInfo(id: "seed-private", title: "Private", account: "Seed")] : family
     }
 
     /// The piano lesson is weekly, so the form on it says what a change does to the others.
@@ -51,10 +52,11 @@ enum TodaySeed {
         grant.access = .read
         vault.policy.set(grant, for: .calendar)
         vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
-        return vault
+        return DaysSeed.isOn ? DaysSeed.vault(vault) : vault
     }
 
     static func events(now: Date, calendar: Calendar = .current) -> [FamilyEvent] {
+        if DaysSeed.isOn { return DaysSeed.events(now: now) }
         let today = calendar.startOfDay(for: now)
         func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
             let start = calendar.date(byAdding: .day, value: day, to: today) ?? today

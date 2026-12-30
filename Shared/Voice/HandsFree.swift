@@ -189,6 +189,14 @@ final class HandsFreeCall {
 
     // MARK: Turns
 
+    /// Starts with something already said, such as "Good morning" from a tap or a Shortcut: it is answered, and stopped
+    /// with a word, as if you had said it.
+    func say(_ words: String) async {
+        guard isOn, !answering else { return }
+        queue = [words]
+        await turnOver()
+    }
+
     /// Your turn is over: what you said, after anything you said while it was still answering.
     private func turnOver() async {
         // The last words settle as listening stops.

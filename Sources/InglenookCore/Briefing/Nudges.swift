@@ -160,14 +160,15 @@ public enum NudgeBuilder {
     /// Sent keys older than this are forgotten. Every key includes a date, so it can't come round again.
     public static let keepDays = 35
     /// Overnight, from 22:00 to 07:00, a new clash that would be nudged at once waits until 07:00,
-    /// unless its event starts before 08:00 (Michael's decision, 26 Dec 2026).
+    /// unless its event starts before 08:00 (Michael's decision, 26 Dec 2026). A person may have it go quiet
+    /// earlier in the evening (`EveningSettings`), never later, and it ends at 07:00 either way.
     public static let quietFromHour = 22
     public static let quietUntilHour = 7
     public static let urgentBeforeHour = 8
 
     public static func plan(now: Date, settings: NudgeSettings, briefing: BriefingSettings,
                             events: [FamilyEvent], reminders: [FamilyReminder], birthdayCalendarIDs: Set<String> = [],
-                            history: NudgeHistory, calendar: Calendar) -> NudgePlan {
+                            history: NudgeHistory, evening: EveningSettings = .standard, calendar: Calendar) -> NudgePlan {
         let oldest = now.addingTimeInterval(-Double(keepDays) * 86_400)
         let sent = history.scheduled.filter { $0.value <= now && $0.value > oldest }
         let pending = history.scheduled.filter { $0.value > now }
@@ -192,11 +193,15 @@ public enum NudgeBuilder {
                         && sent[item.key] == nil
                         && item.clash.second.start > soon
                 }
-                let quiet = quietUntil(now: now, calendar: calendar)
+                let quiet = quietUntil(now: now, from: evening.quietFrom, calendar: calendar)
+                let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
                 for item in due.prefix(maxClashNudges) {
                     var when = item.clash.second.start > fire ? fire : soon
                     if when == soon, let quiet, let urgent = calendar.date(bySettingHour: urgentBeforeHour, minute: 0, second: 0, of: quiet),
-                       item.clash.second.start >= urgent {
+                       item.clash.second.start >= urgent,
+                       // Something big tomorrow, if that was chosen: until the night starts, and never in it.
+                       !(evening.mayCome == .bigTomorrow && evening.isEvening(now, calendar: calendar)
+                           && calendar.isDate(item.clash.second.start, inSameDayAs: tomorrow)) {
                         when = quiet
                     }
                     nudges.append(clashNudge(item.clash, key: item.key, fire: when, level: briefing.level, calendar: calendar))
@@ -229,7 +234,7 @@ public enum NudgeBuilder {
         guard lockScreen.level != .off, let history = lockScreen.clashNudges else { return nil }
         let result = plan(now: now, settings: NudgeSettings(newClash: true),
                           briefing: BriefingSettings(level: lockScreen.level, hour: lockScreen.hour, minute: lockScreen.minute),
-                          events: events, reminders: [], history: history, calendar: calendar)
+                          events: events, reminders: [], history: history, evening: lockScreen.evening ?? .standard, calendar: calendar)
         // A nudge this check scheduled on an earlier run is already with iOS.
         let fresh = result.nudges.filter { history.scheduled[$0.key] == nil }
         return NudgePlan(nudges: fresh, history: result.history)
@@ -242,10 +247,10 @@ public enum NudgeBuilder {
         return next.addingTimeInterval(60)
     }
 
-    /// 07:00 next, when `now` is in the quiet hours (22:00 up to 07:00); nil outside them.
-    static func quietUntil(now: Date, calendar: Calendar) -> Date? {
-        let hour = calendar.component(.hour, from: now)
-        guard hour >= quietFromHour || hour < quietUntilHour else { return nil }
+    /// 07:00 next, when `now` is in the quiet hours (22:00, or earlier if the person chose, up to 07:00); nil outside them.
+    static func quietUntil(now: Date, from minutes: Int = quietFromHour * 60, calendar: Calendar) -> Date? {
+        let time = EveningSettings.minutes(now, calendar)
+        guard time >= min(minutes, quietFromHour * 60) || time < quietUntilHour * 60 else { return nil }
         return nextMorning(after: now, hour: quietUntilHour, minute: 0, calendar: calendar)
     }
 

@@ -17,7 +17,9 @@ struct MailDatesView: View {
                 if let sender = mail.offered { offer(sender) }
                 ForEach(mail.finds) { find in
                     Section {
-                        MailFindRow(find: find) { form = MailForm(find: find) } onSkip: { model.skipMailFind(find) }
+                        MailFindRow(find: find) { seed in
+                            form = MailForm(find: find, seed: seed)
+                        } onReminder: { form = MailForm(find: find, seed: nil) } onSkip: { model.skipMailFind(find) }
                     }
                     .lookRows()
                 }
@@ -32,10 +34,9 @@ struct MailDatesView: View {
         .task { model.lookForMailDatesIfDue() }
         .sheet(item: $form) { open in
             Group {
-                switch open.find.suggestion.kind {
-                case .event:
-                    EventEditorView(seed: EditorSeed(draft: open.find.suggestion.draft), onSaved: { _ in saved(open.find) })
-                case .reminder:
+                if let seed = open.seed {
+                    EventEditorView(seed: seed, onSaved: { _ in saved(open.find) })
+                } else {
                     ReminderEditorView(seed: ReminderSeed(title: open.find.suggestion.draft.cleanTitle, due: open.find.suggestion.draft.start,
                                                           dueHasTime: !open.find.suggestion.draft.isAllDay),
                                        onSaved: { saved(open.find) })
@@ -90,12 +91,15 @@ struct MailDatesView: View {
 private struct MailForm: Identifiable {
     let id = UUID()
     let find: MailFind
+    /// The event form, on a new event or on one already in the calendar. Nil for the reminder form.
+    let seed: EditorSeed?
 }
 
 /// One date from an email: the warning first, then what and when, then who it is really from.
 struct MailFindRow: View {
     let find: MailFind
-    let onAdd: () -> Void
+    let onOpen: (EditorSeed) -> Void
+    let onReminder: () -> Void
     let onSkip: () -> Void
 
     private var suggestion: MailSuggestion { find.suggestion }
@@ -118,8 +122,8 @@ struct MailFindRow: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            ConfirmSkipButtons(confirmTitle: suggestion.kind == .event ? "Add event" : "Add reminder",
-                               onConfirm: onAdd, onSkip: onSkip)
+            FoundDayActions(found: FoundDay(suggestion, calendar: .current), draft: suggestion.draft,
+                            onAddReminder: suggestion.kind == .reminder ? onReminder : nil, onOpen: onOpen, onSkip: onSkip)
         }
         .padding(.vertical, 6)
     }

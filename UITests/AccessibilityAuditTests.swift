@@ -2125,6 +2125,39 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The days that matter (30 Dec 2026): dates held against the calendar, evenings, the sitter's sheet and that sheet
+    /// alone, what the family sees of an event, and Home with all of it, at both sizes (`DaysSeed`).
+    @MainActor
+    func testDaysThatMatterPassTheAudit() throws {
+        var findings: [String] = []
+        let seed = ["-InglenookUITestMode", "-InglenookSeedToday", "-InglenookSeedDays"]
+        for (extra, name) in [(["-InglenookSeedMail", "days", "-InglenookOpenSettings", "maildates"], "Dates held against the calendar"),
+                              (["-InglenookOpenSettings", "evenings"], "Mornings and evenings"), (["-InglenookOpenSettings", "sitter"], "Sitter's sheet"),
+                              (["-InglenookTodayDay", "2", "-InglenookOpenEvent"], "An event the family sees as Doctor"),
+                              (["-InglenookConversationFirst", "YES"], "Home with days that matter")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = seed + extra + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if extra.contains("-InglenookOpenSettings") {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                    settle(app)
+                }
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                let show = app.buttons["sitter-show"].firstMatch
+                if show.exists {
+                    show.tap()
+                    settle(app)
+                    try auditAtLargeText(app, "Only the sitter's sheet" + (large ? ", large text" : ""), into: &findings)
+                }
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Spending (30 Dec 2026): a month under way with today's share used, a quiet day, a key with no limit yet, and no key
     /// at all; the limits, a day's uses, and What Inglenook knows; at both sizes (`CostSeed`).
     @MainActor

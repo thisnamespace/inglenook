@@ -25,10 +25,13 @@ enum BriefingScheduler {
     ///   morning says it can't read them rather than "Nothing on".
     /// - Parameter chores: the reminders read now, for the chores due each day; nil with Reminders off.
     /// - Parameter meals: the meals that may sit outside the lock, for each evening's meal.
+    /// - Parameter evening: when the one line about tomorrow comes, if it does (`TomorrowLine`).
+    /// - Parameter occasions: birthdays and the like up to three weeks ahead, for the mornings they are said (`Occasions`).
     /// Each morning made from what was read `now` says when that was, if it is long before it shows.
     static func reschedule(level: BriefingLevel, hour: Int, minute: Int, events: [FamilyEvent], leaveBy: [String: Date] = [:],
                            weekCycle: WeekCycle? = nil, calendarsReadable: Bool = true, chores: [FamilyReminder]? = nil,
-                           remindersReadable: Bool = true, meals: LockScreenMeals? = nil, now: Date = Date(),
+                           remindersReadable: Bool = true, meals: LockScreenMeals? = nil, evening: EveningSettings = .standard, occasions: [FamilyEvent] = [],
+                           birthdayCalendarIDs: Set<String> = [], now: Date = Date(),
                            calendar: Calendar = .current) async {
         await cancelAll()
         guard level != .off else { return }
@@ -45,7 +48,8 @@ enum BriefingScheduler {
                                                         leaveBy: leaveBy, weekCycle: weekCycle,
                                                         calendarsReadable: calendarsReadable, chores: chores,
                                                         remindersReadable: remindersReadable, meals: meals,
-                                                        readAt: now, shownAt: fire) else { continue }
+                                                        readAt: now, shownAt: fire, occasions: occasions,
+                                                        birthdayCalendarIDs: birthdayCalendarIDs) else { continue }
             let content = UNMutableNotificationContent()
             content.title = briefing.title
             content.body = briefing.body
@@ -57,6 +61,31 @@ enum BriefingScheduler {
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: prefix + String(offset), content: content, trigger: trigger))
+        }
+        await scheduleTomorrow(level: level, events: events, evening: evening, calendarsReadable: calendarsReadable, now: now, calendar: calendar)
+    }
+
+    /// The line about tomorrow for the next few evenings, which `cancelAll` took off with the mornings. Nothing for an
+    /// evening before a day with nothing on, or one whose events were read too long before to be sure of.
+    private static func scheduleTomorrow(level: BriefingLevel, events: [FamilyEvent], evening: EveningSettings, calendarsReadable: Bool,
+                                         now: Date, calendar: Calendar) async {
+        guard let minutes = evening.tomorrowAt, calendarsReadable else { return }
+        let center = UNUserNotificationCenter.current()
+        let today = calendar.startOfDay(for: now)
+        for offset in 0..<TomorrowLine.scheduled {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+                  let fire = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day), fire > now,
+                  let text = TomorrowLine.text(evening: day, events: events, level: level, calendar: calendar) else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = "Tomorrow"
+            content.body = BriefingBuilder.isOld(readAt: now, shownAt: fire) ? text + " Open Inglenook to see any changes." : text
+            content.sound = .default
+            content.categoryIdentifier = NotificationPreview.tomorrow.category
+            content.threadIdentifier = NotificationPreview.tomorrow.thread
+            if evening.readsTomorrow { content.userInfo = ["hear": HeardPart.tomorrow.rawValue] }
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+            try? await center.add(UNNotificationRequest(identifier: LockScreenItem.tomorrowPrefix + String(offset), content: content, trigger: trigger))
         }
     }
 }

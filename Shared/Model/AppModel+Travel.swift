@@ -161,7 +161,7 @@ extension AppModel {
             let line = recordAppleMapsLookup(purpose: "Travel time")
             do {
                 let seconds = try await travelTimes.seconds(from: origin, to: destination, by: settings.usualMode,
-                                                            arriving: event.start)
+                                                            arriving: event.arrival())
                 finishSend(line, .answered)
                 // Locked while Apple Maps answered: no travel time stays in memory.
                 guard stillOpen(mark) else { return }

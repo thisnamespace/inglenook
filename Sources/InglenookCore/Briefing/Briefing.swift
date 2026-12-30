@@ -77,6 +77,9 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Calendars and lists that are Only me, so the widget, Siri and the background nudges leave them
     /// out altogether. Identifiers only, never a name (Michael's decision, 26 Dec 2026). Nil when none.
     public var privateCalendars: [String]?
+    /// When this phone goes quiet and when the line about tomorrow comes, so the background check keeps to both
+    /// (`EveningSettings`). Times and switches, as the briefing's own are, and never a word. Nil while they are as they start.
+    public var evening: EveningSettings?
     /// Set only while the Board is up as a screen on an iPad (`DockedBoard`), so it comes back after a
     /// restart: when it was put up, whether it stays on without the charger and when it dims, and with Weather
     /// on the forecast, the area it is for as roughly as the user chose, and the requests made for it, for that
@@ -122,6 +125,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         bills = try? c.decodeIfPresent([LockScreenBill].self, forKey: .bills)
         eventOwners = try? c.decodeIfPresent([String: String].self, forKey: .eventOwners)
         privateCalendars = try? c.decodeIfPresent([String].self, forKey: .privateCalendars)
+        evening = try? c.decodeIfPresent(EveningSettings.self, forKey: .evening)
         docked = try? c.decodeIfPresent(LockScreenDocked.self, forKey: .docked)
     }
 
@@ -210,11 +214,14 @@ public enum BriefingBuilder {
     /// - Parameter meals: the meals that may sit outside the lock, for the evening's meal.
     /// - Parameter readAt: when the events and reminders were read. With `shownAt`, the moment the
     ///   briefing is shown, a briefing made from what was read long before says so (`isOld`).
+    /// - Parameter occasions: events up to three weeks ahead, for the one morning that is early enough to act on one
+    ///   (`Occasions`).
     public static func build(for day: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
                              leaveBy: [String: Date] = [:], weekCycle: WeekCycle? = nil,
                              calendarsReadable: Bool = true, chores: [FamilyReminder]? = nil,
                              remindersReadable: Bool = true, meals: LockScreenMeals? = nil,
-                             readAt: Date? = nil, shownAt: Date? = nil) -> Briefing? {
+                             readAt: Date? = nil, shownAt: Date? = nil, occasions: [FamilyEvent] = [],
+                             birthdayCalendarIDs: Set<String> = []) -> Briefing? {
         guard level != .off else { return nil }
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
@@ -242,6 +249,13 @@ public enum BriefingBuilder {
         // Said after the day's events: chores due and the evening's meal.
         var extras = choreLines(chores, readable: remindersReadable, day: start, end: end, level: level, calendar: calendar)
         if let meal = mealLine(meals, day: start, level: level, calendar: calendar) { extras.append(meal) }
+        // First, since it can't wait: what today's events ask for, from the lines in their notes (`EventLines`).
+        if let ready = DayLines.ready(todays, level: level, calendar: calendar) { extras.insert(ready, at: 0) }
+        // Last: a visit booked for tomorrow, with its time and where that came from.
+        if let visit = BookedVisits.outside(events, tomorrow: end, level: level, calendar: calendar) { extras.append(visit) }
+        if let occasion = Occasions.outside(on: start, events: occasions, birthdayCalendarIDs: birthdayCalendarIDs, level: level, calendar: calendar) {
+            extras.append(occasion)
+        }
         // Read long before it is shown: say when, so an old list isn't taken for today's.
         let oldRead = isOld(readAt: readAt, shownAt: shownAt) ? readAt : nil
         let after = extras + (oldRead.map { [asOfLine($0, calendar: calendar)] } ?? [])
