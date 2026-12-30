@@ -22,6 +22,11 @@ struct EditHomeSheet: View {
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         // A scroll moves the list, and not the sheet over what is being changed.
         .presentationContentInteraction(.scrolls)
+        #if os(iOS)
+        // Opaque: at half height iOS's glass let home's teal Talk bar and cards show through the rows,
+        // and their words failed contrast (29 Dec 2026). Home still shows above the sheet.
+        .presentationBackground { Color(uiColor: .systemGroupedBackground) }
+        #endif
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 560)
         #endif

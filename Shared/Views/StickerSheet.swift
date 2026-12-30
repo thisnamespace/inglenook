@@ -74,6 +74,8 @@ struct StickerSheet: View {
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    // The dots are said with the title: on their own they were an element too small to touch.
+                    .accessibilityLabel(asks.count > 1 ? "\(ask.title), chore \(index + 1) of \(asks.count)" : ask.title)
                 if asks.count > 1 { StickerDots(count: asks.count, at: index) }
                 if !favourites.isEmpty { group("Favourites", favourites, for: ask) }
                 if !stickers.drawn.isEmpty { group("Drawn for you", stickers.drawn.reversed().map(\.name), for: ask) }
@@ -149,8 +151,8 @@ private struct StickerDots: View {
                     .frame(width: 12, height: 12)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Chore \(at + 1) of \(count)")
+        // Said with the chore's title above them.
+        .accessibilityHidden(true)
     }
 }
 

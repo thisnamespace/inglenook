@@ -133,6 +133,7 @@ private struct ThemeButton: View {
             VStack(spacing: 6) {
                 FrameScene(theme: theme)
                     .aspectRatio(5 / 3, contentMode: .fit)
+                    .accessibilityHidden(true)
                     .clipShape(.rect(cornerRadius: 10))
                     .overlay {
                         RoundedRectangle(cornerRadius: 10)
@@ -146,10 +147,10 @@ private struct ThemeButton: View {
         }
         // Each is its own button in one row of the form.
         .buttonStyle(.borderless)
-        .accessibilityElement(children: .ignore)
+        // A button labelled with the theme's name. Made one element with its children ignored, the audit
+        // read it as text and judged the picture's colours as the words' (29 Dec 2026).
         .accessibilityLabel(theme.label)
-        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { choose() }
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 
