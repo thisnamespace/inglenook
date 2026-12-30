@@ -275,7 +275,7 @@ struct GiftPersonView: View {
     private func suggestions(_ person: GiftPerson) -> some View {
         let profile = person.profileID.flatMap(model.vault.profiles.profile)
         let gaps = (profile.map(model.collections) ?? []).flatMap { collection in
-            collection.missing().map { GiftGap(what: $0.name, pricePence: $0.pricePence, collection: collection.name) }
+            collection.missing().map { GiftGap(what: $0.name, pricePence: $0.knownPence, collection: collection.name) }
         }
         let budgetPence = Bills.pence(from: budget)
         let found = GiftPlanner.suggest(for: person, in: model.vault.gifts, budgetPence: budgetPence, gaps: gaps,

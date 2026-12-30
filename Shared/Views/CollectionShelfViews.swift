@@ -293,24 +293,30 @@ struct CollectionTypeView: View {
     @State private var state = CollectionItem.State.have
     @State private var added: String?
     @State private var problem: String?
+    /// What the name typed may be, on the list already, to answer before it is added as something new.
+    @State private var near: [CollectionItem] = []
     @FocusState private var naming: Bool
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name).focused($naming).onSubmit(add)
+                    TextField("Name", text: $name).focused($naming).onSubmit { add() }
+                        .onChange(of: name) { near = [] }
                         .accessibilityIdentifier("collection-type-name")
-                    TextField("Code, such as FS-53", text: $code).plainInput().onSubmit(add)
+                    TextField("Code, such as FS-53", text: $code).plainInput().onSubmit { add() }
                         .accessibilityIdentifier("collection-type-code")
                     Picker("They", selection: $state) {
                         Text("Have it").tag(CollectionItem.State.have)
                         Text("Want it").tag(CollectionItem.State.want)
                         Text("Still need it").tag(CollectionItem.State.missing)
                     }
-                    Button("Add", systemImage: "plus", action: add)
+                    Button("Add", systemImage: "plus") { add() }
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("collection-type-add")
+                    if !near.isEmpty {
+                        DidYouMean(items: near, asTyped: name.trimmingCharacters(in: .whitespacesAndNewlines), choose: { mark($0) }, keep: { add(asTyped: true) })
+                    }
                     if let added { NoticeRow(added, kind: .done) }
                     if let problem { NoticeRow(problem, kind: .warning) }
                 } footer: {
@@ -331,7 +337,29 @@ struct CollectionTypeView: View {
         #endif
     }
 
-    private func add() {
+    /// One of the things it may be: marked, and the name typed is remembered for it.
+    private func mark(_ item: CollectionItem) {
+        let typed = name
+        guard var collection = model.vault.collections.collections.first(where: { $0.id == collectionID }),
+              let index = collection.items.firstIndex(where: { $0.id == item.id }) else { return }
+        collection.items[index].state = state
+        if state == .have { collection.items[index].bought = nil }
+        if let read = ProductCode(printed: code.trimmingCharacters(in: .whitespaces)), collection.items[index].code == nil { collection.items[index].code = read }
+        collection.remember(typed, as: item.id)
+        model.update { $0.collections.update(collection) }
+        added = "\(item.name) is marked."
+        clear()
+    }
+
+    private func clear() {
+        near = []
+        name = ""
+        code = ""
+        naming = true
+    }
+
+    /// - Parameter asTyped: the nearest things on the list were shown, and it is none of them.
+    private func add(asTyped: Bool = false) {
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines), typedCode = code.trimmingCharacters(in: .whitespaces)
         guard !typed.isEmpty, var collection = model.vault.collections.collections.first(where: { $0.id == collectionID }) else { return }
         added = nil
@@ -348,15 +376,18 @@ struct CollectionTypeView: View {
             if let read, collection.items[index].code == nil { collection.items[index].code = read }
             added = "\(known.name) was on the list, and is now marked."
         } else {
+            // A rough name for something that is there is asked about, and never added beside it unasked.
+            if !asTyped, read == nil {
+                near = collection.suggestions(for: typed)
+                guard near.isEmpty else { return }
+            }
             guard collection.items.count < ItemCollection.maxItems else { return problem = "This collection is full." }
             let item = CollectionItem(name: typed, code: read, state: state)
             collection.items.append(item)
             added = "Added \(item.name)."
         }
         model.update { $0.collections.update(collection) }
-        name = ""
-        code = ""
-        naming = true
+        clear()
     }
 }
 
@@ -568,6 +599,11 @@ struct CollectionLookUpView: View {
             large(words, match)
         } else if let pence = found.budgetPence {
             grid("Still to find under \(GiftPrice.text(pence))", found.matches)
+        } else if found.isGuess {
+            DidYouMean(items: found.matches.map(\.item)) { item in
+                guard let match = found.matches.first(where: { $0.item.id == item.id }) else { return }
+                meant(match)
+            }
         } else if !found.matches.isEmpty {
             VStack(spacing: 0) {
                 ForEach(Array(found.matches.enumerated()), id: \.offset) { index, match in
@@ -585,6 +621,17 @@ struct CollectionLookUpView: View {
         } else if !words.trimmingCharacters(in: .whitespaces).isEmpty {
             Text("Nothing on the list with that name or code.").foregroundStyle(Brand.inkMuted)
         }
+    }
+
+    /// What was typed is this one: remembered, so the same words answer straight away, and answered now.
+    private func meant(_ match: CollectionLookUp.Match) {
+        let typed = words
+        model.update { vault in
+            guard var changed = vault.collections.collections.first(where: { $0.id == match.collectionID }) else { return }
+            changed.remember(typed, as: match.item.id)
+            vault.collections.update(changed)
+        }
+        words = match.item.name
     }
 
     private func large(_ words: String, _ match: CollectionLookUp.Match) -> some View {
@@ -657,12 +704,12 @@ struct CollectionLookUpView: View {
     }
 
     private func price(_ match: CollectionLookUp.Match) -> String {
-        [match.item.pricePence.map(GiftPrice.text), match.item.state == .want ? "wanted" : nil,
+        [match.item.shortPrice(), match.item.state == .want ? "wanted" : nil,
          match.item.bought == nil ? nil : "bought by you", collections.count > 1 ? match.owner : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
     private func place(_ match: CollectionLookUp.Match) -> String {
-        [match.item.code?.value, match.item.spares > 0 ? "has \(match.item.spares + 1)" : nil, match.item.pricePence.map(GiftPrice.text),
+        [match.item.code?.value, match.item.spares > 0 ? "has \(match.item.spares + 1)" : nil, match.item.shortPrice(),
          collections.count > 1 ? "\(match.owner), \(match.collectionName)" : nil].compactMap { $0 }.joined(separator: ", ")
     }
 }

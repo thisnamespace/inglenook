@@ -63,6 +63,7 @@ extension AppModel {
             place.scanKey = packed.scanKey
         }
         placeKeeper.pack(into: &place)
+        place.collectionJob = packCollectionJob()
         // With nothing typed, a question of your own sent and not yet answered is kept instead, so
         // leaving mid-answer doesn't lose it. One handed over by Siri or a Shortcut is not.
         let unanswered = exchanges.last.flatMap { turn in
@@ -115,6 +116,13 @@ extension AppModel {
             // The walk-through opens by itself over Today until it has been seen, and takes this.
             if !vault.app.setupHidden, !vault.app.welcomeSeen { reopenSetUp = setUp }
             kept.setUp = nil
+        }
+        if let job = kept.collectionJob {
+            // Its collection's page says there is something to look through.
+            let mark = openMark
+            await restoreCollectionJob(job)
+            guard stillOpen(mark) else { return }
+            kept.collectionJob = nil
         }
         if let week = kept.mealWeek {
             reopenScreen = .mealWeek(week)

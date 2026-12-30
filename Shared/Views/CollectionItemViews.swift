@@ -189,6 +189,7 @@ struct CollectionItemView: View {
     @State private var confirmingDelete = false
     @State private var taking = false
     @State private var finding = false
+    @State private var pricing = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
 
@@ -263,6 +264,21 @@ struct CollectionItemView: View {
             }
             .lookRows()
             Section {
+                ForEach(item.priceWords(), id: \.self) { Text($0).foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true) }
+                if let page = item.lastPrice?.address {
+                    Link("See it there", destination: page)
+                        .accessibilityHint("Opens its page at \(item.lastPrice?.site ?? "the shop") in your browser")
+                }
+                Button(item.lastPrice == nil ? "Look up its price" : "Check the price now", systemImage: "sterlingsign") { pricing = true }
+                    .accessibilityIdentifier("collection-item-check-price")
+                if item.prices != nil { Button("Remove the prices", role: .destructive) { change { $0.prices = nil } } }
+            } header: {
+                SectionHeader("Last price seen")
+            } footer: {
+                FooterText("What a shop asked on the day it was looked up, not what you paid. It only changes when you ask.")
+            }
+            .lookRows()
+            Section {
                 if item.picture == nil {
                     Button("Find a picture", systemImage: "photo.badge.magnifyingglass") { finding = true }
                         .accessibilityIdentifier("collection-item-find-picture")
@@ -277,7 +293,8 @@ struct CollectionItemView: View {
                 }
                 .disabled(working)
                 if let picture = item.picture {
-                    ValueRow(picture.fromWords, value: picture.added.formatted(date: .abbreviated, time: .omitted))
+                    Text(picture.savedWords()).foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("collection-item-saved")
                     if picture.from == .openProductsFacts { PictureCredit(picture: picture) }
                     Button("Remove the picture", role: .destructive) { model.removePicture(from: itemID, in: collectionID) }
                 }
@@ -310,6 +327,7 @@ struct CollectionItemView: View {
             }
         }
         .sheet(isPresented: $finding) { CollectionJobSheet(kind: .pictures(only: [itemID]), collectionID: collectionID).talksInFront() }
+        .sheet(isPresented: $pricing) { CollectionJobSheet(kind: .prices(only: [itemID]), collectionID: collectionID).talksInFront() }
         #if os(iOS)
         .fullScreenCover(isPresented: $taking) {
             PhotoTaker { data in

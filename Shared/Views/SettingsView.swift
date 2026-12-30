@@ -1611,7 +1611,7 @@ struct KnowsView: View {
                 } header: {
                     SectionHeader("Gifts and collections")
                 } footer: {
-                    FooterText("What you typed, scanned or read from a catalogue. No AI sees these, except the names and numbers in a collection when you tap Fix or Find pictures on its page. What you've bought is yours alone.")
+                    FooterText("What you typed, scanned or read from a catalogue, with the last prices seen and what you said a name means. No AI sees these, except the names and numbers in a collection when you tap Fix or Find pictures on its page. What you've bought is yours alone.")
                 }
                 .lookRows()
             }
