@@ -317,7 +317,7 @@ struct CollectionItemView: View {
             code = item.code?.value ?? ""
             note = item.note ?? ""
         }
-        .onDisappear(perform: saveWords)
+        .savesAsItGoes(saveWords)
         .onChange(of: chosen) { _, picked in
             guard let picked else { return }
             chosen = nil

@@ -434,11 +434,12 @@ struct GroceryItemView: View {
             loaded = true
             brand = book.list.items.first { $0.id == itemID }?.brand ?? ""
         }
-        .onDisappear { saveBrand() }
+        .savesAsItGoes(saveBrand)
         .lookPage()
     }
 
     private func saveBrand() {
+        guard let item = model.meals.list.items.first(where: { $0.id == itemID }), brand != item.brand ?? "" else { return }
         model.setMeals { $0.list.setBrand(brand, for: itemID) }
     }
 }

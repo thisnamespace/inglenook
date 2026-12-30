@@ -128,7 +128,7 @@ private struct WeekNameField: View {
             .onChange(of: name) { _, saved in draft = saved }
             .onSubmit { commit() }
             .onChange(of: focused) { _, now in if !now { commit() } }
-            .onDisappear { commit() }
+            .savesAsItGoes(commit)
     }
 
     private func commit() {

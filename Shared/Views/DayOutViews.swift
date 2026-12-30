@@ -156,6 +156,7 @@ struct DayOutWishesSection: View {
                 TextField("Keep it under, such as £40", text: $under)
                     .accessibilityLabel("Keep it under, in pounds")
                     .onSubmit(saveUnder)
+                    .savesAsItGoes(saveUnder)
                 DatePicker("Lunch at", selection: time(wishes.lunchAt ?? DayOutWishes.usualLunch) { minutes in alter { $0.lunchAt = minutes } }, displayedComponents: .hourAndMinute)
                 Toggle("Home for tea", isOn: Binding(get: { wishes.teaAt != nil }, set: { on in alter { $0.teaAt = on ? 17 * 60 : nil } }))
                 if let tea = wishes.teaAt {
@@ -167,7 +168,6 @@ struct DayOutWishesSection: View {
         }
         .lookRows()
         .onAppear { under = wishes.keepUnderPence.map { Price.pounds($0) } ?? "" }
-        .onDisappear(perform: saveUnder)
     }
 
     private func alter(_ change: (inout DayOutWishes) -> Void) { model.update { change(&$0.outings.wishes) } }

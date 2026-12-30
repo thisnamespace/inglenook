@@ -210,7 +210,7 @@ struct FoodLabelView: View {
             loaded = true
             standsFor = model.meals.label(barcode: barcode)?.standsFor ?? ""
         }
-        .onDisappear {
+        .savesAsItGoes {
             if loaded, let label = model.meals.label(barcode: barcode) { save(label) }
         }
         .lookPage()
