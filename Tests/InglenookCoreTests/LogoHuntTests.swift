@@ -32,7 +32,8 @@ struct LogoHuntTests {
 
     @Test func aGoodIconAtTheKnownNameIsTheOnlyRequest() throws {
         var hunt = try Self.hunt()
-        let step = try #require(hunt.next())
+        let next = hunt.next()
+        let step = try #require(next)
         #expect(step.url.absoluteString == "https://www.tesco.com/apple-touch-icon.png" && step.want == .picture)
         let better = hunt.took(side: 180), next = hunt.next()
         #expect(better && next == nil)
@@ -40,7 +41,8 @@ struct LogoHuntTests {
 
     @Test func aRequestSaysNothingAboutAnyone() throws {
         var hunt = try Self.hunt()
-        let step = try #require(hunt.next()), request = step.request(at: step.url)
+        let next = hunt.next()
+        let step = try #require(next), request = step.request(at: step.url)
         #expect(request.httpMethod == "GET" && request.httpBody == nil && !request.httpShouldHandleCookies)
         #expect(request.value(forHTTPHeaderField: "Referer") == nil && request.value(forHTTPHeaderField: "Cookie") == nil && request.value(forHTTPHeaderField: "Authorization") == nil)
         #expect(request.value(forHTTPHeaderField: "User-Agent") == FoodLabels.userAgent && request.url?.query == nil)
@@ -75,7 +77,8 @@ struct LogoHuntTests {
 
     @Test func aManifestIsReadOnlyWhenThePageNamesNoGoodIcon() throws {
         var hunt = try Self.hunt(afterReading: #"<link rel="manifest" href="/app/site.webmanifest">"#)
-        let step = try #require(hunt.next())
+        let next = hunt.next()
+        let step = try #require(next)
         #expect(step.want == .manifest && step.url.absoluteString == "https://www.tesco.com/app/site.webmanifest")
         let json = #"""
         {"icons": [{"src": "one-colour.png", "sizes": "192x192", "purpose": "monochrome"}, {"src": "cut.png", "sizes": "192x192", "purpose": "maskable"},

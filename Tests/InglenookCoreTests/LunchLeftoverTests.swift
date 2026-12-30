@@ -129,7 +129,7 @@ struct LunchLeftoverTests {
         #expect(offered(.heated)?.notes.contains { $0.text.contains("cool bag") && $0.text.contains("steaming hot") } == true)
         #expect(offered(.keptCold)?.notes.contains { $0.text.contains("cool bag") && $0.text.contains("eat it cold") } == true)
         #expect(offered(.keptCold)?.notes.contains { $0.text.contains("within 2 hours") } == true)
-        for place in [LunchPlace.home, .heated, .keptCold] { #expect(offered(place)?.notes.contains(where: \.isWarning) == false, "\(place)") }
+        for place in [LunchPlace.home, .heated, .keptCold] { #expect(offered(place)?.notes.contains { $0.isWarning } == false, "\(place)") }
     }
 
     @Test func aLunchPlannedByHandSaysWhenItIsNotSafe() {
@@ -137,7 +137,7 @@ struct LunchLeftoverTests {
         let lunch = Dish(title: "Chicken curry", eaters: [P.sam.id], leftoverOf: dinner.id)
         func warned(_ place: LunchPlace) -> Bool {
             book.pantry.setLunchPlace(place, for: P.sam.id)
-            return book.lunchNotes(for: lunch, on: P.tuesday, at: .lunch, people: [P.sam], calendar: P.calendar).contains(where: \.isWarning)
+            return book.lunchNotes(for: lunch, on: P.tuesday, at: .lunch, people: [P.sam], calendar: P.calendar).contains { $0.isWarning }
         }
         let warnings = [LunchPlace.neither, .keptCold, .heated, .home].map { warned($0) }
         #expect(warnings == [true, true, false, false])
@@ -147,7 +147,7 @@ struct LunchLeftoverTests {
         frozen.pantry.freeze(pie.id, today: P.tuesday)
         frozen.pantry.setLunchPlace(.keptCold, for: P.sam.id)
         let thawed = Dish(title: "Cottage pie", eaters: [P.sam.id], leftoverOf: pie.id)
-        #expect(frozen.lunchNotes(for: thawed, on: P.friday, at: .lunch, people: [P.sam], calendar: P.calendar).contains(where: \.isWarning))
+        #expect(frozen.lunchNotes(for: thawed, on: P.friday, at: .lunch, people: [P.sam], calendar: P.calendar).contains { $0.isWarning })
     }
 
     @Test func someoneOutOnSetDaysIsAtHomeOnTheOthers() {
