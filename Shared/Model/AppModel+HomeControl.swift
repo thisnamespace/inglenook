@@ -226,16 +226,16 @@ extension AppModel {
     /// - Parameter handedOver: Siri or a Shortcut passed the words, which could be anyone's, so even a light waits.
     func answerHome(_ text: String, exchange id: Exchange.ID, spoken: Bool, handedOver: Bool) async -> Bool {
         guard vault.homeControlOn else { return false }
-        let known: HomeWords.Reading = homeControl.home.map { HomeWords.read(text, in: $0) } ?? HomeWords.Reading.none
-        guard known != HomeWords.Reading.none || HomeWords.couldBe(text) else { return false }
+        let known: HomeSpeech.Reading = homeControl.home.map { HomeSpeech.read(text, in: $0) } ?? HomeSpeech.Reading.none
+        guard known != HomeSpeech.Reading.none || HomeSpeech.couldBe(text) else { return false }
         guard let home = await readHome(within: 10 * 60) else {
             guard state == .unlocked else { return true }
             // Only when it was plainly for the home: anything else goes on as it would have.
-            guard HomeWords.isPlainly(text) else { return false }
+            guard HomeSpeech.isPlainly(text) else { return false }
             finishHome((homeControl.problem ?? "Your home couldn't be reached.") + " Nothing was changed.", exchange: id, spoken: spoken)
             return true
         }
-        let reading = HomeWords.read(text, in: home)
+        let reading = HomeSpeech.read(text, in: home)
         switch reading {
         case .none: return false
         case .say(let words): finishHome(words, exchange: id, spoken: spoken)
@@ -266,7 +266,7 @@ extension AppModel {
     /// Files each suggestion for the home by what its words really ask for, before the grant is looked at.
     func filedForHome(_ actions: [ProposedAction]) async -> [ProposedAction] {
         guard actions.contains(where: \.isForHome), let home = await readHome(within: 10 * 60) else { return actions }
-        return actions.map { $0.isForHome ? $0.filedForHome(HomeWords.read($0.arguments["text"] ?? "", in: home)) : $0 }
+        return actions.map { $0.isForHome ? $0.filedForHome(HomeSpeech.read($0.arguments["text"] ?? "", in: home)) : $0 }
     }
 
     /// The words on its card, with the home's own names, or why there isn't one.
@@ -274,7 +274,7 @@ extension AppModel {
         guard let home = homeControl.home else {
             return .failure(PastedRefusal("Inglenook couldn't ask your home about that. Say it yourself, such as \u{201C}turn off the kitchen lights\u{201D}"))
         }
-        let reading = HomeWords.read(action.arguments["text"] ?? "", in: home)
+        let reading = HomeSpeech.read(action.arguments["text"] ?? "", in: home)
         if case .say(let words) = reading { return .failure(PastedRefusal(words)) }
         guard let card = reading.card(in: home), action.filedForHome(reading).tool == action.tool else {
             return .failure(PastedRefusal("That isn't something this phone may change at home"))
@@ -286,7 +286,7 @@ extension AppModel {
     /// automation isn't a `HomeCommand`.
     func performAtHome(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
         guard action.tool == HomeTools.control, let before = await readHome(within: 10 * 60),
-              case .commands(let commands) = HomeWords.read(action.arguments["text"] ?? "", in: before) else {
+              case .commands(let commands) = HomeSpeech.read(action.arguments["text"] ?? "", in: before) else {
             throw HomeTrouble("That needs your own tap, so nothing was changed.")
         }
         let words: String
@@ -306,7 +306,7 @@ extension AppModel {
         guard let home = await readHome(within: 60) else {
             return ((homeControl.problem ?? "Your home couldn't be reached.") + " Nothing was changed.", true)
         }
-        let reading = HomeWords.read(item.action.arguments["text"] ?? "", in: home)
+        let reading = HomeSpeech.read(item.action.arguments["text"] ?? "", in: home)
         guard reading.card(in: home) == item.summary, item.action.filedForHome(reading).tool == item.action.tool else {
             return ("Your home has changed since that card was made, so nothing was done. Ask again.", true)
         }

@@ -31,10 +31,10 @@ public struct Vault: Codable, Sendable, Equatable {
     public var personTags: [String: String]
     public var skills: [Skill]
     public var memory: [MemoryItem]
-    public private(set) var ledger: [EgressRecord]
+    public internal(set) var ledger: [EgressRecord]
     /// When the Sent log was last cleared, so it can say "Cleared on 20 December 2026". It belongs to
     /// this device, like the log.
-    public private(set) var ledgerClearedAt: Date?
+    public internal(set) var ledgerClearedAt: Date?
     /// When an encrypted copy was last saved from this device, for Settings to show and to suggest
     /// another now and then. It belongs to this device: a copy doesn't carry it.
     public var lastEncryptedCopyAt: Date?

@@ -6,7 +6,7 @@ import Foundation
 //
 // What is understood is a reading, not an action. A lock, a garage door or the alarm reads as something to put on
 // a card, and so does an automation.
-public enum HomeWords {
+public enum HomeSpeech {
     public enum Reading: Sendable, Equatable {
         /// Not about the home, or not wholly understood.
         case none

@@ -13,7 +13,7 @@ extension ProposedAction {
 
     /// The kind of change its words really are, so that "unlock the front door" sent as an everyday change is
     /// held to a lock's rules. Whoever proposed it, and whatever they called it.
-    public func filedForHome(_ reading: HomeWords.Reading) -> ProposedAction {
+    public func filedForHome(_ reading: HomeSpeech.Reading) -> ProposedAction {
         guard isForHome else { return self }
         var action = self
         switch reading {
@@ -26,7 +26,7 @@ extension ProposedAction {
     }
 }
 
-extension HomeWords.Reading {
+extension HomeSpeech.Reading {
     /// What a card says, with the exact thing's name. Nil when there is nothing to put on one.
     public func card(in home: HomeThings) -> String? {
         switch self {

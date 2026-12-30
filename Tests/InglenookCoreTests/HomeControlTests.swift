@@ -19,20 +19,20 @@ struct HomeControlTests {
     }
 
     static func commands(_ text: String) -> [String] {
-        guard case .commands(let commands) = HomeWords.read(text, in: home) else { return [] }
+        guard case .commands(let commands) = HomeSpeech.read(text, in: home) else { return [] }
         return commands.map { [$0.thing, $0.act, $0.to].compactMap { $0 }.joined(separator: " ") }
     }
 
     static func said(_ text: String) -> String? {
-        if case .say(let words) = HomeWords.read(text, in: home) { words } else { nil }
+        if case .say(let words) = HomeSpeech.read(text, in: home) { words } else { nil }
     }
 
     static func secure(_ text: String) -> String? {
-        if case .secure(let command) = HomeWords.read(text, in: home) { command.words } else { nil }
+        if case .secure(let command) = HomeSpeech.read(text, in: home) { command.words } else { nil }
     }
 
     static func automation(_ text: String) -> String? {
-        if case .automation(let automation) = HomeWords.read(text, in: home) { automation.sentence(in: home) } else { nil }
+        if case .automation(let automation) = HomeSpeech.read(text, in: home) { automation.sentence(in: home) } else { nil }
     }
 
     // MARK: Words
@@ -50,15 +50,15 @@ struct HomeControlTests {
     ])
     func plainWordsAreRead(text: String, expected: [String]) {
         // A scene is known by its name alone, so the home is asked for its list only once it has been read before.
-        if !text.lowercased().hasPrefix("start") { #expect(HomeWords.couldBe(text), "\(text)") }
+        if !text.lowercased().hasPrefix("start") { #expect(HomeSpeech.couldBe(text), "\(text)") }
         #expect(Self.commands(text) == expected, "\(text)")
     }
 
     @Test(arguments: ["What's on on Saturday?", "make it 6 in the morning", "Set an alarm for 7am", "set my alarm for 7", "remind me to lock the garage", "add milk",
                       "stop", "open the calendar", "play dead", "turn over a new leaf", "Dentist at 9 on Monday", "", "lights"])
     func anythingElseIsLeftAlone(text: String) {
-        if !["make it", "Set an", "set my"].contains(where: text.hasPrefix) { #expect(!HomeWords.couldBe(text), "\(text)") }
-        #expect(HomeWords.read(text, in: Self.home) == HomeWords.Reading.none, "\(text)")
+        if !["make it", "Set an", "set my"].contains(where: text.hasPrefix) { #expect(!HomeSpeech.couldBe(text), "\(text)") }
+        #expect(HomeSpeech.read(text, in: Self.home) == HomeSpeech.Reading.none, "\(text)")
     }
 
     @Test func whatIsMissingIsSaid() {
@@ -76,7 +76,7 @@ struct HomeControlTests {
                       ("set the alarm to away", "Set House alarm, with everyone out"), ("disarm the house alarm", "Turn off House alarm")])
     func locksAndTheAlarmOnlyMakeACard(text: String, expected: String) {
         #expect(Self.secure(text) == expected, "\(text)")
-        let reading = HomeWords.read(text, in: Self.home)
+        let reading = HomeSpeech.read(text, in: Self.home)
         #expect(!reading.goesStraightAway)
         // The card has the exact thing's name on it.
         #expect(reading.card(in: Self.home)?.hasPrefix(expected) == true)
@@ -126,7 +126,7 @@ struct HomeControlTests {
         let home = try HomeLinkAnswer.read(HomeThings.self, from: Data(text.utf8))
         #expect(home.things.map(\.name) == ["Patio door blind", "Garage light"] && home.rooms.map(\.name) == ["Hall"])
         let off = try HomeLinkAnswer.read(HomeThings.self, from: Data(text.replacingOccurrences(of: #""on":true"#, with: #""on":false"#).utf8))
-        #expect(off.things.isEmpty && HomeWords.read("turn on the garage light", in: off) == HomeWords.Reading.none)
+        #expect(off.things.isEmpty && HomeSpeech.read("turn on the garage light", in: off) == HomeSpeech.Reading.none)
     }
 
     @Test func aStateSaysHowOldItIs() throws {
@@ -144,7 +144,7 @@ struct HomeControlTests {
         var (phone, home) = try Self.linked()
         var seen = try HomeLinkAnswer.read(HomeThings.self, from: try HomeLinkTests.ask(.things, HomeControlAsk.things(), &phone, &home))
         #expect(seen == Self.home)
-        guard case .commands(let commands) = HomeWords.read("turn off the kitchen lights", in: seen) else { Issue.record("Not read"); return }
+        guard case .commands(let commands) = HomeSpeech.read("turn off the kitchen lights", in: seen) else { Issue.record("Not read"); return }
         let answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: try HomeLinkTests.ask(.control, try HomeControlAsk.control(commands, in: seen), &phone, &home))
         #expect(seen.thing("l1")?.state.on == true)
         let outcome = seen.take(answer, to: commands)
@@ -156,7 +156,7 @@ struct HomeControlTests {
         var (phone, home) = try Self.linked()
         home.broken = ["l2"]
         var seen = Self.home
-        guard case .commands(let commands) = HomeWords.read("turn off the kitchen lights", in: seen) else { Issue.record("Not read"); return }
+        guard case .commands(let commands) = HomeSpeech.read("turn off the kitchen lights", in: seen) else { Issue.record("Not read"); return }
         let answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: try HomeLinkTests.ask(.control, try HomeControlAsk.control(commands, in: seen), &phone, &home))
         let outcome = seen.take(answer, to: commands)
         #expect(outcome.failed && outcome.message == "Turned off Kitchen ceiling light. Worktop lamp isn't answering, so nothing changed there.")
@@ -169,7 +169,7 @@ struct HomeControlTests {
 
     @Test func aBrainsChangeCanBePutBack() throws {
         func back(_ text: String) -> [String] {
-            guard case .commands(let commands) = HomeWords.read(text, in: Self.home) else { return ["not read"] }
+            guard case .commands(let commands) = HomeSpeech.read(text, in: Self.home) else { return ["not read"] }
             return commands.compactMap { $0.undo(from: Self.home) }.map { [$0.act, $0.to].compactMap { $0 }.joined(separator: " ") }
         }
         #expect(back("turn off the kitchen lights") == ["brightness 80", "brightness 40"])
@@ -271,7 +271,7 @@ struct HomeControlTests {
     /// A brain that calls a lock a light is held to a lock's rules.
     @Test func aLockCannotPassAsALight() {
         func filed(_ text: String, as tool: String) -> ActionDecision {
-            let action = ProposedAction(tool: tool, arguments: ["text": text]).filedForHome(HomeWords.read(text, in: Self.home))
+            let action = ProposedAction(tool: tool, arguments: ["text": text]).filedForHome(HomeSpeech.read(text, in: Self.home))
             return ActionValidator.decide(action, policy: Self.everythingAllowed, from: .onDeviceBrain)
         }
         #expect(filed("unlock the front door", as: HomeTools.control) == .needsConfirmation)
@@ -305,7 +305,7 @@ struct HomeControlTests {
     ])
     func aSentenceSaysExactlyWhatItWillDo(text: String, expected: String) {
         #expect(Self.automation(text) == expected, "\(text)")
-        #expect(!HomeWords.read(text, in: Self.home).goesStraightAway)
+        #expect(!HomeSpeech.read(text, in: Self.home).goesStraightAway)
     }
 
     @Test func noneMayHaveALockTheGarageOrTheAlarm() {
@@ -330,7 +330,7 @@ struct HomeControlTests {
 
     @Test func oneIsAddedPausedAndDeleted() throws {
         var (phone, home) = try Self.linked()
-        guard case .automation(let automation) = HomeWords.read("turn on the hall light at sunset", in: Self.home) else { Issue.record("Not read"); return }
+        guard case .automation(let automation) = HomeSpeech.read("turn on the hall light at sunset", in: Self.home) else { Issue.record("Not read"); return }
         func ask(_ plain: Data) throws -> [HomeAutomation] {
             try HomeLinkAnswer.read(HomeAutomations.self, from: try HomeLinkTests.ask(.automations, plain, &phone, &home)).automations
         }
