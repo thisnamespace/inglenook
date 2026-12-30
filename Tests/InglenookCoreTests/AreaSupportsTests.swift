@@ -68,8 +68,8 @@ struct AreaSupportsTests {
         #expect(chosen.policy == Vault.fresh.policy)
         #expect(chosen.brain == Vault.fresh.brain && chosen.brainsInUse == Vault.fresh.brainsInUse)
         #expect(chosen.allowedServers == Vault.fresh.allowedServers && chosen.allowedServers.isEmpty)
-        // Reminders are asked for on the next page, as before.
-        #expect(chosen.whatIUse.page(chosen.policy) == .ask(.reminders))
+        // What Inglenook may use is asked about on the next page.
+        #expect(chosen.whatIUse.page(chosen.policy) == .connect && chosen.whatIUse.toAsk(chosen.policy) == [.reminders])
     }
 
     @Test("Leaving it out hides it, and switches nothing off")

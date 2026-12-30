@@ -115,156 +115,17 @@ public enum AskSourcesOff {
     }
 }
 
-/// What to switch on, in order, each with what the manifest says it reads. Home lists what is left of them for someone
-/// who went part-way through the set-up guide when it opened a first run (`SetupStep.toCarryOn`).
-/// Every source still starts off; a step only opens that source's own screen.
-public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
-    case calendars
-    case reminders
-    case briefing
-    case brain
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .calendars: "Calendars"
-        case .reminders: "Reminders"
-        case .briefing: "Briefing"
-        case .brain: "Brain"
-        }
-    }
-
-    /// One line on what the step is for.
-    public var line: String {
-        switch self {
-        case .calendars: ConnectorManifest.manifest(for: .calendar).reads
-        case .reminders: ConnectorManifest.manifest(for: .reminders).reads
-        case .briefing: "What the morning notification, the widget and Siri may show outside the lock."
-        case .brain: "Optional. Inglenook works without one, and Apple's on-device brain sends nothing anywhere."
-        }
-    }
-
-    /// Where the step stands, in a word or two, from the vault's own settings.
-    public func status(in vault: Vault) -> String {
-        switch self {
-        case .calendars:
-            ConnectorManifest.manifest(for: .calendar).label(for: vault.policy.grant(for: .calendar).access)
-        case .reminders:
-            ConnectorManifest.manifest(for: .reminders).label(for: vault.policy.grant(for: .reminders).access)
-        case .briefing: vault.briefing.level.label
-        case .brain: vault.brain.kind.name
-        }
-    }
-
-    /// Whether the step has been taken, for the tick beside it. A brain is optional and Inglenook
-    /// starts with Apple's own on this device, so that step is never left to do.
-    public func isDone(in vault: Vault) -> Bool {
-        switch self {
-        case .calendars: vault.policy.grant(for: .calendar).access >= .read
-        case .reminders: vault.policy.grant(for: .reminders).access >= .read
-        case .briefing: vault.briefing.level != .off
-        case .brain: true
-        }
-    }
-
-    /// The promise, as the set-up guide's opening lines.
-    public static let promise = [
-        "Nothing goes to us. There is no Inglenook server.",
-        "Every source starts switched off. You choose what Inglenook may read and change.",
-        "A brain only proposes. Deletes and anything that leaves the house wait for your tap."
-    ]
-
-    /// Under that list. The brain does start on, as Apple's model on this device, so the
-    /// line is about sources and says so (rule 3: a source's default is off).
-    public static let startHereFooter =
-        "Tap a row to switch it on. Every source is off until you do. The brain starts as Apple's on-device brain. You can change each of these later in Settings."
-}
-
-/// The set-up guide in Settings, Help: one decision to a screen, in this order. A first run opens the short set-up
-/// (`WhatIUse`) and not this. A choice is written the way Settings writes it, as it is tapped, so every source still
-/// starts off and nothing is switched on that the person didn't choose (rules 1 and 3). Fixed
-/// text: nothing here is read from the family's data.
+/// Something a person answers once, wherever it is asked: in the set-up, on a tab or on its own screen in Settings. Kept by
+/// name in `AppSettings.answered`, so it isn't asked again. Which was answered, never what was chosen.
 public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiable {
-    case welcome
     case people
     case calendars
     case reminders
     case briefing
     case brain
     case lock
-    case done
 
     public var id: String { rawValue }
-
-    /// The steps that ask something, for "2 of 6".
-    public static let questions: [OnboardingStep] = allCases.filter { $0 != .welcome && $0 != .done }
-
-    /// "2 of 6", or nil on the welcome and the list of answers.
-    public var progress: String? {
-        guard let index = Self.questions.firstIndex(of: self) else { return nil }
-        return "\(index + 1) of \(Self.questions.count)"
-    }
-
-    public var next: OnboardingStep? {
-        guard let index = Self.allCases.firstIndex(of: self), index + 1 < Self.allCases.count else { return nil }
-        return Self.allCases[index + 1]
-    }
-
-    public var previous: OnboardingStep? {
-        guard let index = Self.allCases.firstIndex(of: self), index > 0 else { return nil }
-        return Self.allCases[index - 1]
-    }
-
-    /// What the screen asks.
-    public var question: String {
-        switch self {
-        case .welcome: "Welcome to Inglenook"
-        case .people: "Who is in your family?"
-        case .calendars: "May Inglenook use your calendars?"
-        case .reminders: "May Inglenook use your reminders?"
-        case .briefing: "What may show while Inglenook is locked?"
-        case .brain: "Who answers your questions?"
-        case .lock: "When should Inglenook lock?"
-        case .done: "Your answers"
-        }
-    }
-
-    /// One or two sentences on what the choice is for.
-    public var detail: String {
-        switch self {
-        case .welcome: "Your family's week, kept on your own devices."
-        case .people: "Names let Inglenook say whose day is whose. Add as many as you like, or none."
-        case .calendars, .reminders: PrivacyLines.readLineWhateverTheState
-        case .briefing: "The morning notification, the widget and Siri work without Face ID, so you choose how much they may show."
-        case .brain: "A brain answers your questions and proposes changes for you to confirm. Inglenook works without one."
-        case .lock: "Inglenook opens with Face ID, Touch ID or your passcode."
-        case .done: "Tap an answer to change it."
-        }
-    }
-
-    /// The same, from the state: for calendars and reminders it says what the brains in use may
-    /// see of them, so "nothing is sent" is never said of a source a cloud brain is sent.
-    /// - Parameter brains: every brain some feature uses (`Vault.brainsInUse`).
-    public func detail(policy: AccessPolicy, brains: [BrainKind]) -> String {
-        switch self {
-        case .calendars: PrivacyLines.readLine(for: .calendar, policy: policy, brains: brains)
-        case .reminders: PrivacyLines.readLine(for: .reminders, policy: policy, brains: brains)
-        default: detail
-        }
-    }
-
-    /// Where the choice can be changed later, or nil where there is nothing to change.
-    public var changeLater: String? {
-        switch self {
-        case .welcome, .done: nil
-        case .people: "You can change this later in Settings, People."
-        case .calendars, .reminders: "You can change this later in Settings, Connections."
-        case .briefing: "You can change this later in Settings, Briefing."
-        case .brain: "You can change this later in Settings, Brain."
-        case .lock: "You can change this later in Settings."
-        }
-    }
 
     /// What an access level means for calendars or reminders, in a line. With no grant given, the
     /// Read and write line is conditional, so it is true whatever the grant says.
@@ -281,24 +142,6 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
             guard let grant else { return PrivacyLines.readAndWriteLineWhateverTheState(things: things) }
             return PrivacyLines.readAndWriteLine(things: things, on: reminders ? .reminders : .calendar,
                                                  grant: grant, brains: brains)
-        }
-    }
-
-    /// What a briefing level shows outside the lock, in a line.
-    public static func briefingLine(_ level: BriefingLevel) -> String {
-        switch level {
-        case .off: PrivacyLines.briefingOff
-        case .summary: "Numbers only, such as \u{201C}3 events, 1 clash\u{201D}."
-        case .details: "Each event with its time and who it's for."
-        }
-    }
-
-    /// When a lock delay locks, in a line.
-    public static func lockLine(_ delay: LockDelay) -> String {
-        switch delay {
-        case .atOnce: "Every time you leave it."
-        case .oneMinute: "If you're away for more than a minute."
-        case .fiveMinutes: "If you're away for more than five minutes."
         }
     }
 }

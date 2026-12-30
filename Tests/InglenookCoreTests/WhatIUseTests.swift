@@ -51,43 +51,47 @@ struct WhatIUseTests {
 
     // MARK: The short set-up
 
-    @Test("It asks only for what the choices need, one at a time, and once each")
-    func asks() {
+    @Test("The first time, one list of everything follows the choices, and what is on it is answered together")
+    func oneList() {
         var use = WhatIUse()
         use.begin()
         for area in [HelpArea.days, .meals, .money, .remembering] { use.tick(area, true) }
         #expect(use.page(policy()) == .choose)
         use.confirm()
+        #expect(use.page(policy()) == .connect)
+        let list = use.toList(policy())
+        #expect(list == ConnectionRun.offered)
         #expect(use.toAsk(policy()) == [.calendar, .reminders])
-        #expect(use.page(policy()) == .ask(.calendar))
-        use.answered(.calendar)
-        #expect(use.page(policy()) == .ask(.reminders))
-        // Not now is an answer too.
-        use.answered(.reminders)
-        #expect(use.page(policy()) == .done)
+        // Ticked or left, it is all answered by going past it.
+        use.answered(list: list)
+        #expect(use.page(policy(on: [.calendar])) == .done)
+        #expect(use.leftOff(policy(on: [.calendar])) == [.reminders])
         use.finish()
-        #expect(use.stage == nil)
-        #expect(use.chosen == [.days, .meals, .money, .remembering])
+        #expect(use.stage == nil && use.chosen == [.days, .meals, .money, .remembering])
     }
 
-    @Test("One that is on already isn't asked about, and one that needs nothing goes straight to the end")
-    func asksNothing() {
+    @Test("One that is on already isn't on the list, and later the list is only what something new needs")
+    func onlyWhatIsNeeded() {
         var use = WhatIUse()
-        use.begin()
-        use.tick(.days, true)
-        use.confirm()
-        #expect(use.page(policy(on: [.calendar])) == .done)
-        use = WhatIUse()
         use.begin()
         use.tick(.house, true)
         use.confirm()
+        #expect(!use.toList(policy(on: [.calendar, .weather])).contains(.calendar))
+        #expect(use.page(policy(on: ConnectionRun.offered)) == .done)
+        // Someone who had chosen before is shown what a new choice needs, and nothing else.
+        use = WhatIUse([.house])
+        use.begin()
+        use.tick(.daysOut, true)
+        use.confirm()
+        #expect(use.toList(policy()) == [.daysOut] && use.page(policy()) == .connect)
+        use = WhatIUse([.house])
+        use.begin()
+        use.tick(.meals, true)
+        use.confirm()
         #expect(use.page(policy()) == .done)
-        // Only sources with a switch, and at most three questions whatever is chosen.
-        use = WhatIUse(Set(HelpArea.allCases))
-        #expect(use.toAsk(policy()) == [.calendar, .daysOut, .reminders])
-        for id in use.toAsk(policy()) {
-            #expect(ConnectorManifest.manifest(for: id).isSwitchable && !HelpArea.why(id).isEmpty)
-            #expect(HelpArea.question(id).hasSuffix("?"))
+        // Everything any choice needs is on the list, with a switch and a line of its own.
+        for id in Set(HelpArea.allCases.flatMap(\.needs)) {
+            #expect(ConnectionRun.offered.contains(id) && ConnectorManifest.manifest(for: id).isSwitchable)
         }
     }
 
@@ -107,10 +111,12 @@ struct WhatIUseTests {
         use.leave()
         use = try reopened(use)
         #expect(use.isPartWay(policy()))
-        #expect(use.page(policy()) == .ask(.calendar))
+        #expect(use.page(policy()) == .connect)
         #expect(use.chosen == [.days, .meals])
-        // Calendars went on meanwhile, in Settings.
-        #expect(!use.isPartWay(policy(on: [.calendar])))
+        // Locked part-way through the prompts: the list opens again on what is left.
+        #expect(use.toList(policy(on: [.calendar])) == ConnectionRun.offered.filter { $0 != .calendar })
+        // Everything went on meanwhile, in Settings.
+        #expect(!use.isPartWay(policy(on: ConnectionRun.offered)))
     }
 
     @Test("Nothing ticked goes nowhere, and Skip leaves everything on show and isn't asked again")
@@ -256,8 +262,31 @@ struct WhatIUseTests {
         #expect(SettingsPlace.find("").count == SettingsPlace.allCases.count)
         #expect(SettingsPlace.find("laun") == [.house])
         #expect(SettingsPlace.find("bills").first == .bills)
-        #expect(SettingsPlace.find("zebra").isEmpty)
+        #expect(SettingsPlace.find("zebra").isEmpty && SettingsPlace.sources(for: "zebra").isEmpty && SettingsPlace.sources(for: "").isEmpty)
         // A person's choice never hides the screens that say what is kept and sent.
-        for place in [SettingsPlace.sentLog, .knows, .connections, .whatIUse, .people] { #expect(place.areas.isEmpty) }
+        for place in [SettingsPlace.sentLog, .knows, .connections, .whatIUse, .people, .lock] { #expect(place.areas.isEmpty) }
+    }
+
+    @Test("Ordinary words find the setting they are for", arguments: [
+        ("notifications", .briefing), ("notification", .briefing), ("alerts", .briefing), ("email", .emails), ("emails", .emails),
+        ("trains", .ways), ("tube", .ways), ("backup", .backup), ("back up", .backup), ("new phone", .backup), ("devices", .backup),
+        ("private chat", .pastConversations), ("history", .pastConversations), ("invite", .people), ("partner", .people), ("kids", .people),
+        ("alarm", .checkIns), ("tablets", .checkIns), ("keys", .brain), ("api key", .brain), ("budgets", .money), ("bank", .money),
+        ("weight", .healthPlan), ("diet", .healthPlan), ("dark mode", .look), ("theme", .look), ("lock when you leave", .lock), ("passcode", .lock),
+        ("face id", .lock), ("face id", .moneyLock), ("where I live", .people), ("postcode", .people), ("allergies", .people),
+        ("how do I turn off notifications", .briefing), ("change my town", .people), ("read aloud", .voice), ("presents", .gifts),
+        ("set up", .whatIUse), ("version", .about), ("cookery book", .recipes), ("card payments", .savePayments), ("privacy", .knows)
+    ] as [(String, SettingsPlace)])
+    func ordinaryWords(_ typed: String, _ place: SettingsPlace) {
+        #expect(SettingsPlace.find(typed).contains(place), "\(typed)")
+    }
+
+    @Test("A source in Connections is found the same way", arguments: [
+        ("web", .webSearch), ("google", .gmail), ("email", .mail), ("news", .news), ("trains", .nationalRail), ("bus", .tflStatus), ("capture", .capture),
+        ("school letter", .capture), ("invites", .invites), ("camera", .photos), ("barcode", .foodLabels), ("location", .travel), ("weather", .weather),
+        ("smart lights", .homeAssistant), ("text", .messages), ("steps", .healthSteps), ("weight", .healthWeight)
+    ] as [(String, ConnectorID)])
+    func ordinaryWordsForSources(_ typed: String, _ id: ConnectorID) {
+        #expect(SettingsPlace.sources(for: typed).contains(id), "\(typed)")
     }
 }

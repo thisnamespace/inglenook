@@ -121,34 +121,23 @@ struct PrivacyLinesTests {
         #expect(line == PrivacyLines.readLineWhateverTheState)
     }
 
-    @Test func theWalkThroughsStepsUseTheSameLines() {
-        let policy = policy(cloud: .summary)
-        #expect(OnboardingStep.calendars.detail(policy: policy, brains: [.claude])
-            == PrivacyLines.readLine(for: .calendar, policy: policy, brains: [.claude]))
-        for step in [OnboardingStep.calendars, .reminders] {
-            #expect(!step.detail.contains("copied or sent"))
-            #expect(step.detail.contains("unless you allow it"))
-        }
-        #expect(OnboardingStep.people.detail(policy: policy, brains: [.claude]) == OnboardingStep.people.detail)
+    /// The list of ticks names a brain off the device only when it would be sent some of the source.
+    @Test func theListOfTicksSaysWhoWouldSeeASource() {
+        #expect(ConnectionRun.line(for: .calendar, policy: AccessPolicy(), brains: [.claude]) == ConnectionRun.line(for: .calendar))
+        let seen = ConnectionRun.line(for: .calendar, policy: policy(cloud: .summary), brains: [.claude])
+        #expect(seen.contains("Claude") && seen.hasPrefix(ConnectionRun.line(for: .calendar)))
+        #expect(!ConnectionRun.line(for: .calendar, policy: policy(cloud: .summary), brains: [.onDevice]).contains("may see"))
     }
 
     // MARK: Everything starts off (d)
 
-    @Test func theWelcomeSaysEverySourceStartsOffWhichIsSoWhileTheBrainStartsOn() {
+    @Test func everySourceStartsOffWhileTheBrainStartsOn() {
         let vault = Vault.fresh
         // What starts off: every source (rule 3).
         #expect(vault.policy.enabledConnectors.isEmpty)
         for manifest in ConnectorManifest.all { #expect(vault.policy.grant(for: manifest.id).access == .off) }
         // What starts on: Apple's model on this device.
         #expect(vault.brain.kind == .onDevice)
-        #expect(SetupStep.brain.isDone(in: vault))
-        for line in SetupStep.promise + [SetupStep.startHereFooter] {
-            #expect(!line.contains("Everything starts"))
-            #expect(!line.contains("Everything is off"))
-        }
-        #expect(SetupStep.promise.contains { $0.contains("Every source starts switched off") })
-        #expect(SetupStep.startHereFooter.contains("Every source is off"))
-        #expect(SetupStep.startHereFooter.contains("The brain starts as Apple's on-device brain"))
     }
 
     // MARK: Sends to (e)
@@ -210,7 +199,7 @@ struct PrivacyLinesTests {
     // MARK: Briefing off (h)
 
     @Test func briefingOffSaysWhatStillShowsAndNoMore() {
-        let line = OnboardingStep.briefingLine(.off)
+        let line = PrivacyLines.briefingOff
         #expect(!line.contains("Nothing shows outside Inglenook"))
         // What still shows: a check-in's notification, with no question, title or name (rule 10).
         let checkIn = CheckIn(subject: .own(question: "Has Percy taken the inhaler?"), person: "Percy", start: 8 * 60, lastAsk: 9 * 60,

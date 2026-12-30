@@ -22,7 +22,7 @@ public enum HomeAside: String, CaseIterable, Sendable, Hashable {
     case skills, mailDates
     case dinnerTonight, afterDinner
     case outing, craft, gifts, questions, lookBack, nextWeek, statement
-    case hiddenCalendars, startHere, extraSupport
+    case hiddenCalendars, extraSupport
 }
 
 public enum HomeCardID: Hashable, Sendable, Identifiable {

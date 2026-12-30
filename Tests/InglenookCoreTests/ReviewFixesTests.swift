@@ -189,24 +189,20 @@ struct ReviewFixesTests {
 
     // MARK: The first-run list
 
-    @Test func theListShowsWhereEachStepStandsOnAFreshInstall() {
+    @Test func aFreshInstallHasNotSeenTheSetUpAndHasNothingOn() {
         let vault = Vault.fresh
-        #expect(SetupStep.calendars.status(in: vault) == "Off")
-        #expect(SetupStep.reminders.status(in: vault) == "Off")
-        #expect(SetupStep.briefing.status(in: vault) == BriefingSettings.off.level.label)
-        #expect(SetupStep.brain.status(in: vault) == BrainKind.onDevice.name)
-        // Nothing is ticked on a new vault but the brain, which is optional.
-        #expect(!SetupStep.calendars.isDone(in: vault))
-        #expect(!SetupStep.reminders.isDone(in: vault))
-        #expect(!SetupStep.briefing.isDone(in: vault))
-        #expect(SetupStep.brain.isDone(in: vault))
+        #expect(ConnectorManifest.manifest(for: .calendar).label(for: vault.policy.grant(for: .calendar).access) == "Off")
+        #expect(vault.briefing.level == .off && vault.brain.kind == .onDevice)
         #expect(!vault.app.welcomeSeen)
         #expect(!vault.app.setupHidden)
+        #expect(vault.whatIUse.isOffered && vault.app.answered.isEmpty)
     }
 
-    @Test func aStepSaysWhatItsSourceReadsInTheManifestsWords() {
-        #expect(SetupStep.calendars.line == ConnectorManifest.manifest(for: .calendar).reads)
-        #expect(SetupStep.reminders.line == ConnectorManifest.manifest(for: .reminders).reads)
+    @Test func everyRowOnTheListSaysWhatItIsForInALine() {
+        for id in ConnectionRun.offered {
+            let line = ConnectionRun.line(for: id)
+            #expect(line.hasSuffix(".") && line.count < 150 && !line.contains("\u{2014}"), "\(id)")
+        }
     }
 
     // MARK: Checking a key
@@ -271,24 +267,11 @@ struct ReviewFixesTests {
         #expect(BrainKeyCheck.worked(.ollama, models: 3) == "Ollama answered: 3 models.")
     }
 
-    // MARK: The walk-through
+    // MARK: What was answered
 
-    @Test func theWalkThroughAsksSixThingsInOrder() {
-        #expect(OnboardingStep.questions == [.people, .calendars, .reminders, .briefing, .brain, .lock])
-        #expect(OnboardingStep.welcome.progress == nil)
-        #expect(OnboardingStep.people.progress == "1 of 6")
-        #expect(OnboardingStep.lock.progress == "6 of 6")
-        #expect(OnboardingStep.done.progress == nil)
-        #expect(OnboardingStep.welcome.previous == nil)
-        #expect(OnboardingStep.welcome.next == .people)
-        #expect(OnboardingStep.done.next == nil)
-        #expect(OnboardingStep.done.previous == .lock)
-    }
-
-    @Test func everyQuestionSaysWhereToChangeItLater() {
-        for step in OnboardingStep.questions {
-            #expect(step.changeLater?.hasPrefix("You can change this later in Settings") == true)
-        }
+    /// The names are in vaults already, so they stay as they are.
+    @Test func whatIsAnsweredIsKeptUnderTheSameNames() {
+        #expect(OnboardingStep.allCases.map(\.rawValue) == ["people", "calendars", "reminders", "briefing", "brain", "lock"])
     }
 
     @Test func tipsShowUntilPutAwayAndAnOlderVaultShowsThem() throws {

@@ -26,7 +26,17 @@ public enum PrivacyLines {
             .joined(separator: " ")
     }
 
-    // MARK: Reading a source (the walk-through, and a tab whose source was never asked about)
+    /// What a brain off this device that is in use would be sent of a source once it is on. Nil when none would.
+    static func brainsWouldSee(_ connector: ConnectorID, policy: AccessPolicy, brains: [BrainKind]) -> String? {
+        var chosen = policy
+        var grant = policy.grant(for: connector)
+        grant.access = max(grant.access, .read)
+        chosen.set(grant, for: connector)
+        let seeing = cloudBrainsSeeing(connector, policy: chosen, brains: brains)
+        return seeing.isEmpty ? nil : maySee(seeing, manifest: ConnectorManifest.manifest(for: connector))
+    }
+
+    // MARK: Reading a source (the list of ticks, and a tab whose source was never asked about)
 
     /// Said where nothing is known of the state. True in every state, because it is conditional.
     public static let readLineWhateverTheState =
@@ -49,7 +59,7 @@ public enum PrivacyLines {
         return readLineWhateverTheState
     }
 
-    // MARK: Read and write (the walk-through, and a tab whose source was never asked about)
+    // MARK: Read and write (a tab whose source was never asked about)
 
     /// True when some change to this source would run without a tap, for a brain in use: the user
     /// chose Allow and tell me for it, and the brain is Apple's on this device or they let cloud

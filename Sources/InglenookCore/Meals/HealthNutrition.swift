@@ -80,7 +80,7 @@ public enum HealthNutrition {
     /// Why Health can't be linked yet, or nil when it can.
     public static func problem(in book: ProfileBook) -> String? {
         guard let person = book.ownerProfile else {
-            return "Say which profile is you in Settings, People first: Apple Health holds one person's figures."
+            return "Say which one is you: Apple Health holds one person's figures."
         }
         return person.stage == .child ? "There is no Apple Health link for a child's profile." : nil
     }

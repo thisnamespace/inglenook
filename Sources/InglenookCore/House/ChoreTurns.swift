@@ -21,6 +21,10 @@ public struct ChoreTurns: Codable, Sendable, Hashable {
 
     enum CodingKeys: String, CodingKey { case people, from, missing }
 
+    mutating func rename(_ old: String, to new: String) {
+        people = people.map { ProfileText.isSame($0, old) ? new : $0 }
+    }
+
     /// It takes two to take turns.
     public var isShared: Bool { people.count >= Self.fewest }
 

@@ -100,6 +100,20 @@ public struct StarBook: Codable, Sendable, Equatable {
         return people.contains(person)
     }
 
+    /// Someone has another name now, so what they earned, are saving for and traded goes with it.
+    mutating func rename(_ old: String, to new: String) {
+        func now(_ name: String) -> String { ProfileText.isSame(name, old) ? new : name }
+        var named: [String] = []
+        for person in people.map(now) where !named.contains(person) { named.append(person) }
+        people = named
+        for index in awards.indices { awards[index].person = now(awards[index].person) }
+        for index in goals.indices { goals[index].person = now(goals[index].person) }
+        for index in rewards.indices { rewards[index].person = rewards[index].person.map(now) }
+        for index in trades.indices { trades[index].person = now(trades[index].person) }
+        carried = Dictionary(carried.map { (now($0.key), $0.value) }, uniquingKeysWith: +)
+        spent = Dictionary(spent.map { (now($0.key), $0.value) }, uniquingKeysWith: +)
+    }
+
     // MARK: Values
 
     public func value(of choreID: String) -> Int { values[choreID] ?? 1 }

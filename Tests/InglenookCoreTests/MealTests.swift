@@ -2308,7 +2308,7 @@ struct MealBrainTests {
         #expect(HealthNutrition.person(in: profiles) == nil)
         #expect(HealthNutrition.problem(in: profiles) == "There is no Apple Health link for a child's profile.")
         profiles.owner = nil
-        #expect(HealthNutrition.problem(in: profiles)?.hasPrefix("Say which profile is you") == true)
+        #expect(HealthNutrition.problem(in: profiles)?.hasPrefix("Say which one is you") == true)
     }
 
     @Test func anEntryIsThePersonsOwnPortionAtTheMealsTime() throws {

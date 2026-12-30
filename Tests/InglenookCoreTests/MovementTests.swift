@@ -67,16 +67,18 @@ struct MovementTests {
         #expect(NetworkGuard(policy: Self.both(), brain: .onDevice).allowedHosts.isEmpty)
     }
 
-    /// The app asks iOS only from the switch, and for that one kind. It can't be built here, so this
-    /// reads its source, as `OutsideClearingSourceTests` does.
+    /// The app asks iOS only as a source is switched on, by itself or with others ticked, and for those kinds alone. It
+    /// can't be built here, so this reads its source, as `OutsideClearingSourceTests` does.
     @Test func theAppAsksHealthOnlyAsASourceIsSwitchedOn() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
         let asking = files.filter { $0.source.contains("HealthMovementStore.requestAccess(") }
         #expect(asking.map { ($0.path as NSString).lastPathComponent } == ["AppModel+Movement.swift"])
         let opening = files.filter { $0.source.contains("openMovement(") }.map { ($0.path as NSString).lastPathComponent }
-        #expect(Set(opening) == ["AppModel+Movement.swift", "AppModel.swift"])
-        let grant = try #require(OutsideClearingSourceTests.body(of: "func setGrant(", in: OutsideClearingSourceTests.source(OutsideClearingSourceTests.model)))
-        #expect(grant.contains("openMovement("))
+        #expect(Set(opening) == ["AppModel+Movement.swift", "AppModel+Connections.swift", "AppModel.swift"])
+        let grant = try #require(OutsideClearingSourceTests.body(of: "func saveGrant(", in: OutsideClearingSourceTests.source(OutsideClearingSourceTests.model)))
+        #expect(grant.contains("openMovement([id])"))
+        let run = try #require(OutsideClearingSourceTests.body(of: "func switchOn(", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+Connections.swift")))
+        #expect(run.contains("openMovement(kinds)"))
     }
 
     @Test func onlyForTheAdultWhoseDeviceItIs() throws {
