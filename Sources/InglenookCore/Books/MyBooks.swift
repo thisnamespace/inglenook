@@ -4,7 +4,7 @@ import Foundation
 // their own words. It is theirs and not the family's. It is in the vault, listed in What Inglenook knows, and goes
 // only between that person's own devices, sealed. Every book starts Only me. No screen, widget, notification or
 // Board outside this one says anything about it, and a brain is shown it only for a question about books, at the
-// level chosen in Connections, which starts at Off (`BookBrief`). Nothing here counts days or sets a target: a goal
+// level chosen in Connections, which starts at Off (`BookBrief`), and one that is Only me never leaves the device. Nothing here counts days or sets a target: a goal
 // is there only if they type one.
 
 public enum BookState: String, Codable, Sendable, CaseIterable, Hashable, Identifiable {
@@ -204,6 +204,15 @@ public struct Book: Codable, Sendable, Hashable, Identifiable {
         opinion = Self.words([opinion, words].compactMap { $0 }.joined(separator: "\n\n"))
     }
 
+    /// The details a look-up gave, only where there are none. What they wrote is never changed.
+    public mutating func take(_ found: BookLookUp.Found) {
+        if title.isEmpty { title = Self.line(found.title, Self.maxTitle) ?? "" }
+        author = author ?? Self.line(found.author, 120)
+        year = year ?? found.year
+        pages = pages ?? found.pages
+        series = series ?? Self.line(found.series, 120)
+    }
+
     /// Fills in what isn't known from another record of the same book. What is here already stays.
     mutating func fill(from other: Book) {
         author = author ?? other.author
@@ -280,6 +289,30 @@ enum BookWords {
         if bothKnown, left != right { return false }
         if key(a.title) == key(b.title) { return !key(a.title).isEmpty }
         return bothKnown && short(a.title) == short(b.title)
+    }
+}
+
+/// Finds a book among many without comparing it with every one: a file may hold thousands.
+struct BookIndex {
+    private var places: [String: [Int]] = [:]
+
+    init(_ books: [Book]) {
+        for (place, book) in books.enumerated() { add(book, at: place) }
+    }
+
+    private static func keys(_ book: Book) -> Set<String> {
+        var keys: Set<String> = ["t " + BookWords.key(book.title), "s " + BookWords.short(book.title)]
+        if let isbn = book.isbn { keys.insert("i " + isbn) }
+        return keys
+    }
+
+    mutating func add(_ book: Book, at place: Int) {
+        for key in Self.keys(book) { places[key, default: []].append(place) }
+    }
+
+    func place(of book: Book, in books: [Book]) -> Int? {
+        let near = Set(Self.keys(book).flatMap { places[$0] ?? [] }).sorted()
+        return near.first { books.indices.contains($0) && BookWords.same(books[$0], book) }
     }
 }
 
@@ -403,7 +436,13 @@ public struct MyBooks: Codable, Sendable, Equatable {
         guard !said.title.isEmpty else { return nil }
         if let index = books.firstIndex(where: { BookWords.same($0, said) }) {
             let before = books[index]
-            books[index].move(to: said.state, on: said.finishedOn ?? said.startedOn ?? day)
+            let when = said.finishedOn ?? said.startedOn ?? day
+            if Self.isSameReading(before, as: said.state, on: when) {
+                // Said again, or put right: never a second reading.
+                if let given = said.finishedOn { books[index].finishedOn = given }
+            } else {
+                books[index].move(to: said.state, on: when)
+            }
             // What was just said is the newer word on these.
             if let stars = said.halfStars { books[index].halfStars = stars }
             if let format = said.format { books[index].format = format }
@@ -419,6 +458,13 @@ public struct MyBooks: Codable, Sendable, Equatable {
         }
         books.append(book)
         return BookLogged(id: book.id, before: nil)
+    }
+
+    /// Finished or given up already, and within a month of when it is said to be.
+    private static func isSameReading(_ book: Book, as state: BookState, on day: String) -> Bool {
+        guard book.state == state, state == .finished || state == .gaveUp, let last = book.finishedOn,
+              let days = MealDay.days(from: last, to: day) else { return false }
+        return abs(days) <= 31
     }
 
     public mutating func undo(_ logged: BookLogged) {
@@ -440,11 +486,13 @@ public struct MyBooks: Codable, Sendable, Equatable {
     @discardableResult
     public mutating func bringIn(_ found: [Book]) -> (added: Int, joined: Int) {
         var added = 0, joined = 0
+        var index = BookIndex(books)
         for book in found where !book.title.isEmpty {
-            if let index = books.firstIndex(where: { BookWords.same($0, book) }) {
-                books[index].join(book)
+            if let place = index.place(of: book, in: books) {
+                books[place].join(book)
                 joined += 1
             } else if books.count < Self.most {
+                index.add(book, at: books.count)
                 books.append(book)
                 added += 1
             }
@@ -481,7 +529,7 @@ extension Vault {
         booksAreYours ? nil : books.person.flatMap(profiles.profile)?.name
     }
 
-    /// Started, and yours: what the conversation and Home may use.
+    /// Started, and yours: what the conversation may use.
     public var booksOpen: Bool { books.isOn && booksAreYours }
 
     public mutating func startBooks() {

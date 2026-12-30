@@ -21,8 +21,10 @@ public enum BookText {
     }
 
     /// Under a title: "Nora Fell, finished 12 June, 4½ stars".
-    public static func line(_ book: Book, now: Date = Date(), calendar: Calendar = .current) -> String {
-        var parts = [book.author].compactMap { $0 }
+    /// - Parameter author: false where who wrote it is said already.
+    public static func line(_ book: Book, now: Date = Date(), calendar: Calendar = .current, author: Bool = true) -> String {
+        let writer = author ? book.author : nil
+        var parts = [writer].compactMap { $0 }
         switch book.state {
         case .reading: parts.append(book.startedOn.map { "started \(day($0, now: now, calendar: calendar))" } ?? "reading")
         case .finished: parts.append(book.finishedOn.map { "finished \(day($0, now: now, calendar: calendar))" } ?? "finished")
@@ -31,8 +33,10 @@ public enum BookText {
             if let who = book.lentBy { parts.append("lent by \(who)") } else if let who = book.recommendedBy { parts.append("\(who) recommended it") }
         }
         if let stars = book.halfStars { parts.append(self.stars(stars)) }
-        guard let first = parts.first else { return book.state.label }
-        return ([book.author == nil ? first.prefix(1).uppercased() + first.dropFirst() : first] + parts.dropFirst()).joined(separator: ", ")
+        guard !parts.isEmpty else { return book.state.label }
+        // With no author first, the line starts with a small letter.
+        if writer == nil { parts[0] = SearchShield.capitalisedFirst(parts[0]) }
+        return parts.joined(separator: ", ")
     }
 
     public static func count(_ books: Int) -> String { books == 1 ? "1 book" : "\(books) books" }
@@ -48,7 +52,10 @@ public enum BookText {
 
     public static func logged(_ book: Book, wasHere: Bool, asks: Bool, now: Date = Date(), calendar: Calendar = .current) -> String {
         let today = MealDay.stamp(now, calendar: calendar)
-        func when(_ day: String?) -> String { day == nil || day == today ? "" : ", \(self.day(day ?? "", now: now, calendar: calendar))" }
+        func when(_ stamp: String?) -> String {
+            guard let stamp, stamp != today else { return "" }
+            return ", " + day(stamp, now: now, calendar: calendar)
+        }
         let words = switch book.state {
         case .finished: "\(book.named) is down as finished\(when(book.finishedOn))."
         case .reading: "You're reading \(book.named)\(when(book.startedOn))."
@@ -94,7 +101,7 @@ public enum BookNext {
             if let who = book.recommendedBy { return (2, place, Pick(book: book, why: "\(who) recommended it")) }
             return (3, place, Pick(book: book, why: place == 0 ? "It has waited longest" : "It's on your list"))
         }
-        return ranked.sorted { ($0.rank, $0.place) < ($1.rank, $1.place) }.map(\.pick)
+        return ranked.sorted { ($0.rank, $0.place) < ($1.rank, $1.place) }.map { $0.pick }
     }
 }
 
