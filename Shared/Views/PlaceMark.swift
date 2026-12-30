@@ -23,15 +23,20 @@ struct PlaceMark: View {
             }
         }
         .accessibilityHidden(true)
-        .task { await model.openCompanyLogos() }
+        .task {
+            await model.openCompanyLogos()
+            await model.openHomeLogos()
+        }
     }
 
-    /// The first there is (`PlaceFace.sources`): the person's own, the one that came with the app, then one got by Company logos.
+    /// The first there is (`PlaceFace.sources`): the person's own, the one that came with the app, one from the family's own home, then one got by
+    /// Company logos.
     private func picture(_ look: PlaceLook?) -> CGImage? {
-        for source in face.sources(look: look, bundled: BundledLogoShelf.shared.ids, downloads: model.vault.companyLogosOn) {
+        for source in face.sources(look: look, bundled: BundledLogoShelf.shared.ids, home: model.vault.homeLogosOn, downloads: model.vault.companyLogosOn) {
             let image = switch source {
             case .chosen(let picture): model.companyLogoShelf.image(from: picture)
             case .bundled(let id): BundledLogoShelf.shared.image(for: id)
+            case .fromHome(let id): model.homeLogoShelf.image(for: id)
             case .downloaded(let id): model.companyLogoShelf.image(for: id)
             }
             if let image { return image }

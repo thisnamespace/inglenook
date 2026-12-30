@@ -10,7 +10,9 @@ public struct PretendAbilities: Sendable {
         var undone = false
     }
 
-    public var list: [[String: Any]] { Self.everything + photos + more }
+    public var list: [[String: Any]] { (isEmpty ? [] : Self.everything + photos) + more }
+    /// It offers nothing but what was added.
+    public var isEmpty = false
     /// Added to the list, or in the place of one with the same id, to try a home that changes its mind.
     public var added = "[]"
     /// Small pictures, by the name of what each is of. A test's are a few bytes, and the seed's are drawn.

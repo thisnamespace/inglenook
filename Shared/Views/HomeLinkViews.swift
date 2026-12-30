@@ -25,6 +25,13 @@ struct HomeLinkSettingsSection: View {
                     SettingsRow("Rooms", systemImage: "lightbulb", tint: Brand.brass)
                 }
             }
+            if model.vault.homeAbilitiesOn {
+                NavigationLink {
+                    HomeAbilitiesView()
+                } label: {
+                    SettingsRow("From your home", systemImage: "play.tv", tint: Brand.brass)
+                }
+            }
         } header: {
             SectionHeader("Home")
         }
@@ -57,6 +64,7 @@ struct HomeLinkView: View {
                 status(link)
                 questions
                 HomeControlSwitchSection()
+                HomeAbilitiesSwitchSection()
                 choices(link)
                 exactly(link)
                 unlink(link)

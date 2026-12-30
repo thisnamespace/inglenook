@@ -124,6 +124,9 @@ public enum HomeAbilityWords {
 /// The check every ability passes before anything is asked, whoever or whatever chose it: the counterpart of
 /// `ActionValidator`, with the same answers (rule 4). A model may only ever choose which ability is meant.
 public enum HomeAbilityGate {
+    /// What a change is listed as where actions are.
+    public static let tool = "home.ability"
+
     /// Whose phone it is.
     public enum Phone: Sendable, Equatable { case adult, child }
 

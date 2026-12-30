@@ -321,6 +321,18 @@ public struct HomeAnswer: Decodable, Sendable, Equatable {
         guard c.contains(.shapes) || result != nil else { throw HomeLinkError.unreadable }
     }
 
+    /// The next page of the same answer, put after this one.
+    public func adding(_ more: HomeAnswer) -> HomeAnswer {
+        var whole = more
+        guard case .list(let title, let before)? = shapes.last, case .list(_, let after)? = more.shapes.first else {
+            whole.shapes = Array((shapes + more.shapes).prefix(Self.mostShapes))
+            return whole
+        }
+        whole.shapes = Array(shapes.dropLast()) + [.list(title, Self.once(before + after, most: 200))] + Array(more.shapes.dropFirst())
+        whole.isPartial = isPartial || more.isPartial
+        return whole
+    }
+
     /// Each id once, and no more than so many.
     static func once(_ items: [HomeItem], most: Int) -> [HomeItem] {
         var seen = Set<String>()

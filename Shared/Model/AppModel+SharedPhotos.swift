@@ -5,5 +5,5 @@ import InglenookCore
 // one). Nil while photos from the home are off, on a child's phone, or with no home linked, so a feature that uses them has
 // to work without.
 extension AppModel {
-    var sharedPhotos: (any SharedPhotoSource)? { nil }
+    var sharedPhotos: (any SharedPhotoSource)? { photosAtHomeOn ? HomeSharedPhotos(model: self) : nil }
 }

@@ -50,6 +50,7 @@ extension WhatWasSent {
         if let sent = exchange.web?.sent, let kind = exchange.web?.searcher { return .webSearch(sent, with: kind) }
         if result.sentTo == ConnectorManifest.appleWeatherDestination { return .weather(named: exchange.weather?.named == true) }
         if exchange.weather != nil, result.sentTo != nil { return .placeNotFound }
+        if HomeAbilitySession.shared.turns[exchange.id] != nil { return .home }
         if exchange.plainly, result.sentTo == ConnectorManifest.appleMapsDestination { return .dayOut(weather: result.sentSources?.contains(.weather) == true) }
         if result.sentTo != nil, result.sawMail { return .mail }
         guard !AskAttribution.hasNoBrain(exchange), let brain = exchange.brain else { return .plainly }

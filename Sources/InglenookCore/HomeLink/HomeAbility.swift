@@ -54,8 +54,8 @@ public struct HomeSort: Codable, Sendable, Hashable, Comparable {
 }
 
 /// One thing an ability needs to be told. Never whose: an age or a number of minutes says enough.
-public struct HomeNeed: Decodable, Sendable, Hashable, Identifiable {
-    public enum Kind: String, Sendable, CaseIterable, Hashable {
+public struct HomeNeed: Codable, Sendable, Hashable, Identifiable {
+    public enum Kind: String, Codable, Sendable, CaseIterable, Hashable {
         case words, day, number, minutes
         /// The age it has to suit, which the app fills in.
         case age
@@ -65,7 +65,7 @@ public struct HomeNeed: Decodable, Sendable, Hashable, Identifiable {
         case thing
     }
 
-    public struct Choice: Decodable, Sendable, Hashable, Identifiable {
+    public struct Choice: Codable, Sendable, Hashable, Identifiable {
         public var id: String
         public var name: String
 
@@ -119,7 +119,7 @@ public struct HomeNeed: Decodable, Sendable, Hashable, Identifiable {
 }
 
 /// One thing the home can do, as it describes itself.
-public struct HomeAbility: Decodable, Sendable, Hashable, Identifiable {
+public struct HomeAbility: Codable, Sendable, Hashable, Identifiable {
     static let longestName = 40, longestAbout = 140, mostPhrases = 12, longestPhrase = 80, mostNeeds = 6, longestID = 64
 
     public var id: String
@@ -174,6 +174,19 @@ public struct HomeAbility: Decodable, Sendable, Hashable, Identifiable {
         }
         guard read.count <= Self.mostNeeds, Self.isID(id), version > 0, !name.isEmpty, !about.isEmpty else { throw HomeLinkError.unreadable }
         needs = read
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(version, forKey: .version)
+        try c.encode(name, forKey: .name)
+        try c.encode(about, forKey: .about)
+        try c.encode(sort, forKey: .sort)
+        try c.encode(phrases, forKey: .phrases)
+        try c.encode(needs, forKey: .needs)
+        try c.encode(changes ? "change" : "read", forKey: .does)
+        try c.encode(undoes, forKey: .undoes)
     }
 
     /// A need, and whether it has to be there even when the rest of it can't be read.
@@ -283,6 +296,11 @@ public struct HomeAbilities: Sendable, Equatable {
         public var sort: HomeSort
         public var abilities: [HomeAbility]
         public var id: String { sort.raw }
+
+        public init(sort: HomeSort, abilities: [HomeAbility]) {
+            self.sort = sort
+            self.abilities = abilities
+        }
     }
 
     /// By sort, for a screen. The photo abilities this version treats specially have a screen of their own.

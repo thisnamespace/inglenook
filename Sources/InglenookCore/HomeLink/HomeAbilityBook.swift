@@ -51,13 +51,16 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
     /// How many weeks running something is asked for at the same time before a routine is offered.
     public static let weeksToOffer = 3
 
-    /// A yes to one ability, for exactly what was shown.
+    /// A yes to one ability, for exactly what was shown. What it is and the phrases for it are kept, so a question is
+    /// matched here and the home isn't asked for its list each time.
     public struct Yes: Codable, Sendable, Hashable {
-        public var name: String
+        public var ability: HomeAbility
         public var print: String
         public var at: Date
         /// A change that goes without a tap each time. Only where `HomeAbilityRules.alwaysWaits` lets it.
         public var goesByItself = false
+
+        public var name: String { ability.name }
     }
 
     /// When one ability was last asked for, to notice a habit. No date is older than a week or so.
@@ -93,7 +96,7 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
     /// Anything missing or unreadable is as if it had never been chosen.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        yeses = ((try? c.decodeIfPresent([String: Yes].self, forKey: .yeses)) ?? nil) ?? [:]
+        yeses = (((try? c.decodeIfPresent([String: Lenient<Yes>].self, forKey: .yeses)) ?? nil) ?? [:]).compactMapValues(\.value)
         people = ((try? c.decodeIfPresent([String: UUID].self, forKey: .people)) ?? nil) ?? [:]
         let modes = ((try? c.decodeIfPresent([String: String].self, forKey: .learning)) ?? nil) ?? [:]
         // A choice this version can't read is Off, never something looser.
@@ -129,6 +132,11 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
 
     public func isOn(_ ability: HomeAbility) -> Bool { standing(of: ability) == .on }
 
+    /// Every one that is on, as it was said yes to. One that no longer matches its own fingerprint isn't.
+    public var on: [HomeAbility] {
+        yeses.values.filter { $0.ability.print == $0.print && !HomeAbilityRules.isRefused($0.ability) }.map(\.ability).sorted { $0.id < $1.id }
+    }
+
     /// From the card that said what it does. Off forgets the yes and any routine it had.
     public mutating func set(_ on: Bool, _ ability: HomeAbility, at now: Date) {
         guard on, !HomeAbilityRules.isRefused(ability) else {
@@ -136,7 +144,7 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
             asked[ability.id] = nil
             return
         }
-        yeses[ability.id] = Yes(name: ability.name, print: ability.print, at: now)
+        yeses[ability.id] = Yes(ability: ability, print: ability.print, at: now)
     }
 
     /// Off from the list of what is known, where the home may not be in reach to say more than the name.
@@ -152,6 +160,8 @@ public struct HomeAbilityBook: Codable, Sendable, Equatable {
             gone.append(yeses[ability.id]?.name ?? ability.name)
             takeBack(ability.id)
         }
+        // The same thing said in new ways is still the same thing.
+        for ability in list where isOn(ability) { yeses[ability.id]?.ability = ability }
         return gone.sorted()
     }
 

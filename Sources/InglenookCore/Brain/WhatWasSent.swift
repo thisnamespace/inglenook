@@ -63,6 +63,10 @@ public struct WhatWasSent: Sendable, Equatable {
                             "Apple never got your question, who is going or why. No AI was asked, and none was told."], listedInSentLog: true)
     }
 
+    /// Something asked of the family's own home, by plain code (`HomeAbility`).
+    public static let home = WhatWasSent(lines: ["Your own home answered this. This phone asked it straight, sealed so that nothing on the way can read it. No AI off this phone was asked, and none was told.",
+                                                 "The answer goes when Inglenook locks. It isn't kept with this conversation."], listedInSentLog: true)
+
     /// An email looked for in Gmail by plain code.
     public static let mail = WhatWasSent(lines: ["Inglenook looked in Gmail itself, from this device. Google was sent the words it searched your inbox for. No AI was asked, or shown an email."],
                                          listedInSentLog: true)

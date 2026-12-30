@@ -16,6 +16,12 @@ import InglenookCore
 ///   "-InglenookSeedHomeBare" this phone may have them and there are none.
 /// - "-InglenookSeedSpoken" beside "-InglenookSeedHomeLink": Spoken at home is on, with a few invented questions waiting.
 ///
+/// - "-InglenookSeedFromHome" beside "-InglenookSeedHomeLink": what the home can do through the services it holds, all of it
+///   said yes to (`HomeAbilitySeed`). With "-InglenookSeedHomeBare" it offers nothing, with "-InglenookSeedFromHomeNew"
+///   nothing has been said yes to yet, and with "-InglenookSeedFromHomeChild" the phone is a child's.
+///
+/// "-InglenookOpenSettings" also opens `fromhome`, `fromhomeread` and `fromhomechange` for one ability of each sort,
+/// `homepeople`, `homephotos`, `homethisday`, `homealbums` and `homeremember`.
 /// "-InglenookOpenSettings" opens `homelink`, `homelinknext` for See exactly what goes, `homecontrol` for the rooms,
 /// `homeautomations`, `homecharts`, `homechart`, `homechores` and `homepresents` for one child's, `homestickers`,
 /// `homestays` and `spokenathome`.
@@ -72,6 +78,7 @@ enum HomeLinkSeed {
             vault.profiles.owner = vault.profiles.people.first { $0.stage == .adult }?.id
         }
         home.things.also.insert("spoken")
+        if HomeAbilitySeed.isOn { HomeAbilitySeed.fill(&vault, home: &home, now: now) }
         if hasSpoken, !isBare {
             for (question, answer, room, minutes) in [("How long do you boil an egg?", "About eight minutes for a hard one.", "Kitchen", 25.0),
                                                       ("Will it rain tomorrow?", "Yes, from about eleven until three.", "Lounge", 90), ("Tell me a joke", "What do you call a sleeping dinosaur? A dino-snore.", "Kitchen", 26 * 60)] {

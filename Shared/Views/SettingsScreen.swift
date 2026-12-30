@@ -28,6 +28,8 @@ enum SettingsScreen: Hashable {
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
     /// With "-InglenookSeedHomeLink" and "-InglenookSeedHomeControl", or "-InglenookSeedSpoken" (`HomeLinkSeed`).
     case homeCharts, homeChart, homeChores, homePresents, homeStickers, homeStays, spokenAtHome
+    /// With "-InglenookSeedHomeLink" and "-InglenookSeedFromHome" too.
+    case fromHome, fromHomeRead, fromHomeChange, homePeople, homePhotos, homeThisDay, homeAlbums, homeRemember
     /// Percy's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
@@ -192,6 +194,14 @@ enum SettingsScreen: Hashable {
         case "homestickers": self = .homeStickers
         case "homestays": self = .homeStays
         case "spokenathome": self = .spokenAtHome
+        case "fromhome": self = .fromHome
+        case "fromhomeread": self = .fromHomeRead
+        case "fromhomechange": self = .fromHomeChange
+        case "homepeople": self = .homePeople
+        case "homephotos": self = .homePhotos
+        case "homethisday": self = .homeThisDay
+        case "homealbums": self = .homeAlbums
+        case "homeremember": self = .homeRemember
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -346,6 +356,14 @@ enum SettingsScreen: Hashable {
         case .homeStickers: HomeOwnStickersView()
         case .homeStays: HomeStaysView()
         case .spokenAtHome: SpokenAtHomeView()
+        case .fromHome: HomeAbilitiesView()
+        case .fromHomeRead: HomeAbilityView(abilityID: "watch.lately")
+        case .fromHomeChange: HomeAbilityView(abilityID: "requests.film")
+        case .homePeople: HomePeopleView()
+        case .homePhotos: HomePhotosView()
+        case .homeThisDay: HomeThisDayView()
+        case .homeAlbums: HomeAlbumsView()
+        case .homeRemember: HomeRememberView()
         }
     }
 }

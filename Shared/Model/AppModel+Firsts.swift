@@ -58,6 +58,7 @@ extension AppModel {
     func staysHere(_ question: String) -> Bool {
         FirstsAsk.read(question, people: vault.profiles.people, follows: true, now: Date(), calendar: .current) != nil
             || (nextWeekOn && NextWeekAsk.read(question, after: nil) != nil)
+            || (vault.homeAbilitiesOn && HomeAbilityMatch.isAboutPhotos(question))
     }
 
     /// "Ottilie took her first steps today", "Read me my questions" and "Is this normal?", with no brain. False for

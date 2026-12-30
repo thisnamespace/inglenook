@@ -56,6 +56,7 @@ final class HomeControlSession {
         card = nil
         automations = nil
         HomeExtrasSession.shared.clear()
+        HomeAbilitySession.shared.clear()
     }
 }
 

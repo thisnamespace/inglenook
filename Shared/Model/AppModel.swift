@@ -1792,6 +1792,8 @@ final class AppModel {
         if vault.policy.grant(for: .memory).access >= .read {
             items += vault.memory.map(\.contextItem)
         }
+        // Facts tapped to keep from the home, never an answer. `ContextGate` holds back those from photos.
+        items += vault.homeFactItems
         items += checkInContext()
         // Built in full, with names and notes in each item's detail. `ContextGate` then cuts them
         // for each brain: a brain at "Ages and interests" sees labels such as "Child B, 9" (rule 8).
@@ -1914,6 +1916,9 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
         // The weather, from Apple Weather: no brain, and no web search.
         if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
+        // Something the family's own home can tell or do, such as what to watch or a photo: matched here, and no brain off
+        // this phone is asked or told.
+        if feature == .ask, brain == nil, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if feature == .ask, brain == nil, !aboutHealth,
@@ -2191,6 +2196,7 @@ final class AppModel {
     /// if the person chose that. What it cleared is said in Ask, with a way to put it back.
     func tidyConversations(now: Date = Date()) {
         purgeSpokenAtHome(now: now)
+        tidyHomeAbilities(now: now)
         tidyNextWeek(now: now)
         var shelf = vault.conversations
         shelf.purge(keep: vault.app.keepConversations, now: now)
@@ -3405,10 +3411,14 @@ final class AppModel {
     }
 
     func deleteSkill(_ id: Skill.ID) {
-        update { $0.skills.removeAll { $0.id == id } }
+        update {
+            $0.skills.removeAll { $0.id == id }
+            $0.tidyHomeRoutines()
+        }
     }
 
     func runNow(_ skill: Skill) async -> String {
+        if let result = await runHomeRoutine(skill) { return result.answer ?? result.problem ?? "" }
         do { try await agreeCost(brain(for: .skills), Self.costGuess(skill)) } catch { return error.localizedDescription }
         let result = await run(skill)
         return result.answer ?? result.problem ?? ""
@@ -3422,6 +3432,8 @@ final class AppModel {
         update { vault in
             if let index = vault.skills.firstIndex(where: { $0.id == skill.id }) { vault.skills[index].lastRun = Date() }
         }
+        // One that asks the home asks no brain.
+        if let result = await runHomeRoutine(skill) { return result }
         do {
             let result = try await ask(skill.draft.instruction, fromSkill: skill)
             return .answered(skill, reply: result.reply, proposed: result.proposed.count, sentTo: result.sentTo, at: Date())
@@ -3443,7 +3455,9 @@ final class AppModel {
             guard stillOpen(mark) else { return }
             guard SkillBook.due(vault.skills, now: Date(), calendar: .current).contains(where: { $0.id == skill.id }) else { continue }
             // Nobody tapped for it, so it never goes past a spending limit. It stays due, and Today says it waits.
-            if let stop = costStop(CostJob(brain(for: .skills), guess: Self.costGuess(skill), byItself: true)) {
+            // One that asks the home costs nothing.
+            if vault.homeAbilities.routines[skill.id] == nil,
+               let stop = costStop(CostJob(brain(for: .skills), guess: Self.costGuess(skill), byItself: true)) {
                 if costs.saysOnce("skill \(skill.id)") {
                     SkillRuns.record(.failed(skill, problem: CostWords.waiting(stop, asker: vault.costAsker), at: Date()), in: &skillResults)
                 }

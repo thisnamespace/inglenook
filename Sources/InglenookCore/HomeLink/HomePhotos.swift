@@ -66,6 +66,28 @@ public enum HomePhotos {
         return copy
     }
 
+    /// What to look for, from words typed or said: "photos of Gran at the beach last summer" is Gran at the beach, and the
+    /// days of last summer.
+    public static func values(from text: String, now: Date, calendar: Calendar) -> HomeValues {
+        var said = HomeSpeech.plain(text)
+        let start = "^(?:.*?\\b)?(?:photos?|pictures?|pics?|photographs?|albums?)(?: (?:of|from|with|taken|at|in|on|when))*\\b"
+        if let found = said.range(of: start, options: .regularExpression) { said.removeSubrange(found) }
+        var values: HomeValues = [:]
+        let query = PhotoQuery.parse(said, now: now, calendar: calendar)
+        if let phrase = query.datePhrase, let from = query.from {
+            said = said.replacingOccurrences(of: phrase, with: " ")
+            values[HomePhotoAbility.Need.from.rawValue] = MealDay.stamp(from, calendar: calendar)
+            let last = query.until.flatMap { calendar.date(byAdding: .day, value: -1, to: $0) } ?? from
+            values[HomePhotoAbility.Need.until.rawValue] = MealDay.stamp(max(last, from), calendar: calendar)
+        }
+        let joins: Set<String> = ["of", "from", "with", "in", "on", "at", "during", "taken", "when", "and"]
+        var words = said.split(separator: " ").map(String.init)
+        while let first = words.first, joins.contains(first) { words.removeFirst() }
+        while let last = words.last, joins.contains(last) { words.removeLast() }
+        if !words.isEmpty { values[HomePhotoAbility.Need.words.rawValue] = words.joined(separator: " ") }
+        return values
+    }
+
     /// The questions to ask now, each one that may be asked put so that it can be.
     public static func questions(in answer: HomeAnswer) -> [HomeQuestion] {
         var seen = Set<String>(), found: [HomeQuestion] = []
