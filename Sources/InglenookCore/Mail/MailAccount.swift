@@ -226,11 +226,12 @@ extension GoogleOAuth {
     /// While the user signs in, before Gmail is on: the sign-in page and the token, and no mail.
     /// Asked for only once they have chosen Read only or Read and write.
     public static func signInGuard(for access: AccessLevel) -> NetworkGuard {
-        NetworkGuard(allowing: access > .off ? Set([authoriseURL, tokenURL].compactMap { $0.host }) : [])
+        let pages: [URL] = [authoriseURL, tokenURL]
+        return NetworkGuard(allowing: access > .off ? Set(pages.compactMap(\.host)) : [])
     }
 
     /// Signing out: only the address that revokes a token.
-    public static let signOutGuard = NetworkGuard(allowing: Set([revokeURL].compactMap { $0.host }))
+    public static var signOutGuard: NetworkGuard { NetworkGuard(allowing: Set([revokeURL.host].compactMap { $0 })) }
 
     /// True when Google's answer to a refresh means the sign-in is over: the user took it away in their
     /// Google account, changed their password, or left it unused for months.
