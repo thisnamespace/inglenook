@@ -238,7 +238,7 @@ extension OnboardingStep {
             let does = reminders ? "Also add, change and tick off reminders in Inglenook."
                                  : "Also add and change events in Inglenook."
             let asksFirst = !grant.approvals.values.contains(.allowAndTell)
-            return does + (asksFirst ? " What a brain proposes waits for your tap."
+            return does + (asksFirst ? " What a brain proposes waits for your tap, or for your yes when you asked for it."
                                      : " Some changes a brain proposes are set to run without asking.")
         }
     }

@@ -51,7 +51,8 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                                    EventRepeat.argument: "optional: daily, weekly, fortnightly, monthly or yearly; nothing else",
                                    EventRepeat.untilArgument: "optional: the last day it repeats, as yyyy-MM-dd; only with repeats"]),
         // Changing what is already there (Michael, 24 Dec 2026): a new title, a new time, or both. It
-        // writes over what was there and an event's guests may be told, so it always waits for a tap.
+        // writes over what was there and an event's guests may be told, so it always waits for a tap, or for the
+        // person's yes where they asked for it themselves and nobody is invited (`SpokenYes`).
         ToolDescriptor(id: "calendar.update", connector: .calendar, effect: .write,
                        summary: "Change an event's title, time or repeat",
                        arguments: ["eventID": "id from the context, copied whole with its date", "title": "optional new title",

@@ -118,11 +118,11 @@ import Testing
         #expect(Self.needsTap(.homeLock))
     }
 
-    /// No action a brain may propose is ever confirmed by a word, whatever kind it is filed as.
+    /// No action a brain may propose is confirmed by a word by what it is: only once it has been said back (`SpokenYesTests`).
     @Test func noCardIsConfirmedByAWord() {
         for tool in ToolDescriptor.all { #expect(!OfferKind.of(Self.action(tool.id)).takesWords, "\(tool.id)") }
         #expect(Self.needsTap(.change))
-        #expect(OfferKind.allCases.filter(\.takesWords) == [.goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate])
+        #expect(OfferKind.allCases.filter(\.takesWords) == [.goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked])
     }
 
     // MARK: Asked out loud

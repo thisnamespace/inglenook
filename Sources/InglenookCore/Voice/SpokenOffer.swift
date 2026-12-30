@@ -3,8 +3,9 @@ import Foundation
 // Saying yes to something Inglenook has just offered, as good as tapping it (Michael, 30 Dec 2026: "Offer it
 // but we should also accept verbal approval not just tap"). Plain code reads it from a table of phrases, and
 // only when the whole of what was said is an answer: "yes, but add milk" is a new question. It is for offers
-// about Inglenook's own data that can be undone. Rule 4's four kinds, money and locks at home still wait for
-// a tap, whatever is said: those answer that they need one.
+// about Inglenook's own data that can be undone, and for an event, a reminder or shopping the person asked for
+// and has just had read back to them (`SpokenYes`). Rule 4's four kinds, money and locks at home still wait
+// for a tap, whatever is said: those answer that they need one.
 
 /// What an offer would do, which is what says whether a yes in words is enough.
 public enum OfferKind: Sendable, Equatable, CaseIterable {
@@ -31,6 +32,11 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     case addToHome
     /// Keeps something said in a private chat, as the person asked, which it then says it has.
     case keepFromPrivate
+    /// Adds the event, the reminder or the shopping the person asked for, once it has been said back. Only
+    /// `SpokenYes` gives this kind, never `of`.
+    case addAsked
+    /// Changes the event or the reminder the person asked to change, once it has been said back. The same.
+    case changeAsked
 
     // These wait for a tap (rule 4), and so do money and locks.
     case deletes
@@ -45,23 +51,25 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     /// Whether a yes in words does it. A new kind has to be put on one side or the other here.
     public var takesWords: Bool {
         switch self {
-        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate: true
+        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked: true
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: false
         }
     }
 
     /// What is said to a yes that isn't enough.
-    public var tapWords: String {
-        let why = switch self {
+    public var tapWords: String { SpokenYes.tap(why) }
+
+    /// Why it isn't.
+    var why: String {
+        switch self {
         case .deletes: "That deletes something"
         case .leavesDevice: "That leaves this device"
         case .othersWords: "That came from words someone else wrote"
         case .changesLater: "That changes what I do later by myself"
         case .money: "That's about money"
         case .homeLock: "That's a lock, a garage door or the alarm"
-        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate: "That's a change"
+        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked: "That's a change"
         }
-        return why + ", so it needs your tap. The button is on the screen."
     }
 
     /// What it is said to do, in the kind's own words. "Yes" and "no" go for all of them.
@@ -81,6 +89,10 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .addBook: ["add it", "add that", "it is", "yes it is", "add it to my books", "add that to my books", "it is a book", "add it to the list"]
         case .addToHome: ["add it", "add them", "add that", "add it to home", "add them to home", "put it on", "put it on home", "put them on"]
         case .keepFromPrivate: ["keep it", "keep that"]
+        case .addAsked: ["add it", "add that", "add them", "add those", "add both", "add them all", "add them both", "add all of them", "put it in", "put it on", "put that in",
+                         "put them in", "put them on", "do", "that is right", "that is it", "correct", "perfect", "lovely", "confirm", "confirm it"]
+        case .changeAsked: ["change it", "change that", "change them", "move it", "move that", "do", "that is right", "that is it", "correct", "perfect", "lovely",
+                            "confirm", "confirm it"]
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: ["confirm", "confirm it", "add it", "delete it", "send it", "lock it", "unlock it"]
         }
     }
@@ -92,7 +104,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .hideCalendar: ["hide"]
         case .splitConversation: ["split"]
         case .planDinner: ["lets have", "we will have", "have"]
-        case .phonesAI, .overLimit, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
+        case .phonesAI, .overLimit, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
         }
     }
 
@@ -101,7 +113,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     /// Offered as one, with others named after it: "How about Fish pie? Or Chilli." A yes is the one.
     var yesMeansFirst: Bool { self == .planDinner }
 
-    /// The kind of a change waiting on a card.
+    /// The kind of a change waiting on a card, as far as a word goes when nothing has been said back: never enough.
     public static func of(_ action: ProposedAction, from proposer: Proposer = .onDeviceBrain) -> OfferKind {
         switch proposer {
         case .capture, .pastedAnswer, .family, .macApp: return .othersWords
@@ -158,8 +170,9 @@ public enum OfferAnswer: Sendable, Equatable {
     static let yesWords = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "go on", "go on then", "go ahead", "do it", "do that", "yes do",
                       "of course", "sounds good", "that is fine", "fine", "why not"]
     static let noWords = ["no", "nope", "nah", "leave it", "leave it as it is", "leave them", "stay here", "stay in this one", "not now", "never mind", "do not",
-                     "do not bother", "no need", "cancel", "skip it", "start a new one", "keep it as it is", "keep both", "not that one"]
-    private static let politeness: Set<String> = ["thanks", "thank", "you", "cheers", "inglenook", "ingle"]
+                     "do not bother", "no need", "cancel", "skip it", "start a new one", "keep it as it is", "keep both", "not that one", "leave it out", "forget it", "do not add it", "do not add that",
+                     "do not add them", "do not change it"]
+    static let politeness: Set<String> = ["thanks", "thank", "you", "cheers", "inglenook", "ingle"]
     private static let openings: Set<String> = ["oh", "um", "er", "erm", "well", "right", "actually", "hmm"]
     private static let places: [String: Int] = ["first": 0, "second": 1, "third": 2, "fourth": 3, "1st": 0, "2nd": 1, "3rd": 2, "1": 0, "2": 1, "3": 2, "two": 1, "three": 2]
     private static let filler: Set<String> = ["the", "one", "ones", "about", "that", "with", "conversation", "calendar", "chat", "from", "a", "it", "is", "its"]
@@ -235,7 +248,7 @@ public enum OfferAnswer: Sendable, Equatable {
     private static func single(_ word: String) -> String { word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss") ? String(word.dropLast()) : word }
 
     /// Lower case, no punctuation or accents, "that's" as "that is" and "don't" as "do not".
-    private static func tidied(_ text: String) -> [String] {
+    static func tidied(_ text: String) -> [String] {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
             .replacingOccurrences(of: "that's", with: "that is").replacingOccurrences(of: "don't", with: "do not").replacingOccurrences(of: "'", with: "")
             .split { !$0.isLetter && !$0.isNumber }.map(String.init)
