@@ -190,6 +190,7 @@ private struct VoiceButtons: View {
     @Binding var text: String
     /// Called with what you said once you pause.
     let onSpoken: (String) -> Void
+    @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Environment(HomeTalk.self) private var home
 
