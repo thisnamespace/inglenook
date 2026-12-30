@@ -1318,6 +1318,7 @@ struct PeopleView: View {
                 } label: {
                     ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
                 }
+                WishListsLink()
                 NavigationLink {
                     StarsSettingsView()
                 } label: {
@@ -1543,6 +1544,7 @@ struct KnowsView: View {
             FoodPhotosKnownSection()
             HealthPlanKnownSection()
             StickersKnownSection()
+            WishesKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {

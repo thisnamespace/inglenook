@@ -111,6 +111,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Days out: where the family went, who went and how each liked it, and ideas passed over. No
     /// brain sees it. Listed in What Inglenook knows and on each person's page (rule 6).
     public var outings: OutingBook = .empty
+    /// Wish lists: what each person would like, the most they'd pay and the prices seen. No brain sees it.
+    /// Listed in What Inglenook knows and on each person's page (rule 6).
+    public var wishes: WishBook = .empty
     /// Settings, Brain, What is taken out: what the shield does with each kind of detail and with the
     /// family's own words before anything goes to a brain off the device (`CloudShield`).
     public var shield: ShieldRules = .standard
@@ -269,7 +272,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
-        case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
+        case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers
     }
@@ -327,6 +330,7 @@ public struct Vault: Codable, Sendable, Equatable {
         stickers = (try? c.decodeIfPresent(StickerBook.self, forKey: .stickers)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
+        wishes = (try? c.decodeIfPresent(WishBook.self, forKey: .wishes)) ?? .empty
         shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard
         // A note this build can't read is dropped, not the rest.
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
