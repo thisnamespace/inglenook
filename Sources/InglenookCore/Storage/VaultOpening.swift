@@ -61,7 +61,7 @@ enum VaultLoss {
         "due": "Bills and renewals", "conversations": "Past conversations", "family": "Family", "ownDevices": "Your devices",
         "moneyMonths": "Monthly totals and budgets", "mail": "Gmail", "homeLink": "Your home",
         "house": "The house",
-        "firsts": "Firsts and questions", "nextWeek": "One question a week",
+        "firsts": "Firsts and questions", "stories": "Stories", "nextWeek": "One question a week",
         "daysThatMatter": "Days that matter"
     ]
 

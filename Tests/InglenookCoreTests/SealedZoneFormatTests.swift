@@ -141,6 +141,8 @@ import Testing
                                   "stepsTogether",
                                   // A child's firsts and questions, which go between the parents or not at all.
                                   "firsts",
+                                  // Stories, which go the same way.
+                                  "stories",
                                   // What one adult said would make next week easier.
                                   "nextWeek",
                                   // Which sites were agreed to for pictures on this device.
