@@ -145,8 +145,10 @@ public struct ShopRangePage: Sendable, Hashable {
 
     /// A link that does something and shows no thing.
     private static func isAButton(_ url: URL) -> Bool {
-        let folders = Set(url.path.lowercased().split { !$0.isLetter }.map(String.init))
-        return !folders.isDisjoint(with: ["cart", "basket", "bag", "wishlist", "compare", "login", "signin", "account", "checkout", "review", "reviews"])
+        // Whole folders, since a thing may be called a cart or a bag: "/thimble-row-acorn-cart-4101/".
+        let folders = url.path.lowercased().split(separator: "/").map(String.init)
+        let buttons: Set<String> = ["cart", "basket", "bag", "wishlist", "compare", "login", "signin", "sign-in", "account", "checkout", "review", "reviews"]
+        return folders.contains { buttons.contains($0) || $0.hasPrefix("add-to-") }
     }
 
     /// 2 for "?p=2" on the page being read: another page of the same list.
