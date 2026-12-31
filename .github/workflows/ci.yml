@@ -329,6 +329,13 @@ jobs:
           test -n "$SIM_ID"
           echo "${{ matrix.device }} on $RUNTIME: $SIM_ID"
           echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
+          # A time zone where it is now about 9 in the morning, so no test meets an evening or midnight. The simulator
+          # takes it from SIMCTL_CHILD_TZ each time it boots, and the tests' runner from TEST_RUNNER_TZ.
+          SIM_TZ="$(python3 -c 'import datetime; o = (9 - datetime.datetime.now(datetime.timezone.utc).hour) % 24; o -= 24 if o > 14 else 0; print("Etc/GMT%+d" % -o)')"
+          echo "The simulator's time zone: $SIM_TZ"
+          export SIMCTL_CHILD_TZ="$SIM_TZ"
+          echo "SIMCTL_CHILD_TZ=$SIM_TZ" >> "$GITHUB_ENV"
+          echo "TEST_RUNNER_TZ=$SIM_TZ" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIM_ID"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -354,7 +361,8 @@ jobs:
           # slowed the iPad enough for its audit to catch rows still fading in.
           if [ "${{ matrix.photos }}" = true ]; then
             xcrun simctl privacy "$SIM_ID" grant photos com.thisnamespace.inglenook
-            swift scripts/make-test-photos.swift "$RUNNER_TEMP/test-photos"
+            # Stamped in the simulator's time zone, so the two from today are today there.
+            TZ="$SIMCTL_CHILD_TZ" swift scripts/make-test-photos.swift "$RUNNER_TEMP/test-photos"
             xcrun simctl addmedia "$SIM_ID" "$RUNNER_TEMP"/test-photos/*
           fi
           # A new simulator spends its first minutes setting itself up, and UI tests started then
