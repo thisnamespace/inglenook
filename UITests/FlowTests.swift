@@ -91,7 +91,11 @@ final class FlowTests: FlowTestCase {
         if find(more) { more.tap() }
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertLessThanOrEqual(more.frame.maxY, talk.frame.minY + 1, "The end stops under the bar.")
-        XCTAssertGreaterThan(more.frame.maxY, talk.frame.minY - 160, "It scrolls on past the end, with nothing on screen.")
+        // What the line opens comes under it, so the end of the page is the lowest thing above the box.
+        let box = talk.frame.minY
+        let lowest = (app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex)
+            .map { $0.frame.maxY }.filter { $0 <= box + 1 }.max() ?? 0
+        XCTAssertGreaterThan(lowest, box - 160, "It scrolls on past the end, with nothing on screen.")
         snap("The end of a quiet day")
         // Put away from its foot, what is left is a short page, and it is all on screen.
         guard more.label == "Show less" else { return }
@@ -1925,7 +1929,8 @@ final class FlowTests: FlowTestCase {
                                "-InglenookSaysToTalk", "What about those choir folders?"])
         let words = answer("Ella asked for blue ones."), conversation = app.buttons["home-conversation"].firstMatch
         if !words.waitForExistence(timeout: 8), conversation.exists { conversation.tap() }
-        XCTAssertTrue(words.waitForExistence(timeout: 10), "What was said wasn't answered.")
+        // The thread is at its end, so the answer may be above what waits and what is offered.
+        XCTAssertTrue(words.waitForExistence(timeout: 10) || findAbove(words), "What was said wasn't answered.")
         XCTAssertTrue(find(app.buttons["carry-on-from-it"].firstMatch), "Going back isn't offered.")
         snap("Going back is offered")
         type("Yes please", into: growingField)
