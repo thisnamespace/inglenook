@@ -1794,6 +1794,18 @@ final class FlowTests: FlowTestCase {
         snap("The old one in Past conversations")
     }
 
+    /// A conversation about to-dos, put back as after a lock, leaves Home on the day.
+    @MainActor
+    func testAKeptConversationLeavesHomeOnTheDay() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedAskThread", "-InglenookAskThreadEnds", "todo"])
+        let conversation = app.buttons["home-conversation"].firstMatch
+        XCTAssertTrue(conversation.waitForExistence(timeout: 10), "Home didn't open on the day.")
+        XCTAssertFalse(app.navigationBars["To do"].waitForExistence(timeout: 3), "The old answer opened To do.")
+        snap("Home on the day, with a conversation kept")
+        conversation.tap()
+        XCTAssertTrue(text(containing: "What's on my to-do list?").waitForExistence(timeout: 5), "The conversation isn't there.")
+    }
+
     /// One long conversation from before: split where hours passed, every question kept, and undone.
     @MainActor
     func testALongConversationIsSplitAndJoined() throws {

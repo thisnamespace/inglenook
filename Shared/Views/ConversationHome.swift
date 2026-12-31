@@ -229,6 +229,9 @@ struct ConversationHomeView: View {
         guard let turn, turn != followed,
               let exchange = model.exchanges.first(where: { $0.id == turn }), let result = exchange.result else { return }
         followed = turn
+        // A conversation put back after a lock was answered before. Following its last answer opened To do after every
+        // unlock, once you had asked about it (Michael's iPhone, 31 Dec 2026).
+        guard !exchange.wasPutBack else { return }
         let proposed = result.proposed.compactMap { id in model.pending.first { $0.id == id }?.action }
         let answer = StageAnswer(question: exchange.pasted ? "" : exchange.question,
                                  mentions: result.mentions, proposed: proposed)

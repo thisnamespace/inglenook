@@ -32,6 +32,8 @@ extension AppModel {
     /// `-InglenookAskThreadEnds cloud` ends it on the cloud brain's answer with nothing waiting, so
     /// its badge names the host and opens what was sent.
     ///
+    /// `-InglenookAskThreadEnds todo` ends it on a question about the to-do list, with nothing waiting.
+    ///
     /// It goes in the way a thread kept across a lock does (`restoreKeptThread`), so nothing here
     /// reaches a brain and the change still waits for the tap (rule 4).
     func seedAskThread(now: Date = Date()) {
@@ -54,6 +56,9 @@ extension AppModel {
                                       refused: ["Calendars is not set to allow this"], refusedSources: [0: .calendar]))
         }
         if ending == "cloud" { turns = [turns[0], turns[1]] }
+        if ending == "todo" {
+            turns = [turns[0], KeptExchange(question: "What's on my to-do list?", brain: .onDevice, reply: "Only the fish food for Percy.")]
+        }
         // "-InglenookAskThreadAge 60": last used an hour ago, for what starts a new conversation.
         let age = arguments.firstIndex(of: "-InglenookAskThreadAge").flatMap { $0 + 1 < arguments.count ? Double(arguments[$0 + 1]) : nil } ?? 0
         let touched = now.addingTimeInterval(-age * 60)
@@ -64,7 +69,7 @@ extension AppModel {
         }
         update { $0.keptThread = KeptThread(touchedAt: touched, exchanges: turns) }
         restoreKeptThread(now: now)
-        guard ending != "cloud" else { return }
+        guard ending != "cloud", ending != "todo" else { return }
         pending.append(PendingAction(id: waiting,
                                      action: ProposedAction(tool: "calendar.create",
                                                             arguments: ["title": "Vet for Percy"]),

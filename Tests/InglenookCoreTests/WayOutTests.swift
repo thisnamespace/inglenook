@@ -126,7 +126,7 @@ import Testing
     /// Screens that come back after a lock with nothing unsaved, each with why. A new one needs Michael's yes.
     /// - `GroceryViews.swift`, the shopping list: in a shop the phone sleeps and wakes all the time, so it is there for two
     ///   hours (30 Dec 2026). It keeps when it was in front, and nothing else.
-    private static let comesBackAnyway = ["GroceryViews.swift": "{ place in place.shoppingAt = Date() }"]
+    private static let comesBackAnyway = ["GroceryViews.swift": "{ place in place.shoppingAt = model.shoppingSince ?? Date() }"]
 
     /// After a lock only unsaved work comes back.
     @Test func aScreenKeepsAPlaceOnlyForSomethingUnsaved() {

@@ -259,6 +259,9 @@ final class AppModel {
         var offersOwnKey = false
         /// An answer the user pasted back from the Claude app, rather than a question.
         var pasted = false
+        /// Put back rather than just answered: after a lock, a private chat, or from Past conversations. The stage
+        /// follows an answer as it comes, and never one of these, so Home opens on the day. In memory only.
+        var wasPutBack = false
         /// A turn web search answered, or that waits for "yes" or "skip". In memory only.
         var web: WebTurn?
         /// A question Apple Weather answered, or would with Weather on. In memory only.
@@ -2683,7 +2686,12 @@ final class AppModel {
             return
         }
         self.setAside = nil
-        exchanges = setAside.exchanges
+        exchanges = setAside.exchanges.map { turn in
+            var back = turn
+            // One still being answered is followed when its answer comes.
+            back.wasPutBack = turn.result != nil
+            return back
+        }
         conversation = setAside.conversation
         threadSawOthers = setAside.sawOthers
         threadTouchedAt = setAside.touchedAt
@@ -2764,11 +2772,13 @@ final class AppModel {
         conversation = kept.conversation
         handedOverLabels = kept.handedOver ?? [:]
         exchanges = kept.exchanges.map { turn in
-            Exchange(question: turn.question, feature: turn.feature, handedOver: turn.handedOver, brain: turn.brain,
-                     result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused,
-                                       refusedSources: turn.refusedSources ?? [:], sentTo: turn.sentTo,
-                                       proposed: turn.proposed, sawOthers: turn.sawOthers, spent: turn.spent),
-                     pasted: turn.pasted, at: turn.at)
+            var back = Exchange(question: turn.question, feature: turn.feature, handedOver: turn.handedOver, brain: turn.brain,
+                                result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused,
+                                                  refusedSources: turn.refusedSources ?? [:], sentTo: turn.sentTo,
+                                                  proposed: turn.proposed, sawOthers: turn.sawOthers, spent: turn.spent),
+                                pasted: turn.pasted, at: turn.at)
+            back.wasPutBack = true
+            return back
         }
         threadSawOthers = kept.sawOthers
         threadTouchedAt = kept.touchedAt
