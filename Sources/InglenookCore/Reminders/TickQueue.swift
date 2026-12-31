@@ -18,8 +18,10 @@ public struct TickQueue: Sendable, Equatable {
     }
 
     public private(set) var ticks: [Tick] = []
+    /// How long this one offers Undo. `undoFor`, but for a UI test on a busy Mac, which can take that long to look.
+    public let undoLasts: TimeInterval
 
-    public init() {}
+    public init(undoLasts: TimeInterval = TickQueue.undoFor) { self.undoLasts = undoLasts }
 
     /// Ticks one off. Ticking it again while it waits changes nothing.
     public mutating func tick(_ reminder: FamilyReminder, at now: Date) {
@@ -50,7 +52,7 @@ public struct TickQueue: Sendable, Equatable {
     /// The ticks whose Undo time is over, to be written to Reminders. Each stays here, out of the
     /// list, until `written` says Reminders has been read again with it ticked, so it never flickers back.
     public func due(now: Date) -> [Tick] {
-        ticks.filter { now.timeIntervalSince($0.at) >= Self.undoFor }
+        ticks.filter { now.timeIntervalSince($0.at) >= undoLasts }
     }
 
     /// Written to Reminders and read back: it leaves the queue.

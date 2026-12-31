@@ -52,4 +52,14 @@ struct TickQueueTests {
         #expect(rest.map(\.id) == ["r2"])
         #expect(queue.ticks.isEmpty)
     }
+
+    @Test func undoCanBeOfferedForLonger() {
+        #expect(TickQueue().undoLasts == TickQueue.undoFor)
+        var queue = TickQueue(undoLasts: 20)
+        queue.tick(bins, at: start)
+        let early = queue.due(now: start.addingTimeInterval(19)), late = queue.due(now: start.addingTimeInterval(20))
+        #expect(early.isEmpty)
+        #expect(late.map(\.id) == ["r1"])
+        #expect(queue.undoable(now: start.addingTimeInterval(19))?.id == "r1")
+    }
 }
