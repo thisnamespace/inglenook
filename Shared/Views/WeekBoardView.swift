@@ -316,9 +316,8 @@ struct WeatherLine: View {
 struct AppleWeatherLink: View {
     var body: some View {
         if let url = URL(string: "https://weatherkit.apple.com/legal-attribution.html") {
-            Link("\u{F8FF} Weather", destination: url)
+            Link(destination: url) { Text("\u{F8FF} Weather").tapHeight() }
                 .font(.footnote)
-                .frame(minHeight: 44)
                 .accessibilityLabel("Apple Weather, where the forecast comes from")
         }
     }

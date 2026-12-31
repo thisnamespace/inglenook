@@ -57,6 +57,7 @@ struct CostTurnRows: View {
 /// The same for something started on another screen.
 private struct CostStopSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let asking: CostAsking
 
     var body: some View {
@@ -90,7 +91,9 @@ private struct CostStopSheet: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 380)
         #else
-        .presentationDetents([.medium, .large])
+        // At the largest text half the screen holds what it means and none of the choices.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .solidSheet()
         #endif
     }
 }
