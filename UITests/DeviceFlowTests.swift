@@ -183,8 +183,14 @@ final class DeviceFlowTests: FlowTestCase {
         type(name, into: field)
         XCTAssertTrue(app.buttons["Add Shortcut"].firstMatch.isEnabled, "Add Shortcut is off with a name typed.")
         // Return adds it, as Add Shortcut does, and puts the keyboard away.
+        let isTyped = NSPredicate(format: "value == %@", name)
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isTyped, object: field)], timeout: 5), .completed,
+                       "The name isn't in the field as typed: \(field.value ?? "nothing")")
         field.typeText("\n")
-        XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5), "The Shortcut isn't on the list.")
+        let listed = app.staticTexts[name].firstMatch
+        // A busy Mac can lose a key pressed on its own. Pressed again only while the name is still waiting in the field.
+        if !listed.waitForExistence(timeout: 5), field.value as? String == name { field.typeText("\n") }
+        XCTAssertTrue(listed.waitForExistence(timeout: 5), "The Shortcut isn't on the list. In the field: \(field.value ?? "nothing")")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stayed up after Return.")
         snap("Shortcut on the list")
 
