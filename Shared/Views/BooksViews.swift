@@ -353,7 +353,7 @@ struct BookView: View {
                 if book.opinion != nil || book.halfStars != nil { ShareLink("Show someone what I thought", item: BookText.share(book, withWords: true)) }
                 if !book.wasRead { Button("Add to my wish list", systemImage: "gift") { notice = model.wishFor(book) } }
                 if let notice { NoticeRow(notice, kind: .done) }
-                Button("Delete", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete") { confirmingDelete = true }
                     .confirmationDialog("Delete \(book.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) {
                             model.changeBooks { $0.delete(bookID) }

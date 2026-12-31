@@ -622,7 +622,7 @@ struct HomeFactEditor: View {
                     dismiss()
                 }
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text == fact.text)
-                Button("Delete", role: .destructive) {
+                DangerButton("Delete") {
                     model.update { $0.homeAbilities.forget(fact.id) }
                     dismiss()
                 }

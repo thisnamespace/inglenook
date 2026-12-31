@@ -168,7 +168,7 @@ struct VisitorView: View {
             pastSection(visitor)
 
             Section {
-                Button("Delete \(visitor.name)", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete \(visitor.name)") { confirmingDelete = true }
             }
             .lookRows()
         }
@@ -616,7 +616,7 @@ struct VisitReadyView: View {
             .lookRows()
 
             Section {
-                Button("Delete this visit", role: .destructive) {
+                DangerButton("Delete this visit") {
                     model.update { $0.visitors.removeVisit(visitID) }
                     dismiss()
                 }

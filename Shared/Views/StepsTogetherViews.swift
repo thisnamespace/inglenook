@@ -137,7 +137,7 @@ struct StepsKnownSection: View {
                 if !kept.heard.isEmpty {
                     // Kept all the same, so it is listed and can be cleared.
                     if rows.isEmpty { Text("Someone's steps today, out of sight here") }
-                    Button("Clear", role: .destructive) { model.update { $0.stepsTogether.clearHeard() } }
+                    DangerButton("Clear") { model.update { $0.stepsTogether.clearHeard() } }
                         .accessibilityHint("Deletes what others shared with you today")
                         .accessibilityIdentifier("steps-clear")
                 }

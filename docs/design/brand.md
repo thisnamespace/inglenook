@@ -64,7 +64,7 @@ Four colours carry meaning. Everything else is plaster and ink.
 
 - `plaster`, `plaster-raised`, `plaster-sunk`, `ink` and `hairline` are the system's own grouped background, row background, fill, label and separator colours. In the apps, use the system's colours themselves, so Increase Contrast, materials and later versions of the system keep working. The hex values here are for mockups.
 - Set text in `ink`. Use `ink-muted` for what supports it: a footer, a row's second line, a value beside its label, a section header Inglenook draws. Only on the three plaster surfaces, never on a wash or a person colour. It is the one text colour with a colour set (`InkMuted`), because the system's secondary label misses 4.5:1 on a grouped background; with Increase Contrast on it becomes `ink`.
-- Destructive buttons, swipe actions and alerts take the system's red through the destructive role. `danger` is for the words and notices Inglenook draws itself.
+- Swipe actions, menus, dialogs and alerts take the system's red through the destructive role. A destructive button in a list or a form is a `DangerButton`, with the same role and its words in `danger`: the system's red misses 4.5:1 on a card. `danger` is also for the words and notices Inglenook draws itself.
 - Use the `-ink` token of a colour for text, the plain token for fills and symbols, and the `on-` token for text on a fill.
 - Never let colour carry meaning alone. `ember` and `brass` are close in lightness in the light theme, and `ember` and `danger` in the dark theme, so each always sits beside its word or symbol.
 - Show one prominent, tile-filled button on a screen at most.

@@ -105,7 +105,7 @@ struct ShowFamilyAsView: View {
                     .disabled(working || (cover == nil && calendarID.isEmpty) || name.words.isEmpty || cover?.words == name.words)
                     .accessibilityIdentifier("cover-save")
                 if cover != nil {
-                    Button("Take it off their calendar", role: .destructive) { confirmingRemove = true }
+                    DangerButton("Take it off their calendar") { confirmingRemove = true }
                 }
             } footer: {
                 if cover == nil, model.eventRepeats(id: event.id) { FooterText("It repeats. Only this day is shown to them.") }
@@ -249,7 +249,7 @@ struct DaysKnownSection: View {
         if !days.sorted.isEmpty {
             Section {
                 ValueRow("Occasions marked Sorted", value: "\(days.sorted.count)")
-                Button("Clear", role: .destructive) { model.update { $0.daysThatMatter.forgetSorted() } }
+                DangerButton("Clear") { model.update { $0.daysThatMatter.forgetSorted() } }
             } footer: {
                 FooterText("Which ones not to say again, never what they are. Each goes after its day.")
             }
@@ -269,7 +269,7 @@ struct DaysKnownSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("The family sees \u{201C}\(cover.words)\u{201D}")
                         Text(cover.start.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.footnote).foregroundStyle(Brand.inkMuted)
-                        Button("Forget", role: .destructive) { model.forgetCover(cover) }
+                        DangerButton("Forget") { model.forgetCover(cover) }
                             .buttonStyle(.borderless)
                             .accessibilityHint("Both events stay as they are, and theirs no longer moves with yours")
                     }

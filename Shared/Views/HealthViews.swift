@@ -131,7 +131,7 @@ struct HealthSourceSection: View {
                 "Turning this off leaves what Inglenook wrote in Health until you remove it here or in the Health app.",
                 "No AI sees any of it."
             ])
-            Button("Remove what Inglenook wrote", role: .destructive) { confirming = true }
+            DangerButton("Remove what Inglenook wrote") { confirming = true }
                 .confirmationDialog("Remove every meal Inglenook wrote to Apple Health?", isPresented: $confirming, titleVisibility: .visible) {
                     Button("Remove them", role: .destructive) {
                         Task { model.healthNote = await model.removeHealthEntries() }

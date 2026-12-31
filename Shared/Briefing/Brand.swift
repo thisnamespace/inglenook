@@ -24,7 +24,7 @@ enum Brand {
     static let brassInk = Color("BrassInk")
     static let brassWash = Color("BrassWash")
     /// Denied, and the label of a destructive button in a list, where the system's red is too light.
-    /// Destructive buttons still take `role: .destructive`.
+    /// `DangerButton` is that button, and still takes `role: .destructive`.
     static let danger = Color("Danger")
     static let dangerWash = Color("DangerWash")
     /// Secondary text on the system's surfaces: footers, a row's second line, a value beside its

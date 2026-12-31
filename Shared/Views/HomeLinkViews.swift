@@ -306,7 +306,7 @@ struct HomeLinkView: View {
 
     private func unlink(_ link: HomeLinkState) -> some View {
         Section {
-            Button(working ? "Unlinking" : "Unlink this phone", role: .destructive) { confirmingUnlink = true }
+            DangerButton(working ? "Unlinking" : "Unlink this phone") { confirmingUnlink = true }
                 .disabled(working)
         } footer: {
             FooterText("Your home deletes what this phone sent and any automations made here, if it's in reach. Inglenook deletes the keys here either way.")

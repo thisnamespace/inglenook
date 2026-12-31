@@ -113,7 +113,7 @@ struct NewStickersView: View {
             Button("Use it") { keep(drawing) }
             Button("Try again") { send() }
                 .disabled(working || (try? model.vault.stickerWords(typed).get()) == nil)
-            Button("No thanks", role: .destructive) { self.drawing = nil }
+            DangerButton("No thanks") { self.drawing = nil }
         } header: {
             SectionHeader("Look at it first")
         } footer: {

@@ -190,7 +190,7 @@ struct FoodLabelView: View {
                 }
                 .lookRows()
                 Section {
-                    Button("Delete this label", role: .destructive) {
+                    DangerButton("Delete this label") {
                         loaded = false
                         model.setMeals { $0.forgetLabel(barcode) }
                         dismiss()

@@ -150,7 +150,7 @@ struct MovementView: View {
                     Text("\(MovementWords.number(goal)) steps a day")
                 }
                 .accessibilityValue("\(MovementWords.number(goal)) steps")
-                Button("Remove the goal", role: .destructive) { Task { await model.setMovement { $0.setStepGoal(nil) } } }
+                DangerButton("Remove the goal") { Task { await model.setMovement { $0.setStepGoal(nil) } } }
             } else {
                 Button("Set a goal") { Task { await model.setMovement { $0.setStepGoal(MovementSettings.firstGoal) } } }
             }
@@ -319,7 +319,7 @@ struct MovementKnownSection: View {
                 ForEach(kept.listings, id: \.self) { Text($0) }
                 if kept.listings.isEmpty { Text("Times for nudges that are switched off") }
                 if model.stepsOn || model.standingOn { NavigationLink("Change") { MovementView() } }
-                Button("Delete", role: .destructive) { Task { await model.setMovement { $0 = .off } } }
+                DangerButton("Delete") { Task { await model.setMovement { $0 = .off } } }
                     .accessibilityHint("Deletes the goal and switches the nudges off")
             } header: {
                 SectionHeader("Steps and standing")

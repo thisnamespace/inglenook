@@ -378,7 +378,7 @@ struct ProfileEditor: View {
             if below { AskToBuildSection(build: .person(named: profile.name)) }
 
             Section {
-                Button("Delete profile", role: .destructive) { confirmDelete = true }
+                DangerButton("Delete profile") { confirmDelete = true }
                     .disabled(asking || model.whyProfileStays(profileID) != nil)
             } footer: {
                 if let why = model.whyProfileStays(profileID) { FooterText(why) }

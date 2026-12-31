@@ -27,9 +27,7 @@ struct CompanyLogosView: View {
                 Section {
                     Text("This copy of Inglenook came with the logos, so it asks nobody for them.")
                     if on {
-                        Button(role: .destructive) { Task { await model.setGrant(.off, for: .companyLogos) } } label: {
-                            Text("Delete the ones it got before").foregroundStyle(Brand.danger)
-                        }
+                        DangerButton("Delete the ones it got before") { Task { await model.setGrant(.off, for: .companyLogos) } }
                             .accessibilityIdentifier("company-logos-delete")
                     }
                 }
@@ -139,12 +137,12 @@ struct CompanyLogosKnownSection: View {
             Section {
                 if let state {
                     NavigationLink { CompanyLogosView() } label: { ValueRow("Company logos", value: "\(state.count)") }
-                    Button("Delete the logos", role: .destructive) { Task { await model.setGrant(.off, for: .companyLogos) } }
+                    DangerButton("Delete the logos") { Task { await model.setGrant(.off, for: .companyLogos) } }
                 }
                 if chosen > 0 { ValueRow("Places with a picture you chose", value: "\(chosen)") }
                 if lookedFor > 0 { ValueRow("Places whose logo was looked for", value: "\(lookedFor)") }
                 if chosen > 0 || lookedFor > 0 {
-                    Button("Put those back as they were", role: .destructive) {
+                    DangerButton("Put those back as they were") {
                         do { try model.clearPlaceLooks() } catch { problem = error.localizedDescription }
                     }
                 }

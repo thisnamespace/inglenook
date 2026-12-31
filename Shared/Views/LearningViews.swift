@@ -170,7 +170,7 @@ struct CheckInDayEditor: View {
                     }
                     .lookRows()
                     Section {
-                        Button("Delete this day", role: .destructive) {
+                        DangerButton("Delete this day") {
                             model.clearDay(checkIn, day: entry.day)
                             dismiss()
                         }
@@ -314,7 +314,7 @@ struct CheckInKnownView: View {
 
                 if days.contains(where: { $0.day < CheckInPlanner.stamp(Date(), .current) }) {
                     Section {
-                        Button("Delete all history", role: .destructive) { confirmingDelete = true }
+                        DangerButton("Delete all history") { confirmingDelete = true }
                     } footer: {
                         FooterText("Deletes every past day of this check-in, with its notes. Its history starts again today.")
                     }

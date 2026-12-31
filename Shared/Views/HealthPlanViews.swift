@@ -244,7 +244,7 @@ struct HealthPlanView: View {
             if let goal = settings.goal { ValueRow("Goal", value: goal.label) }
             NavigationLink("Change the goal") { HealthPlanSetUpView(goal: settings.goal ?? .maintain, gainRate: settings.gainRate ?? .start) }
             Toggle("Pause my plan", isOn: Binding(get: { settings.paused }, set: { on in Task { await model.setHealthPlan { $0.paused = on } } }))
-            Button("End my plan", role: .destructive) { ending = true }
+            DangerButton("End my plan") { ending = true }
                 .confirmationDialog("End your health plan?", isPresented: $ending, titleVisibility: .visible) {
                     Button("End it", role: .destructive) { Task { await model.setHealthPlan { $0.end() } } }
                 } message: {
@@ -521,7 +521,7 @@ struct HealthPlanKnownSection: View {
                 if kept.listings.isEmpty { Text("Choices for a plan that has ended") }
                 if kept.isOn {
                     NavigationLink("Change") { HealthPlanView() }
-                    Button("Delete", role: .destructive) { Task { await model.setHealthPlan { $0.end() } } }
+                    DangerButton("Delete") { Task { await model.setHealthPlan { $0.end() } } }
                         .accessibilityHint("Deletes the goal and the targets, and ends the plan")
                 } else {
                     Button(kept.numbersHidden ? "Show my numbers" : "Delete") { Task { await model.setHealthPlan { $0 = .off } } }

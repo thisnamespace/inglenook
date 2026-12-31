@@ -85,7 +85,7 @@ struct SpokenAtHomeView: View {
                     .lookRows()
                 }
                 if !spoken.lines.isEmpty {
-                    Section { Button("Clear all of it", role: .destructive) { clearing = true } }
+                    Section { DangerButton("Clear all of it") { clearing = true } }
                         .lookRows()
                 }
             }

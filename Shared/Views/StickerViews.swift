@@ -264,7 +264,7 @@ struct StickersKnownView: View {
             }
             if !chosen.isEmpty || !picks.isEmpty || stickers.children[person] != nil {
                 Section {
-                    Button("Clear \(Possessive.of(person)) stickers", role: .destructive) { clearing = true }
+                    DangerButton("Clear \(Possessive.of(person)) stickers") { clearing = true }
                 }
                 .lookRows()
             }

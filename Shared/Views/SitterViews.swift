@@ -52,7 +52,7 @@ struct SitterSheetView: View {
                 ForEach(sheet.calls) { call in
                     HStack {
                         ValueRow(call.name, value: call.number)
-                        Button("Remove", role: .destructive) { model.update { $0.daysThatMatter.sitter.removeCall(call.id) } }
+                        DangerButton("Remove") { model.update { $0.daysThatMatter.sitter.removeCall(call.id) } }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Remove \(call.name)")
                     }

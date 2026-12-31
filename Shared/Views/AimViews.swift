@@ -249,7 +249,7 @@ struct AimView: View {
                     Button("End it today") { model.changeAims { $0.end(aimID, now: Date(), calendar: .current) } }
                         .accessibilityHint("Keeps the days you did it")
                 }
-                Button("Delete this aim", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete this aim") { confirmingDelete = true }
             }
             .lookRows()
         }
@@ -592,7 +592,7 @@ struct AimsKnownSection: View {
                 if book.offersWorkouts { Text("Offers to count your workouts") }
                 if book.passedCount > 0 { ValueRow("Workouts you said not to count, this week", value: "\(book.passedCount)") }
                 NavigationLink("Change") { AimsView() }
-                Button("Delete all of it", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete all of it") { confirmingDelete = true }
                     .confirmationDialog("Delete your family aims?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { model.changeAims { $0 = .empty } }
                     } message: {

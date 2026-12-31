@@ -222,7 +222,7 @@ struct AwayKnownSection: View {
                 ForEach(Array(model.vault.away.listings.enumerated()), id: \.offset) { _, line in
                     Text(line).fixedSize(horizontal: false, vertical: true)
                 }
-                Button("Clear", role: .destructive) { model.forgetAway() }
+                DangerButton("Clear") { model.forgetAway() }
                     .accessibilityIdentifier("away-clear")
             } header: {
                 SectionHeader("Done while you were away")

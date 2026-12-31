@@ -265,7 +265,7 @@ struct PrivacySettingsView: View {
 
             // Alone, and last. Text only: a list button with a symbol is reported as clipped by the audit.
             Section {
-                Button("Erase all Inglenook data", role: .destructive) { confirmErase = true }
+                DangerButton("Erase all Inglenook data") { confirmErase = true }
             } footer: {
                 FooterText("Asks first, then for Face ID, Touch ID or your passcode. Your calendars and reminders are not touched.")
             }

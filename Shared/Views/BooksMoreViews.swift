@@ -108,7 +108,7 @@ struct BooksImportView: View {
             Button(count == 1 ? "Add 1 book" : "Add \(count) books") { add(books) }
                 .disabled(count == 0)
                 .accessibilityIdentifier("books-add")
-            Button("Start again", role: .destructive) { found = nil }
+            DangerButton("Start again") { found = nil }
         } footer: {
             FooterText(books.from == .photo ? "Untick what isn't a title. Touch and hold a line to join it to the one above."
                        : "Untick any you don't want.")
@@ -284,7 +284,7 @@ struct BooksSettingsView: View {
             }
 
             Section {
-                Button("Delete all my books", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete all my books") { confirmingDelete = true }
                     .confirmationDialog("Delete every book and what you thought?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { model.update { $0.books = .empty } }
                     } message: {
@@ -360,7 +360,7 @@ struct BooksKnownSection: View {
                 } else {
                     Text("Books that belong to \(model.vault.booksAreFrom ?? "someone else"), and are out of sight here")
                 }
-                Button("Delete all of it", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete all of it") { confirmingDelete = true }
                     .confirmationDialog("Delete every book and what was thought of it?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { model.update { $0.books = .empty } }
                     } message: {

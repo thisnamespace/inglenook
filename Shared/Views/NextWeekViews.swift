@@ -310,7 +310,7 @@ private struct AnswerRows: View {
 
     var body: some View {
         Text("You said \u{201C}\(answer.words)\u{201D}")
-        Button("Delete what I said", role: .destructive) { model.setNextWeek { $0.forgetAnswer() } }
+        DangerButton("Delete what I said") { model.setNextWeek { $0.forgetAnswer() } }
     }
 }
 
@@ -327,7 +327,7 @@ struct NextWeekKnownSection: View {
                     if let answer = book.answer { AnswerRows(answer: answer) }
                     NavigationLink("Change") { NextWeekSettingsView() }
                 }
-                Button("Delete all of it", role: .destructive) { model.update { $0.nextWeek = .off } }
+                DangerButton("Delete all of it") { model.update { $0.nextWeek = .off } }
                     .accessibilityHint("Switches it off too")
             } header: {
                 SectionHeader("One question a week")

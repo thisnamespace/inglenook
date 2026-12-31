@@ -679,7 +679,7 @@ struct FamilyChatDetailsView: View {
                     .lookRows()
                 }
                 Section {
-                    Button("Delete this chat", role: .destructive) { deleting = chat }
+                    DangerButton("Delete this chat") { deleting = chat }
                 }
                 .lookRows()
             }
