@@ -36,6 +36,27 @@ enum OnDeviceBrain {
 
     static var unavailableReason: String { status.message }
 
+    #if canImport(FoundationModels)
+    /// Held from `prewarm` until an answer has been written, so the model stays loaded. No question is ever put to it.
+    /// `Any`, since a stored property can't be marked for newer systems only.
+    @MainActor private static var warmed: Any?
+    #endif
+
+    /// Loads the model while someone types, so their first answer doesn't wait for it. It is told and asked nothing.
+    @MainActor
+    static func prewarm() {
+        #if DEBUG
+        if UITestBrain.mode != nil { return }
+        #endif
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *), isAvailable {
+            let session = OnDeviceModel.session(instructions: "")
+            session.prewarm()
+            warmed = session
+        }
+        #endif
+    }
+
     /// How many events, reminders and facts go into one question. The window differs by phone:
     /// on iOS 27 an iPhone 17 Pro reports about twice the window of an iPhone 16, so ask the model.
     static var contextItemLimit: Int {
@@ -68,6 +89,7 @@ enum OnDeviceBrain {
         #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
+            defer { warmed = nil }
             let session = OnDeviceModel.session(instructions: system)
             if wordsOnly {
                 guard let progress else {
