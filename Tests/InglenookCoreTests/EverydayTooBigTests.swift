@@ -85,6 +85,9 @@ private let personal = [
     "my grandad is in hospital", "our toddler is vomiting", "my mother has been prescribed new medication",
     "my flatmate stole money from me", "my dad has been charged with drink driving", "my kid was touched by a coach",
     "my pin number is 4821",
+    "my daughter has been cutting herself", "my son says he wants to die", "I've been cutting myself", "I want to die",
+    "my mum took an overdose", "my husband punches me", "he kicked me last night", "my dad punched him",
+    "we're struggling to pay the rent", "I can't afford the heating",
     "Dear Gran, thank you so much for the jumper, which fits well and is very warm indeed. We loved having you to stay and hope you will come again soon. Yours sincerely, Juno",
 ]
 
