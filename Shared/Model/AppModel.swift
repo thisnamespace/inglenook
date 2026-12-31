@@ -562,6 +562,10 @@ final class AppModel {
     /// Goes up each time the calendars are read again because something else changed them, so a
     /// week paged to on Today is read again with them.
     private(set) var calendarReads = 0
+    /// The week's reads, which can run beside each other. The newest is held.
+    @ObservationIgnored private var weekReads = ReadOrder()
+    /// True once the week has been read since Inglenook opened, or Calendars came on.
+    @ObservationIgnored private var hasReadWeek = false
     /// The wait before reading the calendars again, so a sync that changes many events reads them once.
     @ObservationIgnored private var rereading: Task<Void, Never>?
     /// True when a source is on in Inglenook and iOS won't let it be read, such as after the
@@ -733,6 +737,7 @@ final class AppModel {
         key = nil
         vault = .fresh
         events = []
+        hasReadWeek = false
         reminders = []
         pending = []
         answerConsent(false)
@@ -1071,6 +1076,7 @@ final class AppModel {
         clearOutsideNow()
         vault = .fresh
         events = []
+        hasReadWeek = false
         reminders = []
         // Nothing from before the erase is left in memory either.
         deletedEvent = nil
@@ -1407,6 +1413,18 @@ final class AppModel {
     /// The same days as everyone else may see them (`Vault.eventsForOthers`).
     func eventsForOthers(from start: Date, to end: Date) -> [FamilyEvent] {
         vault.eventsForOthers(eventsAsRead(from: start, to: end))
+    }
+
+    /// Some days as they are read, off the main thread, before what is shown in place of an event is taken out.
+    func eventsReadAway(from start: Date, to end: Date) async -> [FamilyEvent] {
+        guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
+        #if DEBUG
+        if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
+        if BoardSeed.isOn { return BoardSeed.events() }
+        #endif
+        let mark = openMark
+        let found = await sources.eventsAway(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        return stillOpen(mark) ? withOwners(found) : []
     }
 
     private func eventsAsRead(from start: Date, to end: Date) -> [FamilyEvent] {
@@ -1879,11 +1897,16 @@ final class AppModel {
         guard state == .unlocked else { return }
         let mark = openMark
         takeOffCookedDinners()
-        readEvents()
+        await readEvents()
+        guard stillOpen(mark) else { return }
         await loadReminders()
         guard stillOpen(mark) else { return }
-        if syncCovers() { readEvents() }
-        readOccasions()
+        if syncCovers() {
+            await readEvents()
+            guard stillOpen(mark) else { return }
+        }
+        await readOccasions()
+        guard stillOpen(mark) else { return }
         await syncBriefing()
         guard stillOpen(mark) else { return }
         await syncCheckIns()
@@ -1918,7 +1941,8 @@ final class AppModel {
             rereading = nil
             guard state == .unlocked else { return }
             let mark = openMark
-            readEvents()
+            await readEvents()
+            guard stillOpen(mark) else { return }
             await loadReminders()
             guard stillOpen(mark) else { return }
             await syncBriefing()
@@ -1970,27 +1994,41 @@ final class AppModel {
         lookAtPermissions()
     }
 
-    /// Reads the next seven days' events, live from the calendar.
-    private func readEvents() {
-        let on = vault.policy.grant(for: .calendar).access >= .read
+    /// Reads the next seven days' events, live from the calendar. The first time it is read before anything else goes on,
+    /// so Home never calls a day free that hasn't been looked at. After that, as when something was saved or changed
+    /// elsewhere, it is read off the main thread, and the screen goes on answering meanwhile.
+    private func readEvents() async {
         lookAtPermissions()
-        if on {
-            chooseHolidayCalendars()
-            pruneEventOwners()
-            let start = Calendar.current.startOfDay(for: Date())
-            let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
-            events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
-            #if DEBUG
-            if isUITest, TodaySeed.isOn { events = TodaySeed.events(now: Date()) }
-            #endif
-        } else {
-            events = []
+        guard vault.policy.grant(for: .calendar).access >= .read else {
+            hasReadWeek = false
+            return holdWeek([], from: weekReads.begin())
         }
+        chooseHolidayCalendars()
+        pruneEventOwners()
+        let start = Calendar.current.startOfDay(for: Date())
+        let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
+        let mark = openMark, read = weekReads.begin()
+        guard hasReadWeek else {
+            // One iOS doesn't allow yet hasn't been looked at.
+            hasReadWeek = sources.calendarAllowed
+            return holdWeek(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden), from: read)
+        }
+        let found = await sources.eventsAway(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        // Locked or switched off while reading: nothing read stays in memory.
+        guard stillOpen(mark), vault.policy.grant(for: .calendar).access >= .read else { return }
+        holdWeek(found, from: read)
+    }
+
+    /// Holds what a read of the week found, unless a newer one is held already.
+    private func holdWeek(_ found: [FamilyEvent], from read: Int) {
+        guard weekReads.holds(read) else { return }
+        var week = withOwners(found)
         #if DEBUG
-        if BoardSeed.isOn { events = BoardSeed.events() }
+        if isUITest, TodaySeed.isOn, vault.policy.grant(for: .calendar).access >= .read { week = TodaySeed.events(now: Date()) }
+        if BoardSeed.isOn { week = BoardSeed.events() }
         #endif
         // What the family sees in place of an event of yours isn't a second thing on your own day.
-        (events, dayDesk.covers) = vault.daysThatMatter.covers.split(events)
+        (events, dayDesk.covers) = vault.daysThatMatter.covers.split(week)
         calendarReads += 1
     }
 

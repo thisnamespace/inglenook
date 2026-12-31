@@ -30,17 +30,21 @@ extension AppModel {
 
     // MARK: Occasions
 
-    /// Reads three weeks for the days with something to get ready long before. Held in memory, as the week is.
-    func readOccasions(now: Date = HomeClock.now) {
+    /// Reads three weeks for the days with something to get ready long before, once for both, off the main thread. Held in
+    /// memory, as the week is.
+    func readOccasions(now: Date = HomeClock.now) async {
         guard state == .unlocked, vault.policy.allows(.read, on: .calendar), !systemRefusesCalendars,
               let end = Calendar.current.date(byAdding: .day, value: Occasions.readAhead, to: now) else {
             dayDesk.occasions = []
             dayDesk.occasionsForOthers = []
             return
         }
+        let mark = openMark
+        let found = await eventsReadAway(from: now, to: end)
+        guard stillOpen(mark) else { return }
         let birthdays = sources.birthdayCalendarIDs()
-        dayDesk.occasions = events(from: now, to: end).filter { Occasions.kind(of: $0, birthdayCalendarIDs: birthdays) != nil }
-        dayDesk.occasionsForOthers = eventsForOthers(from: now, to: end).filter { Occasions.kind(of: $0, birthdayCalendarIDs: birthdays) != nil }
+        dayDesk.occasions = vault.daysThatMatter.covers.split(found).own.filter { Occasions.kind(of: $0, birthdayCalendarIDs: birthdays) != nil }
+        dayDesk.occasionsForOthers = vault.eventsForOthers(found).filter { Occasions.kind(of: $0, birthdayCalendarIDs: birthdays) != nil }
     }
 
     /// The ones to act on now. A birthday of someone with gift ideas is said by those instead (`giftPrompt`).

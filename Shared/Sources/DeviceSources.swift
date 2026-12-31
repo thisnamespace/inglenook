@@ -93,6 +93,11 @@ final class DeviceSources {
         CalendarReader.events(store: store, from: start, to: end, personTags: personTags, hidden: hidden)
     }
 
+    /// The same, read off the main thread from the same store.
+    func eventsAway(from start: Date, to end: Date, personTags: [String: String], hidden: [String: String]) async -> [FamilyEvent] {
+        await CalendarReader.eventsAway(store: store, from: start, to: end, personTags: personTags, hidden: hidden)
+    }
+
     // MARK: Finding one occurrence
 
     /// The one day of an event that `id` names (`FamilyEvent.id`: the identifier and the occurrence
