@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Board's week (Michael, 26 Dec 2026): Monday to Sunday, everyone's events by day, with the
+/// Calendar's week (Michael, 26 Dec 2026): the same seven days as Day's strip (`WeekStrip`), everyone's events by day, with the
 /// evening's meal, what is due and what to pack. Worked out each time from what was read live;
 /// nothing is kept (rule 6). Plain code, no brain (rule 12).
 public struct WeekBoard: Sendable, Equatable {

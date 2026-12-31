@@ -34,7 +34,7 @@ public struct BoardDay: Sendable, Equatable {
     /// Everything tomorrow, all-day events first, then by start. An event that began today and
     /// runs into tomorrow is in `today` and here.
     public var tomorrow: [FamilyEvent]
-    /// The family in the order given, then Everyone, leaving out anyone with nothing to show.
+    /// The family in the order given, each of them there with nothing on too, then Everyone if anything is for everyone.
     public var people: [Person]
 
     public var hasEvents: Bool { !today.isEmpty || !tomorrow.isEmpty }
@@ -61,7 +61,7 @@ public struct BoardDay: Sendable, Equatable {
         let next = coming.filter { $0.start == coming.first?.start }
 
         let open = reminders.filter { !$0.isDone }
-        func strip(_ name: String?) -> Person? {
+        func strip(_ name: String?, always: Bool = false) -> Person? {
             // A timed event before an all-day one: "next" is something to be at.
             let theirs = (today + tomorrow).filter { name.map($0.isFor) ?? $0.people.isEmpty }
             let nextEvent = theirs.first { !$0.isAllDay } ?? theirs.first
@@ -73,7 +73,7 @@ public struct BoardDay: Sendable, Equatable {
                 case (nil, nil): a.title < b.title
                 }
             }
-            guard nextEvent != nil || !mine.isEmpty else { return nil }
+            guard always || nextEvent != nil || !mine.isEmpty else { return nil }
             return Person(name: name, next: nextEvent, reminders: Array(mine.prefix(remindersShown)),
                           moreReminders: max(0, mine.count - remindersShown))
         }
@@ -82,7 +82,8 @@ public struct BoardDay: Sendable, Equatable {
         for extra in (live.flatMap(\.people) + open.compactMap(\.person)).sorted() where !names.contains(extra) {
             names.append(extra)
         }
-        let strips = names.compactMap { strip($0) } + [strip(nil)].compactMap { $0 }
+        let family = Set(people)
+        let strips = names.compactMap { strip($0, always: family.contains($0)) } + [strip(nil)].compactMap { $0 }
         return BoardDay(onNow: onNow, next: next, today: today, tomorrow: tomorrow, people: strips)
     }
 

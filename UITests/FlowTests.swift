@@ -281,13 +281,32 @@ final class FlowTests: FlowTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["week-day-chosen"].firstMatch.exists, "The day chosen isn't shown under the week.")
             snap("A day chosen in the week")
         }
+        let control = app.segmentedControls.firstMatch, top = control.exists ? control.frame.minY : 0
         app.buttons["Next week"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["This week"].exists)
-        open("Everyone")
-        XCTAssertTrue(app.staticTexts["On now"].waitForExistence(timeout: 5), "Everyone doesn't show the day.")
-        snap("Everyone")
+        // The day picked in one is the day in the other two, with one way back to today, and the control doesn't move.
+        let back = app.buttons["today.back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Another week has no way back to today.")
         open("Today")
         XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Day has no week strip.")
+        XCTAssertTrue(back.exists, "Day forgot the week that was on show.")
+        if control.exists { XCTAssertEqual(control.frame.minY, top, accuracy: 1, "Day, Week and Everyone moves as Day opens.") }
+        back.tap()
+        open("Everyone")
+        XCTAssertTrue(app.staticTexts["On now"].waitForExistence(timeout: 5), "Everyone doesn't show the day.")
+        if control.exists { XCTAssertEqual(control.frame.minY, top, accuracy: 1, "Day, Week and Everyone moves as Everyone opens.") }
+        snap("Everyone")
+        // A row opens the event, and another day shows its own.
+        let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch
+        reach(next)
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A person's next thing doesn't open.")
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(findAbove(app.buttons["day-1"].firstMatch, swipes: 6), "Everyone has no week strip.")
+        app.buttons["day-1"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["On now"].waitForNonExistence(timeout: 5), "Everyone is still on today.")
+        snap("Everyone, tomorrow")
+        back.tap()
+        open("Today")
         snap("One day")
         // What it has besides, in its menu. Hear the day is only here, on Day.
         app.buttons["calendar-menu"].firstMatch.tap()
@@ -1273,8 +1292,8 @@ final class FlowTests: FlowTestCase {
         // For everyone it is on the events' lines in the day's list, and not in a card as well.
         open("Everyone")
         // As on the day, another test's event at the same hour may be named in the clash too.
-        let boardClash = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Clashes with ' AND label CONTAINS %@", second)).firstMatch
-        XCTAssertTrue(boardClash.waitForExistence(timeout: 5), "Everyone doesn't say the clash beside the event.")
+        let boardClash = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS 'Clashes with ' AND label CONTAINS %@", first, second)).firstMatch
+        XCTAssertTrue(find(boardClash), "Everyone doesn't say the clash beside the event.")
         XCTAssertFalse(text(containing: "Robin: ").exists, "Everyone says the clash again in a card.")
         snap("Clash, for everyone")
         try auditElements(labelled: [first, second, "Robin"], on: "Everyone")
@@ -1324,7 +1343,7 @@ final class FlowTests: FlowTestCase {
         app.buttons["Cancel"].firstMatch.tap()
     }
 
-    /// Calendar's day reaches any day: a week on by a swipe, a week back from the title's menu, and any
+    /// Calendar's day reaches any day: a week on by a swipe, a week back by its arrow, and any
     /// date, and the day on show is the one picked. Invented events, seeded in test mode (rule 7).
     @MainActor
     func testTheDayPagesByWeekAndGoesToADate() throws {
@@ -1342,39 +1361,29 @@ final class FlowTests: FlowTestCase {
         snap("Tomorrow")
 
         // A week on, by a swipe across the strip: seven more days, and a way back to today.
-        let title = app.navigationBars.firstMatch.identifier
+        let heading = app.staticTexts["week-stepper-title"].firstMatch, day = heading.label
         app.buttons["day-3"].firstMatch.swipeLeft()
         XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
-        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, title, "A swipe left the title as it was.")
+        XCTAssertNotEqual(heading.label, day, "A swipe left the heading as it was.")
         XCTAssertTrue(app.buttons["day-6"].firstMatch.exists, "The week on show doesn't have seven days.")
         snap("A week on")
 
-        // Back to today in one tap, then a week back from the title's menu: days that have passed
+        // Back to today in one tap, then a week back by the arrow: days that have passed
         // can be read too, without a swipe.
         back.tap()
         XCTAssertTrue(back.waitForNonExistence(timeout: 5), "Today didn't come back.")
-        openTitleMenu()
         app.buttons["Previous week"].firstMatch.tap()
         XCTAssertTrue(text(containing: "Nothing was on").waitForExistence(timeout: 5), "A week back is not on show.")
         snap("A week back")
 
-        // Go to date, from the same menu, opens a calendar, and Today in it comes back.
-        openTitleMenu()
+        // Go to date, from Calendar's menu, opens a calendar, and Today in it comes back.
+        app.buttons["calendar-menu"].firstMatch.tap()
         app.buttons["Go to date"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
         snap("Go to date")
         app.buttons["goToDate.today"].firstMatch.tap()
         XCTAssertTrue(back.waitForNonExistence(timeout: 5), "Go to date's Today didn't come back to today.")
         XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Go to date's Today didn't show today.")
-    }
-
-    /// Opens the menu on the day's title, the date, which holds Go to date and the weeks.
-    @MainActor
-    private func openTitleMenu(file: StaticString = #filePath, line: UInt = #line) {
-        let bar = app.navigationBars.firstMatch
-        let menu = bar.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", bar.identifier)).firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "The day's title has no menu.", file: file, line: line)
-        menu.tap()
     }
 
     /// The briefing has nothing to say until Calendars are on, then shows what it would say at the level chosen.

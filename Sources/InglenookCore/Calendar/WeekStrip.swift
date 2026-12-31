@@ -1,6 +1,6 @@
 import Foundation
 
-/// The week strip at the top of Today: seven days at a time, counted from today. The first week
+/// The week in Calendar, in Day's strip, in Week and for everyone: seven days at a time, counted from today. The first week
 /// is today and the six days after it; the weeks before and after are reached a week at a time,
 /// or with Go to date. Plain code, so it works with no brain (rule 12). Nothing here is kept: the
 /// events are read live for the week on show (rule 6).
@@ -48,6 +48,25 @@ public enum WeekStrip {
     public static func moved(_ day: Date, weeks: Int, calendar: Calendar) -> Date {
         let start = calendar.startOfDay(for: day)
         return calendar.date(byAdding: .day, value: weeks * length, to: start) ?? start
+    }
+
+    /// The start of the day after a day.
+    public static func start(after day: Date, calendar: Calendar) -> Date {
+        let start = calendar.startOfDay(for: day)
+        return calendar.date(byAdding: .day, value: 1, to: start) ?? start
+    }
+
+    /// What Calendar keeps of a day picked in Day, Week or Everyone, which share it: its start, or nil for today, so that
+    /// today still follows the date over midnight.
+    public static func kept(_ day: Date, now: Date, calendar: Calendar) -> Date? {
+        calendar.isDate(day, inSameDayAs: now) ? nil : calendar.startOfDay(for: day)
+    }
+
+    /// Whether a day's heading says its year: only where the year is another one and the day is over half a year away. The
+    /// first of January is plain enough in December.
+    public static func saysYear(_ day: Date, now: Date, calendar: Calendar) -> Bool {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: day)).day ?? 0
+        return abs(days) > 183 && !calendar.isDate(day, equalTo: now, toGranularity: .year)
     }
 
     /// When a new event starts if it is added while a day is on show: on that day, at the next

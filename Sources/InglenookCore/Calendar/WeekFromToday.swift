@@ -1,6 +1,6 @@
 import Foundation
 
-/// The order a week is shown in, on the Board's week and in Meals (design pass, 26 Dec 2026). This
+/// The order a week is shown in, in Meals (design pass, 26 Dec 2026). This
 /// week starts at today: the days already gone wait in one closed row at the end, "Earlier this
 /// week", and with fewer than three days left the start of next week follows under its own heading,
 /// so a Saturday doesn't open on five days that are over. Any other week is whole, as it was.

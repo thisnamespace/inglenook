@@ -5,9 +5,7 @@ import SwiftUI
 /// the day chosen in full under them, and a day under a day where they don't fit and at the largest text sizes.
 /// Everyone has their colour, and every event says whose it is in words too.
 ///
-/// This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`). As a list, the days
-/// gone wait in one closed row at the end, and with fewer than three days left next week's start
-/// follows. As columns, all seven stay, each a card, with the days gone quieter.
+/// It is the same seven days as Day's strip (`WeekStrip`): today and the six after it, then a week at a time.
 struct WeekBoardView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -17,13 +15,11 @@ struct WeekBoardView: View {
     /// Opens an event to read. With it the week is yours, and holds what you marked Only me. Without it, it is a
     /// week anyone in the room may see.
     var open: ((FamilyEvent) -> Void)?
-    @State private var offset = 0
+    /// The day Calendar has on show, kept between Day, Week and Everyone. Without it the week keeps its own.
+    var day: Binding<Date?>?
+    @State private var ownDay: Date?
     /// The week's events, read live as it is shown and held only while it is.
     @State private var events: [FamilyEvent] = []
-    /// "Earlier this week", closed until it is opened.
-    @State private var showsEarlier = false
-    /// The day shown in full under the columns. Nil until one is tapped.
-    @State private var chosen: Date?
     /// The least a column may be: its margins, the person's bar and "Appointment" on one line.
     @ScaledMetric(relativeTo: .footnote) private var leastColumn: CGFloat = 124
     /// The widest the list goes, as `ReadingList`'s rows do.
@@ -36,17 +32,26 @@ struct WeekBoardView: View {
     private var columns: Bool {
         !typeSize.isAccessibilitySize && WeekBoard.hasColumns(width: width, least: leastColumn, gap: Self.columnGap)
     }
-    private var days: [Date] { WeekBoard.week(of: now, offset: offset, calendar: .current) }
-    private var order: WeekFromToday { WeekFromToday.of(now, offset: offset, calendar: .current) }
-    /// Every day read from the calendar: the week, and next week's start where it shows.
-    private var shownDays: [Date] { columns ? days : order.allDays }
+    /// The day picked, which is the one in full under the columns. Nil for today.
+    private var chosen: Date? { if let day { day.wrappedValue } else { ownDay } }
+    private var offset: Int { WeekStrip.page(of: chosen ?? now, now: now, calendar: .current) }
+    private var days: [Date] { WeekStrip.week(offset, now: now, calendar: .current) }
+
+    private func choose(_ picked: Date) {
+        let kept = WeekStrip.kept(picked, now: now, calendar: .current)
+        if let day { day.wrappedValue = kept } else { ownDay = kept }
+    }
+
+    /// The arrows: the same weekday, that many weeks on or back.
+    private var stepping: Binding<Int> {
+        Binding(get: { offset }, set: { choose(WeekStrip.moved(chosen ?? now, weeks: $0 - offset, calendar: .current)) })
+    }
 
     var body: some View {
         let clashes = ClashDetector.clashes(in: events)
         let week = board(days, clashes: clashes)
-        let order = self.order
         VStack(alignment: .leading, spacing: 16) {
-            WeekStepper(title: title, offset: $offset)
+            WeekStepper(title: title, offset: stepping)
             if !calendarOn {
                 SourceOffCard(id: .calendar)
             } else if model.systemRefusesCalendars {
@@ -62,8 +67,8 @@ struct WeekBoardView: View {
                 // Equal, and as tall as the fullest, so the week reads as one band.
                 HStack(alignment: .top, spacing: Self.columnGap) {
                     ForEach(week.days) { day in
-                        WeekColumn(day: day, past: order.earlier.contains(day.date), isChosen: day.id == shown?.id, clashes: clashes, open: open) {
-                            chosen = day.date
+                        WeekColumn(day: day, past: day.date < Calendar.current.startOfDay(for: now), isChosen: day.id == shown?.id, clashes: clashes, open: open) {
+                            choose(day.date)
                         }
                     }
                 }
@@ -74,39 +79,16 @@ struct WeekBoardView: View {
                         .accessibilityIdentifier("week-day-chosen")
                 }
             } else {
-                dayCards(week.days.filter { order.ahead.contains($0.date) }, clashes: clashes)
-                if !order.earlier.isEmpty {
-                    DisclosureGroup(isExpanded: $showsEarlier) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            dayCards(week.days.filter { order.earlier.contains($0.date) }, clashes: clashes)
-                        }
-                        .padding(.top, 8)
-                    } label: {
-                        Text("Earlier this week")
-                            .font(.headline)
-                            .foregroundStyle(Color.primary)
-                    }
-                    .accessibilityIdentifier("board.earlierThisWeek")
-                }
-                if !order.nextWeek.isEmpty {
-                    Text("Next week")
-                        .font(.title2.bold())
-                        .foregroundStyle(Color.primary)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.top, 8)
-                    let next = board(order.nextWeek, clashes: clashes)
-                    dayCards(next.days, clashes: clashes)
-                }
+                dayCards(week.days, clashes: clashes)
             }
-            if shownDays.contains(where: { model.weather(on: $0) != nil }) { AppleWeatherLink() }
+            if days.contains(where: { model.weather(on: $0) != nil }) { AppleWeatherLink() }
         }
         .frame(maxWidth: columns ? .infinity : readingWidth)
         .frame(maxWidth: .infinity)
-        .onChange(of: offset) { chosen = nil }
-        .onChange(of: shownDays, initial: true) { _, days in read(days) }
+        .onChange(of: days, initial: true) { _, days in read(days) }
         // Again when the calendar changes, and when it is switched on.
-        .onChange(of: model.events) { _, _ in read(shownDays) }
-        .onChange(of: calendarOn) { _, _ in read(shownDays) }
+        .onChange(of: model.events) { _, _ in read(days) }
+        .onChange(of: calendarOn) { _, _ in read(days) }
     }
 
     private func board(_ days: [Date], clashes: [Clash]) -> WeekBoard {
