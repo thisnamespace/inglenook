@@ -55,7 +55,7 @@ private let ordinary = [
     "what's the best way to learn Spanish", "how do I remove candle wax from a tablecloth", "can dogs eat grapes",
     "how do I make my house warmer", "what is compound interest", "how do I set up a wormery",
     "what is a good pension age in France",
-] + EverydayQuestion.starters
+]
 
 private let personal = [
     "My son's autism assessment is next week, what should I ask?", "my daughter has asthma, is swimming ok",
