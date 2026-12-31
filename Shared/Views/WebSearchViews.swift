@@ -273,7 +273,7 @@ struct WebSearchSettingsView: View {
     /// everything that uses the key.
     private func spendingSection(_ settings: WebSearchSettings, kind: BrainKind) -> some View {
         Section {
-            NavigationLink { SpendingView(kind) } label: { Text("Spending") }
+            NavigationLink { SpendingView(kind) } label: { Text(SettingsPlace.spending.title) }
         } header: {
             SectionHeader("What it costs")
         } footer: {

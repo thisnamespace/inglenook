@@ -239,7 +239,7 @@ final class AccessibilityAuditTests: XCTestCase {
         open("Settings", in: app)
         app.buttons["settings-privacy"].firstMatch.tap()
         // The line sits below the fold on iPhone, and list rows off screen aren't in the tree yet.
-        let line = app.staticTexts["Inglenook may not contact any server right now."]
+        let line = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Inglenook may not contact any server right now.'")).firstMatch
         var swipes = 0
         while !line.waitForExistence(timeout: 2) && swipes < 5 {
             app.swipeUp()
@@ -298,7 +298,7 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// The set-up's later pages, the list part-way through iOS's prompts and how it went, whose each calendar is, and where
-    /// home is, at both sizes. Nothing is switched on, so iOS asks for nothing.
+    /// home is, at both sizes. Nothing is switched on by a tap, so iOS asks for nothing.
     @MainActor
     func testSettingUpAndPeoplePassTheAudit() throws {
         let connected = ["-InglenookSeedConnected"], board = ["-InglenookSeedBoard"]
@@ -308,6 +308,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Switch on several", ["-InglenookOpenSettings", "switchonseveral"], "Let it add things too"),
             ("Part-way through the prompts", ["-InglenookSeedConnected", "part", "-InglenookOpenSettings", "switchonseveral"], "2 of 5: Reminders"),
             ("How it went", connected + ["-InglenookOpenSettings", "switchonseveral"], "Not on: Photos"),
+            ("One nobody answered", ["-InglenookSeedConnected", "unanswered", "-InglenookOpenSettings", "switchonseveral"], "Not on: Reminders"),
             ("People, a full family", board + connected + ["-InglenookOpenSettings", "people"], "Already in your calendars"),
             ("People, nobody yet", ["-InglenookOpenSettings", "people"], "Family"),
             ("Add someone", ["-InglenookOpenSettings", "addperson"], "Add them as"),
@@ -1955,20 +1956,20 @@ final class AccessibilityAuditTests: XCTestCase {
                 try auditAtLargeText(empty, name + ", nothing yet" + suffix, into: &findings)
                 empty.terminate()
             }
-            for (words, found) in [("quiet", "Notifications"), ("xylophone", "Nothing by that name")] {
+            for (words, found, place) in [("quiet", "Notifications", "Family"), ("xylophone", "Nothing by that name", "Family"), ("quiet", "Notifications", "Settings")] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + tab("Family") + size
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + tab(place) + size
                 app.launch()
                 settle(app)
                 closeSidebarOverContent(app)
                 let search = app.searchFields.firstMatch
-                XCTAssertTrue(search.waitForExistence(timeout: 5), "Family has no search.")
+                XCTAssertTrue(search.waitForExistence(timeout: 5), "\(place) has no search.")
                 search.tap()
                 search.typeText(words)
                 let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", found)).firstMatch
                 XCTAssertTrue(row.waitForExistence(timeout: 5), "Looking for \(words) doesn't say \(found).")
                 settle(app)
-                try auditAtLargeText(app, "Looking for \(words)" + suffix, into: &findings)
+                try auditAtLargeText(app, "Looking for \(words) in \(place)" + suffix, into: &findings)
                 app.terminate()
             }
         }
@@ -2061,18 +2062,18 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Spending (30 Dec 2026): a month under way with today's share used, a quiet day, a key with no limit yet, and no key
+    /// AI costs (30 Dec 2026): a month under way with today's share used, a quiet day, a key with no limit yet, and no key
     /// at all; the limits, a day's uses, and What Inglenook knows; at both sizes (`CostSeed`).
     @MainActor
     func testSpendingPassesTheAudit() throws {
         var findings: [String] = []
         let over = ["-InglenookSeedSpending", "over"]
         let shown: [(screen: String, name: String, seed: [String])] = [
-            ("spending", "Spending", over), ("spending", "Spending, a quiet day", ["-InglenookSeedSpending", "quiet"]),
-            ("spending", "Spending, no limit yet", ["-InglenookSeedSpending", "new"]), ("spending", "Spending, no key", []),
-            ("spending", "Spending, a child", ["-InglenookSeedSpending", "child"]), ("spendinglimits", "Limits", over),
+            ("spending", "AI costs", over), ("spending", "AI costs, a quiet day", ["-InglenookSeedSpending", "quiet"]),
+            ("spending", "AI costs, no limit yet", ["-InglenookSeedSpending", "new"]), ("spending", "AI costs, no key", []),
+            ("spending", "AI costs, a child", ["-InglenookSeedSpending", "child"]), ("spendinglimits", "Limits", over),
             ("spendingday", "One day", over), ("spendingday", "One day, nothing used", ["-InglenookSeedSpending", "quiet"]),
-            ("brain", "Brain, with Spending", over), ("websearch", "Web search, with Spending", over), ("knows", "Known, with spending", over)
+            ("brain", "Brain, with AI costs", over), ("websearch", "Web search, with AI costs", over), ("knows", "Known, with AI costs", over)
         ]
         for (screen, name, seed) in shown {
             for large in [false, true] {
@@ -2084,9 +2085,9 @@ final class AccessibilityAuditTests: XCTestCase {
                 closeSidebarOverContent(app)
                 settle(app)
                 if screen == "knows" {
-                    XCTAssertTrue(reveal(app.buttons["Clear what has been counted"].firstMatch, in: app, below: true, reach: 14), "Spending isn't in What Inglenook knows")
+                    XCTAssertTrue(reveal(app.buttons["Clear what has been counted"].firstMatch, in: app, below: true, reach: 14), "AI costs aren't in What Inglenook knows")
                 }
-                if name == "Spending, a child" {
+                if name == "AI costs, a child" {
                     XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '$'")).firstMatch.exists, "A child is shown money")
                 }
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -2097,7 +2098,7 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Choose the model for me (30 Dec 2026): on, off as anyone finds it, and with no key; the Brain screen's row, the
-    /// line in Spending, What Inglenook knows and, in a Debug build, Check sizes; at both sizes (`SizeSeed`).
+    /// line in AI costs, What Inglenook knows and, in a Debug build, Check sizes; at both sizes (`SizeSeed`).
     @MainActor
     func testChoosingTheModelPassesTheAudit() throws {
         var findings: [String] = []
@@ -2105,7 +2106,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let shown: [(screen: String, name: String, seed: [String])] = [
             ("modelsizes", "Choosing the model", on), ("modelsizes", "Choosing the model, off", ["-InglenookSeedSizes", "off"]),
             ("modelsizes", "Choosing the model, no key", []), ("sizecheck", "Check sizes", []),
-            ("brain", "Brain, with a model chosen", on), ("spending", "Spending, with a model chosen", on), ("knows", "Known, with sizes", on)
+            ("brain", "Brain, with a model chosen", on), ("spending", "AI costs, with a model chosen", on), ("knows", "Known, with sizes", on)
         ]
         for (screen, name, seed) in shown {
             for large in [false, true] {
@@ -3573,7 +3574,8 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func backTo(_ title: String, in app: XCUIApplication) {
         var steps = 0
-        while !app.navigationBars[title].waitForExistence(timeout: 2) && steps < 5 {
+        let first = app.buttons[title == "Settings" ? "settings-people" : "family-toDo"].firstMatch
+        while !app.navigationBars[title].waitForExistence(timeout: 2) && !first.exists && steps < 5 {
             app.navigationBars.buttons.firstMatch.tap()
             steps += 1
         }

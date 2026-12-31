@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// Settings, AI, Spending (Michael, 30 Dec 2026): what the person's own keys have used, by day and by what it
+// Settings, AI, AI costs (Michael, 30 Dec 2026): what the person's own keys have used, by day and by what it
 // was for, and the limits on it. All of it is `CostBook` in InglenookCore. The figures are Inglenook's own sum:
 // the provider's page is the bill, and every screen with a figure says so.
 
@@ -20,7 +20,7 @@ struct SpendingLinkSection: View {
         if !model.spendingKinds.isEmpty {
             Section {
                 NavigationLink { SpendingView() } label: {
-                    ValueRow("Spending", value: value)
+                    ValueRow(SettingsPlace.spending.title, value: value)
                 }
                 .accessibilityIdentifier("spending-link")
             } footer: {
@@ -72,13 +72,13 @@ struct SpendingView: View {
             } else {
                 Section {
                     EmptyState(title: "Nothing to spend", systemImage: "creditcard",
-                               message: "Spending is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, AI, and what it uses shows here.")
+                               message: "This is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, AI, and what it uses shows here.")
                 }
                 .lookRows()
             }
         }
         .lookPage()
-        .navigationTitle("Spending")
+        .pushedTitle(SettingsPlace.spending.title)
     }
 }
 

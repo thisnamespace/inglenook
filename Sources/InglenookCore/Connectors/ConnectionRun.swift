@@ -25,12 +25,14 @@ public struct ConnectionRun: Sendable, Equatable {
         public var title: String {
             switch self {
             case .source(let id): ConnectorManifest.manifest(for: id).name
-            case .health: "Apple Health"
+            case .health: ConnectionRun.healthName
             case .location(let ids): VisitWords.list(ids.map { ConnectorManifest.manifest(for: $0).name })
             }
         }
     }
 
+    /// What they are called together, on the list of ticks and wherever how it went is said.
+    public static let healthName = "Apple Health"
     /// Those Apple Health holds, in the order their rows show.
     public static let healthKinds: [ConnectorID] = [.healthSteps, .healthStanding, .healthActivity, .healthWeight, .health]
     /// Those that look near home, or from where this device is.
@@ -72,6 +74,12 @@ public struct ConnectionRun: Sendable, Equatable {
 
     /// Every source it switches on, in order.
     public var sources: [ConnectorID] { steps.flatMap(\.sources) }
+
+    /// How many of the list's rows are ticked. Apple Health is one row, whichever of its kinds are.
+    public static func rows(ticked: Set<ConnectorID>) -> Int {
+        let kinds = ticked.intersection(healthKinds)
+        return ticked.count - kinds.count + (kinds.isEmpty ? 0 : 1)
+    }
 
     /// "Switch on 5".
     public static func button(_ count: Int) -> String { "Switch on \(count)" }
@@ -121,6 +129,68 @@ public struct ConnectionRun: Sendable, Equatable {
         guard healthKinds.contains(id), let kind = name.components(separatedBy: ": ").last else { return name }
         return SearchShield.capitalisedFirst(kind)
     }
+
+    /// A row that says how one stands, named as its tick is: a source, or Apple Health with the kinds meant under it.
+    public struct Named: Sendable, Equatable, Identifiable {
+        public let title: String
+        /// "Steps and weight". Nil for anything but Apple Health.
+        public let kinds: String?
+        public let sources: [ConnectorID]
+        public var id: String { title }
+
+        /// In a sentence: "Apple Health (steps and weight)".
+        var words: String { kinds.map { "\(title) (\($0.lowercased()))" } ?? title }
+    }
+
+    /// These by name, in their order, with Apple Health's kinds together.
+    public static func named(_ ids: [ConnectorID]) -> [Named] {
+        let kinds = healthKinds.filter { ids.contains($0) }
+        var rows: [Named] = []
+        for id in ids {
+            guard healthKinds.contains(id) else {
+                rows.append(Named(title: name(of: id), kinds: nil, sources: [id]))
+                continue
+            }
+            guard !rows.contains(where: { $0.title == healthName }) else { continue }
+            let words = VisitWords.list(kinds.map { name(of: $0).lowercased() })
+            rows.append(Named(title: healthName, kinds: SearchShield.capitalisedFirst(words), sources: kinds))
+        }
+        return rows
+    }
+}
+
+/// How long the run waits for one answer before it goes on without it. The time iOS's prompt is in front isn't counted,
+/// since then Inglenook isn't: someone may be reading it. Apple Health's sheet is long and leaves Inglenook in front, so
+/// it has longer.
+public struct ConnectionWait: Sendable, Equatable {
+    /// In front with nothing answered, in seconds.
+    public static let longest: TimeInterval = 30
+    public static let longestForHealth: TimeInterval = 90
+    /// Back in front after a prompt, or after being somewhere else. An answer comes at once if there is one.
+    public static let afterComingBack: TimeInterval = 3
+
+    private let isHealth: Bool
+    private var inFront: TimeInterval = 0
+    /// Since coming back. Nil until Inglenook has been out of front.
+    private var sinceBack: TimeInterval?
+
+    public init(for step: ConnectionRun.Step) {
+        if case .health = step { isHealth = true } else { isHealth = false }
+    }
+
+    /// Another moment with no answer.
+    /// - Returns: true once the run goes on without one.
+    public mutating func isOver(after seconds: TimeInterval, isInFront: Bool) -> Bool {
+        guard isInFront else {
+            sinceBack = 0
+            return false
+        }
+        inFront += seconds
+        if let back = sinceBack { sinceBack = back + seconds }
+        if inFront >= (isHealth ? Self.longestForHealth : Self.longest) { return true }
+        // Something pulled down over Health's sheet and put away again leaves the sheet where it was.
+        return !isHealth && (sinceBack ?? 0) >= Self.afterComingBack
+    }
 }
 
 /// How a run went, for its one page at the end. Sources only, never anything read from them.
@@ -128,6 +198,10 @@ public struct ConnectionOutcome: Sendable, Equatable {
     public private(set) var on: [ConnectorID] = []
     /// iOS said no.
     public private(set) var refused: [ConnectorID] = []
+    /// iOS asked and nobody answered, or it never asked.
+    public private(set) var unanswered: [ConnectorID] = []
+    /// Not on for one of `problems`.
+    public private(set) var failed: [ConnectorID] = []
     /// Why another isn't on, in words for the screen.
     public private(set) var problems: [String] = []
     /// Something that looks near home is on, and nobody has said where home is.
@@ -136,10 +210,46 @@ public struct ConnectionOutcome: Sendable, Equatable {
     public init() {}
 
     public mutating func add(_ id: ConnectorID, isOn: Bool, problem: String? = nil) {
-        if isOn { on.append(id) } else if let problem { if !problems.contains(problem) { problems.append(problem) } } else { refused.append(id) }
+        if isOn {
+            on.append(id)
+        } else if let problem {
+            failed.append(id)
+            if !problems.contains(problem) { problems.append(problem) }
+        } else {
+            refused.append(id)
+        }
     }
 
-    /// "On: Calendars, Reminders and Steps."
+    public mutating func addUnanswered(_ ids: [ConnectorID]) { unanswered += ids }
+
+    /// What came of one step, after those before it.
+    public mutating func add(_ step: ConnectionOutcome) {
+        on += step.on
+        refused += step.refused
+        unanswered += step.unanswered
+        failed += step.failed
+        for problem in step.problems where !problems.contains(problem) { problems.append(problem) }
+    }
+
+    /// Everything it says something about, so no row says something else.
+    public var said: Set<ConnectorID> { Set(on + refused + unanswered + failed) }
+
+    /// Not on, and not because the person left them off.
+    public var notByChoice: [ConnectorID] { refused + unanswered + failed }
+
+    /// The same, as things stand now: an answer may come late, and a source may be switched on or off since.
+    public func now(_ policy: AccessPolicy) -> ConnectionOutcome {
+        func isOn(_ id: ConnectorID) -> Bool { policy.grant(for: id).access > .off }
+        var now = self
+        now.on = (on + notByChoice).filter(isOn)
+        now.refused.removeAll(where: isOn)
+        now.unanswered.removeAll(where: isOn)
+        now.failed.removeAll(where: isOn)
+        if now.failed.isEmpty { now.problems = [] }
+        return now
+    }
+
+    /// "On: Calendars, Reminders and Apple Health (steps)."
     public var onLine: String? { on.isEmpty ? nil : "On: \(Self.names(on))." }
 
     /// "Not on: Photos, because this iPhone said no."
@@ -147,7 +257,12 @@ public struct ConnectionOutcome: Sendable, Equatable {
         refused.isEmpty ? nil : "Not on: \(Self.names(refused)), because this \(device) said no."
     }
 
-    private static func names(_ ids: [ConnectorID]) -> String { VisitWords.list(ids.map { ConnectionRun.name(of: $0) }) }
+    /// "Not on: Reminders, because iOS's question wasn't answered."
+    public var unansweredLine: String? {
+        unanswered.isEmpty ? nil : "Not on: \(Self.names(unanswered)), because iOS's question wasn't answered."
+    }
+
+    private static func names(_ ids: [ConnectorID]) -> String { VisitWords.list(ConnectionRun.named(ids).map(\.words)) }
 }
 
 /// What can't join a run, because each needs something first that no prompt of iOS's can give.

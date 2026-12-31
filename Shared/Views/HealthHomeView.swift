@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 
 /// Health, in Family: your steps, your plan and what you've eaten, for the adult whose device this is, and what each
-/// person follows in their meals. What Inglenook may read from Apple Health is in You, Health.
+/// person follows in their meals. What Inglenook may read from Apple Health is in You, Your Apple Health.
 struct HealthHomeView: View {
     @Environment(AppModel.self) private var model
 

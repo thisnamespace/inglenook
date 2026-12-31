@@ -55,6 +55,8 @@ extension View {
     /// Every sheet inside a tab has this (`TalksInFrontTests`).
     func talksInFront() -> some View {
         modifier(TalkBarInSheet()).modifier(HomeTalkSheets(isSheet: true)).canBeTalkedTo(.sheet(UUID()))
+            // Its pages take their titles from the sheet's own, whichever tab it was opened on.
+            .environment(\.pushesLargeTitles, false)
     }
 
     /// On a bar or a box that says how the conversation stands and stops it, so that while it is on screen

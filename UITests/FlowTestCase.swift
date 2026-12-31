@@ -203,7 +203,7 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func openTab(_ tab: String, file: StaticString = #filePath, line: UInt = #line) {
         // You is over the tabs.
-        if app.descendants(matching: .any)["you-header"].firstMatch.exists { app.navigationBars["You"].buttons["way-out"].firstMatch.tap() }
+        if app.descendants(matching: .any)["you-header"].firstMatch.exists { app.buttons["way-out"].firstMatch.tap() }
         hideKeyboard()
         let button = app.tab(tab)
         // Without the check, a tap that missed would leave the flow checking the wrong screen. On a
@@ -386,10 +386,13 @@ class FlowTestCase: XCTestCase {
     func openSettings() {
         openTab("Settings")
         var steps = 0
-        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && !app.buttons["settings-people"].firstMatch.exists && steps < 4 {
             goBack()
             steps += 1
         }
+        // The rows are only there while nothing is typed.
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        if app.keyboards.firstMatch.exists, cancel.exists { cancel.tap() }
         // Settings keeps its scroll place, and `find` only looks further down, so a flow that went to a lower row
         // first starts again from the top.
         _ = findAbove(app.buttons["settings-people"].firstMatch, swipes: 4)

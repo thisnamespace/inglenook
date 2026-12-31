@@ -33,6 +33,21 @@ struct WhereThingsAreTests {
         for (place, family) in paired { #expect(place.title == family.title, "\(place)") }
     }
 
+    /// The same search in both, and what it finds or You opens stays on the tab you were on. Read from the source.
+    @Test func whatIsFoundOpensWhereYouAre() throws {
+        let family = try OutsideClearingSourceTests.source("Shared/Views/FamilyTabView.swift"), settings = try OutsideClearingSourceTests.source("Shared/Views/SettingsFront.swift")
+        for view in [family, settings] { #expect(view.contains("FamilySearchResults(typed: typed)") && view.contains(".searchable(text: $typed")) }
+        let you = try OutsideClearingSourceTests.source("Shared/Views/YouView.swift")
+        #expect(you.contains("NavigationLink { PersonPage(personID: owner.id) }") && !you.contains("openTab"))
+    }
+
+    /// Two things with a name each: what AI costs isn't the family's money, and your Apple Health isn't the family's Health.
+    @Test func twoPagesNeverShareAName() {
+        #expect(SettingsPlace.spending.title == "AI costs" && SettingsPlace.spending.whereItIs == "Settings, AI")
+        let titles = SettingsPlace.allCases.filter { $0.familyPlace == nil }.map(\.title) + FamilyPlace.allCases.map(\.title)
+        #expect(Set(titles).count == titles.count)
+    }
+
     @Test func ordinaryWordsFindAPlace() {
         #expect(FamilyPlace.find("").isEmpty && FamilyPlace.find("zebra").isEmpty)
         for place in FamilyPlace.allCases { #expect(FamilyPlace.find(place.title).contains(place), "\(place)") }

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One choice of several: what it is, what it means in a line, and a tick on the one chosen.
+/// One choice of several: what it is, what it means in a line, and a tick on the one chosen. The others are in the tint,
+/// as anything to tap is.
 struct ChoiceRow: View {
     let title: String
     let line: String
@@ -11,7 +12,7 @@ struct ChoiceRow: View {
         Button(action: choose) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(Color.primary)
+                    Text(title).foregroundStyle(selected ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.tint))
                     if !line.isEmpty { Text(line).font(.footnote).foregroundStyle(Brand.inkMuted) }
                 }
                 .multilineTextAlignment(.leading)

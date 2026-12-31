@@ -19,7 +19,7 @@ struct AboutView: View {
             }
             .lookRows()
         }
-        .navigationTitle("About")
+        .pushedTitle("About")
         .lookPage()
     }
 }

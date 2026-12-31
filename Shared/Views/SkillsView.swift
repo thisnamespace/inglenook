@@ -21,7 +21,7 @@ struct SkillsView: View {
             section("Running", skills(.approved))
             section("Paused", skills(.paused))
         }
-        .navigationTitle("Skills")
+        .pushedTitle("Skills")
         .lookPage()
     }
 

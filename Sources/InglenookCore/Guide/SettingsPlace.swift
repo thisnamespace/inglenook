@@ -1,7 +1,8 @@
 import Foundation
 
-/// A page with settings on it, with the words people look for it by, for the search in Family, which finds every one of
-/// them wherever it is (`path`). The sources in Connections are found by the same words (`sources(for:)`).
+/// A page with settings on it, with the words people look for it by, for the search in Family and in
+/// Settings, which finds every one of them wherever it is (`path`). The sources in Connections are found by the same words
+/// (`sources(for:)`).
 public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiable {
     case brain, connections, skills, sentLog, knows, madeByAI, doneWithoutAsking, spending
     case whatIUse, editHome, people, onlyMe, briefing, evenings, weekNames, travel, visitors, checkIns
@@ -23,7 +24,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .knows: "What Inglenook knows"
         case .madeByAI: "Made by AI"
         case .doneWithoutAsking: "Done without asking"
-        case .spending: "Spending"
+        case .spending: "AI costs"
         case .whatIUse: "Change what I use"
         case .editHome: "What Home shows"
         case .people: "People and invites"
@@ -90,7 +91,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .knows: "memory facts privacy private data delete kept learned forget"
         case .madeByAI: "check suggestions"
         case .doneWithoutAsking: "undo changes history"
-        case .spending: "what ai costs cost money limit tokens"
+        case .spending: "what ai costs cost money spending spend limit tokens"
         case .whatIUse: "help hide simple less home set up choose guide start"
         case .editHome: "edit home cards order pin widgets arrange move"
         case .people: "family names children kids partner wife husband invite birthdays age allergies profile add person whose calendar home town where i live postcode"

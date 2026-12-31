@@ -38,6 +38,9 @@ struct AsksOnceTests {
         #expect(run.steps == [.source(.calendar), .source(.reminders), .health([.healthSteps, .health]), .location([.weather, .travel])])
         #expect(run.steps.map(\.title) == ["Calendars", "Reminders", "Apple Health", "Weather and Travel times"])
         #expect(ConnectionRun.button(5) == "Switch on 5")
+        // Apple Health is one row to tick, however many of its kinds are.
+        #expect(ConnectionRun.rows(ticked: []) == 0 && ConnectionRun.rows(ticked: Set(ConnectionRun.healthKinds)) == 1)
+        #expect(ConnectionRun.rows(ticked: [.calendar, .photos, .healthSteps, .health]) == 3)
     }
 
     /// A home already said is not asked for again, unless journeys start from where this device is.
@@ -78,20 +81,106 @@ struct AsksOnceTests {
         outcome.add(.photos, isOn: false)
         outcome.add(.health, isOn: false, problem: "Say which one is you.")
         outcome.add(.healthWeight, isOn: false, problem: "Say which one is you.")
-        #expect(outcome.onLine == "On: Calendars and Steps.")
+        #expect(outcome.onLine == "On: Calendars and Apple Health (steps).")
         #expect(outcome.refusedLine(device: "iPhone") == "Not on: Photos, because this iPhone said no.")
         #expect(outcome.problems.count == 1)
         #expect(ConnectionOutcome().onLine == nil && ConnectionOutcome().refusedLine(device: "iPad") == nil)
+        #expect(ConnectionOutcome().unansweredLine == nil)
+    }
+
+    /// The name on the tick, wherever how it went is said.
+    @Test func appleHealthIsNamedWithItsKinds() {
+        let rows = ConnectionRun.named([.calendar, .healthWeight, .healthSteps, .photos])
+        #expect(rows.map(\.title) == ["Calendars", "Apple Health", "Photos"])
+        #expect(rows.map(\.kinds) == [nil, "Steps and weight", nil])
+        #expect(rows.flatMap(\.sources) == [.calendar, .healthSteps, .healthWeight, .photos])
+        for id in ConnectionRun.healthKinds {
+            let row = ConnectionRun.named([id])
+            #expect(row.count == 1 && row.first?.title == ConnectionRun.healthName && row.first?.kinds == ConnectionRun.name(of: id), "\(id)")
+        }
+        #expect(ConnectionRun.named([]).isEmpty)
+    }
+
+    /// What the page says is what is so: a late yes is on, and one switched off since isn't.
+    @Test func howItWentIsAsThingsStand() {
+        var outcome = ConnectionOutcome()
+        outcome.add(.calendar, isOn: true)
+        outcome.add(.photos, isOn: false)
+        outcome.addUnanswered([.reminders])
+        outcome.add(.health, isOn: false, problem: "Say which one is you.")
+        #expect(outcome.unansweredLine == "Not on: Reminders, because iOS's question wasn't answered.")
+        #expect(outcome.notByChoice == [.photos, .reminders, .health])
+        #expect(outcome.said == [.calendar, .photos, .reminders, .health])
+
+        let same = outcome.now(Self.policy(on: [.calendar]))
+        #expect(same == outcome)
+        let late = outcome.now(Self.policy(on: [.calendar, .reminders, .health]))
+        #expect(late.onLine == "On: Calendars, Reminders and Apple Health (nutrition).")
+        #expect(late.unansweredLine == nil && late.problems.isEmpty && late.refused == [.photos])
+        // Said to be off by its own row, and by nothing here.
+        let off = outcome.now(Self.policy())
+        #expect(off.onLine == nil && !off.said.contains(.calendar))
+    }
+
+    @Test func aStepIsAddedToThoseBeforeIt() {
+        var outcome = ConnectionOutcome(), step = ConnectionOutcome()
+        outcome.add(.calendar, isOn: true)
+        step.add(.healthSteps, isOn: false, problem: "Say which one is you.")
+        step.add(.healthWeight, isOn: false, problem: "Say which one is you.")
+        outcome.add(step)
+        outcome.add(step)
+        #expect(outcome.on == [.calendar] && outcome.problems.count == 1 && outcome.failed.contains(.healthWeight))
+    }
+
+    // MARK: One nobody answers
+
+    /// How many seconds a step waits, in front all along.
+    private static func waits(for step: ConnectionRun.Step) -> Int {
+        var wait = ConnectionWait(for: step)
+        for second in 1...600 {
+            let isOver = wait.isOver(after: 1, isInFront: true)
+            if isOver { return second }
+        }
+        return 600
+    }
+
+    @Test func theRunGoesOnWithoutAnAnswer() {
+        #expect(Self.waits(for: .source(.reminders)) == 30)
+        #expect(Self.waits(for: .location([.weather])) == 30)
+        // Its sheet is long, and Inglenook stays in front under it.
+        #expect(Self.waits(for: .health([.healthSteps])) == 90)
+    }
+
+    /// A prompt may be read for as long as anyone likes. Once it has gone, an answer comes at once or not at all.
+    @Test func aPromptOnTheScreenIsNeverHurried() {
+        var wait = ConnectionWait(for: .source(.reminders))
+        for _ in 1...600 {
+            let isOver = wait.isOver(after: 1, isInFront: false)
+            #expect(!isOver)
+        }
+        let first = wait.isOver(after: 2, isInFront: true)
+        // Another prompt, or a look at something else: the wait after it starts again.
+        let away = wait.isOver(after: 5, isInFront: false)
+        let back = wait.isOver(after: 2, isInFront: true), last = wait.isOver(after: 1, isInFront: true)
+        #expect(!first && !away && !back && last)
+
+        var health = ConnectionWait(for: .health([.healthSteps]))
+        _ = health.isOver(after: 1, isInFront: false)
+        let reading = health.isOver(after: 60, isInFront: true)
+        #expect(!reading)
     }
 
     /// Each is saved as it is answered, and everything is read again once, at the end.
     @Test func theAppSavesEachAndReadsEverythingOnce() throws {
         let run = try #require(OutsideClearingSourceTests.body(of: "func switchOn(", in: Self.source("Shared/Model/AppModel+Connections.swift")))
         #expect(run.components(separatedBy: "await refresh()").count == 2)
-        #expect(run.contains("await saveGrant(") && !run.contains("setGrant("))
+        // One step at a time, each on its own so that one nobody answers doesn't hold up the next.
+        let step = try #require(OutsideClearingSourceTests.body(of: "func ask(", in: Self.source("Shared/Model/AppModel+Connections.swift")))
+        #expect(run.contains("await ask(step, in: run)") && run.contains("ConnectionWait(for: step)") && !step.contains("refresh()"))
+        #expect(step.contains("await saveGrant(") && !step.contains("setGrant(") && !run.contains("setGrant("))
         let save = try #require(OutsideClearingSourceTests.body(of: "func saveGrant(", in: Self.source(OutsideClearingSourceTests.model)))
         #expect(!save.contains("refresh()"))
-        #expect(run.components(separatedBy: "openMovement(").count == 2 && run.components(separatedBy: "locationFinder.allow()").count == 2)
+        #expect(step.components(separatedBy: "openMovement(").count == 2 && step.components(separatedBy: "locationFinder.allow()").count == 2)
     }
 
     // MARK: An answer stays given

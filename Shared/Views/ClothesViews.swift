@@ -111,6 +111,7 @@ struct ChildClothesView: View {
                         Text(worn.flatMap { ClothesSays.noted($0, calendar: .current) } ?? "Add a size").font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                     .accessibilityElement(children: .combine)
+                    .opensRow()
                 }
                 .accessibilityHint("Change the size")
             }
@@ -286,6 +287,7 @@ struct StoredClothesView: View {
                             Text(thing.place.isEmpty ? "Say where it is" : thing.words).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                         .accessibilityElement(children: .combine)
+                        .opensRow()
                     }
                 }
                 .onDelete { offsets in

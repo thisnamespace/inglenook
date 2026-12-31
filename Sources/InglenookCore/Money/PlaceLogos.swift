@@ -32,7 +32,7 @@ public enum PlaceLogos {
             case .off: "Find logos for other places is off, so nothing was sent."
             case .noKey: "This needs a Claude key of your own. Add it in Settings, AI."
             case .nothing: "There is nothing to send."
-            case .noSearchesLeft: "Today's web searches are used up. Set an amount for the month in Settings, AI, Spending, and they are held by what they cost instead."
+            case .noSearchesLeft: "Today's web searches are used up. Set an amount for the month in Settings, AI, AI costs, and they are held by what they cost instead."
             }
         }
     }

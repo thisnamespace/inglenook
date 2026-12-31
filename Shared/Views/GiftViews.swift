@@ -74,7 +74,7 @@ struct GiftsView: View {
                 .lookRows()
             }
         }
-        .navigationTitle("Gift ideas")
+        .pushedTitle("Gift ideas")
         .sheet(item: $draft) { GiftDraftView(draft: $0.draft).talksInFront() }
         .alert("Add someone", isPresented: $addingPerson) {
             TextField("Their name", text: $newPerson)

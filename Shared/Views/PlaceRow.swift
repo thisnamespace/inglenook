@@ -21,6 +21,8 @@ struct PlaceRow: View {
             Image(systemName: systemImage)
                 .font(.body.weight(.medium))
                 .imageScale(.large)
+                // The symbol stops growing where its room does: a wide one went over the words at the largest sizes.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(Brand.tileInk)
                 // It stops growing at 44 points, so the words keep the room at the largest sizes.
                 .frame(width: min(side, 44))
@@ -48,4 +50,25 @@ struct PlaceRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+}
+
+/// The mark iOS puts on a link, for a button in a list that opens something: a sheet, or a form.
+private struct OpensRow: ViewModifier {
+    func body(content: Content) -> some View {
+        HStack(spacing: 8) {
+            content
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Brand.inkMuted)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    /// Put on a button's label in a list, so words in plain ink show they can be tapped.
+    func opensRow() -> some View { modifier(OpensRow()) }
 }

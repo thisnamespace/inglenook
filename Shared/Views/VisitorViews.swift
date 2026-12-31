@@ -448,7 +448,7 @@ struct ComingSheet: View {
                         ForEach(events) { event in
                             Button { choose(event) } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(event.title).foregroundStyle(Color.primary)
+                                    Text(event.title).foregroundStyle(.tint)
                                     Text(when(event)).font(.footnote).foregroundStyle(Brand.inkMuted)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -36,7 +36,7 @@ struct ConnectSeveralView: View {
                 ConnectTickSections(offered: offered, choice: $choice)
             }
         }
-        .switchOnBar(count: choice.ticks.count, identifier: "connect-switch-on") { switchOn() }
+        .switchOnBar(count: choice.count, identifier: "connect-switch-on") { switchOn() }
         .pushedTitle("Switch on several")
         .lookPage()
         .onAppear {
@@ -89,6 +89,9 @@ extension View {
 struct ConnectionChoice: Equatable {
     var ticks: Set<ConnectorID> = []
     var addsToo = false
+
+    /// The rows ticked, for the button.
+    var count: Int { ConnectionRun.rows(ticked: ticks) }
 }
 
 /// The list itself.
@@ -145,31 +148,27 @@ struct ConnectTickSections: View {
         .accessibilityIdentifier("connect-\(id.rawValue)")
     }
 
-    /// Apple Health is one row that opens to its kinds, since iOS asks about them on one sheet.
+    /// Apple Health is one row to tick, since iOS asks about its kinds on one sheet. They are a tap away, to choose among.
     @ViewBuilder private func healthRows(_ kinds: [ConnectorID]) -> some View {
-        let ticked = kinds.filter { choice.ticks.contains($0) }.count
+        let ticked = kinds.filter { choice.ticks.contains($0) }
+        TickRow(title: ConnectionRun.healthName, line: "Your own steps, food and more. No AI off this device sees it.",
+                also: ticked.isEmpty || ticked.count == kinds.count ? nil : ConnectionRun.named(ticked).first?.kinds, isOn: !ticked.isEmpty) {
+            if ticked.isEmpty { choice.ticks.formUnion(kinds) } else { choice.ticks.subtract(kinds) }
+        }
+        .accessibilityIdentifier("connect-apple-health")
         Button { showsHealth.toggle() } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Apple Health").foregroundStyle(Color.primary)
-                    Text(ticked == 0 ? "Your own steps, food and more. No AI off this device sees it." : "\(ticked) of \(kinds.count) ticked")
-                        .font(.footnote).foregroundStyle(Brand.inkMuted)
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 12) {
+                Text("Choose which").frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: showsHealth ? "chevron.up" : "chevron.down")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Brand.inkMuted)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Choose which of Apple Health")
         .accessibilityHint(showsHealth ? "Hides its kinds" : "Shows its kinds, to tick")
-        .accessibilityIdentifier("connect-apple-health")
+        .accessibilityIdentifier("connect-health-kinds")
         if showsHealth {
             ForEach(kinds, id: \.self) { row($0).padding(.leading, 16) }
         }
@@ -193,13 +192,43 @@ struct ConnectProgressSection: View {
     }
 }
 
-/// How it went: what is on, what iOS said no to with one way to put it right, and where home is if something needs it.
+/// One that isn't on, by the name on its tick, and how it stands. It opens where it is switched on.
+struct ConnectOffRow: View {
+    let row: ConnectionRun.Named
+    let value: String
+
+    init(_ row: ConnectionRun.Named, value: String) {
+        self.row = row
+        self.value = value
+    }
+
+    var body: some View {
+        if let kinds = row.kinds {
+            NavigationLink { YourHealthView() } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    ValueRow(row.title, value: value)
+                    Text(kinds).font(.footnote).foregroundStyle(Brand.inkMuted)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+        } else if let id = row.sources.first {
+            SourceSettingsLink(id: id) { ValueRow(row.title, value: value) }
+        }
+    }
+}
+
+/// How it went: what is on, what iOS said no to or nobody answered with one way to put each right, and where home is if
+/// something needs it. All of it is as things stand now, so an answer that came late counts.
 struct ConnectOutcomeSections: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    let outcome: ConnectionOutcome
+    private let went: ConnectionOutcome
+
+    init(outcome: ConnectionOutcome) { went = outcome }
 
     var body: some View {
+        let outcome = went.now(model.vault.policy)
         Section {
             if let line = outcome.onLine { NoticeRow(line, kind: .done) }
             if let line = outcome.refusedLine(device: AppModel.familyDeviceKind) {
@@ -210,6 +239,10 @@ struct ConnectOutcomeSections: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 #endif
+            }
+            if let line = outcome.unansweredLine {
+                NoticeRow(line, kind: .warning)
+                ForEach(ConnectionRun.named(outcome.unanswered)) { ConnectOffRow($0, value: "Not answered") }
             }
             ForEach(outcome.problems, id: \.self) { NoticeRow($0, kind: .warning) }
         }

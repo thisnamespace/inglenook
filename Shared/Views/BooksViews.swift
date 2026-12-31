@@ -547,7 +547,7 @@ struct BookForm: View {
                     note = "Added what was missing"
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(book.title).foregroundStyle(Color.primary)
+                        Text(book.title).foregroundStyle(.tint)
                         Text(book.line).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                     .multilineTextAlignment(.leading)

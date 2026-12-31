@@ -88,7 +88,7 @@ struct WhatWasSentSheet: View {
                 if let cost = sent.cost {
                     Section {
                         Text(cost).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("answer-cost")
-                        NavigationLink("Spending") { SpendingView() }
+                        NavigationLink(SettingsPlace.spending.title) { SpendingView() }
                     } header: {
                         SectionHeader("What it cost")
                     }

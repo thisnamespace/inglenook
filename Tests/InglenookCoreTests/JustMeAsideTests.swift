@@ -141,7 +141,7 @@ struct JustMeAsideTests {
         json["costs"] = costs
         let read = try VaultCrypto.read(plain: JSONSerialization.data(withJSONObject: json))
         #expect(read.vault.costs.limits(for: .claude).month == 5_000_000)
-        #expect(read.lost == ["costs"] && VaultLoss.sections["costs"] == "Spending limits")
+        #expect(read.lost == ["costs"] && VaultLoss.sections["costs"] == "AI cost limits")
         for part in ["sizing", "placeWords", "whatIUse"] { #expect(VaultLoss.sections[part] != nil, "\(part)") }
         var opened = read.vault
         opened.unreadSections = read.lost

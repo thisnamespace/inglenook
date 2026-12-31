@@ -134,7 +134,7 @@ struct StarsSettingsView: View {
                 .lookRows()
             }
         }
-        .navigationTitle("Chore stars")
+        .pushedTitle("Chore stars")
         .sheet(item: $editing) { RewardForm(subject: $0).talksInFront() }
         .lookPage()
     }
@@ -152,8 +152,8 @@ struct StarsSettingsView: View {
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
+                    .opensRow()
                 }
                 .accessibilityHint("Opens it to change")
             }

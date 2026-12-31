@@ -16,6 +16,21 @@ struct BrainSendsTests {
         #expect(BrainSends.reach(of: .onDevice, hasKey: false) == .staysOnDevice)
     }
 
+    /// Settings, Privacy says both in one line, and only what is so of each brain.
+    @Test func privacySaysItOnce() {
+        func line(_ brains: [BrainSettings], noServers: Bool, keys: Set<BrainKind> = []) -> String {
+            BrainSends.privacyLine(for: brains, noServers: noServers) { keys.contains($0) }
+        }
+        #expect(line([.onDevice], noServers: true) == "The AI runs on this device, and Inglenook may not contact any server right now.")
+        // With something else on, such as Gmail, only the AI's half is so.
+        #expect(line([.onDevice], noServers: false) == Self.line([.onDevice]))
+        let noKey = line([BrainSettings(kind: .claude)], noServers: true)
+        #expect(noKey.hasPrefix("The AI sends nothing.") && noKey.hasSuffix("Inglenook may not contact any server right now."))
+        // Apple's framework sends for Private Cloud Compute, so the line never says nothing goes.
+        let apple = line([BrainSettings(kind: .privateCloud)], noServers: true)
+        #expect(apple == Self.line([BrainSettings(kind: .privateCloud)]))
+    }
+
     @Test func aCloudBrainWithAKeyNamesWhereItGoes() {
         let line = Self.line([BrainSettings(kind: .claude)], keys: [.claude])
         #expect(line.contains("Claude (Anthropic)"))

@@ -48,7 +48,7 @@ final class PrivacyFlowTests: FlowTestCase {
         openSettings()
         XCTAssertTrue(app.buttons["settings-privacy"].firstMatch.isHittable, "Privacy is not on Settings' first screen.")
         openSettings("privacy")
-        XCTAssertTrue(find(app.staticTexts["The AI runs on this device and sends nothing."].firstMatch), "Privacy doesn't say the on-device brain sends nothing.")
+        XCTAssertTrue(find(app.staticTexts["The AI runs on this device, and Inglenook may not contact any server right now."].firstMatch), "Privacy doesn't say in one line that nothing is sent.")
         XCTAssertTrue(app.buttons["Sent log"].firstMatch.isHittable, "The Sent log is not on Privacy's first screen.")
         XCTAssertTrue(app.buttons["What Inglenook knows"].firstMatch.isHittable, "What Inglenook knows is not on Privacy's first screen.")
         snap("Privacy")

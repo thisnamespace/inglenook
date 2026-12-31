@@ -104,7 +104,7 @@ struct ChildFirstsView: View {
                     }
                     if shown.isEmpty { Text("Nothing with that in it").foregroundStyle(Brand.inkMuted) }
                     ForEach(shown) { first in
-                        Button { editing = FirstForm.Subject(first: first) } label: { FirstRow(first: first) }
+                        Button { editing = FirstForm.Subject(first: first) } label: { FirstRow(first: first).opensRow() }
                             .buttonStyle(.plain)
                             .accessibilityHint("Opens it, to change or delete")
                     }

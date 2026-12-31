@@ -2,7 +2,7 @@ import Foundation
 
 // Where everything is (Michael, 30 Dec 2026): Home, Calendar, Family and Settings along the bottom, and You from the
 // face on Home. Settings is how the household is set up. What only changes things for you is in You. A setting for one
-// feature is on that feature's own page, and the search in Family finds every one of them.
+// feature is on that feature's own page, and the search in Family and in Settings finds every one.
 
 /// One of the four tabs, and You.
 public enum MainPlace: String, CaseIterable, Sendable, Hashable {

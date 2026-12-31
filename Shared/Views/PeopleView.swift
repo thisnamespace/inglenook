@@ -38,7 +38,7 @@ struct PeopleView: View {
             .lookRows()
             FamilySharingLinkSection()
         }
-        .navigationTitle("People")
+        .pushedTitle("People")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink { AddPersonView() } label: { Label("Add person", systemImage: "plus") }

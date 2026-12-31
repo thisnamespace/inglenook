@@ -10,7 +10,7 @@ struct TidyUpView: View {
         Form {
             section([.findPhotos, .cleanUpPhotos], "Photos", footer: "Nothing is deleted without your tap.")
             section([.tidy], "Calendars and lists", footer: "The same event or reminder twice, side by side.")
-            section([.mailDates, .cleanUpMail], "Email", footer: "Needs Gmail. Nothing is archived without your tap.")
+            section([.mailDates, .cleanUpMail], "Email", footer: "Nothing is archived without your tap.")
             if HomeLink.isShown { section([.pinAtHome], "At home", footer: "Pictures for the screens at home.") }
         }
         .pushedTitle("Tidy up")

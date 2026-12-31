@@ -126,8 +126,8 @@ public enum CostWords {
         case .month(_, let next): "Waiting: the month's amount for AI is used. It starts again on \(next.words)."
         case .familyMonth(_, let next, _, _): "Waiting: the family key's amount for the month is used. It starts again on \(next.words)."
         case .today: "Waiting: today's share for AI is used, or this would go past it. It tries again tomorrow."
-        case .costly: "Waiting: this would probably cost more than you let one question. Run it yourself, or change the limit in Settings, AI, Spending."
-        case .noPrice(let model): "Waiting: Inglenook doesn't know what \(model) costs. Type its price in Settings, AI, Spending."
+        case .costly: "Waiting: this would probably cost more than you let one question. Run it yourself, or change the limit in Settings, AI, AI costs."
+        case .noPrice(let model): "Waiting: Inglenook doesn't know what \(model) costs. Type its price in Settings, AI, AI costs."
         case .conversation: "Waiting for you."
         }
     }
@@ -143,7 +143,7 @@ public enum CostWords {
     /// On "What was sent": what one answer cost, and what that is worked out from.
     public static func answer(_ cost: CostSum) -> String? {
         guard cost.uses > 0 else { return nil }
-        if cost.unpriced == cost.uses { return "What this cost isn't known: Inglenook has no price for that model. Type it in Settings, AI, Spending." }
+        if cost.unpriced == cost.uses { return "What this cost isn't known: Inglenook has no price for that model. Type it in Settings, AI, AI costs." }
         let amount = dollars(cost.cost)
         let part = cost.unpriced > 0 ? " Part of it has no known price and isn't in that." : ""
         return (cost.estimates > 0 ? "This cost about \(amount). Part of that is Inglenook's guess." : "This cost \(amount), from what the answer said it used.") + part

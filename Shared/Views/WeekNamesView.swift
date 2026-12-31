@@ -81,7 +81,7 @@ struct WeekNamesView: View {
                 .lookRows()
             }
         }
-        .navigationTitle("Week names")
+        .pushedTitle("Week names")
         .lookPage()
     }
 
