@@ -27,7 +27,9 @@ struct CompanyLogosView: View {
                 Section {
                     Text("This copy of Inglenook came with the logos, so it asks nobody for them.")
                     if on {
-                        Button("Delete the ones it got before", role: .destructive) { Task { await model.setGrant(.off, for: .companyLogos) } }
+                        Button(role: .destructive) { Task { await model.setGrant(.off, for: .companyLogos) } } label: {
+                            Text("Delete the ones it got before").foregroundStyle(Brand.danger)
+                        }
                             .accessibilityIdentifier("company-logos-delete")
                     }
                 }
