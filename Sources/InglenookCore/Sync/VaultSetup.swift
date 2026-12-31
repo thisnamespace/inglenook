@@ -181,7 +181,7 @@ extension Vault {
         for kind in BrainKind.allCases where kind.usesYourKey {
             out["size.on." + kind.rawValue] = .bool(sizing.isOn(kind))
             for size in ModelSize.allCases {
-                out["size.own.\(kind.rawValue).\(size.rawValue)"] = sizing.own["\(kind.rawValue)/\(size.rawValue)"].map { .string($0) } ?? .null
+                out["size.own.\(kind.rawValue).\(size.rawValue)"] = sizing.own["\(kind.rawValue)/\(size.rawValue)"].map { JSONValue.string($0) } ?? .null
             }
         }
         out["web.kind"] = .string(webSearch.kind.rawValue)
@@ -196,7 +196,7 @@ extension Vault {
         out["mailSenders"] = Self.encoded(mail.senders)
         out[SetupBook.shareKeys] = .bool(setupHere.shareKeys)
         if setupHere.shareKeys {
-            for kind in Self.ownKeyBrains { out[SetupBook.keyPrefix + kind.rawValue] = ownBrainKey(for: kind).map { .string($0) } ?? .null }
+            for kind in Self.ownKeyBrains { out[SetupBook.keyPrefix + kind.rawValue] = ownBrainKey(for: kind).map { JSONValue.string($0) } ?? .null }
         }
         return SetupValues(values: out)
     }
