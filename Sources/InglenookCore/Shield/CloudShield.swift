@@ -108,7 +108,8 @@ public struct CloudShield: Sendable {
     }
 
     /// The model reads this many characters at a time: all of the question and what the user said before it,
-    /// up to `mostParts` parts, and up to `mostSharedParts` of the items and earlier answers. Each read
+    /// up to `mostParts` parts, and up to `mostSharedParts` of the items and earlier answers (no answer is read for
+    /// an everyday question). Each read
     /// takes about a second, and the caller keeps what was found in a part it has read before.
     static let partLength = 2_000
     static let mostParts = 12
@@ -118,9 +119,11 @@ public struct CloudShield: Sendable {
 
     // MARK: The three steps
 
-    /// Steps 1 to 3. `model` is Apple's on-device model, or nil where it isn't available.
-    public func clean(_ words: CloudWords, model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
-        if let open = lettingTheTownGo(for: words) { return try await open.clean(words, model: model) }
+    /// Steps 1 to 3. `model` is Apple's on-device model, or nil where it isn't available. `readsAnswers` is false where
+    /// the model isn't handed the earlier answers: steps 1 and 3 cover them all the same.
+    public func clean(_ words: CloudWords, readsAnswers: Bool = true,
+                      model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
+        if let open = lettingTheTownGo(for: words) { return try await open.clean(words, readsAnswers: readsAnswers, model: model) }
         var swaps = Swaps()
         var first = try plain(words, into: &swaps)
         if rules.checksWithModel {
@@ -130,7 +133,7 @@ public struct CloudShield: Sendable {
             guard parts.count <= Self.mostParts else { throw CloudShieldStop.tooLong }
             // The items on their own, so the same week reads the same and needn't be read again.
             let items = first.items.filter { $0.source != .profiles }.map { [$0.title, $0.detail].compactMap { $0 }.joined(separator: ". ") }
-            let answers = first.history.filter { $0.role == .assistant }.map(\.text)
+            let answers = readsAnswers ? first.history.filter { $0.role == .assistant }.map(\.text) : []
             parts += (Self.parts(of: swaps.written(items.joined(separator: "\n"))) + Self.parts(of: swaps.written(answers.joined(separator: "\n"))))
                 .prefix(Self.mostSharedParts)
             var found: [ShieldFinding] = []
