@@ -154,7 +154,7 @@ struct WishView: View {
             Section {
                 TextField("What it is", text: $what, axis: .vertical)
                     .onSubmit(save)
-                TextField("The most you'd pay, such as 20", text: $target)
+                TextField("The most you'd pay, such as 20", text: $target, axis: .vertical)
                     .accessibilityLabel("The most you'd pay, in pounds")
                     #if os(iOS)
                     .keyboardType(.decimalPad)

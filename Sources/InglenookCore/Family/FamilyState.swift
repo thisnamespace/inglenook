@@ -124,6 +124,10 @@ public struct FamilyState: Codable, Sendable, Equatable {
     public var phase: FamilyReplica.Phase? { replica?.phase }
     public var lastSynced: Date? { replica?.lastSynced }
 
+    /// Whether this is the phone that invites the other adult: the organiser's, once the family is made. Inviting makes the
+    /// space in iCloud if it isn't there, so not while the family's own has gone.
+    public var isReadyToInvite: Bool { isOrganiser && phase == .member && spaceGoneNotice == nil }
+
     /// Shown once this phone is out of the family: left, removed or stopped.
     public var endedNotice: String? {
         if case .ended(let notice)? = replica?.phase { return notice }

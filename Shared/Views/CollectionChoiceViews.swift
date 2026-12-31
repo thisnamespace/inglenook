@@ -42,12 +42,10 @@ struct CollectionChoiceCard: View {
             }
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
             layout {
-                Button("Something else") { searching = true }
-                    .frame(minHeight: 44)
+                Button { searching = true } label: { Text("Something else").tapHeight() }
                     .accessibilityHint("Searches the range for \(row.name)")
                     .accessibilityIdentifier("collection-choice-other")
-                Button("Leave it as it is") { model.leaveName(of: row.id) }
-                    .frame(minHeight: 44)
+                Button { model.leaveName(of: row.id) } label: { Text("Leave it as it is").tapHeight() }
                     .accessibilityIdentifier("collection-choice-leave")
             }
         }
@@ -201,17 +199,14 @@ private struct CollectionWithoutRow: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 16))
             layout {
                 if let site = sites.first {
-                    Button("Allow \(site)") { model.lookAgain(for: [row.id], allowing: [site]) }
-                        .frame(minHeight: 44)
+                    Button { model.lookAgain(for: [row.id], allowing: [site]) } label: { Text("Allow \(site)").tapHeight() }
                         .accessibilityHint("Then looks there for \(row.name)")
                 } else {
-                    Button("Try again") { model.lookAgain(for: [row.id]) }
-                        .frame(minHeight: 44)
+                    Button { model.lookAgain(for: [row.id]) } label: { Text("Try again").tapHeight() }
                         .accessibilityLabel("Try again for \(row.name)")
                 }
                 if takesPhoto {
-                    PhotosPicker(selection: $chosen, matching: .images) { Text("Use my own photo") }
-                        .frame(minHeight: 44)
+                    PhotosPicker(selection: $chosen, matching: .images) { Text("Use my own photo").tapHeight() }
                         .accessibilityLabel("Use my own photo for \(row.name)")
                 }
             }

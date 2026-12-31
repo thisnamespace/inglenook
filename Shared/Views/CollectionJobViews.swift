@@ -168,8 +168,7 @@ struct CollectionJobSheet: View {
             }
             .background(Surface.card, in: .rect(cornerRadius: 16))
             if offers.count > 1, ticked.count < offers.count {
-                Button("Tick all of them") { ticked = Set(offers.map(\.site)) }
-                    .frame(minHeight: 44)
+                Button { ticked = Set(offers.map(\.site)) } label: { Text("Tick all of them").tapHeight() }
             }
             Text("Once a site is allowed you aren't asked about it again. Change your mind in Settings, Connections, Product pictures.")
                 .font(.footnote).foregroundStyle(Brand.inkMuted)
@@ -346,8 +345,7 @@ private struct CollectionReviewView: View {
                 }
                 if !review.without.isEmpty { CollectionWithoutSection(job: job, rows: review.without) }
                 if review.rows.contains(where: \.hasChange) || !review.toChoose.isEmpty {
-                    DangerButton("Don't add any of it") { model.discardCollectionJob() }
-                        .frame(minHeight: 44)
+                    DangerButton("Don't add any of it", sharesRow: true) { model.discardCollectionJob() }
                         .disabled(job.stage == .adding)
                 }
             }
@@ -379,9 +377,8 @@ private struct CollectionReviewView: View {
             .accessibilityHint(row.isOn ? "Leaves this one out" : "Puts this one back in")
             .accessibilityIdentifier("collection-job-row")
             if row.was != nil {
-                Button("Not this one") { changing = row }
+                Button { changing = row } label: { Text("Not this one").tapHeight() }
                     .font(.footnote.weight(.semibold))
-                    .frame(minHeight: 44)
                     .disabled(job.trying != nil || job.stage == .adding)
                     .accessibilityLabel("Not \(row.name)")
                     .accessibilityHint("Shows what else \(row.was ?? "") may be")

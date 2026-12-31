@@ -160,7 +160,8 @@ final class AccessibilityAuditTests: XCTestCase {
             large.launch()
             try openSharedOutsideTheFamily(in: large)
             for text in toMeasure {
-                let element = self.text(labelled: text.label, in: large.staticTexts)
+                // Any kind of element, as on the tabs: a field's words are not a static text.
+                let element = self.text(labelled: text.label, in: large.descendants(matching: .any))
                 var swipes = 0
                 while !(element.exists && Self.canTap(element)) && swipes < 20 {
                     if swipes < 10 { large.swipeUp() } else { large.swipeDown() }
@@ -181,7 +182,8 @@ final class AccessibilityAuditTests: XCTestCase {
     private func openSharedOutsideTheFamily(in app: XCUIApplication) throws {
         XCTAssertTrue(app.navigationBars["Calendars and lists"].waitForExistence(timeout: 8), "Calendars and lists doesn't open.")
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ella, '")).firstMatch, in: app)
-        XCTAssertTrue(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'People outside the family add to it'")).firstMatch.waitForExistence(timeout: 5),
+        // Under whose it is and Only me, so below the fold at the large size, where the list hasn't made it yet.
+        XCTAssertTrue(reveal(app.switches.matching(NSPredicate(format: "label BEGINSWITH 'People outside the family add to it'")).firstMatch, in: app, below: true),
                       "A calendar doesn't open to what there is to say about it.")
     }
 
@@ -731,10 +733,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         // Before typing, so the keyboard doesn't cover the rows being audited. The filled-in editor
         // is audited below, once the recipe is saved and opened again.
-        // Seen whole in the audit's own screenshot on an iPhone 17 Pro at this size (27 Dec 2026): the audit
-        // steps the text size and calls it clipped before its row catches up.
-        // The empty field it names is Minutes to make, whole with its placeholder.
-        try auditAtLargeText(app, "New recipe", into: &findings) { !$0.isEmpty }
+        try auditAtLargeText(app, "New recipe", into: &findings)
         let name = app.textFields["Recipe name"].firstMatch
         tapWhenVisible(name, in: app)
         name.typeText("Cottage pie")
@@ -1554,10 +1553,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add 2 items"].firstMatch, in: app)
         settle(app)
         open("Shopping list", in: app)
-        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
-        // text size and calls it clipped before its row catches up.
-        try auditAtLargeText(app, "Shopping list", into: &findings) { $0 != "Item to add" }
-        let item = app.textFields["Item to add"].firstMatch
+        try auditAtLargeText(app, "Shopping list", into: &findings)
+        let item = text(labelled: "Item to add", in: app.descendants(matching: .any))
         tapWhenVisible(item, in: app)
         item.typeText("Loo roll\n")
         let mince = app.buttons["Mince, 500 g. For Cottage pie"].firstMatch
@@ -1569,9 +1566,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'In the cupboard'")).firstMatch, in: app)
         settle(app)
-        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
-        // text size and calls it clipped before its row catches up.
-        try auditAtLargeText(app, "In the cupboard", into: &findings) { $0 != "Staple to add" }
+        try auditAtLargeText(app, "In the cupboard", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -1601,7 +1596,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Shops, with rules", into: &findings)
         open("Shopping list", in: app)
         for item in ["Carrots", "Rice"] {
-            let field = app.textFields["Item to add"].firstMatch
+            let field = text(labelled: "Item to add", in: app.descendants(matching: .any))
             tapWhenVisible(field, in: app)
             field.typeText("\(item)\n")
         }
@@ -1662,7 +1657,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.swipeUp()
         try auditAtLargeText(app, "Shops, price checks on", into: &findings)
         open("Shopping list", in: app)
-        let field = app.textFields["Item to add"].firstMatch
+        let field = text(labelled: "Item to add", in: app.descendants(matching: .any))
         tapWhenVisible(field, in: app)
         field.typeText("Beans\n")
         tapWhenVisible(app.buttons["Tesco, 1 to buy"].firstMatch, in: app)
@@ -3128,7 +3123,22 @@ final class AccessibilityAuditTests: XCTestCase {
         ("At today's share", "You've used today's", 20), ("At today's share, large text", "You've used today's", 136),
         ("At today's share", "At this rate, the month's", 41), ("At today's share, large text", "At this rate, the month's", 136),
         ("Family while it speaks, large text", "Add someone", 46),
+        // One line beside a symbol that is taller than it, so the frame is 26 or 27 points high: 131 wide where the words
+        // need about 95, and 141 where they need about 100.
+        ("Up at home", "Pin a picture", 25), ("Up at home, further down", "Pin a picture", 25),
+        ("Up at home, nothing", "Pin a picture", 25), ("Up at home, nothing, further down", "Pin a picture", 25),
+        ("One wish list", "Share this list", 25),
+        // Smaller than body text, in a row 330 points wide: one line of it is 18 points.
+        ("An event the family sees as Doctor", "Directions", 17),
+        // A section's header, three words in a line 370 points wide.
+        ("Pin a picture, further down", "Also on it", 40),
+        // What was said over what it means, a line each, in a row as wide as the screen.
+        ("Names you've chosen, large text", "\u{201C}wet tower\u{201D}, Water tower", 120),
     ]
+
+    /// The days over the numbers in Calendar's week, which starts from today, so any of them may be on screen. Three fit
+    /// across at the large size, 123 points each, and the widest of the three reported was 59. A line this small is 39 points.
+    private static let weekStripDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
     /// Words the audit reads too low a contrast for, whose colours pass. `LookTests` holds each ink to 4.5 to 1 on the page,
     /// the card and the wash it is drawn on, in light and dark.
@@ -3137,6 +3147,12 @@ final class AccessibilityAuditTests: XCTestCase {
         // the audit measures the disc against the page. A name measured by itself still counts.
         ("Family, with some of it in use", "Sam", 60), ("Family, with some of it in use", "Ella", 60), ("Family, with some of it in use", "Percy", 60),
         ("Family while it speaks", "Sam", 60), ("Family while it speaks", "Ella", 60), ("Family while it speaks", "Percy", 60),
+        ("Family", "Ella", 60), ("Family", "Percy", 60), ("Family", "Juno", 60), ("Family", "Robin", 60), ("Family", "Ottilie", 60),
+        // Black on a card, under the theme's own picture, and the 86 points are the two together. The name has 20 of them.
+        ("Theme and frame", "Space", 80), ("Theme and frame", "Meadow", 80),
+        ("Theme and frame, nothing yet", "Space", 80), ("Theme and frame, nothing yet", "Meadow", 80),
+        // Muted ink on the page, under the picture it says the site of: 199 points for the two.
+        ("What Fix found", "From sidings.example", 190),
         // The same faces, to pick who is going.
         ("Days out", "Sam", 60), ("Days out", "Ella", 60), ("Days out", "Percy", 60), ("Days out", "Juno", 60),
         // Black on a card, on a sheet that is over a page with a card of its own. At the usual size it passes.
@@ -3154,6 +3170,9 @@ final class AccessibilityAuditTests: XCTestCase {
     /// 53. So this takes the symbol's share off (32 points at least) and measures the words in body text, in as many lines as
     /// the frame has. One cut short has a frame its words don't fit in, so it is still reported, and so is any text whose
     /// lines aren't as tall as body text's.
+    ///
+    /// A text by itself, such as a row's name beside its value, has a frame as wide as its words and no more: "sidings.example"
+    /// was 123 points and needs 123. One cut short is narrower than its words.
     @MainActor
     private static func hasRoomForItsWords(_ element: XCUIElement, isLarge: Bool) -> Bool {
         guard element.elementType == .staticText else { return false }
@@ -3162,7 +3181,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let frame = element.frame, lines = (frame.height / line).rounded()
         guard lines >= 1, abs(frame.height - lines * line) <= 2 else { return false }
         let words = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width
-        return lines * frame.width - 32 >= words
+        return lines * frame.width - 32 >= words || (lines == 1 && (-1...3).contains(frame.width - words))
     }
 
     /// Whether a finding is one of those, on that screen and as tall as it should be.
@@ -3176,6 +3195,7 @@ final class AccessibilityAuditTests: XCTestCase {
         default: return false
         }
         let label = element.label, height = element.frame.height
+        if issue.auditType == .textClipped, screen == "Calendar, a day, large text", weekStripDays.contains(label), height >= 37 { return true }
         return known.contains { $0.screen == screen && label.hasPrefix($0.startsWith) && height >= $0.height }
     }
 
@@ -3647,7 +3667,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func addPerson(_ name: String, as stage: String, in app: XCUIApplication) {
         tapWhenVisible(app.buttons["people-add"].firstMatch, in: app)
-        let field = app.textFields["Name"].firstMatch
+        let field = text(labelled: "Name", in: app.descendants(matching: .any))
         XCTAssertTrue(field.waitForExistence(timeout: 5), "The plus on People asks for no name.")
         field.tap()
         field.typeText(name)

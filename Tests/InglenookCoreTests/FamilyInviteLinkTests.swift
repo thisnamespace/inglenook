@@ -42,6 +42,31 @@ struct FamilyInviteLinkTests {
         #expect(asked.lowerBound < made.lowerBound)
     }
 
+    /// The button is drawn from what is in the vault. A container is made once Invite is tapped, or on the Mac once
+    /// a way to send it is picked.
+    @Test func showingTheButtonMakesNoContainer() throws {
+        let model = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Family.swift")
+        let may = try #require(OutsideClearingSourceTests.body(of: "var mayInviteToFamily: Bool", in: model))
+        #expect(may.contains("isReadyToInvite") && may.contains("FamilyState.mayUseICloud(policy:"))
+        #expect(!may.contains("FamilyCloudKitTransport") && !may.contains("CKContainer"))
+        #expect(model.contains("var familyInvite: FamilyInvite? { mayInviteToFamily ? FamilyInvite() : nil }"))
+        let prepare = try #require(OutsideClearingSourceTests.body(of: "func prepareFamilyInvite()", in: model))
+        #expect(prepare.contains("mayInviteToFamily") && prepare.contains("FamilyCloudKitTransport.make(policy:"))
+        let screen = try OutsideClearingSourceTests.source("Shared/Views/FamilyView.swift")
+        #expect(!screen.contains("FamilyCloudKitTransport") && !screen.contains("CKContainer"))
+    }
+
+    @Test func onlyTheOrganisersPhoneInvitesAndNotWhileTheSpaceHasGone() async throws {
+        var phones = try await FamilyWiringTests.phones()
+        #expect(phones.sam.isReadyToInvite && !phones.alex.isReadyToInvite && !FamilyState().isReadyToInvite)
+        await phones.cloud.setHidden(true)
+        await phones.syncSam()
+        #expect(phones.sam.spaceGoneNotice != nil && !phones.sam.isReadyToInvite)
+        await phones.cloud.setHidden(false)
+        await phones.syncSam()
+        #expect(phones.sam.isReadyToInvite)
+    }
+
     /// Michael's first try, 29 Dec 2026: "A link couldn't be created for you to share." The zone was saved again
     /// after it had been shared, and the share was made while iOS's sheet waited for it.
     @Test func theShareIsLookedForBeforeAnythingIsSaved() throws {
