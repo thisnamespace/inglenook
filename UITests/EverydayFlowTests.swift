@@ -28,4 +28,24 @@ extension FlowTests {
         XCTAssertTrue(answer("The thin one. It is the quickest to make.").waitForExistence(timeout: 10),
                       "The follow-up wasn't answered.")
     }
+
+    /// A message that got no answer still goes with the next ones (Michael's recording, 31 Dec 2026). The first question
+    /// fails, as when the connection drops ("-InglenookEverydayFailsFirst"), and `EverydaySeed` answers the last one
+    /// from what the request carried. The PC is invented.
+    @MainActor
+    func testAMessageThatGotNoAnswerStillGoesWithTheNext() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedWebSearch", "-InglenookSeedEveryday", "-InglenookEverydayFailsFirst"])
+        open("Ask")
+        put("Gaming PC parts: Ryzen 5 5600X, 16 GB DDR4, RTX 3060 Ti")
+        let agree = app.buttons["Agree and send"].firstMatch
+        if agree.waitForExistence(timeout: 5) { agree.tap() }
+        put("Should I upgrade my gaming device?")
+        XCTAssertTrue(text(containing: "It depends on what you have now.").waitForExistence(timeout: 15),
+                      "The question after one that failed wasn't answered.")
+        put("Can you see the specs higher in the conversation?")
+        XCTAssertTrue(text(containing: "Yes. You have a Ryzen in it.").waitForExistence(timeout: 15),
+                      "The message that got no answer didn't go with the next ones.")
+        XCTAssertFalse(text(containing: "I can't see any specs").exists, "Claude says nothing was shared.")
+        snap("An earlier message that got no answer is still seen")
+    }
 }
