@@ -4,7 +4,8 @@ import Foundation
 // always go along, whichever AI answered and whether or not it worked, so "Can you see what I pasted?" is never met with
 // "You haven't shared anything". An answer goes only to the AI that gave it. Nothing from the family's lane goes: not
 // what was asked there, and never what was answered, which may quote the calendar, a list or an email. Plain code, with
-// no model. The shield still reads every word before anything leaves (`CloudShield.cleanEveryday`).
+// no model. The shield cleans the person's own messages in full before anything leaves. An answer goes back as the AI wrote
+// it, but for what Inglenook put into it on this device: `Said.putBack` says what that was (`CloudShield.cleanEveryday`).
 
 public enum EverydayHistory {
     /// One earlier message on the screen.
@@ -15,15 +16,19 @@ public enum EverydayHistory {
         public var isEveryday: Bool
         /// Its answer. Nil when it failed, was stopped or isn't written yet.
         public var reply: String?
+        /// The details put back into that answer on this device (`ConversationTurn.putBack`). Nil when that isn't known,
+        /// or when Inglenook wrote the words itself: the shield then cleans the answer as it cleans any words.
+        public var putBack: [String]?
         /// The AI now being asked gave that answer.
         public var sameBrain: Bool
         /// The shield stopped it, so it has never passed the checks.
         public var wasStopped: Bool
 
-        public init(words: String, isEveryday: Bool, reply: String? = nil, sameBrain: Bool = true, wasStopped: Bool = false) {
+        public init(words: String, isEveryday: Bool, reply: String? = nil, putBack: [String]? = nil, sameBrain: Bool = true, wasStopped: Bool = false) {
             self.words = words
             self.isEveryday = isEveryday
             self.reply = reply
+            self.putBack = putBack
             self.sameBrain = sameBrain
             self.wasStopped = wasStopped
         }
@@ -76,7 +81,7 @@ public enum EverydayHistory {
             }
             guard let reply = message.reply, !reply.isEmpty else { continue }
             if message.sameBrain {
-                told.turns.append(ConversationTurn(role: .assistant, text: reply))
+                told.turns.append(ConversationTurn(role: .assistant, text: reply, putBack: message.putBack))
             } else {
                 told.answersLeftOut += 1
             }
