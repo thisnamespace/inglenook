@@ -15,10 +15,9 @@ struct LearningSwitchTests {
         return policy
     }
 
-    /// But for Home, which counts what is opened and says so when it changes (Michael's decision, 30 Dec 2026).
-    @Test func everySourceButHomeStartsAtAskMe() {
-        #expect(LearningSettings.standard.mode(for: .home) == .learnAndShow && LearningSource.home.modes == LearningMode.allCases)
-        for source in LearningSource.allCases where source != .home {
+    @Test func everySourceStartsAtAskMe() {
+        #expect(LearningSource.home.modes == LearningMode.allCases)
+        for source in LearningSource.allCases {
             #expect(LearningSettings.standard.mode(for: source) == .askMe)
             #expect(AccessPolicy().learning.mode(for: source) == .askMe)
         }

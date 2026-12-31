@@ -91,9 +91,6 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     /// counts, and changes nothing but which card is in front.
     public var mayLearnWithoutAsking: Bool { self == .ask || self == .reviews || self == .home }
 
-    /// Where its switch starts. Ask me, but for Home, which learns and says so with Undo (Michael's decision, 30 Dec 2026).
-    public var start: LearningMode { self == .home ? .learnAndShow : .askMe }
-
     public var modes: [LearningMode] {
         mayLearnWithoutAsking ? LearningMode.allCases : [.off, .askMe]
     }
@@ -114,7 +111,7 @@ public enum LearningMode: String, Codable, Sendable, CaseIterable, Hashable {
     }
 }
 
-/// The learning switches. Every source starts at Ask me (rule 6), but for what is opened on Home.
+/// The learning switches. Every source starts at Ask me (rule 6).
 public struct LearningSettings: Codable, Sendable, Hashable {
     private var modes: [LearningSource: LearningMode]
 
@@ -126,7 +123,7 @@ public struct LearningSettings: Codable, Sendable, Hashable {
     public static let standard = LearningSettings()
 
     public func mode(for source: LearningSource) -> LearningMode {
-        modes[source] ?? source.start
+        modes[source] ?? .askMe
     }
 
     /// A choice a source can't have is kept as Ask me, never as something looser.

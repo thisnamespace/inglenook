@@ -8,7 +8,7 @@ import InglenookCore
 ///   dinner with others saved to swap it for, the bins to put out, and rain from nine. In the morning it is half an hour
 ///   before leaving. In the evening the day is done, the dentist is first tomorrow, and there are two things from emails.
 /// - "-InglenookSeedHomeLearned": the shopping list opened at this time of the week for four weeks, so Home puts it in
-///   front as it opens and says so. "-InglenookSeedHomeAsks" beside it is the same with the switch at Ask me.
+///   front as it opens and says so, with the switch at Learn and show me. "-InglenookSeedHomeAsks" beside it is the same with the switch at Ask me.
 enum HomeDaySeed {
     private static let arguments = ProcessInfo.processInfo.arguments
     static let isOn = BoardSeed.isOn && arguments.contains("-InglenookSeedHomeDay")
@@ -42,7 +42,7 @@ enum HomeDaySeed {
                     vault.homeHabits.opened(.part(.shopping), at: time, now: then, calendar: .current)
                 }
             }
-            if arguments.contains("-InglenookSeedHomeAsks") { vault.policy.learning.set(.askMe, for: .home) }
+            vault.policy.learning.set(arguments.contains("-InglenookSeedHomeAsks") ? .askMe : .learnAndShow, for: .home)
         }
         return vault
     }
