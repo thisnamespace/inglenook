@@ -11,6 +11,13 @@ public enum EverydayQuestion {
         case family, everyday
     }
 
+    /// Whether words may be looked at for the everyday lane at all. Siri's and a Shortcut's never are. Words pasted into
+    /// the conversation's own box may be, and still may when sent again.
+    /// - Parameter pastedHere: the same words were pasted into the box and were in the everyday lane.
+    public static func mayEnter(handedOver: Bool, from way: ThreadWay, pastedHere: Bool) -> Bool {
+        !handedOver || way == .reply || pastedHere
+    }
+
     /// - Parameters:
     ///   - names: everyone in the family and who visits, by every name they go by (`Vault.everydayNames`).
     ///   - previous: the lane of the turn before this one, or nil for the first.
