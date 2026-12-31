@@ -279,12 +279,50 @@ class FlowTestCase: XCTestCase {
         day.tap()
     }
 
+    /// Where a page's own bar ends, on an iPhone. A row with its middle above this gives its tap to the bar.
+    private static let topBar: CGFloat = 116
+
+    /// A row the scroll carried under the bar at the top.
+    @MainActor
+    private func isUnderTheTop(_ element: XCUIElement) -> Bool {
+        guard element.elementType == .button else { return false }
+        let frame = element.frame
+        return frame.height > 0 && frame.width > app.frame.width / 2 && frame.midY < Self.topBar
+    }
+
+    /// A row the keyboard, the bar with the conversation or the tab bar covers.
+    @MainActor
+    private func isUnderTheFoot(_ element: XCUIElement) -> Bool {
+        let frame = element.frame
+        guard frame.height > 0, frame.minY < app.frame.height else { return false }
+        let foot = app.buttons["home-conversation"].firstMatch, bar = app.tabBars.firstMatch
+        let edge: CGFloat
+        if app.keyboards.firstMatch.exists {
+            edge = app.keyboards.firstMatch.frame.minY
+        } else if foot.exists, foot.isHittable {
+            edge = foot.frame.minY
+        } else if bar.exists, bar.isHittable {
+            edge = bar.frame.minY
+        } else {
+            return false
+        }
+        return frame.maxY > edge
+    }
+
+    /// Moves the list a quarter of the screen, up its left margin. A whole swipe carries a row that is nearly in
+    /// reach past the other end, and the next one brings it back to where it was.
+    @MainActor
+    private func nudge(up: Bool) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: up ? 0.5 : 0.3))
+        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: up ? 0.25 : 0.55)))
+    }
+
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
     /// where a tap or swipe would land on the bar instead.
     @MainActor
     func find(_ element: XCUIElement, swipes: Int = 5) -> Bool {
         func inReach() -> Bool {
-            guard element.exists, element.isHittable else { return false }
+            guard element.exists, element.isHittable, !isUnderTheTop(element) else { return false }
             let bar = app.tabBars.firstMatch
             // A tab bar behind a sheet covers nothing in the sheet: Sit with me's Start is in a
             // bar at the sheet's foot, lower than the tab bar it hides.
@@ -311,12 +349,11 @@ class FlowTestCase: XCTestCase {
         }
         var done = 0
         while !(element.waitForExistence(timeout: 3) && inReach()) && done < swipes {
-            // Under the keyboard: a short drag up the left margin, so it stops between the top and
-            // the keyboard. A whole swipe carries it past the top, and back down puts it under again.
-            let keyboard = app.keyboards.firstMatch
-            if element.exists, keyboard.exists, element.frame.maxY > keyboard.frame.minY {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
-                from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)))
+            // Nearly there, but covered: a short way, so it stops between the bars or above the keyboard.
+            if element.exists, isUnderTheFoot(element) {
+                nudge(up: true)
+            } else if element.exists, isUnderTheTop(element), element.frame.midY > -app.frame.height * 0.1 {
+                nudge(up: false)
             // Already scrolled past, as after putting the keyboard away: back down the list, not further on.
             } else if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
                 app.swipeDown()

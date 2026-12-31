@@ -88,8 +88,10 @@ final class MailFlowTests: FlowTestCase {
     func testABuildWithNoClientIdSaysSo() throws {
         try launch()
         openConnection("Gmail")
-        XCTAssertTrue(find(text(containing: "Not set up in this build")), "Gmail doesn't say it isn't set up.")
-        XCTAssertFalse(button(startingWith: "Inglenook may").isEnabled, "Gmail can be switched on with nothing to sign in to.")
+        let choice = button(startingWith: "Inglenook may")
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "Gmail's screen didn't open.")
+        XCTAssertFalse(choice.isEnabled, "Gmail can be switched on with nothing to sign in to.")
+        XCTAssertTrue(text(containing: "Not set up in this build").exists, "Gmail doesn't say beside the choice that it isn't set up.")
         XCTAssertFalse(app.buttons["gmail-sign-in"].exists)
         snap("Gmail, not set up")
     }

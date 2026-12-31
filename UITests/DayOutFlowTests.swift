@@ -17,7 +17,9 @@ final class DayOutFlowTests: FlowTestCase {
         let prices = app.buttons["day-out-prices"].firstMatch
         XCTAssertTrue(find(prices, swipes: 4))
         prices.tap()
-        XCTAssertTrue(text(containing: "seen today").waitForExistence(timeout: 8), "The cost doesn't say where it came from.")
+        // The button goes as the prices come. They are on the day's own card, over it, which a short screen has scrolled past.
+        XCTAssertTrue(prices.waitForNonExistence(timeout: 8), "Checking the prices found nothing.")
+        XCTAssertTrue(findAbove(text(containing: "seen today"), swipes: 3), "The cost doesn't say where it came from.")
         snap("What it may cost")
         XCTAssertTrue(findAbove(go) || find(go))
         go.tap()
