@@ -138,11 +138,6 @@ struct OpenTabAction {
         window?.open(.place(place))
     }
 
-    /// Someone's own page in Family.
-    @MainActor func callAsFunction(person: FamilyProfile.ID) {
-        window?.open(.person(person))
-    }
-
     /// Calendar, on the day, the week or everyone.
     @MainActor func callAsFunction(_ shows: CalendarShow) {
         window?.calendarShows = shows

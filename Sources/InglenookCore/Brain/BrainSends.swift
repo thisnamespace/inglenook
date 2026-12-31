@@ -79,4 +79,18 @@ public enum BrainSends {
         sentences.append(contentsOf: waiting)
         return sentences.joined(separator: " ")
     }
+
+    /// The line for Settings, Privacy, which says whether Inglenook may contact any server too.
+    /// - Parameter noServers: nothing that is on may reach one.
+    public static func privacyLine(for brains: [BrainSettings], noServers: Bool, hasKey: (BrainKind) -> Bool) -> String {
+        let said = Self.line(for: brains, hasKey: hasKey)
+        guard noServers else { return said }
+        let reaches = brains.map { reach(of: $0, hasKey: hasKey($0.kind)) }
+        if reaches.allSatisfy({ $0 == .staysOnDevice }) {
+            return "The AI runs on this device, and Inglenook may not contact any server right now."
+        }
+        // Private Cloud Compute is reached by the system and not by Inglenook, so where it goes is said already.
+        let sends = reaches.contains { if case .sends = $0 { true } else { false } }
+        return sends ? said : said + " Inglenook may not contact any server right now."
+    }
 }

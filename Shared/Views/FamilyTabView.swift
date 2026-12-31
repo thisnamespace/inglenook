@@ -2,8 +2,8 @@ import InglenookCore
 import SwiftUI
 
 // Family (Michael, 30 Dec 2026): the search, a face for each person, and nine places that are always in the same
-// order. A face opens that person's one page (`PersonPage`). The search finds people, places and every setting,
-// wherever each one is (`SettingsPlace`).
+// order. A face opens that person's one page (`PersonPage`). The search, which Settings has too, finds people, places and
+// every setting, wherever each one is (`SettingsPlace`).
 
 /// What Family opens on, asked for from outside it or by a tap on a face.
 enum FamilyStop: Hashable {
@@ -48,7 +48,7 @@ private struct FamilyFrontView: View {
                 FamilySearchResults(typed: typed)
             }
         }
-        .searchable(text: $typed, placement: placement, prompt: "Find anything, or a setting")
+        .searchable(text: $typed, placement: .alwaysThere, prompt: "Find anything, or a setting")
         .navigationTitle(MainPlace.family.title)
         #if os(iOS)
         // Large, as Settings has it. With a search always in view iOS makes it small by itself.
@@ -71,15 +71,6 @@ private struct FamilyFrontView: View {
         // Test mode only: "-InglenookOpenSettings gifts" opens that page here, for a screenshot.
         .opensAskedScreen(in: .family)
         .lookPage()
-    }
-
-    /// Always there: it is how anything is found.
-    private var placement: SearchFieldPlacement {
-        #if os(iOS)
-        .navigationBarDrawer(displayMode: .always)
-        #else
-        .automatic
-        #endif
     }
 
     /// How three of them stand. Money, gifts and health say nothing here: someone may be looking over your shoulder.
@@ -106,7 +97,7 @@ private struct FamilyChatRow: View {
             Button { model.familyChatDesk.opened = FamilyChatDesk.Opened(chat: nil) } label: {
                 PlaceRow("Family chat", value: model.vault.family?.replica?.hasNewInChats == true ? "Something new" : nil,
                          systemImage: "bubble.left.and.bubble.right")
-                    .contentShape(Rectangle())
+                    .opensRow()
             }
             .foregroundStyle(Color.primary)
             .accessibilityHint("The chats you and the other adults write in")
@@ -189,8 +180,9 @@ private struct FamilyFaces: View {
     }
 }
 
-/// People, places, settings and sources with the words typed in them. Each setting says where it is.
-private struct FamilySearchResults: View {
+/// People, places, settings and sources with the words typed in them. Each setting says where it is. The same in Family and
+/// in Settings, and what is found opens on the tab it was looked for on.
+struct FamilySearchResults: View {
     @Environment(AppModel.self) private var model
     let typed: String
 
@@ -270,12 +262,23 @@ private struct OverTheSearchRow<Label: View>: View {
     @State private var isOpen = false
 
     var body: some View {
-        Button { isOpen = true } label: { label }
+        Button { isOpen = true } label: { label.opensRow() }
             .buttonStyle(.plain)
             .accessibilityIdentifier("find-\(setting.rawValue)")
             .sheet(isPresented: $isOpen, onDismiss: { Task { await model.refresh() } }) {
                 Group { if setting == .findTime { FindTimeView() } else { DayShareSheet() } }.talksInFront()
             }
+    }
+}
+
+extension SearchFieldPlacement {
+    /// In view without a pull: it is how anything is found.
+    static var alwaysThere: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .automatic
+        #endif
     }
 }
 

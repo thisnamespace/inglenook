@@ -3,39 +3,18 @@ import SwiftUI
 
 // Settings, for the household (Michael, 30 Dec 2026: "settings should be global setup for family, home assistant etc
 // and the profile for personal preferences"). Eight rows and no more. A setting for one feature is on that feature's
-// own page, what only changes things for you is in You (`YouView`), and the search in Family finds all of them.
+// own page, what only changes things for you is in You (`YouView`), and the search here and in Family finds all of them.
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @State private var typed = ""
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    row("People and invites", value: "\(model.vault.profiles.people.count)", systemImage: "person.2", id: "people") { PeopleView() }
-                    row("Connections", value: connectionsSummary, systemImage: "switch.2", id: "connections") { ConnectionsView() }
-                    if HomeLink.isShown {
-                        row("Home Assistant", value: homeSummary, systemImage: "house.and.flag", id: "home") { HomeAssistantSettingsView() }
-                    }
-                    row("AI", value: brainSummary, systemImage: "sparkles", id: "ai") { BrainSettingsView() }
-                    #if os(iOS)
-                    row("Screens", value: screensSummary, systemImage: "ipad.and.iphone", id: "screens") { ScreensSettingsView() }
-                    #endif
-                    row("Privacy", systemImage: "hand.raised", id: "privacy") { PrivacySettingsView() }
-                    #if os(iOS)
-                    // iPhone and iPad for now: the Mac's sandbox has no entitlement for the open and save panels, and
-                    // adding one is a decision of its own.
-                    row("Backup", value: EncryptedCopyReminder.rowValue(last: model.vault.lastEncryptedCopyAt, due: model.encryptedCopyDue),
-                        systemImage: "lock.doc", id: "backup") { BackupView() }
-                    #endif
-                    row("Help", systemImage: "questionmark.circle", id: "help") { HelpSettingsView() }
-                } header: {
-                    SectionHeader("How your household is set up")
-                } footer: {
-                    FooterText("Search in Family to find any setting. What only changes things for you is under your face on Home.")
-                }
-                .lookRows()
+                if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { rows } else { FamilySearchResults(typed: typed) }
             }
+            .searchable(text: $typed, placement: .alwaysThere, prompt: "Find a setting")
             .lookPage()
             #if DEBUG
             // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.
@@ -44,7 +23,39 @@ struct SettingsView: View {
             // Test mode only: "-InglenookOpenSettings sent" opens that screen for a screenshot.
             .opensAskedScreen(in: .settings)
             .navigationTitle(MainPlace.settings.title)
+            #if os(iOS)
+            // Large, in the bar itself. Nothing else is in it, so a title under it left an empty band above.
+            .toolbarTitleDisplayMode(.inlineLarge)
+            #endif
         }
+        .environment(\.pushesLargeTitles, true)
+    }
+
+    private var rows: some View {
+        Section {
+            row("People and invites", value: "\(model.vault.profiles.people.count)", systemImage: "person.2", id: "people") { PeopleView() }
+            row("Connections", value: connectionsSummary, systemImage: "switch.2", id: "connections") { ConnectionsView() }
+            if HomeLink.isShown {
+                row("Home Assistant", value: homeSummary, systemImage: "house.and.flag", id: "home") { HomeAssistantSettingsView() }
+            }
+            row("AI", value: brainSummary, systemImage: "sparkles", id: "ai") { BrainSettingsView() }
+            #if os(iOS)
+            row("Screens", value: screensSummary, systemImage: "ipad.and.iphone", id: "screens") { ScreensSettingsView() }
+            #endif
+            row("Privacy", systemImage: "hand.raised", id: "privacy") { PrivacySettingsView() }
+            #if os(iOS)
+            // iPhone and iPad for now: the Mac's sandbox has no entitlement for the open and save panels, and
+            // adding one is a decision of its own.
+            row("Backup", value: EncryptedCopyReminder.rowValue(last: model.vault.lastEncryptedCopyAt, due: model.encryptedCopyDue),
+                systemImage: "lock.doc", id: "backup") { BackupView() }
+            #endif
+            row("Help", systemImage: "questionmark.circle", id: "help") { HelpSettingsView() }
+        } header: {
+            SectionHeader("How your household is set up")
+        } footer: {
+            FooterText("What only changes things for you is under your face on Home.")
+        }
+        .lookRows()
     }
 
     private func row(_ title: String, value: String? = nil, systemImage: String, id: String, @ViewBuilder page: () -> some View) -> some View {
@@ -192,7 +203,7 @@ struct PrivacySettingsView: View {
                     SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
                 }
                 NavigationLink { OnlyMeView() } label: {
-                    SettingsRow("Only me", value: "\(model.vault.onlyMe.calendars.count + model.vault.onlyMe.marks.count)", systemImage: "eye.slash", tint: .accentColor)
+                    SettingsRow("Only me", value: "\(model.vault.onlyMe.calendars.count + model.vault.onlyMe.marks.count)", systemImage: OnlyMeView.systemImage, tint: .accentColor)
                 }
                 NavigationLink { MadeByAIView() } label: {
                     SettingsRow("Made by AI", value: model.vault.madeByAI.waiting.isEmpty ? nil : "\(model.vault.madeByAI.waiting.count) to check",
@@ -202,8 +213,8 @@ struct PrivacySettingsView: View {
                     SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .accentColor)
                 }
             } footer: {
-                // About the AI only, and true whichever is chosen.
-                FooterText(BrainSends.line(for: model.vault.brainsInUse) { model.vault.brainKey(for: $0) != nil })
+                // True whichever AI is chosen.
+                FooterText(BrainSends.privacyLine(for: model.vault.brainsInUse, noServers: servers.isEmpty) { model.vault.brainKey(for: $0) != nil })
             }
             .lookRows()
 
@@ -233,10 +244,7 @@ struct PrivacySettingsView: View {
                     Text("Past conversations older than that go now, and can't be put back.")
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    FooterText(model.vault.app.keepConversations.footer)
-                    if servers.isEmpty { FooterText("Inglenook may not contact any server right now.") }
-                }
+                FooterText(model.vault.app.keepConversations.footer)
             }
             .lookRows()
 
@@ -295,8 +303,6 @@ struct HelpSettingsView: View {
                     set: { on in model.update { $0.app.showTips = on } }))
                 // The version, and the notices for the voice model and its dictionaries.
                 NavigationLink("About") { AboutView() }
-            } footer: {
-                FooterText("To find a setting, search in Family.")
             }
             .lookRows()
         }

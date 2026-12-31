@@ -4,6 +4,9 @@ import SwiftUI
 /// Settings, Privacy, Only me: the calendars and lists that are private, and each single thing marked, all in
 /// one place to change or delete (rule 6). It says plainly what Inglenook can't hide.
 struct OnlyMeView: View {
+    /// Only me's own mark. An eye struck through is a private chat, or something hidden.
+    static let systemImage = "person.badge.key"
+
     @Environment(AppModel.self) private var model
     @State private var problem: String?
 
@@ -30,7 +33,7 @@ struct OnlyMeView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Only me")
+        .pushedTitle("Only me")
         .lookPage()
     }
 

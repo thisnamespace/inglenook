@@ -90,7 +90,7 @@ struct WatchSettingsView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Apple Watch")
+        .pushedTitle("Apple Watch")
         .lookPage()
     }
 

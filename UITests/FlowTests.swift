@@ -343,8 +343,32 @@ final class FlowTests: FlowTestCase {
         goBack()
         reach(app.buttons["you-page"].firstMatch)
         XCTAssertTrue(app.buttons["person-books"].firstMatch.waitForExistence(timeout: 5), "Your page in Family doesn't open.")
-        XCTAssertTrue(app.tab("Family").isSelected, "Your page isn't in Family.")
         snap("Your page")
+        goBack()
+        XCTAssertTrue(app.descendants(matching: .any)["you-header"].firstMatch.waitForExistence(timeout: 5), "Back from your page isn't You.")
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["you-header"].firstMatch.waitForNonExistence(timeout: 5), "You doesn't close.")
+        XCTAssertTrue(app.tab("Home").isSelected, "Your page left the tab you were on.")
+    }
+
+    /// Settings has the search Family has, and what it finds opens in Settings, wherever it lives.
+    @MainActor
+    func testTheSearchInSettingsStaysThere() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        for (words, id, title) in [("tidy", "tidyUp", "Tidy up"), ("health", "health", "Health"), ("invite", "people", "People"), ("quiet", "briefing", "Notifications")] {
+            openSettings()
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5), "Settings has no search.")
+            type(words, into: search)
+            let found = app.buttons["find-\(id)"].firstMatch
+            XCTAssertTrue(find(found), "Looking for \(words) in Settings doesn't find it.")
+            snap("Looking for \(words) in Settings")
+            found.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "\(title) doesn't open.")
+            XCTAssertTrue(app.tab("Settings").isSelected, "\(title) left Settings.")
+            app.terminate()
+            try launch(arguments: ["-InglenookSeedBoard"])
+        }
     }
 
     /// The names the tabs had before still open what they were.

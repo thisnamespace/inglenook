@@ -7,7 +7,6 @@ import SwiftUI
 struct YouView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openTab) private var openTab
 
     var body: some View {
         let owner = model.vault.profiles.ownerProfile
@@ -23,7 +22,7 @@ struct YouView: View {
                     row("Look and voice", systemImage: "paintpalette", id: "look") { LookSettingsView() }
                     row("Home, work and travel", systemImage: "car", id: "travel") { TravelSettingsView() }
                     #if os(iOS)
-                    row("Health", value: healthOn == 0 ? "Off" : "\(healthOn) on", systemImage: "heart", id: "health") { YourHealthView() }
+                    row(YourHealth.title, value: healthOn == 0 ? "Off" : "\(healthOn) on", systemImage: "heart", id: "health") { YourHealthView() }
                     #endif
                     if model.brainAvailable, model.vault.offersPrivateChats {
                         row("Private chats", systemImage: "eye.slash", id: "private") { PrivateChatsPage(started: openConversation) }
@@ -33,13 +32,9 @@ struct YouView: View {
                 .lookRows()
                 if let owner {
                     Section {
-                        Button {
-                            dismiss()
-                            openTab(person: owner.id)
-                        } label: {
-                            PlaceRow("Your page in Family", systemImage: "person.crop.circle")
-                        }
-                        .accessibilityIdentifier("you-page")
+                        // Opened here, so Close goes back to the tab you were on.
+                        NavigationLink { PersonPage(personID: owner.id) } label: { PlaceRow("Your page in Family", systemImage: "person.crop.circle") }
+                            .accessibilityIdentifier("you-page")
                     } footer: {
                         FooterText("Food, presents and stories.")
                     }
@@ -51,6 +46,8 @@ struct YouView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            // The name is large on the page itself, or You while there is none.
+            .toolbar(removing: .title)
             .toolbar {
                 if let owner {
                     ToolbarItem(placement: .primaryAction) {
@@ -103,7 +100,9 @@ struct YouView: View {
 
 /// What Inglenook may read from Apple Health, for you and nobody else.
 enum YourHealth {
-    static let sources: [ConnectorID] = [.healthSteps, .healthStanding, .healthActivity, .healthWeight, .health]
+    /// Not Health, which is the family's page.
+    static let title = "Your Apple Health"
+    static let sources = ConnectionRun.healthKinds
 }
 
 struct YourHealthView: View {
@@ -115,7 +114,8 @@ struct YourHealthView: View {
                 ForEach(YourHealth.sources, id: \.self) { id in
                     let manifest = ConnectorManifest.manifest(for: id)
                     NavigationLink { ConnectorView(manifest: manifest) } label: {
-                        ValueRow(manifest.name, value: manifest.label(for: model.vault.policy.grant(for: id).access))
+                        // The page says whose they are and where from, so a row says only which.
+                        ValueRow(ConnectionRun.name(of: id), value: manifest.label(for: model.vault.policy.grant(for: id).access))
                     }
                     .accessibilityIdentifier("your-health-\(id.rawValue)")
                 }
@@ -124,7 +124,7 @@ struct YourHealthView: View {
             }
             .lookRows()
         }
-        .pushedTitle("Health")
+        .pushedTitle(YourHealth.title)
         .lookPage()
     }
 }
@@ -137,14 +137,14 @@ struct LockSettingsView: View {
         Form {
             Section {
                 ForEach(LockDelay.allCases) { delay in
-                    ChoiceRow(title: delay.label, line: "", selected: model.vault.app.lockAfter == delay) {
+                    let chosen = model.vault.app.lockAfter == delay
+                    // What it means is under the one chosen, and not at the foot, where it read as the last one's.
+                    ChoiceRow(title: delay.label, line: chosen ? delay.footer : "", selected: chosen) {
                         model.update { $0.app.lockAfter = delay }
                     }
                 }
             } header: {
                 SectionHeader("Lock when you leave")
-            } footer: {
-                FooterText(model.vault.app.lockAfter.footer)
             }
             .lookRows()
             Section { Button("Lock now") { model.lockNow() } }.lookRows()

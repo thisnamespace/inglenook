@@ -17,7 +17,7 @@ struct VoiceSettingsView: View {
             MadeVoicesSection(modelRuns: modelRuns, changing: $changing)
             VoiceSettingsSection(modelRuns: modelRuns)
         }
-        .navigationTitle("Voice")
+        .pushedTitle("Voice")
         .navigationDestination(item: $changing) { MakeVoiceView(editing: $0) }
         .lookPage()
         .task { modelRuns = await KokoroSpeechEngine.shared.runs() }

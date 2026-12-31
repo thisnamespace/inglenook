@@ -511,14 +511,21 @@ extension View {
 struct PushedTitle: ViewModifier {
     let title: Text
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pushesLargeTitles) private var pushesLargeTitles
 
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
             #if os(iOS)
-            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic)
+            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : pushesLargeTitles ? .large : .automatic)
             #endif
     }
+}
+
+extension EnvironmentValues {
+    /// Set round the pages of a tab whose first title sits in the bar, as Settings' does. A page left to itself takes its
+    /// title's place from the page before it, and these keep their own, under Back.
+    @Entry var pushesLargeTitles = false
 }
 
 extension View {

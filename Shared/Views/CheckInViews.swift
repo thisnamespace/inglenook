@@ -288,7 +288,7 @@ struct CheckInsSettingsView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Check-ins")
+        .pushedTitle("Check-ins")
         .task { notificationsOff = await !model.checkInNotificationsAllowed() }
         // Again when a check-in is added, changed or deleted.
         .task(id: model.vault.checkIns) { alarmNotice = await model.checkInAlarmNotice() }

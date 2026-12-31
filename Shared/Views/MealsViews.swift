@@ -127,7 +127,7 @@ struct RecipesView: View {
                 .lookRows()
             }
         }
-        .navigationTitle("Recipes")
+        .pushedTitle("Recipes")
         .sheet(isPresented: $adding) {
             NavigationStack {
                 RecipeEditor(recipeID: nil, inSheet: true)
