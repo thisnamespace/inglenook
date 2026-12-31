@@ -44,13 +44,14 @@ struct AnswerView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     let marker = item.number.map { "\($0)." } ?? "\u{2022}"
+                    let number: String = item.number.map { "\($0). " } ?? ""
+                    let said: String = (index == 0 ? lead : "") + number + AnswerText.words(item.spans)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(marker)
                         words(item.spans)
                     }
                     .padding(.leading, CGFloat(item.depth) * 16)
-                    .modifier(Spoken(label: (index == 0 ? lead : "") + (item.number.map { "\($0). " } ?? "") + AnswerText.words(item.spans),
-                                     links: item.spans))
+                    .modifier(Spoken(label: said, links: item.spans))
                 }
             }
         case .table(let header, let rows):
