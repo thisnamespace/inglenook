@@ -100,10 +100,11 @@ struct HomeSheets: ViewModifier {
                 // A conversation carries on under any of these.
                 .talksInFront()
             }
-            // The set-up, once, on the first run. Putting it away any way counts as seen.
+            // The set-up, once, on the first run. Putting it away any way counts as seen. Only while unlocked: as Inglenook
+            // locks, the vault in memory is a fresh one, and this opened over the lock screen for someone long set up.
             .sheet(isPresented: Binding(
-                get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
-                set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
+                get: { model.vault.app.opensSetUp(unlocked: model.state == .unlocked) },
+                set: { if !$0, model.state == .unlocked { model.update { $0.app.welcomeSeen = true } } }
             )) { WhatIUseView().talksInFront() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: capturesNow, initial: true) { _, pending in

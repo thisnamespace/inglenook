@@ -39,7 +39,7 @@ struct DockedBoardView: View {
         asking = true
         // The lock screen asks for Face ID by itself the first time. After one was cancelled it waits for a
         // tap, and this was that tap.
-        if case .failed = model.state { Task { await model.unlock() } }
+        if model.waitsForUnlockTap { Task { await model.unlock(byTap: true) } }
     }
 }
 

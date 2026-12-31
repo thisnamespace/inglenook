@@ -6,6 +6,8 @@ import Security
 enum KeyVaultError: LocalizedError {
     case noPasscode
     case cancelled
+    /// The face, the finger or the passcode didn't match.
+    case notRecognised
     /// Face ID, Touch ID or the passcode failed for a reason iOS names, such as a lockout.
     case failed(String)
     case keychain(OSStatus)
@@ -14,8 +16,20 @@ enum KeyVaultError: LocalizedError {
         switch self {
         case .noPasscode: "Inglenook needs a device passcode and Face ID or Touch ID to protect your data."
         case .cancelled: "Unlock was cancelled."
+        case .notRecognised: "That didn't match."
         case .failed(let reason): "Inglenook couldn't unlock. \(reason)"
         case .keychain(let status): "The Keychain refused the key (\(status))."
+        }
+    }
+
+    /// For the lock screen, which decides what of it to say.
+    var ending: UnlockEnding {
+        switch self {
+        case .noPasscode: .noPasscode
+        case .cancelled: .putAway
+        case .notRecognised: .notRecognised
+        case .failed(let reason): .failed(reason)
+        case .keychain: .failed(errorDescription ?? "")
         }
     }
 }
@@ -40,10 +54,15 @@ struct KeyVault {
             _ = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
         } catch let error as LAError {
             switch error.code {
-            case .userCancel, .appCancel, .systemCancel:
+            // Not in front any more is iOS putting it away, as the others are.
+            case .userCancel, .appCancel, .systemCancel, .notInteractive, .invalidContext:
                 throw KeyVaultError.cancelled
+            case .authenticationFailed:
+                throw KeyVaultError.notRecognised
+            case .passcodeNotSet:
+                throw KeyVaultError.noPasscode
             default:
-                // iOS's own sentence: a lockout, no passcode, biometry unavailable.
+                // iOS's own sentence: a lockout, or biometry unavailable.
                 throw KeyVaultError.failed(error.localizedDescription)
             }
         } catch {

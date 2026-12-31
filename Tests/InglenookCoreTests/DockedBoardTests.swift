@@ -553,7 +553,7 @@ struct DockedBoardTests {
             #expect(!view.contains(word), "The docked Board reads \(word)")
         }
         let model = try OutsideClearingSourceTests.source(OutsideClearingSourceTests.model)
-        let unlock = try #require(OutsideClearingSourceTests.body(of: "func unlock() async", in: model))
+        let unlock = try #require(OutsideClearingSourceTests.body(of: "func unlock(byTap: Bool = false) async", in: model))
         #expect(unlock.contains("dockedBoardEnded()"))
         let up = try #require(OutsideClearingSourceTests.body(of: "func showDockedBoard()", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+DockedBoard.swift")))
         #expect(up.contains("        lock()\n"))
