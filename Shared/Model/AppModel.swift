@@ -2373,7 +2373,7 @@ final class AppModel {
                     // Another AI's everyday lane: the same question with nothing of the family's, and only words back.
                     let everyday = try await ask(handedOver ? ScreenWords.tidied(asked) : asked, feature: feature, using: settings,
                                                  history: history, consentFrom: .ask, mustConfirm: handedOver, typed: !handedOver,
-                                                 everyday: saidBefore, sendMark: mark, away: away, handsUp: handsUp,
+                                                 everyday: saidBefore, sendMark: mark, away: away, turn: exchange.id, handsUp: handsUp,
                                                  progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: spoken) })
                     guard everyday.needsFamily else { return everyday }
                     // It needs the family's own things, so the family's lane answers, once.
@@ -2384,7 +2384,7 @@ final class AppModel {
                 var answered = try await ask(asked, feature: feature, using: settings,
                               history: told,
                               consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
-                              aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, away: away, handsUp: handsUp,
+                              aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, away: away, turn: exchange.id, handsUp: handsUp,
                               progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: !waitsForQuestion) })
                 answered.spent.add(spentAlready)
                 return answered
@@ -3036,6 +3036,8 @@ final class AppModel {
     /// - Parameter what: what its cost is counted under, when that isn't the feature's own name. The caller looks
     ///   at the limits first (`agreeCost`, `holdsForCost`): this only counts.
     /// - Parameter away: the question goes on if the person leaves, and its answer is sealed as it comes.
+    /// - Parameter turn: the turn of Ask's conversation it answers. Once that has left the conversation, nothing more is
+    ///   sent, and the answer changes, queues and marks nothing.
     /// - Parameter handsUp: this is the small one of a company's models, and may say it needs a bigger one (`HandUp`).
     ///   The result then says so and holds nothing else.
     /// - Parameter progress: given the words that may show so far, with names put back, as the answer
@@ -3044,17 +3046,20 @@ final class AppModel {
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
              ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, withMealGoal: Bool = false, everyday: EverydayHistory.Told? = nil, sendMark: SendMark? = nil,
-             away: AwayQuestion? = nil, handsUp: Bool = false, costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
+             away: AwayQuestion? = nil, turn: Exchange.ID? = nil, handsUp: Bool = false, costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
         try checkReady(settings)
         let mark = openMark
-        // A turn of the conversation belongs to the one it was asked in: ended or begun meanwhile, a private chat
-        // neither sends more nor leaves an answer or a change behind.
+        // A turn of the conversation belongs to the one it was asked in: with that left meanwhile, or a private chat ended
+        // or begun, it neither sends more nor leaves an answer or a change behind. One answered after a lock is sealed below.
         let isTurn = skill == nil && ownThreadSawOthers == nil
         let chat = isTurn ? privateChat?.id : nil
-        func isSameChat() -> Bool { !isTurn || privateChat?.id == chat }
+        func isSameChat() -> Bool {
+            if let turn, !isHere(turn) { return false }
+            return !isTurn || privateChat?.id == chat
+        }
         try await requireConsent(from: origin, settings: settings)
         guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         // A goal goes only with Ask for meal ideas, which is never part of Ask's conversation, and only to a
@@ -3394,7 +3399,7 @@ final class AppModel {
             }
         }
 
-        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         var skills = SkillsProposed()
         update { skills = SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = skills.kept
