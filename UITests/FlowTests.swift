@@ -752,7 +752,10 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Connections"].waitForExistence(timeout: 8), "Connections didn't open.")
         XCTAssertTrue(find(button(startingWith: "Home Assistant"), swipes: 12))
         XCTAssertFalse(find(button(startingWith: "Your home"), swipes: 12), "The link with the home shows in Connections.")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Family'")).firstMatch.exists, "A build without families lists Family.")
+        // Sharing with the other adult, by its row's own name: Family is a tab as well. It would be at the foot, or on the way back up.
+        let sharing = app.buttons["connection-family"].firstMatch
+        XCTAssertFalse(sharing.exists || findAbove(sharing, swipes: 12), "A build without families lists Family.")
+        XCTAssertTrue(app.buttons["connection-calendar"].firstMatch.exists, "The rows of Connections have no names to look for.")
         XCTAssertFalse(text(containing: "Coming later").exists, "Connections lists something that can't be switched on.")
         openSettings()
         XCTAssertFalse(find(button(startingWith: "Link this phone to your home"), swipes: 12), "The link with the home shows in Settings.")

@@ -60,7 +60,7 @@ extension FlowTests {
         save.tap()
         let row = button(startingWith: "Toothbrush heads, Due")
         reach(row)
-        app.buttons["replace-done"].firstMatch.tap()
+        reach(app.buttons["replace-done"].firstMatch)
         let noted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Toothbrush heads' AND label CONTAINS 'Last done'")).firstMatch
         XCTAssertTrue(noted.waitForExistence(timeout: 5), "Done isn't noted.")
         reach(row)
