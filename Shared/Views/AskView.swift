@@ -180,6 +180,8 @@ struct ConversationThread: View {
     @Environment(HomeTalk.self) private var talk
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
+    /// The answer whose badge was tapped, for what was sent.
+    @State private var sentFor: AppModel.Exchange.ID?
     @FocusState private var typing: Bool
 
     /// Changes shown under the answer that proposed them, so they aren't listed again at the bottom.
@@ -229,6 +231,7 @@ struct ConversationThread: View {
                         // The arch, as on every empty screen, then somewhere to start.
                         EmptyState(title: "Ask about the week", systemImage: "bubble.left",
                                    message: "Then follow up: \u{201C}And Saturday?\u{201D}", tip: true)
+                            .id("start")
                         // Somewhere to start, from what is switched on. Fixed text, sent like a typed question.
                         ForEach(AskStarters.questions(policy: model.vault.policy, using: model.vault.whatIUse), id: \.self) { starter in
                             Button(starter) {
@@ -349,6 +352,7 @@ struct ConversationThread: View {
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
                 feedback.map { $0.refused ? .warning : .success }
             }
+            .showsWhatWasSent(for: $sentFor)
             // Send puts the keyboard away. So does dragging the thread down, as in Messages.
             .scrollDismissesKeyboard(.interactively)
             // A chat keeps its end in view: when the Reply field grows a line, the keyboard comes
@@ -404,8 +408,12 @@ struct ConversationThread: View {
                 confirmed = []
                 withAnimation { scrollToNewest(proxy) }
             }
-            // A new conversation of one question can take the place of another of one.
-            .onChange(of: model.exchanges.first?.id) { _, _ in confirmed = [] }
+            // A new conversation of one question can take the place of another of one. One put away leaves the list
+            // where it was, so what comes in its place is brought up too, such as how a private chat ended.
+            .onChange(of: model.exchanges.first?.id) { _, _ in
+                confirmed = []
+                withAnimation { scrollToNewest(proxy) }
+            }
             .onChange(of: thinking) { _, _ in
                 withAnimation { scrollToNewest(proxy) }
             }
@@ -478,7 +486,7 @@ struct ConversationThread: View {
             // An answer pasted back from the Claude app was read here by plain code, so it has no badge.
             Group {
                 if exchange.weather != nil || exchange.plainly || exchange.brain != nil {
-                    AnswerBadge(exchange: exchange, result: result)
+                    AnswerBadge(exchange: exchange, result: result) { sentFor = exchange.id }
                 } else {
                     Text(AskAttribution.written(exchange))
                         .font(.footnote)
@@ -678,6 +686,11 @@ struct ConversationThread: View {
     /// sizes the true end of the thread is a screen of footer, with Confirm out of sight above it.
     /// With nothing waiting there, it is the end of the thread.
     private func scrollToNewest(_ proxy: ScrollViewProxy) {
+        // How a private chat ended is read first. With nothing asked yet there is no end to go to, and it reads from the top.
+        if model.privateChat == nil, model.privateEnded != nil {
+            return proxy.scrollTo(PrivateEndedRow.top, anchor: model.exchanges.isEmpty ? .top : .center)
+        }
+        guard !model.exchanges.isEmpty else { return proxy.scrollTo("start", anchor: .top) }
         let waiting = model.exchanges.last?.result?.proposed.last { id in model.pending.contains { $0.id == id } }
         if let waiting {
             proxy.scrollTo(waiting, anchor: .bottom)
