@@ -137,6 +137,43 @@ struct EverydayPasteTests {
     }
 }
 
+@Suite("Everyday questions: whose words are judged")
+struct EverydayOwnWordsTests {
+    private actor Handed {
+        private(set) var parts: [String] = []
+        func take(_ part: String) { parts.append(part) }
+    }
+
+    private let divorce = "Henry VIII divorced his wife, Catherine of Aragon."
+
+    @Test func anAnswersWordsDoNotCount() {
+        let before = [user("Tell me about Henry VIII"), assistant(divorce)]
+        #expect(EverydayRisk.found(question: "When was that?", history: before) == [])
+    }
+
+    @Test func thePersonsOwnWordsCount() {
+        #expect(EverydayRisk.found(question: "When was that?", history: [user(divorce)]).contains(.dispute))
+    }
+
+    @Test func applesCheckIsHandedThePersonsWordsAndNoAnswer() async throws {
+        let handed = Handed()
+        let words = CloudWords(question: "What can my sister do about her divorce?",
+                               history: [user("Tell me about Henry VIII"), assistant("A king of England. Ring 07700 900123.")],
+                               questionTyped: true)
+        let passed = try await CloudShield(names: nil).cleanEveryday(words, risk: [.dispute], model: { part in
+            await handed.take(part)
+            return ShieldModelResult(found: [])
+        })
+        let read = await handed.parts.joined(separator: "\n")
+        #expect(read.contains("my sister"))
+        #expect(read.contains("Henry VIII"))
+        #expect(!read.contains("A king of England"))
+        // Plain code's swaps still cover the answer.
+        #expect(passed.words.history.count == 2)
+        #expect(!passed.words.history.contains { $0.text.contains("900123") })
+    }
+}
+
 @Suite("Text copied from a screenshot")
 struct ScreenWordsTests {
     @Test func thePhonesOwnLinesAreDropped() {
