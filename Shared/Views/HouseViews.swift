@@ -109,6 +109,7 @@ struct HouseView: View {
                         Text(line(item)).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                     .accessibilityElement(children: .combine)
+                    .opensRow()
                 }
                 .accessibilityHint("Change it, or say it's done")
             }

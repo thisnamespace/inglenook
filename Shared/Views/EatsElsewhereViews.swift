@@ -21,7 +21,7 @@ struct EatsElsewhereView: View {
             } else {
                 Section {
                     ForEach(entries) { entry in
-                        Button { editing = entry } label: { EatsElsewhereRow(entry: entry, name: name(of: entry)) }
+                        Button { editing = entry } label: { EatsElsewhereRow(entry: entry, name: name(of: entry)).opensRow() }
                             .tint(.primary)
                             .swipeActions {
                                 Button("Delete", role: .destructive) { delete(entry) }
@@ -41,7 +41,7 @@ struct EatsElsewhereView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Eats elsewhere")
+        .pushedTitle("Eats elsewhere")
         .lookPage()
         .sheet(item: $editing) { entry in
             NavigationStack { EatsElsewhereEditor(entry: entry, isNew: !entries.contains { $0.id == entry.id }) }

@@ -711,6 +711,7 @@ struct FindTimeView: View {
                             // Primary text: the tint on a sheet's row misses 4.5:1 at the largest sizes.
                             Text(FindATime.describe(slot, calendar: .current))
                                 .foregroundStyle(Color.primary)
+                                .opensRow()
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Adds an event at this time")

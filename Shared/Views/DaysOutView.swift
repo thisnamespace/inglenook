@@ -407,8 +407,8 @@ struct OutingHistoryView: View {
                             Text(outing.place.name).foregroundStyle(Color.primary)
                             Text(line(outing)).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
+                        .opensRow()
                     }
                     .accessibilityHint("Opens it to change")
                 }

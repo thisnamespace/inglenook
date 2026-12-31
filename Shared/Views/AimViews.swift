@@ -63,8 +63,7 @@ struct AimsView: View {
                         Text(idea.title).foregroundStyle(Color.primary)
                         Text(idea.words(now: Date(), calendar: .current)).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .opensRow()
                 }
                 .accessibilityHint("Opens the form, to change before you save")
             }

@@ -157,15 +157,7 @@ struct MoneyDoorRow<Label: View>: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 8) {
-                label.frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Brand.inkMuted)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(Color.primary)
-            .contentShape(Rectangle())
+            label.opensRow().foregroundStyle(Color.primary)
         }
     }
 }
