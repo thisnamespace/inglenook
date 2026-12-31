@@ -98,21 +98,22 @@ private struct SizedCompanySection: View {
     @ViewBuilder private func row(_ size: ModelSize) -> some View {
         let vault = model.vault
         if let named = vault.sizing.model(size, kind) {
+            let models = offered(named, for: size), names = BrainRouting.names(models, of: kind)
             VStack(alignment: .leading, spacing: 2) {
                 Picker(size.name, selection: Binding(get: { named }, set: { pick($0, for: size) })) {
-                    ForEach(offered(named, for: size), id: \.self) { Text($0).tag($0) }
+                    ForEach(models, id: \.self) { Text(names[$0] ?? $0).tag($0) }
                 }
                 .tint(Brand.inkMuted)
                 .accessibilityIdentifier("size-\(kind.rawValue)-\(size.rawValue)")
                 if vault.costAsker != .child {
-                    Text(price(named))
+                    Text(SizeWords.price(vault.costs.price(named, kind: kind, on: CostDay(Date(), calendar: .current))))
                         .font(.footnote)
                         .foregroundStyle(Brand.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if vault.sizedModel(size, kind) == nil {
-                NoticeRow("This key isn't offered \(named), so the model you chose answers instead.", kind: .warning)
+                NoticeRow("This key isn't offered \(names[named] ?? named), so the model you chose answers instead.", kind: .warning)
             }
         }
     }
@@ -122,13 +123,6 @@ private struct SizedCompanySection: View {
         var all = [named]
         for other in [ModelSizes.standard(size, kind)].compactMap({ $0 }) + model.vault.offeredModels(for: kind) where !all.contains(other) { all.append(other) }
         return all
-    }
-
-    private func price(_ named: String) -> String {
-        guard let price = model.vault.costs.price(named, kind: kind, on: CostDay(Date(), calendar: .current)) else {
-            return "Price not known. Type it in AI costs."
-        }
-        return "\(CostWords.price(price.rates.input)) read and \(CostWords.price(price.rates.output)) written, for a million tokens"
     }
 
     private func pick(_ named: String, for size: ModelSize) {
@@ -245,7 +239,7 @@ struct SavedByChoosingSection: View {
     /// The model the conversation would use, where it is this company's.
     private var ownModel: String {
         let ask = model.brain(for: .ask)
-        return ask.kind == kind ? ask.model : BrainRouting.models(for: kind, in: model.vault).first ?? kind.defaultModel
+        return ask.kind == kind ? ask.model : BrainRouting.usualModel(kind, in: model.vault)
     }
 }
 

@@ -1393,8 +1393,11 @@ final class AppModel {
             let request = try BrainKeyCheck.request(settings: settings, apiKey: typed.isEmpty ? vault.ownBrainKey(for: settings.kind) : typed)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: [],
-                                                     bytesSent: request.httpBody?.count ?? 0)) {
-                try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                                                     bytesSent: request.httpBody?.count ?? 0)) { () async throws -> GuardedHTTP.Result in
+                #if DEBUG
+                if let listing = try SizeSeed.listing(networkGuard, for: request) { return listing }
+                #endif
+                return try await GuardedHTTP.send(request, networkGuard: networkGuard)
             }
             let models = BrainKeyCheck.models(in: sent.data, kind: settings.kind)
             // Kept for each feature's model choice, only when the key checked is the one saved.

@@ -55,7 +55,7 @@ private struct PictureSendForm: View {
                     Section {
                         ValueRow("To", value: "\(FoodPhotoAsk.company), who make Claude")
                         AddressRow("At", address: FoodPhotoAsk.host)
-                        ValueRow("Model", value: model.vault.foodPhotoModel)
+                        ValueRow("Model", value: BrainRouting.name(model.vault.foodPhotoModel, of: .claude, among: model.vault.foodPhotoModels))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("The question with it").font(.footnote).foregroundStyle(Brand.inkMuted)
                             Text(question)

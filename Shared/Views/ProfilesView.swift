@@ -309,7 +309,7 @@ struct ProfileEditor: View {
     /// someone new (Michael, 29 Dec 2026). Settled as the page opens, so it never moves while in use.
     @State private var buildsBelow: Bool?
 
-    private static let months = Calendar(identifier: .gregorian).monthSymbols
+    private static let months = MonthNames.all()
 
     var body: some View {
         if let profile = model.vault.profiles.profile(profileID) {
@@ -326,8 +326,7 @@ struct ProfileEditor: View {
             if !below { AskToBuildSection(build: .person(named: profile.name)) }
 
             Section {
-                TextField("Name", text: $name)
-                    .onSubmit(saveName)
+                NameRow(name: $name, save: saveName)
                 Picker("Adult or child", selection: Binding(get: { profile.stageSaid }, set: { stage in if let stage { setStage(stage) } })) {
                     if profile.stageSaid == nil { Text("Choose").tag(FamilyProfile.Stage?.none) }
                     ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag(FamilyProfile.Stage?.some($0)) }
@@ -385,7 +384,7 @@ struct ProfileEditor: View {
             }
             .lookRows()
         }
-        .pushedTitle(profile.name)
+        .pushedTitle(NameRow.pageTitle)
         .onAppear {
             name = profile.name
             notes = profile.notes

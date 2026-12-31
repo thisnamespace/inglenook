@@ -2150,14 +2150,15 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Choose the model for me (30 Dec 2026): on, off as anyone finds it, and with no key; the Brain screen's row, the
-    /// line in AI costs, What Inglenook knows and, in a Debug build, Check sizes; at both sizes (`SizeSeed`).
+    /// line in AI costs, What Inglenook knows, See every model and, in a Debug build, Check sizes; at both sizes (`SizeSeed`).
     @MainActor
     func testChoosingTheModelPassesTheAudit() throws {
         var findings: [String] = []
         let on = ["-InglenookSeedSizes", "on"]
         let shown: [(screen: String, name: String, seed: [String])] = [
             ("modelsizes", "Choosing the model", on), ("modelsizes", "Choosing the model, off", ["-InglenookSeedSizes", "off"]),
-            ("modelsizes", "Choosing the model, no key", []), ("sizecheck", "Check sizes", []),
+            ("modelsizes", "Choosing the model, no key", []),
+            ("everymodel", "Every model", on), ("everymodel", "Every model, refused", on + ["-InglenookSeedModelList", "refused"]), ("sizecheck", "Check sizes", []),
             ("brain", "Brain, with a model chosen", on), ("spending", "AI costs, with a model chosen", on), ("knows", "Known, with sizes", on)
         ]
         for (screen, name, seed) in shown {
@@ -3118,7 +3119,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ("What's on my mind", "Ask Apple's on-device AI to sort it", 20), ("What's on my mind, large text", "Ask Apple's on-device AI to sort it", 94),
         ("What's on my mind", "To add them, set Reminders", 40),
         // The model's name beside its size.
-        ("Choosing the model", "claude-", 20), ("Choosing the model, large text", "claude-", 46),
+        ("Choosing the model", "Claude ", 20), ("Choosing the model, large text", "Claude ", 46),
         ("Choose a picture", "Use this symbol", 20), ("Choose a picture, large text", "Use this symbol", 94),
         ("Places with pictures", "Lock prices now", 20), ("Places with pictures, large text", "Lock prices now", 94),
         // The month's menu, as under Months and budgets above, with the month under its name.
