@@ -33,7 +33,7 @@ struct EmailsThatMatterView: View {
         "What it picks out is one line for each thing, such as an event, a bill or a refund. Plain code reads each line on this device, and a day or an amount it can't read is left empty for you. What comes waits sealed, so only Inglenook can open it, for up to 3 days. At most 20 wait at once, or fewer if you keep less in Settings, Connections, Capture, and the oldest gives way when something you saved yourself or a payment needs the room. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
         "Nothing goes in a calendar, a list or Bills until you add it. If a bill or an event is there already, Inglenook says so and offers to change it. Payments made are offered only with Save payments as you spend on, and while money is unlocked.",
         "Links in an email are never opened. A one-time code or a sign-in message is never kept. Bank account numbers, sort codes and card numbers are left out of every email, and links are left out of one about money, though a web name on its own stays.",
-        "No AI off this device is shown them. With Apple's on-device brain chosen for Capture, it looks for dates in them here.",
+        "No AI off this device is shown them. With Apple's on-device AI chosen for Capture, it looks for dates in them here.",
         "Inglenook can't check who really sent an email. If one asks for money, look at it in Mail first, and pay on the company's own website or app. No amount shows outside Inglenook, or on these cards while money is locked.",
         "To stop, turn the automation off in Shortcuts. Switching Capture off deletes anything waiting."
     ]
@@ -42,7 +42,7 @@ struct EmailsThatMatterView: View {
         let watch = model.vault.emailWatch
         List {
             Section { status(watch) } footer: {
-                FooterText("Any email with something in it comes here by itself: appointments, bookings, tickets, travel, school and clubs, bills, renewals, trials ending and refunds. Any account in Apple's Mail app works, with no sign-in and nothing sent.")
+                FooterText("Appointments, bookings, school, bills and refunds come here by themselves, from any account in Apple's Mail app. No sign-in, and nothing sent.")
             }
             .lookRows()
             if model.captureOn {
@@ -143,7 +143,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("Who matters")
         } footer: {
-            FooterText("The bank, the surgery, the school. Use the exact address they write from.")
+            FooterText("Use the exact address they write from.")
         }
         .lookRows()
     }
@@ -177,7 +177,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("2. The quick way")
         } footer: {
-            FooterText("Check these three things in Shortcuts, in this order, before you leave it to run.")
+            FooterText("Check these in Shortcuts, in this order, before you leave it to run.")
         }
         .lookRows()
     }
@@ -209,7 +209,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("Or step by step")
         } footer: {
-            FooterText("Come back as often as you like: this page opens again when you unlock Inglenook.")
+            FooterText("This page opens again when you unlock Inglenook.")
         }
         .lookRows()
     }
@@ -236,7 +236,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("3. Try it")
         } footer: {
-            FooterText("It can take a few minutes. The top of this page says when it came.")
+            FooterText("It can take a few minutes.")
         }
         .lookRows()
     }
@@ -273,7 +273,7 @@ struct SimplerThanGmailSection: View {
         } header: {
             SectionHeader("A simpler way first")
         } footer: {
-            FooterText("Have the emails that matter come here by themselves. It works with Gmail and every other account in Apple's Mail app, with no sign-in and nothing sent.")
+            FooterText("The emails that matter come here by themselves, from any account in Apple's Mail app. No sign-in, and nothing sent.")
         }
         .lookRows()
         #endif
@@ -359,7 +359,7 @@ struct EmailWatchKnownSection: View {
             } header: {
                 SectionHeader("Emails that matter")
             } footer: {
-                FooterText("The senders you listed, to copy into Shortcuts, and when the last email came. Never what one says. No AI sees these.")
+                FooterText("The senders you listed, and when the last email came. Never what one says.")
             }
             .lookRows()
         }

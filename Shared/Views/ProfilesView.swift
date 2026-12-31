@@ -5,11 +5,9 @@ import SwiftUI
 // What a brain sees of them is set in Connections, Profiles. Each is one person: their profile, their calendars and
 // their place in a linked family (`PeopleList.swift` in InglenookCore).
 
-/// Everyone in Settings, People and invites: one row each, and a field to add someone.
+/// Everyone in Settings, People and invites: one row each. Someone new is behind the plus (`AddPersonView`).
 struct ProfilesSection: View {
     @Environment(AppModel.self) private var model
-    @State private var newName = ""
-    @State private var error: String?
 
     var body: some View {
         let book = model.vault.profiles
@@ -19,35 +17,21 @@ struct ProfilesSection: View {
                 StageQuestionRow(personID: profile.id)
             }
             DeletedProfileRow()
-            AddRow("Name", text: $newName, addLabel: "Add person") { add(newName) }
-            if let error {
-                NoticeRow(error, kind: .problem)
+            if book.people.isEmpty {
+                NavigationLink("Add someone") { AddPersonView() }
+                    .accessibilityIdentifier("people-add-first")
             }
         } header: {
             SectionHeader("Family")
         } footer: {
-            FooterText("One page each, for their calendars, food, allergies and likes. Kept on this device. What a brain may see is set in Settings, Connections, Profiles.")
+            FooterText("What an AI may see is set in Settings, Connections, Profiles.")
         }
         .lookRows()
-        // Below the list, as on To do, so the people come first and adding one by name stays in view.
-        AskToBuildSection(build: .person(named: nil))
         StoriesLeftBehindSection()
-    }
-
-    private func add(_ name: String) {
-        var book = model.vault.profiles
-        do {
-            try book.addByName(name)
-            model.update { $0.profiles = book }
-            newName = ""
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
     }
 }
 
-/// "Is Percy an adult or a child?", beside someone added by name alone, answered in one tap. Until then nothing only for
+/// "Is Percy an adult or a child?", beside someone known by a calendar's name alone, answered in one tap. Until then nothing only for
 /// adults is offered for them (`mayBeChild`). Nothing once it is said.
 struct StageQuestionRow: View {
     @Environment(AppModel.self) private var model
@@ -265,7 +249,7 @@ struct OwnerSection: View {
             } header: {
                 SectionHeader("You")
             } footer: {
-                FooterText("Your own likes, food and Apple Health link are kept in this profile. Inglenook started it as Me: rename it, or pick your own profile. It stays on this device, so a copy opened on someone else's phone doesn't make them you. Once it's you, changing it asks for Face ID, Touch ID or your passcode.")
+                FooterText("Your own likes, food and Apple Health link are kept here. Once it's you, changing it asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
         }
@@ -387,7 +371,7 @@ struct ProfileEditor: View {
             } header: {
                 SectionHeader("Notes")
             } footer: {
-                FooterText("Up to \(FamilyProfile.maxNotesLength) characters. Only Claude, ChatGPT or Gemini on your own key sees notes, and only with Profiles set to Everything.")
+                FooterText("Only Claude, ChatGPT or Gemini on your own key sees notes, and only with Profiles set to Everything.")
             }
             .lookRows()
 
@@ -485,7 +469,7 @@ struct ProfileEditor: View {
             SectionHeader(field.name)
         } footer: {
             FooterText(field == .allergies
-                ? "\(field.example). Allergies go to a brain whenever it may see ages and interests, so no suggestion ignores one."
+                ? "\(field.example). Allergies go to an AI whenever it may see ages and interests, so no suggestion ignores one."
                 : "\(field.example).")
         }
         .lookRows()
@@ -658,8 +642,8 @@ struct KnowsProfilesSections: View {
             SectionHeader("People")
         } footer: {
             FooterText(model.vault.policy.grant(for: .profiles).access >= .read
-                ? "Tap a profile to change or delete anything in it. Brains see profiles as far as Profiles allows in Settings, Connections."
-                : "Profiles is off in Settings, Connections, so no brain sees these and none can add to them.")
+                ? "Tap a profile to change or delete anything in it."
+                : "Profiles is off in Settings, Connections, so no AI sees these.")
         }
         .lookRows()
 
@@ -734,7 +718,7 @@ struct FindTimeView: View {
                 } header: {
                     SectionHeader("Free")
                 } footer: {
-                    FooterText("Worked out on this device from your calendars. Nothing is sent or kept. All-day events, such as birthdays, don't count. Tap a time to add an event. Change who and when below.")
+                    FooterText("Worked out on this device from your calendars. Tap a time to add an event.")
                 }
                 .lookRows()
 

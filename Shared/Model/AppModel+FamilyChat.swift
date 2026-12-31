@@ -455,7 +455,7 @@ extension AppModel {
         for action in ProposedDate.sorted(actions) {
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
             case .run, .runAndTell, .needsConfirmation:
-                switch summary(for: action, askedBy: "The brain") {
+                switch summary(for: action, askedBy: "The AI") {
                 case .success(let words):
                     let item = PendingAction(action: action, summary: words, from: "your family chat", proposer: proposer, by: kind.name)
                     pending.append(item)

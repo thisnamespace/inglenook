@@ -89,7 +89,7 @@ public enum BrainKeyCheck {
             }
         }
         if let error = error as? NetworkGuardError, case .hostNotAllowed(let host) = error {
-            return "Inglenook may not contact \(host) with this brain chosen."
+            return "Inglenook may not contact \(host) with this AI chosen."
         }
         if kind == .ollama { return "Couldn't reach \(kind.name). \(HostName.problem(with: address) ?? HostName.unreachable(address))" }
         return "Couldn't reach \(kind.name). \(error.localizedDescription)"

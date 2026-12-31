@@ -38,7 +38,7 @@ struct HealthPlatesSection: View {
         } header: {
             SectionHeader("Plates for \(dish.title)")
         } footer: {
-            FooterText("Everyone has the same dish, and children's portions never change. The shopping list allows for this, without saying why. Only this device shows it.")
+            FooterText("Children's portions never change. Only this device shows it.")
         }
         .lookRows()
     }
@@ -94,7 +94,7 @@ struct HealthPlanMealsSection: View {
         } header: {
             SectionHeader("Meals")
         } footer: {
-            FooterText("Everyone has the same dish. Only an adult's own plate changes, never a child's. You'll find it on each meal, on this device.")
+            FooterText("Only an adult's own plate changes, never a child's.")
         }
         .lookRows()
 
@@ -111,13 +111,13 @@ struct HealthPlanMealsSection: View {
             .disabled(!settings.usesGoalInMealPlans && model.mealGoalPreview == nil)
             .mealGoalSheet($asking)
             if model.mealGoalNeedsAsking {
-                NoticeRow("Your goal isn't being sent: the brain for meal ideas, or what would be said, has changed since you agreed.", kind: .warning)
+                NoticeRow("Your goal isn't being sent: the AI for meal ideas, or what would be said, has changed since you agreed.", kind: .warning)
                 Button("Look at what would go") { asking = true }
             }
         } footer: {
             FooterText(settings.usesGoalInMealPlans
                        ? "Ask for meal ideas tells \(model.brain(for: .mealIdeas).kind.noun) the goal and portion size of each adult who agreed, as Adult 1 and Adult 2. Never a name, a weight, steps or workouts."
-                       : "Off, no brain is told that there is a goal. On, Ask for meal ideas may use it, after you've seen exactly what goes and who to.")
+                       : "Off, no AI is told that there is a goal. On, Ask for meal ideas may use it, after you've seen exactly what goes and who to.")
         }
         .lookRows()
     }
@@ -149,19 +149,19 @@ private struct OtherAdultView: View {
                 }
                 .tint(Brand.inkMuted)
             } footer: {
-                FooterText("Only add this if they're happy for you to. It stays on this device, and there is nowhere to put their weight.")
+                FooterText("Only add this if they're happy for you to. It stays on this device.")
             }
             .lookRows()
 
             if adult.words != nil {
                 Section {
-                    Toggle("\(name) agrees to a brain being told this", isOn: Binding(get: { adult.agreesToBrain }, set: { on in
+                    Toggle("\(name) agrees to an AI being told this", isOn: Binding(get: { adult.agreesToBrain }, set: { on in
                         var next = adult
                         next.agreesToBrain = on
                         save(next)
                     }))
                 } footer: {
-                    FooterText("Only while Use my goal in meal plans is on, and never by name. Leave it off if you haven't asked them.")
+                    FooterText("Never by name. Leave it off if you haven't asked them.")
                 }
                 .lookRows()
             }
@@ -199,7 +199,7 @@ private struct FittingMealsView: View {
                 .tint(Brand.inkMuted)
                 DatePicker("Day", selection: $day, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
             } footer: {
-                FooterText(forEveryone ? "The same dish for everyone, with your own plate worked out from it." : "Yours alone, in place of anything you were down for then. Nobody else's meal changes.")
+                FooterText(forEveryone ? "The same dish for everyone, with your own plate worked out from it." : "Yours alone. Nobody else's meal changes.")
             }
             .lookRows()
 
@@ -267,7 +267,7 @@ private struct MealGoalSheet: View {
                     } header: {
                         SectionHeader("What \(MealGoalNote.recipient(brain)) keeps")
                     } footer: {
-                        FooterText("Each send is in Settings, Privacy, Sent log. Switch this off at any time in your health plan. You'll be asked again if the brain changes, or what would be sent.")
+                        FooterText("Each send is in Settings, Privacy, Sent log. Switch this off at any time in your health plan. You'll be asked again if the AI changes, or what would be sent.")
                     }
                     .lookRows()
                     Section {

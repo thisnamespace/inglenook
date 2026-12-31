@@ -101,7 +101,7 @@ private struct AssistantNameSection: View {
         } header: {
             SectionHeader("Name")
         } footer: {
-            FooterText("What you call the assistant, such as Mary. Siri still needs \u{201C}Inglenook\u{201D}, and every answer still says which AI gave it. A cloud AI is told the name.")
+            FooterText("Siri still needs \u{201C}Inglenook\u{201D}, and every answer still says which AI gave it. A cloud AI is told the name.")
         }
         .lookRows()
         .onAppear { typed = model.vault.app.assistantName ?? "" }

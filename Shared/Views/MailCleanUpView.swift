@@ -69,7 +69,7 @@ struct MailCleanUpView: View {
                                 ids: groups.filter { !MailCleanUp.isFromKnownSender($0, senders: senders) }.map(\.id),
                                 chosen: Bindable(mail).chosen)
             } footer: {
-                FooterText("From the newest \(MailCleanUp.most) emails of the last \(MailCleanUp.days) days in your inbox. Starred ones are left out, and Select all leaves the senders on your list alone. Inglenook read only who sent each one, never what it says.")
+                FooterText("From the newest \(MailCleanUp.most) emails of the last \(MailCleanUp.days) days, leaving out starred ones. Inglenook read only who sent each one, never what it says.")
             }
             .lookRows()
         }

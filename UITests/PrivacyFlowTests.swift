@@ -9,7 +9,7 @@ final class PrivacyFlowTests: FlowTestCase {
     func testACloudBrainAsksBeforeTheFirstSend() throws {
         try launch()
         openSettings("ai")
-        choose("Claude (Anthropic)", for: "Brain")
+        choose("Claude (Anthropic)", for: "AI")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
@@ -48,7 +48,7 @@ final class PrivacyFlowTests: FlowTestCase {
         openSettings()
         XCTAssertTrue(app.buttons["settings-privacy"].firstMatch.isHittable, "Privacy is not on Settings' first screen.")
         openSettings("privacy")
-        XCTAssertTrue(find(app.staticTexts["The brain runs on this device and sends nothing."].firstMatch), "Privacy doesn't say the on-device brain sends nothing.")
+        XCTAssertTrue(find(app.staticTexts["The AI runs on this device and sends nothing."].firstMatch), "Privacy doesn't say the on-device brain sends nothing.")
         XCTAssertTrue(app.buttons["Sent log"].firstMatch.isHittable, "The Sent log is not on Privacy's first screen.")
         XCTAssertTrue(app.buttons["What Inglenook knows"].firstMatch.isHittable, "What Inglenook knows is not on Privacy's first screen.")
         snap("Privacy")

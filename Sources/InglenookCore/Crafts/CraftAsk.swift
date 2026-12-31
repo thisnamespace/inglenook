@@ -64,7 +64,7 @@ public enum CraftAsk {
         guard materials >= 2 else { return "Tick a few things you have in first." }
         guard kind.leavesDevice, policy.cloudVisibility(for: .profiles, yourKey: kind.usesYourKey) == .none else { return nil }
         let level = ConnectorManifest.manifest(for: .profiles).label(for: CloudVisibility.summary)
-        return "This tells \(kind.noun) an age band. To allow it, set A cloud brain may see to \(level) for Profiles in Settings, Connections."
+        return "This tells \(kind.noun) an age band. To allow it, set A cloud AI may see to \(level) for Profiles in Settings, Connections."
     }
 
     public enum Answer: Sendable, Hashable {

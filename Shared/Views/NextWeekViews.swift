@@ -104,7 +104,7 @@ struct NextWeekSheet: View {
         } header: {
             SectionHeader(NextWeekBook.question)
         } footer: {
-            FooterText("One line is plenty. It's yours alone: it stays on this device, and no AI sees it unless you ask for ideas.")
+            FooterText("It's yours alone: it stays on this device, and no AI sees it unless you ask for ideas.")
         }
         .lookRows()
     }
@@ -278,7 +278,7 @@ struct NextWeekSettingsView: View {
                     }
                 }
             } footer: {
-                FooterText("\u{201C}\(NextWeekBook.question)\u{201D} It's a line on Home when you next open Inglenook that evening or in the two days after, and you can skip it. The week after, it asks once whether what you said helped.")
+                FooterText("\u{201C}\(NextWeekBook.question)\u{201D} It's a line on Home when you next open Inglenook, and you can skip it.")
             }
             .lookRows()
             if book.isOn {
@@ -293,7 +293,7 @@ struct NextWeekSettingsView: View {
                     Button("Answer it now") { answering = true }
                     if let answer = book.answer { AnswerRows(answer: answer) }
                 } footer: {
-                    FooterText("Or say \u{201C}Ask me about next week\u{201D} in the conversation. Your answer is yours alone, on this device, until Inglenook has asked whether it helped.")
+                    FooterText("Or say \u{201C}Ask me about next week\u{201D} in the conversation.")
                 }
                 .lookRows()
             }
@@ -332,7 +332,7 @@ struct NextWeekKnownSection: View {
             } header: {
                 SectionHeader("One question a week")
             } footer: {
-                FooterText("The last thing you said, until Inglenook has asked whether it helped, and not what you said to that. On this device only.")
+                FooterText("The last thing you said, until Inglenook has asked whether it helped. On this device only.")
             }
             .lookRows()
         }

@@ -56,7 +56,7 @@ struct FamilyPasteInviteSection: View {
         } header: {
             SectionHeader("Got an invite?")
         } footer: {
-            FooterText("Tap the link in Messages or Mail and Inglenook opens here. If you copied it instead, paste it. The code to compare comes after you join.")
+            FooterText("Tap the link in Messages or Mail and Inglenook opens here. If you copied it, paste it.")
         }
         .lookRows()
     }

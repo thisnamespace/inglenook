@@ -82,7 +82,7 @@ struct NewStickersView: View {
         } header: {
             SectionHeader("What to draw")
         } footer: {
-            FooterText("Say only what to draw: no name, age, place or reason. No characters from films, TV or games.")
+            FooterText("No name, age, place or reason, and no characters from films, TV or games.")
         }
         .lookRows()
     }
@@ -117,7 +117,7 @@ struct NewStickersView: View {
         } header: {
             SectionHeader("Look at it first")
         } footer: {
-            FooterText("Nothing is kept until you tap Use it. Then children can pick it, under Drawn for you.")
+            FooterText("Nothing is kept until you tap Use it.")
         }
         .lookRows()
     }

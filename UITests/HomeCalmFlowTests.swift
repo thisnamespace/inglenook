@@ -119,7 +119,8 @@ extension FlowTests {
         snap("One list of what it may use")
         calendars.tap()
         let count = app.buttons["use-switch-on"].firstMatch
-        XCTAssertTrue(find(count) && count.label == "Switch on 1", "The button doesn't count.")
+        XCTAssertTrue(count.waitForExistence(timeout: 3) && count.isHittable, "The button that counts isn't in view as soon as something is ticked.")
+        XCTAssertEqual(count.label, "Switch on 1", "The button doesn't count.")
         XCTAssertTrue(findAbove(calendars))
         calendars.tap()
         reach(app.buttons["use-not-now"].firstMatch)

@@ -13,7 +13,7 @@ enum DeviceSourceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notAllowed(let what): "iOS hasn't given Inglenook access to \(what). You can change this in the Settings app."
-        case .badArgument(let what): "The brain sent an unusable \(what)."
+        case .badArgument(let what): "The AI sent an unusable \(what)."
         case .notFound: "That item no longer exists."
         case .readOnly: "Calendars are set to Read only in Inglenook. Change it in Settings, Connections, to add events."
         case .remindersReadOnly: "Reminders aren't set to Read and write in Inglenook. Change it in Settings, Connections."

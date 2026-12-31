@@ -80,7 +80,7 @@ struct PrivateCloudTests {
             #expect(!message.isEmpty)
             #expect(!message.contains("\u{2014}"))
         }
-        #expect(PrivateCloudStatus.ready.message.contains("only the sources you share with cloud brains"))
+        #expect(PrivateCloudStatus.ready.message.contains("only the sources you share with cloud AI"))
         #expect(!PrivateCloudStatus.ready.fixableByWaiting)
         #expect(PrivateCloudStatus.dailyLimitReached.fixableByWaiting)
         #expect(!PrivateCloudStatus.deviceNotEligible.fixableByWaiting)

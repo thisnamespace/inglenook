@@ -52,8 +52,8 @@ struct AskToBuildSection: View {
                 SectionHeader("Ask AI to build it")
             } footer: {
                 FooterText(allowed
-                    ? (typeSize.isAccessibilitySize ? "\(build.placeholder). " : "") + "Say it in a sentence. \(model.brain(for: feature).kind.noun.capitalisedFirst) drafts it here, and nothing is added until you confirm."
-                    : "AI can't add here yet. Choose Read and write to let it draft things for you to confirm.")
+                    ? (typeSize.isAccessibilitySize ? "\(build.placeholder). " : "") + "\(model.brain(for: feature).kind.noun.capitalisedFirst) drafts it. Nothing is added until you confirm."
+                    : "AI can't add here until you choose Read and write.")
             }
             .lookRows()
         }

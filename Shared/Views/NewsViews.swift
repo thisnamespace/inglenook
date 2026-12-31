@@ -42,7 +42,7 @@ struct NewsHeadlinesView: View {
                         get: { mornings.gentle }, set: { on in model.update { $0.mornings.gentle = on } }))
                         .accessibilityIdentifier("news-gentle")
                 } footer: {
-                    FooterText("Children are taken to be up from 05:00 to 21:00. Say \u{201C}stop\u{201D} and it stops. Say \u{201C}tell me more\u{201D} and the story opens.")
+                    FooterText("Children are taken to be up from 05:00 to 21:00. Say \u{201C}stop\u{201D} and it stops.")
                 }
                 .lookRows()
             }
@@ -104,7 +104,7 @@ struct ThenPlayView: View {
                 } header: {
                     SectionHeader("After Good morning")
                 } footer: {
-                    FooterText("The first is offered at the end. Tap it, or say \u{201C}play\u{201D}, and it opens in Apple's Podcasts app, where you press play.")
+                    FooterText("Tap it, or say \u{201C}play\u{201D}, and it opens in Apple's Podcasts app.")
                 }
                 .lookRows()
             }
@@ -127,7 +127,7 @@ struct ThenPlayView: View {
             } header: {
                 SectionHeader("Add one")
             } footer: {
-                FooterText("In Podcasts, open a show, tap the three dots, then Share Show and Copy. Inglenook only keeps the link.")
+                FooterText("In Podcasts, open a show, tap the three dots, then Share Show and Copy.")
             }
             .lookRows()
 
@@ -147,7 +147,7 @@ struct ThenPlayView: View {
             } header: {
                 SectionHeader("With no hands")
             } footer: {
-                FooterText("When you stop your alarm, the day is said and then Apple plays the podcast. Your phone may ask for Face ID first.")
+                FooterText("When you stop your alarm, the day is said and then Apple plays the podcast.")
             }
             .lookRows()
             #endif
@@ -226,7 +226,7 @@ struct MorningExtrasKnownSection: View {
             } header: {
                 SectionHeader("Headlines and podcasts")
             } footer: {
-                FooterText("How many headlines you hear, and the podcasts to play after your morning. Never a headline. No AI sees these.")
+                FooterText("How many headlines you hear, and your podcasts. Never a headline.")
             }
             .lookRows()
         }

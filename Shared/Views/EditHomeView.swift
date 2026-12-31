@@ -45,7 +45,7 @@ struct EditHomeView: View {
                 ForEach(parts) { part in HomeChoiceRow(id: .part(part), note: part.usually, choices: part.choices) }
                 ForEach(asides) { id in HomeChoiceRow(id: id, note: nil, choices: HomeChoice.allCases) }
             } footer: {
-                FooterText("Home shows your day and up to three cards, whatever helps most just now. The rest wait under one line. You can also hold any card there to choose.")
+                FooterText("Home shows your day and up to three cards. Hold any card there to choose.")
             }
             .lookRows()
 
@@ -56,7 +56,7 @@ struct EditHomeView: View {
                 NavigationLink { ExtraSupportView() } label: { ValueRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off") }
                     .accessibilityIdentifier("edit-home-support")
             } footer: {
-                FooterText("What you want a hand with. The rest is out of sight, here too. Extra support is more help with remembering and starting things.")
+                FooterText("What you want a hand with. The rest is out of sight.")
             }
             .lookRows()
 
@@ -151,7 +151,7 @@ struct HomeLearningSection: View {
         } header: {
             SectionHeader(isWhole ? "Home, from what you open" : "Getting better")
         } footer: {
-            FooterText("Home counts which kinds of card you open, by weekday and time of day, and never what is in them. It changes one thing a week at most and says so.")
+            FooterText("It counts which kinds of card you open and when, never what is in them, and changes one thing a week at most.")
         }
         .lookRows()
     }

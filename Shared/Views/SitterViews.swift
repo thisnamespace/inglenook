@@ -24,7 +24,7 @@ struct SitterSheetView: View {
                 ShareLink(item: page.text) { Text("Share it") }
                 Button("Print it") { SitterPrinter.run(page.text) }
             } footer: {
-                FooterText("Show only this fills the screen, for a phone you leave with them, and leaving it locks Inglenook. It goes when the phone locks too, so print or share it if they'll want it all evening. Nothing goes anywhere until you tap.")
+                FooterText("Leaving it locks Inglenook, and it goes when the phone locks too. Print or share it if they'll want it all evening.")
             }
             .lookRows()
 
@@ -76,7 +76,7 @@ struct SitterSheetView: View {
                 TextField("Anything else, such as the back door sticks", text: note, axis: .vertical)
                     .accessibilityLabel("Anything else")
             } footer: {
-                FooterText("Kept in your vault. No AI sees it. Your own notes on a profile are never on the sheet.")
+                FooterText("No AI sees it. Your own notes on a profile are never on the sheet.")
             }
             .lookRows()
         }

@@ -91,7 +91,7 @@ public struct ConnectionRun: Sendable, Equatable {
 
     // MARK: What each row says
 
-    /// What it is for and, when anything leaves this device, what goes and to whom.
+    /// What it is for and, when anything leaves this device, what goes and to whom. One line on an iPhone, or two.
     public static func line(for id: ConnectorID, policy: AccessPolicy = AccessPolicy(), brains: [BrainKind] = []) -> String {
         guard let sees = PrivacyLines.brainsWouldSee(id, policy: policy, brains: brains) else { return use(of: id) }
         return use(of: id) + " " + sees
@@ -100,17 +100,17 @@ public struct ConnectionRun: Sendable, Equatable {
     private static func use(of id: ConnectorID) -> String {
         switch id {
         case .calendar: "Who is where, and what clashes."
-        case .reminders: "To-dos, chores and bills. They stay in Reminders."
+        case .reminders: "To-dos, chores and bills."
         case .photos: "Clearing out old ones, and finding one."
         case .health: "What you ate, from apps that log food there."
         case .healthSteps: "Today's steps."
         case .healthStanding: "The hours you stood, from an Apple Watch."
-        case .healthActivity: "Workouts and exercise minutes, for a health plan."
-        case .healthWeight: "Your weight as a trend, for a health plan."
+        case .healthActivity: "Workouts and exercise minutes."
+        case .healthWeight: "Your weight as a trend."
         case .weather: "The week ahead. Apple gets your area to about a kilometre."
         case .travel: "When to leave. Apple Maps gets the start and end of each journey."
-        case .daysOut: "Somewhere to go. Apple Maps gets your area to about a kilometre, the places, and the day and time you'd arrive. Never who is going."
-        case .capture: "Dates in a letter, a photo or a message you share. Read on this device."
+        case .daysOut: "Apple Maps gets your area to about a kilometre, the places, and the day and time you'd arrive."
+        case .capture: "Dates in a letter or photo, read on this device."
         default: ConnectorManifest.manifest(for: id).reads
         }
     }

@@ -3045,7 +3045,7 @@ final class AppModel {
                 }
             // Every change a private chat proposes waits for a tap, since it stays when the chat has gone.
             case .run, .runAndTell, .needsConfirmation:
-                switch summary(for: action, askedBy: skill == nil ? "The brain" : "The skill") {
+                switch summary(for: action, askedBy: skill == nil ? "The AI" : "The skill") {
                 case .success(let summary):
                     let waiting = PendingAction(action: action, summary: summary,
                                                 from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer,

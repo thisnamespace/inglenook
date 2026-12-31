@@ -138,7 +138,7 @@ public struct SharedChatMessage: Codable, Sendable, Hashable, Identifiable {
     func validate() throws {
         try FamilyLimits.text(text, max: Self.maxLength, what: "Message")
         guard SharedChat.orders.contains(order) else { throw FamilyModelError.invalid("A message has no place") }
-        guard isAnswer || brain == nil else { throw FamilyModelError.invalid("Only an answer has a brain") }
+        guard isAnswer || brain == nil else { throw FamilyModelError.invalid("Only an answer has an AI") }
     }
 }
 
@@ -218,7 +218,7 @@ public struct ChatRecipient: Codable, Sendable, Hashable {
     public static let onDevice = ChatRecipient(.onDevice), claude = ChatRecipient(.claude), openAI = ChatRecipient(.openAI), gemini = ChatRecipient(.gemini)
 
     func validate() throws {
-        guard kind.leavesDevice else { throw FamilyModelError.invalid("Nothing leaves the device for that brain") }
+        guard kind.leavesDevice else { throw FamilyModelError.invalid("Nothing leaves the device for that AI") }
         guard (kind == .ollama) == (whose != nil && place != nil) else { throw FamilyModelError.invalid("It isn't said whose computer it is") }
     }
 }

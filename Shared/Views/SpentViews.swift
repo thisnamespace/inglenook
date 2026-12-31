@@ -44,7 +44,7 @@ struct SavePaymentsView: View {
                 }
                 if let problem { NoticeRow(problem, kind: .problem) }
             } footer: {
-                FooterText("The Shortcuts app runs an automation when you pay with Apple Pay, and hands Inglenook the amount, the place and the card. Your statements fill in the rest.")
+                FooterText("Shortcuts runs an automation when you pay with Apple Pay, and hands Inglenook the amount, the place and the card.")
             }
             .lookRows()
 
@@ -74,7 +74,7 @@ struct SavePaymentsView: View {
             } header: {
                 SectionHeader("Make the automation")
             } footer: {
-                FooterText("Once is enough. Pay for something small, then open Inglenook: it's in Money, Months and budgets. To stop, switch this off and delete the automation.")
+                FooterText("To stop, switch this off and delete the automation.")
             }
             .lookRows()
 
@@ -150,7 +150,7 @@ struct SpentAsksSections: View {
                 } header: {
                     SectionHeader("Was this refunded or cancelled?")
                 } footer: {
-                    FooterText("Two weeks on, no statement has it. A card that was declined can leave one too. If you keep it, it goes on counting.")
+                    FooterText("Two weeks on, no statement has it. If you keep it, it goes on counting.")
                 }
                 .lookRows()
             }
@@ -212,7 +212,7 @@ struct AddPaymentSection: View {
         } header: {
             SectionHeader("Add one by hand")
         } footer: {
-            FooterText("Say how much, where, and when if it wasn't today, such as \"I spent £4.50 at the bakery yesterday\". It's read on this device, no AI sees it, and it's kept behind the money lock.")
+            FooterText("Such as \"I spent £4.50 at the bakery yesterday\". It's read on this device, and no AI sees it.")
         }
         .lookRows()
     }
@@ -258,7 +258,7 @@ struct SpentPaymentsView: View {
                     if let problem { NoticeRow(problem, kind: .problem) }
                 } footer: {
                     if !spent.isEmpty {
-                        FooterText("These count in their month's spending. When you read a statement, each gives way to its line there. An amount in another currency counts only then.")
+                        FooterText("These count in their month's spending, until a statement has them.")
                     }
                 }
                 .lookRows()
@@ -408,7 +408,7 @@ struct SpentKnownSection: View {
             } header: {
                 SectionHeader("Payments as you spend")
             } footer: {
-                FooterText("The day and time, the place, the amount and the card's name, with any note of yours, from the automation you made in Shortcuts or typed by you. Behind the money lock, on this device only, until a statement has them. No AI sees these.")
+                FooterText("The time, the place, the amount and the card's name, with any note of yours. Behind the money lock, on this device only. No AI sees these.")
             }
             .lookRows()
         }

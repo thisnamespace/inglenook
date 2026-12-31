@@ -201,7 +201,7 @@ private struct FamilyKeySections: View {
         Section {
             FamilyKeyRow(key: key)
             KeyPaysRows(kind: key.kind)
-            NavigationLink("Choose a brain") { BrainSettingsView() }
+            NavigationLink("Choose an AI") { BrainSettingsView() }
         } footer: {
             FooterText(FamilyKeyWords.switchesNothingOn(key.kind))
         }

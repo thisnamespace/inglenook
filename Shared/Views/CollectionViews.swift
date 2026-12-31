@@ -29,7 +29,7 @@ struct PersonCollectionsSection: View {
         } header: {
             SectionHeader("Collections")
         } footer: {
-            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them, except the names and numbers in one when you tap Fix or Find pictures on its page.")
+            FooterText("No AI sees what is in them, except the names and numbers in one when you tap Fix or Find pictures.")
         }
         .lookRows()
     }

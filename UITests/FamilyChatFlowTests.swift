@@ -22,7 +22,7 @@ extension FlowTests {
         // With nothing typed, it answers the last message.
         app.buttons["family-chat-ask"].tap()
         XCTAssertTrue(text(containing: "The grey one is lighter").waitForExistence(timeout: 10), "It didn't answer when asked.")
-        XCTAssertTrue(find(text(containing: "Answered by Apple's on-device brain")), "It doesn't say which brain answered.")
+        XCTAssertTrue(find(text(containing: "Answered by Apple's on-device AI")), "It doesn't say which brain answered.")
         snap("Asked in the family chat")
     }
 

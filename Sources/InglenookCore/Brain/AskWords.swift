@@ -84,10 +84,10 @@ public enum AskFooterWords {
                 return Words(text: "Nothing has been sent. \(name) isn't set up on this device, so a question can't go to it yet.",
                              listedInSentLog: false)
             }
-            return Words(text: "Nothing has been sent. A question goes to \(name) with only the sources you've shared with cloud brains, at \(destination).\(keeps)",
+            return Words(text: "Nothing has been sent. A question goes to \(name) with only the sources you've shared with cloud AI, at \(destination).\(keeps)",
                          listedInSentLog: false)
         case .asking:
-            return Words(text: "Asking \(name). Your question and only the sources you've shared with cloud brains go to \(destination).",
+            return Words(text: "Asking \(name). Your question and only the sources you've shared with cloud AI go to \(destination).",
                          listedInSentLog: false)
         case .answered:
             guard happened.sentTo != nil else {
@@ -109,13 +109,13 @@ public enum AskFooterWords {
 
     /// "Your question and what you share with cloud brains from Calendars and Reminders".
     private static func whatWent(_ sources: [String]?) -> String {
-        guard let sources else { return "Your question and only the sources you've shared with cloud brains" }
+        guard let sources else { return "Your question and only the sources you've shared with cloud AI" }
         guard !sources.isEmpty else { return "Your question, and nothing from your sources," }
         // Joined by hand: `ListFormatter` is not in Foundation on Linux.
         let list = sources.count > 1
             ? sources.dropLast().joined(separator: ", ") + " and " + sources[sources.count - 1]
             : sources[0]
-        return "Your question and what you share with cloud brains from \(list)"
+        return "Your question and what you share with cloud AI from \(list)"
     }
 }
 

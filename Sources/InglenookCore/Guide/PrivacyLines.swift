@@ -40,7 +40,7 @@ public enum PrivacyLines {
 
     /// Said where nothing is known of the state. True in every state, because it is conditional.
     public static let readLineWhateverTheState =
-        "They are read on this device, where they already are. Nothing is copied, and none of it goes to a cloud brain unless you allow it in Settings, Connections."
+        "They are read on this device, where they already are. Nothing is copied, and none of it goes to a cloud AI unless you allow it in Settings, Connections."
 
     /// Where a source is read, and whether any of it goes to a brain off the device.
     /// - Parameter brains: every brain some feature uses (`Vault.brainsInUse`).
@@ -54,7 +54,7 @@ public enum PrivacyLines {
         // The most any brain off the device could get: one on the user's own key.
         let allowed = policy.cloudVisibility(for: connector, yourKey: true)
         if allowed > .none {
-            return "\(start) No brain you use now is sent them. A cloud brain you choose later may see \(manifest.label(for: allowed).lowercased()), as you chose in Settings, Connections."
+            return "\(start) No AI you use now is sent them. A cloud AI you choose later may see \(manifest.label(for: allowed).lowercased()), as you chose in Settings, Connections."
         }
         return readLineWhateverTheState
     }
@@ -112,9 +112,9 @@ public enum PrivacyLines {
         if !seeing.isEmpty {
             brainsGet = maySee(seeing, manifest: manifest)
         } else if policy.cloudVisibility(for: manifest.id, yourKey: true) > .none {
-            brainsGet = "No brain you use now is sent it. A cloud brain you choose later may see what you allow under A cloud brain may see."
+            brainsGet = "No AI you use now is sent it. A cloud AI you choose later may see what you allow under A cloud AI may see."
         } else {
-            return itself.map { "\($0). No cloud brain sees it." } ?? "Nothing. It stays on this device, and no cloud brain sees it."
+            return itself.map { "\($0). No cloud AI sees it." } ?? "Nothing. It stays on this device, and no cloud AI sees it."
         }
         return "\(itself ?? "Nothing by itself"). \(brainsGet)"
     }
@@ -130,19 +130,19 @@ public enum PrivacyLines {
     public static func accessFooter(for manifest: ConnectorManifest) -> String {
         if !manifest.isSwitchable { return "This source is planned for a later version." }
         if manifest.actsOnly {
-            return "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
+            return "On lets the AI propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
         }
         switch manifest.id {
         case .memory:
-            return "Off hides your facts from every brain, Apple's on-device brain too, and no brain can add one. Inglenook still keeps them, and you can see, change and delete them in What Inglenook knows."
+            return "Off hides your facts from every AI, Apple's on-device AI too. Inglenook still keeps them, in What Inglenook knows."
         case .meals:
-            return "Off hides your meals and recipes from every brain, Apple's on-device brain too, so no brain offers meal ideas or adds to them. The plan, recipes and shopping list still work, and are still kept."
+            return "Off hides your meals and recipes from every AI, Apple's on-device AI too. The plan, recipes and shopping list still work, and are still kept."
         case .profiles:
-            return "Off hides the profiles from every brain, Apple's on-device brain too, and no brain can add to them. Inglenook still keeps them, and you can see, change and delete them in Settings, People and invites."
+            return "Off hides the profiles from every AI, Apple's on-device AI too. Inglenook still keeps them, in Settings, People and invites."
         case .checkIns:
-            return "Off hides your check-ins from every brain, Apple's on-device brain too, and no brain can propose a change to them. Your check-ins still ask, and their history is still kept."
+            return "Off hides your check-ins from every AI, Apple's on-device AI too. Your check-ins still ask, and their history is still kept."
         case .myBooks:
-            return "Off hides your books from every brain, Apple's on-device brain too. My books still works, and is still kept."
+            return "Off hides your books from every AI, Apple's on-device AI too. My books still works, and is still kept."
         default:
             return "Off means Inglenook doesn't read it at all."
         }
@@ -157,10 +157,10 @@ public enum PrivacyLines {
     /// Under "A cloud brain may see", and behind "Which brains this covers".
     public static func cloudPicker(for manifest: ConnectorManifest,
                                    visibility: CloudVisibility) -> (footer: String, paragraphs: [String]) {
-        let onDevice = "Apple's on-device brain sees what Inglenook can read, because it never leaves the device."
+        let onDevice = "Apple's on-device AI sees what Inglenook can read, because it never leaves the device."
         guard manifest.onlyForYourKey(visibility) else {
-            return ("Applies to every brain that leaves the device.",
-                    ["Applies to every brain that leaves the device: \(everyBrainOffTheDevice).", onDevice])
+            return ("Applies to every AI that leaves the device.",
+                    ["Applies to every AI that leaves the device: \(everyBrainOffTheDevice).", onDevice])
         }
         let chosen = manifest.label(for: visibility)
         return ("\(chosen) goes only to Claude, ChatGPT or Gemini on your own key.",
@@ -185,16 +185,20 @@ public enum PrivacyLines {
     /// proposals wait too, so they are named with the kind they sit beside. A person built by AI
     /// waits as well (Michael's default for question 72, 27 Dec 2026). A change to an event or a reminder the person
     /// asked for themselves may have their yes in place of the tap (`SpokenYes`, 30 Dec 2026).
-    public static let alwaysWaits =
-        "Whatever you choose, four kinds of change always wait for your tap. "
-        + "Anything that deletes. A change that writes over what is there waits too, for your tap or, when you asked for it in your own words, your yes. "
-        + "Anything that leaves this device, such as a message, an email, an invite or a Shortcut. "
-        + "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes. "
-        + "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks. "
-        + "A person AI drafts for People waits too, since a wrong allergy matters, and so do a visit AI puts down and a family aim it suggests."
+    public static let whatAlwaysWaits = [
+        "Whatever you choose, four kinds of change always wait for your tap.",
+        "Anything that deletes. A change that writes over what is there waits too, for your tap or, when you asked for it in your own words, your yes.",
+        "Anything that leaves this device, such as a message, an email, an invite or a Shortcut.",
+        "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes.",
+        "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks.",
+        "A person AI drafts for People waits too, since a wrong allergy matters, and so do a visit AI puts down and a family aim it suggests."
+    ]
+
+    /// All of it, as one text.
+    public static var alwaysWaits: String { whatAlwaysWaits.joined(separator: " ") }
 
     /// The same for controlling the home, said on its own screen only (Michael's decision, 30 Dec 2026).
     public static let homeAlwaysWaits =
         "Locks, garage doors and the alarm always need your tap and Face ID, every time and both ways, whoever asked. "
-        + "An automation always waits for your tap. A suggestion from a brain off this device always waits too."
+        + "An automation always waits for your tap. A suggestion from an AI off this device always waits too."
 }

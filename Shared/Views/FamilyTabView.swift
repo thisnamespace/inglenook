@@ -10,8 +10,8 @@ enum FamilyStop: Hashable {
     case place(FamilyPlace), person(FamilyProfile.ID)
     /// To do with its search open, from the menu bar or Command-F.
     case finding
-    /// People, to add someone.
-    case people
+    /// Someone new.
+    case addPerson
 }
 
 struct FamilyTabView: View {
@@ -50,13 +50,17 @@ private struct FamilyFrontView: View {
         }
         .searchable(text: $typed, placement: placement, prompt: "Find anything, or a setting")
         .navigationTitle(MainPlace.family.title)
+        #if os(iOS)
+        // Large, as Settings has it. With a search always in view iOS makes it small by itself.
+        .navigationBarTitleDisplayMode(.large)
+        #endif
         .settingsWithinReach()
         .navigationDestination(item: $opened) { stop in
             switch stop {
             case .place(let place): place.page
             case .person(let id): PersonPage(personID: id)
             case .finding: ToDoView(findRequest: 1)
-            case .people: PeopleView()
+            case .addPerson: AddPersonView()
             }
         }
         .onAppear {
@@ -130,7 +134,7 @@ private struct FamilyFaces: View {
                     NavigationLink { PersonPage(personID: person.id) } label: { Text(name(person)) }
                         .accessibilityIdentifier("face-\(person.name)")
                 }
-                NavigationLink("Add someone") { PeopleView() }
+                NavigationLink("Add someone") { AddPersonView() }
                     .accessibilityIdentifier("face-add")
             } else {
                 // Buttons, not links: several links in one row of a list open one another's pages.
@@ -146,7 +150,7 @@ private struct FamilyFaces: View {
                             .accessibilityHint("Opens \(person.id == model.vault.profiles.owner ? "your" : "their") page")
                             .accessibilityIdentifier("face-\(person.name)")
                         }
-                        Button { open(.people) } label: {
+                        Button { open(.addPerson) } label: {
                             face("Add") {
                                 Image(systemName: "plus")
                                     .font(.title3)
@@ -286,7 +290,8 @@ extension FamilyPlace {
         case .money: "sterlingsign.circle"
         case .health: "heart"
         case .stories: "book.pages"
-        case .tidyUp: "sparkles"
+        // Sparkles are AI's.
+        case .tidyUp: "archivebox"
         }
     }
 

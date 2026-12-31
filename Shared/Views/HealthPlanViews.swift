@@ -125,7 +125,7 @@ struct HealthPlanView: View {
         } footer: {
             FooterText(model.activityOn && model.movement.plan?.hasActivity == false
                        ? "None recorded isn't the same as none done. " + MovementWords.howToCheck
-                       : "Workouts from any app that logs to Apple Health, each counted once, and the exercise minutes an Apple Watch counts.")
+                       : "Workouts from any app that logs to Apple Health, each counted once.")
         }
         .lookRows()
     }
@@ -208,7 +208,7 @@ struct HealthPlanView: View {
                          : ActivityKind.allCases.filter(settings.strengthKinds.contains).map(\.label).joined(separator: ", "))
             }
         } footer: {
-            FooterText("Strength and core training always count. Say if anything else you do is strength work.")
+            FooterText("Say if anything else you do is strength work.")
         }
         .lookRows()
     }
@@ -253,7 +253,7 @@ struct HealthPlanView: View {
         } header: {
             SectionHeader("Your plan")
         } footer: {
-            FooterText("Pause for as long as you like: a holiday, an illness, or no reason at all.")
+            FooterText("Pause for as long as you like, for any reason.")
         }
         .lookRows()
     }
@@ -267,7 +267,7 @@ struct HealthPlanView: View {
                 "Your goal and targets are kept on this device only. They are listed in Settings, Privacy, What Inglenook knows, where you can delete them.",
                 "Weight is only ever a trend over at least two weeks. If it falls by more than 1 kg a week for two weeks, the plan stops encouraging you and suggests your GP.",
                 "Inglenook doesn't show the calories you burned, or how many you have left. Both are rough guesses.",
-                "Plain code works all of it out. When you ask in the conversation about something it can't answer, only Apple's on-device brain is shown the week's totals and the trend.",
+                "Plain code works all of it out. When you ask in the conversation about something it can't answer, only Apple's on-device AI is shown the week's totals and the trend.",
                 HealthPlanSafety.notAdvice
             ])
         }
@@ -350,7 +350,7 @@ private struct StrengthKindsView: View {
                                                      set: { on in Task { await model.setHealthPlan { $0.setStrength(kind, on) } } }))
                 }
             } footer: {
-                FooterText("Strength work uses all your main muscles, such as lifting weights, resistance bands, press-ups or heavy gardening.")
+                FooterText("Such as weights, resistance bands, press-ups or heavy gardening.")
             }
             .lookRows()
         }
@@ -503,7 +503,7 @@ struct HealthPlanSourceSection: View {
             if let note = model.movement.note { NoticeRow(note, kind: .warning) }
             NavigationLink("Health plan") { HealthPlanView() }
         } footer: {
-            FooterText("Read only for a health plan, while you have one. Only Apple's on-device brain can be shown it, when you ask. No other brain ever sees it.")
+            FooterText("Read only for a health plan. Only Apple's on-device AI can be shown it, when you ask.")
         }
         .lookRows()
     }
@@ -529,7 +529,7 @@ struct HealthPlanKnownSection: View {
             } header: {
                 SectionHeader("Health plan")
             } footer: {
-                FooterText("What you chose, on this device only. Your workouts, exercise minutes and weight are read from Apple Health when you look, and never kept.")
+                FooterText("What you chose, on this device only. Apple Health is read when you look, and never kept.")
             }
             .lookRows()
         }

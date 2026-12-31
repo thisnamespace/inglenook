@@ -21,7 +21,7 @@ struct MealsSettingsView: View {
                     SettingsRow("Use what we have", value: model.meals.pantry.isOn ? "On" : "Off", systemImage: "refrigerator", tint: .accentColor)
                 }
             } footer: {
-                FooterText("Off until switched on. Dinners from leftovers and what is in, and less to buy.")
+                FooterText("Dinners from leftovers and what is in, and less to buy.")
             }
             .lookRows()
 
@@ -31,8 +31,6 @@ struct MealsSettingsView: View {
                 } label: {
                     SettingsRow("Recipes", value: RecipesView.count(model.meals.recipes.count), systemImage: "book", tint: .accentColor)
                 }
-            } footer: {
-                FooterText("What the family cooks, kept in Inglenook's vault.")
             }
             .lookRows()
 
@@ -43,7 +41,7 @@ struct MealsSettingsView: View {
                     SettingsRow("Favourites", value: FavouritesView.count(model.meals.favourites.count), systemImage: "heart", tint: .accentColor)
                 }
             } footer: {
-                TipText("The dinners you come back to. \u{201C}What shall we eat?\u{201D} chooses from them.")
+                TipText("\u{201C}What shall we eat?\u{201D} chooses from them.")
             }
             .lookRows()
 
@@ -265,7 +263,7 @@ struct RecipeEditor: View {
             } header: {
                 SectionHeader("Steps")
             } footer: {
-                TipText("One step on each line. Leave it empty if you know the recipe.")
+                TipText("One step on each line.")
             }
             .lookRows()
 

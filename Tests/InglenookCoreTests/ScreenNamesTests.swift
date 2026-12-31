@@ -51,6 +51,72 @@ struct ScreenNamesTests {
         #expect(Self.lines(naming: Self.gone, in: source) == ["Text(\"Shown in Ask.\")", "Open the Ask tab to carry on."])
     }
 
+    /// On screen a brain is called AI. The code keeps its own word.
+    @Test func whatAnswersIsCalledAIOnScreen() throws {
+        // Names kept before, still read; a word to search by; and a line only an AI is given.
+        let allowed = ["Apple's on-device brain", "brain model claude", "in photos for a brain"]
+        for file in try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders) {
+            let found = Self.quoted(in: file.source).filter { words in
+                guard words.contains(" "), words.range(of: #"\b[Bb]rains?\b"#, options: .regularExpression) != nil else { return false }
+                return !allowed.contains { words.contains($0) }
+            }
+            #expect(found.isEmpty, "\(file.path) says brain on screen. Say AI: \(found)")
+        }
+        let source = """
+        Text("Ask \\(brain.kind.noun)") // A brain answers.
+        Text("Choose a brain")
+        """
+        #expect(Self.quoted(in: source) == ["Ask ", "Choose a brain"])
+    }
+
+    /// The words between quotation marks on each line, without what is worked out inside them. Comments and longer blocks
+    /// of text are left out.
+    static func quoted(in source: String) -> [String] {
+        var found: [String] = []
+        var inBlock = false
+        for line in source.components(separatedBy: "\n") {
+            let marks = line.components(separatedBy: "\"\"\"").count - 1
+            if marks > 0 {
+                if marks % 2 == 1 { inBlock.toggle() }
+                continue
+            }
+            // Quick to pass over: most lines have no words in them.
+            guard !inBlock, line.contains("\"") else { continue }
+            let characters = Array(line)
+            var index = 0, depth = 0, words = "", inWords = false, inInnerWords = false
+            while index < characters.count {
+                let character = characters[index]
+                if depth > 0 {
+                    if character == "\"" {
+                        inInnerWords.toggle()
+                    } else if !inInnerWords {
+                        if character == "(" { depth += 1 } else if character == ")" { depth -= 1 }
+                    }
+                } else if inWords {
+                    if character == "\\" {
+                        index += 1
+                        if index < characters.count, characters[index] == "(" {
+                            depth = 1
+                            inInnerWords = false
+                        }
+                    } else if character == "\"" {
+                        found.append(words)
+                        words = ""
+                        inWords = false
+                    } else {
+                        words.append(character)
+                    }
+                } else if character == "\"" {
+                    inWords = true
+                } else if character == "/", index + 1 < characters.count, characters[index + 1] == "/" {
+                    break
+                }
+                index += 1
+            }
+        }
+        return found
+    }
+
     /// Lines with one of these patterns outside a comment. Whole lines, not only what is between
     /// quotation marks, so the lines of a longer string are read too.
     static func lines(naming patterns: [String], in source: String) -> [String] {

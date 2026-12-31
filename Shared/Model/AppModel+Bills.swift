@@ -115,7 +115,7 @@ extension AppModel {
             return ("Added \(made.title) to Bills and renewals. Add its price there if you want it counted.",
                     .removeReminder(id: made.id))
         } catch let problem as BillBuild.Problem {
-            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+            throw DeviceSourceError.invalid("The AI \(problem.reason).")
         }
     }
 

@@ -99,7 +99,7 @@ public enum FamilyChatRules {
         let missing = (chat.hasAgreed(to: recipient) ? [] : ["You"]) + chat.stillToAgree(to: recipient).map(\.name)
         let haveNot = missing == ["You"] || missing.count > 1 ? "haven't" : "hasn't"
         let who = "\(FamilyConversationCheck.Finding.list(missing)) \(haveNot) agreed to this chat going to \(company)"
-        return onDeviceReady ? .onDeviceInstead("\(who), so Apple's on-device brain answered.") : .waits("\(who) yet, so nothing was sent.")
+        return onDeviceReady ? .onDeviceInstead("\(who), so Apple's on-device AI answered.") : .waits("\(who) yet, so nothing was sent.")
     }
 
     // MARK: What it is told

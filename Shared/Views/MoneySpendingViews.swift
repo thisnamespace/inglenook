@@ -69,7 +69,7 @@ struct SpendingSections: View {
         } header: {
             SectionHeader("Planned and unplanned")
         } footer: {
-            FooterText("Planned is anything in Bills, and what stays within a budget. The rest is unplanned, with whatever went over a budget.")
+            FooterText("Planned is anything in Bills, and what stays within a budget.")
         }
         .lookRows()
     }
@@ -126,8 +126,8 @@ struct SpendingOffer: View {
             }
         } footer: {
             FooterText(model.moneyLockIsOn
-                ? "Give the account the same name as before. Its payments are added, and nothing is counted twice."
-                : "Then you can go from food to a shop to each payment, and see what was planned, in any month.")
+                ? "Give the account the same name as before, so nothing is counted twice."
+                : "Then you can see each payment, and what was planned, in any month.")
         }
         .lookRows()
     }

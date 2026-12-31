@@ -138,7 +138,7 @@ struct PlaceLookPicker: View {
         } header: {
             SectionHeader("Your own photo")
         } footer: {
-            FooterText("Cut square and drawn again small, without where or when it was taken. Only that small copy is kept, behind the money lock on this device. Switching this off deletes every photo you chose for a place.")
+            FooterText("Only a small copy is kept, behind the money lock on this device. Switching this off deletes every photo you chose for a place.")
         }
         .lookRows()
     }

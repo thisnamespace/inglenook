@@ -27,8 +27,8 @@ struct WhatWeHaveView: View {
                     .accessibilityIdentifier("pantry-on")
             } footer: {
                 FooterText(pantry.isOn
-                    ? "What you tick off the shopping list is probably in, and cooking a planned dinner takes its ingredients off. What isn't sure is bought."
-                    : "Plans dinners and lunches from leftovers and what is in, and leaves it off the shopping list. There is no stock to count. Off, meals work as they always have.")
+                    ? "What you tick off the shopping list is probably in. What isn't sure is bought."
+                    : "Plans meals from leftovers and what is in, and leaves it off the shopping list.")
             }
             .lookRows()
 
@@ -40,7 +40,7 @@ struct WhatWeHaveView: View {
                 } header: {
                     SectionHeader("What we have in")
                 } footer: {
-                    FooterText("Add when it was bought or its use by, such as mince bought today, or chicken use by Friday. You can say it in the conversation too: \u{201C}We've got half a cabbage and some mince\u{201D}.")
+                    FooterText("Such as mince bought today, or chicken use by Friday. You can say it in the conversation too.")
                 }
                 .lookRows()
                 Section {
@@ -155,7 +155,7 @@ private struct PantryItemSections: View {
             } header: {
                 SectionHeader(title)
             } footer: {
-                if title == PantryItem.Sure.notSure.label { FooterText("The shopping list buys these when a meal needs them. Tap one if it is there after all.") }
+                if title == PantryItem.Sure.notSure.label { FooterText("Tap one if it is there after all.") }
             }
             .lookRows()
         }
@@ -482,7 +482,7 @@ struct CookMoreSection: View {
             } header: {
                 SectionHeader("Cook more")
             } footer: {
-                FooterText("The shopping list allows for it. Everyone's portion tonight stays as it is.")
+                FooterText("Everyone's portion tonight stays as it is.")
             }
             .lookRows()
         }
@@ -528,7 +528,7 @@ struct PantryKnownSection: View {
             Section {
                 NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(pantry)) }
             } footer: {
-                FooterText("Food you said or ticked off, leftovers, the freezer list and where each person has lunch, for Use what we have in Meals. Change or delete any of it there, or all of it.")
+                FooterText("Food you said or ticked off, leftovers, the freezer list and where each person has lunch.")
             }
             .lookRows()
         }

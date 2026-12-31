@@ -44,7 +44,7 @@ public enum OddBits {
         guard policy.allows(.read, on: .meals) else { return "To ask for a dish, switch Meals on in Settings, Connections." }
         guard kind.leavesDevice, policy.cloudVisibility(for: .meals, yourKey: kind.usesYourKey) < .full else { return nil }
         let everything = ConnectorManifest.manifest(for: .meals).label(for: CloudVisibility.full)
-        return "This tells \(kind.noun) the names of foods. To allow it, set A cloud brain may see to \(everything) for Meals in Settings, Connections."
+        return "This tells \(kind.noun) the names of foods. To allow it, set A cloud AI may see to \(everything) for Meals in Settings, Connections."
     }
 
     public enum Answer: Sendable, Hashable {

@@ -39,6 +39,12 @@ struct PeopleView: View {
             FamilySharingLinkSection()
         }
         .navigationTitle("People")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { AddPersonView() } label: { Label("Add person", systemImage: "plus") }
+                    .accessibilityIdentifier("people-add")
+            }
+        }
         // Names feed the briefing, so bring the widget and notifications up to date.
         .onDisappear { Task { await model.refresh() } }
         .lookPage()
@@ -89,7 +95,7 @@ private struct ToCheckSection: View {
             } header: {
                 SectionHeader("To check, once")
             } footer: {
-                FooterText("From the names you gave your calendars. Nobody is joined to anyone else until you say.")
+                FooterText("Nobody is joined to anyone else until you say.")
             }
             .lookRows()
         }
@@ -349,30 +355,15 @@ private struct NewPersonRow: View {
     @Environment(AppModel.self) private var model
     let calendar: String
     @State private var name = ""
-    @State private var problem: String?
-    /// Who was just added, to say whether they are an adult or a child.
-    @State private var added: FamilyProfile.ID?
 
     var body: some View {
-        if let added { StageQuestionRow(personID: added) }
-        AddRow("Someone new", text: $name, addLabel: "Add person") { add() }
-        if let problem { NoticeRow(problem, kind: .problem) }
-    }
-
-    private func add() {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        var book = model.vault.profiles
-        do {
-            let person = try book.addByName(name)
+        AddPersonRows("Someone new", name: $name, asksAtOnce: false) { name, stage in
+            var book = model.vault.profiles
+            let person = try book.addProfile(named: name, stage: stage)
             model.update {
                 $0.profiles = book
                 $0.setPerson(person.id, ofCalendar: calendar)
             }
-            name = ""
-            problem = nil
-            added = person.id
-        } catch {
-            problem = error.localizedDescription
         }
     }
 }
@@ -402,7 +393,7 @@ struct HomePlaceView: View {
             } header: {
                 SectionHeader("Town")
             } footer: {
-                FooterText("Enough for the weather and days out. A full postcode is cut to its first half.")
+                FooterText("Enough for the weather and days out.")
             }
             .lookRows()
             Section {

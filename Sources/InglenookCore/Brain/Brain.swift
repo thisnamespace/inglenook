@@ -15,7 +15,7 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
 
     public var name: String {
         switch self {
-        case .onDevice: "Apple's on-device brain"
+        case .onDevice: "Apple's on-device AI"
         case .privateCloud: "Apple Private Cloud Compute"
         case .claude: "Claude (Anthropic)"
         case .openAI: "ChatGPT (OpenAI)"
@@ -28,8 +28,8 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
     /// form for a row in a list of brains; the on-device brain has the same words in both.
     public var noun: String {
         switch self {
-        case .onDevice: "Apple's on-device brain"
-        case .privateCloud: "Apple's larger brain on Private Cloud Compute"
+        case .onDevice: "Apple's on-device AI"
+        case .privateCloud: "Apple's larger AI on Private Cloud Compute"
         default: name
         }
     }
@@ -37,7 +37,7 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
     /// What Inglenook wrote for Apple's on-device brain before it had one noun. A brain's name is
     /// kept with a learned fact, a skill, a trial and a change made without asking, so these are
     /// still read.
-    static let earlierOnDeviceWords = ["On this device (Apple)", "Apple's model on this device", "Apple's on-device model"]
+    static let earlierOnDeviceWords = ["On this device (Apple)", "Apple's model on this device", "Apple's on-device model", "Apple's on-device brain"]
 
     /// A brain's name as it was kept, put as a noun for a sentence. Anything that isn't a brain's
     /// name, such as "Claude" for a pasted answer, comes back as it was.

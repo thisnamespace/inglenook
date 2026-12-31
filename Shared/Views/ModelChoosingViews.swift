@@ -87,7 +87,7 @@ private struct SizedCompanySection: View {
             SectionHeader(name)
         } footer: {
             if isOn {
-                FooterText("Small for finding, changing and rewording. Middle for comparing, a few days' plans and when it isn't clear. Large for hard choices, long plans and long sums.")
+                FooterText("Small for finding and rewording, middle for comparing, large for hard choices and long plans.")
             } else {
                 FooterText("Off: \(name) answers with the model you chose.")
             }
@@ -274,7 +274,7 @@ struct SizesKnownSection: View {
             } header: {
                 SectionHeader("Choosing the model")
             } footer: {
-                FooterText("How many questions of each kind were asked, and how often you wanted a stronger model after. Never a question, or who asked. On this device only, and no AI sees it.")
+                FooterText("How many questions of each kind, never a question or who asked. No AI sees it.")
             }
             .lookRows()
         }

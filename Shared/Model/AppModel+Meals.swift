@@ -112,7 +112,7 @@ extension AppModel {
             if let problem = saveRecipe(recipe) { throw DeviceSourceError.invalid(problem) }
             return ("Saved the recipe \(recipe.title)", .deleteRecipe(id: recipe.id))
         } catch let problem as MealProposal.Problem {
-            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+            throw DeviceSourceError.invalid("The AI \(problem.reason).")
         }
     }
 }

@@ -450,23 +450,17 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Profiles
 
-    /// Adds someone in Settings, People and invites, and opens their profile.
+    /// Adds someone from the plus in Settings, People and invites, and opens their profile.
+    /// - Parameter stage: "adult" or "child", which is asked with the name.
     @MainActor
-    func addProfile(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+    func addProfile(_ name: String, as stage: String = "adult", file: StaticString = #filePath, line: UInt = #line) {
         openSettings("people", file: file, line: line)
-        let field = app.textFields["Name"].firstMatch
-        XCTAssertTrue(find(field), "People has no field for someone new.", file: file, line: line)
-        type(name, into: field, file: file, line: line)
-        hideKeyboard()
-        reach(app.buttons["Add person"].firstMatch, file: file, line: line)
-        // The field keeps the keyboard for the next name, and the keyboard can cover the new row.
-        hideKeyboard()
-        // The new row is above the field. Reaching Add person can scroll it off the top, so look
-        // back up before looking down.
+        reach(app.buttons["people-add"].firstMatch, file: file, line: line)
+        type(name, into: app.textFields["Name"].firstMatch, file: file, line: line)
+        // Adding puts the keyboard away and goes back to People.
+        reach(app.buttons["add-person-\(stage)"].firstMatch, file: file, line: line)
         let row = button(startingWith: name)
-        if !findAbove(row, swipes: 4) {
-            XCTAssertTrue(find(row), "Could not find \(row)", file: file, line: line)
-        }
+        XCTAssertTrue(find(row) || findAbove(row, swipes: 4), "\(name) isn't in People.", file: file, line: line)
         row.tap()
         // A row left just under the navigation bar by the scroll takes no tap: bring it down and try once more.
         if !app.navigationBars[name].waitForExistence(timeout: 3) {

@@ -17,7 +17,7 @@ struct EveningsView: View {
             } header: {
                 SectionHeader("Good morning")
             } footer: {
-                FooterText("Or say \u{201C}Good morning\u{201D} to Inglenook, or run Good morning from Shortcuts when your alarm stops. It says the weather if that is on, who is where, what to bring, when to leave and what's for dinner. Say \u{201C}stop\u{201D} and it stops. Nothing marked Only me is said.")
+                FooterText("Or say \u{201C}Good morning\u{201D} to Inglenook. Nothing marked Only me is said.")
             }
             .lookRows()
 
@@ -33,7 +33,7 @@ struct EveningsView: View {
             } header: {
                 SectionHeader("Quiet")
             } footer: {
-                FooterText("Until 07:00, on this phone only. Something big is a clash tomorrow, and only before 22:00. As now, a clash that starts before 08:00 still comes in the night.")
+                FooterText("Until 07:00, on this phone only.")
             }
             .lookRows()
 
@@ -60,13 +60,21 @@ struct EveningsView: View {
             } header: {
                 SectionHeader("Tomorrow")
             } footer: {
-                FooterText("What to get ready tonight, and how the day starts. It says as much as Notifications allows, and doesn't come when nothing is on.")
+                FooterText("It says as much as Notifications allows, and doesn't come when nothing is on.")
             }
             .lookRows()
+
+            Section { HowThisWorksLink(paragraphs: Self.facts) }.lookRows()
         }
         .pushedTitle("Mornings and evenings")
         .lookPage()
     }
+
+    private static let facts = [
+        "Good morning says the weather if that is on, who is where, what to bring, when to leave and what's for dinner. Say \u{201C}stop\u{201D} and it stops.",
+        "To hear it when your alarm stops, run Good morning from Shortcuts.",
+        "While it is quiet, something big is a clash tomorrow, and only before 22:00. A clash that starts before 08:00 still comes in the night."
+    ]
 
     /// What was asked for comes whatever the time, and is named, so quiet is never a surprise either way.
     private func stillComes(_ evening: EveningSettings) -> some View {
@@ -80,7 +88,7 @@ struct EveningsView: View {
         } header: {
             SectionHeader("These still come")
         } footer: {
-            FooterText(checkIns.isEmpty ? "None of your check-ins ask after that." : "You set these for the evening, so they still ask. Change one in Family, To do, Check-ins.")
+            FooterText(checkIns.isEmpty ? "None of your check-ins ask after that." : "You set these for the evening, so they still ask.")
         }
         .lookRows()
     }

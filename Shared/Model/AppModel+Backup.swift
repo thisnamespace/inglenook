@@ -55,7 +55,7 @@ extension AppModel {
             if grant.access > .off { await setGrant(grant, for: id) }
         }
         await refresh()
-        var message = "Restored. Brain keys aren't in a copy, so add yours again in Settings, AI."
+        var message = "Restored. AI keys aren't in a copy, so add yours again in Settings, AI."
         if !vault.personTags.isEmpty {
             message += " Check who each calendar and list belongs to in Settings, People and invites: iOS names them differently on each device."
         }

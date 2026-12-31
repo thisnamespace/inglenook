@@ -66,8 +66,8 @@ public enum BrainSends {
 
         var sentences: [String] = []
         if sending.isEmpty {
-            sentences.append(waiting.isEmpty ? "The brain runs on this device and sends nothing."
-                                             : "The brain sends nothing.")
+            sentences.append(waiting.isEmpty ? "The AI runs on this device and sends nothing."
+                                             : "The AI sends nothing.")
         } else {
             // The place in words: the host itself is a row, never in a footer, where iOS may
             // hyphenate it into a different address (Michael's answer 97, 27 Dec 2026).

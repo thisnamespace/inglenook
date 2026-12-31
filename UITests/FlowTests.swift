@@ -1420,7 +1420,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.staticTexts["Found"].waitForExistence(timeout: 10), "Capture found no date in the pasted text.")
         let adds = app.buttons.matching(identifier: "Add event")
         let add = adds.element(boundBy: adds.count - 1)
-        XCTAssertTrue(text(containing: "nothing is added until you save it").exists)
+        XCTAssertTrue(text(containing: "Nothing is added until you save it").exists)
         snap("Capture found an event")
         add.tap()
         // Add opens the form filled in, and saving it there is what adds it.
@@ -1488,7 +1488,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAProfileKeepsAnAllergyAndCanBeDeleted() throws {
         try launch()
-        addProfile("Percy")
+        addProfile("Percy", as: "child")
         let allergy = app.textFields["Add an allergy"].firstMatch
         type("sesame", into: allergy)
         // Return adds it, as the add button does.

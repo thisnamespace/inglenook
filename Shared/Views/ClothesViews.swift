@@ -22,7 +22,7 @@ struct ClothesSection: View {
             } header: {
                 SectionHeader("Clothes")
             } footer: {
-                FooterText("With that on, one line before a new term, cold weather and summer. Or just say \u{201C}\(children[0].name)'s pyjamas are too small\u{201D}.")
+                FooterText("One line before a new term, cold weather and summer.")
             }
             .lookRows()
         }
@@ -152,7 +152,7 @@ struct ChildClothesView: View {
         } header: {
             SectionHeader("Needed")
         } footer: {
-            TipText("Tap one to say it's bought, or to put it on the shopping list. The list has the size and no name.")
+            TipText("Tap one to say it's bought, or to put it on the shopping list, with no name.")
         }
         .lookRows()
     }
@@ -251,7 +251,7 @@ struct StillFitsView: View {
                     }
                 }
             } footer: {
-                FooterText("Need more puts it on what \(child.name) needs, a size up if it was getting small.")
+                FooterText("Need more puts it on what \(child.name) needs.")
             }
             .lookRows()
         }

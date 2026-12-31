@@ -141,7 +141,7 @@ struct WayForm: View {
             } header: {
                 SectionHeader("Where to")
             } footer: {
-                FooterText("A place, or something that comes round in your calendar. It's used for events with these words in the title or the place.")
+                FooterText("A place, or something that comes round in your calendar.")
             }
             .lookRows()
 
@@ -162,7 +162,7 @@ struct WayForm: View {
             } header: {
                 SectionHeader("How")
             } footer: {
-                FooterText("Drive, walk, cycle, a bus, a London line, or a train from one station to another. National Rail's site gives each station's three-letter code.")
+                FooterText("National Rail's site gives each station's three-letter code.")
             }
             .lookRows()
 
@@ -173,7 +173,7 @@ struct WayForm: View {
                         Stepper(value: Binding(get: { minutes }, set: { usual = $0 }), in: Way.usualRange, step: 5) { Text("Usually \(minutes) minutes") }
                     }
                 } footer: {
-                    FooterText("One figure, kept here and nowhere else. Apple Maps' time with traffic is held against it, with leave-by times on in Travel, under your face on Home.")
+                    FooterText("One figure, kept here and nowhere else.")
                 }
                 .lookRows()
             }
@@ -185,7 +185,7 @@ struct WayForm: View {
                 }
                 if model.wayDesk.notificationsRefused { NoticeRow("Notifications are off for Inglenook in the Settings app.", kind: .warning) }
             } footer: {
-                FooterText("Inglenook can only look while it's open: iOS doesn't let it look while it's locked. If it finds a problem then, a notification comes an hour and a half before the event, or sooner for a long journey, and says when it looked.")
+                FooterText("Inglenook can only look while it's open. If it finds a problem, a notification comes an hour and a half before the event, or sooner for a long journey.")
             }
             .lookRows()
 
@@ -280,7 +280,7 @@ struct WaysView: View {
                 }
                 NavigationLink("Add a way") { WayForm() }.accessibilityIdentifier("ways-add")
             } footer: {
-                FooterText("Or just say it: \u{201C}We get to ballet on the 43 bus\u{201D}. Then ask \u{201C}How are the trains?\u{201D} or \u{201C}Any problems getting to work?\u{201D}")
+                FooterText("Or just say it: \u{201C}We get to ballet on the 43 bus\u{201D}.")
             }
             .lookRows()
 
@@ -299,7 +299,7 @@ struct WaysView: View {
             } header: {
                 SectionHeader("Problems on the way")
             } footer: {
-                FooterText("You hear about a problem in the morning when you say Good morning, and see it on the event. Good service is only said if you ask.")
+                FooterText("You hear about a problem when you say Good morning, and see it on the event.")
             }
             .lookRows()
         }
@@ -342,7 +342,7 @@ struct WaysKnownSection: View {
             } header: {
                 SectionHeader("How we get there")
             } footer: {
-                FooterText("What you said, and nothing about where home is. No AI sees it. Your National Rail key stays on this device and out of an encrypted copy.")
+                FooterText("What you said, and nothing about where home is. No AI sees it.")
             }
             .lookRows()
         }

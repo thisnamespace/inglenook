@@ -63,7 +63,7 @@ public struct EventRepeat: Codable, Sendable, Hashable {
         let untilText = (arguments[untilArgument] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if word.isEmpty {
             guard untilText.isEmpty else {
-                return .failure(EventRepeatRefusal("The brain gave a day for the repeats to end, but no repeat, so nothing was changed."))
+                return .failure(EventRepeatRefusal("The AI gave a day for the repeats to end, but no repeat, so nothing was changed."))
             }
             return .success(nil)
         }
@@ -78,18 +78,18 @@ public struct EventRepeat: Codable, Sendable, Hashable {
         default:
             let quoted = "\u{201C}\(oneLine(word))\u{201D}"
             return .failure(EventRepeatRefusal(
-                "Inglenook can repeat an event daily, weekly, fortnightly, monthly or yearly. The brain asked for \(quoted), which isn't one of those, so nothing was changed."))
+                "Inglenook can repeat an event daily, weekly, fortnightly, monthly or yearly. The AI asked for \(quoted), which isn't one of those, so nothing was changed."))
         }
         guard !untilText.isEmpty else { return .success(EventRepeat(kind)) }
         guard kind != .never else {
-            return .failure(EventRepeatRefusal("The brain asked for an event to stop repeating and gave an end day as well, so nothing was changed."))
+            return .failure(EventRepeatRefusal("The AI asked for an event to stop repeating and gave an end day as well, so nothing was changed."))
         }
         guard let until = day(from: untilText, calendar: calendar) else {
             return .failure(EventRepeatRefusal(
-                "The brain gave \u{201C}\(oneLine(untilText))\u{201D} as the day the repeats end, which isn't a date written as 2027-06-30, so nothing was changed."))
+                "The AI gave \u{201C}\(oneLine(untilText))\u{201D} as the day the repeats end, which isn't a date written as 2027-06-30, so nothing was changed."))
         }
         if let start, calendar.startOfDay(for: until) < calendar.startOfDay(for: start) {
-            return .failure(EventRepeatRefusal("The brain asked for the repeats to end before the event starts, so nothing was changed."))
+            return .failure(EventRepeatRefusal("The AI asked for the repeats to end before the event starts, so nothing was changed."))
         }
         return .success(EventRepeat(kind, until: until))
     }

@@ -271,7 +271,7 @@ struct DinnerShoppingSheet: View {
                 } header: {
                     SectionHeader("What does \(dinner.title) need?")
                 } footer: {
-                    FooterText("With commas or a line each. It is kept as this dinner's recipe, so you are asked once. Amounts are for everyone having it.")
+                    FooterText("With commas or a line each. Amounts are for everyone having it.")
                 }
                 .lookRows()
                 if let warnings {

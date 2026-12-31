@@ -177,7 +177,7 @@ struct OwnDevicesView: View {
         } header: {
             SectionHeader("Sync")
         } footer: {
-            FooterText("While Inglenook is open, a change goes to your other devices within a few seconds, and it looks for theirs about every 20 seconds, or every minute when it's quiet. It never syncs while it's locked, so a change waits until you next open Inglenook. Everything sent is listed in the Sent log, with its size.")
+            FooterText("A change goes to your other devices within seconds while Inglenook is open, and waits while it's locked. Everything sent is in the Sent log.")
         }
         .lookRows()
     }
@@ -205,7 +205,7 @@ struct OwnDevicesView: View {
         noticeKind = kind
     }
 
-    static let whatTravels = "Your settings, people, skills, check-ins, meals, gifts, wish lists and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. Your brain keys, grants, the Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here. Each check-in asks on one device, chosen on its own screen, and an answer on any of them counts once they're in step. With Money lock on, prices stay on that device. Pictures in collections don't travel yet."
+    static let whatTravels = "Your settings, people, skills, check-ins, meals, gifts, wish lists and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. Your AI keys, grants, the Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here. Each check-in asks on one device, chosen on its own screen, and an answer on any of them counts once they're in step. With Money lock on, prices stay on that device. Pictures in collections don't travel yet."
 }
 
 /// "Sam's iPad wants to keep in step": six groups to compare, the last two to type, then approve.

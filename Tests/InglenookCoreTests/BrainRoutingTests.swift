@@ -148,7 +148,7 @@ struct BrainRoutingTests {
         vault.setOfferedModels(["claude-haiku-5", "claude-opus-5"], for: .claude)
         #expect(BrainRouting.models(for: .claude, in: vault) == ["claude-opus-5", BrainKind.claude.defaultModel, "claude-haiku-5"])
         #expect(BrainRouting.label(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude (Anthropic), claude-haiku-5")
-        #expect(BrainRouting.label(BrainChoice(kind: .onDevice), in: vault) == "Apple's on-device brain")
+        #expect(BrainRouting.label(BrainChoice(kind: .onDevice), in: vault) == "Apple's on-device AI")
         // The chip in Ask's box has room for a word or two.
         #expect(BrainRouting.shortLabel(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude Haiku 5")
         #expect(BrainRouting.shortLabel(BrainChoice(kind: .onDevice), in: vault) == "On device")
@@ -160,17 +160,18 @@ struct BrainRoutingTests {
     /// One word for each thing: in a sentence the on-device brain is a noun, and a name kept
     /// before that (with a learned fact, a trial or a change made without asking) still reads as one.
     @Test func aBrainReadsAsANounInASentenceWhateverWasKept() {
-        #expect(BrainKind.onDevice.noun == "Apple's on-device brain")
+        #expect(BrainKind.onDevice.noun == "Apple's on-device AI")
         #expect(BrainKind.claude.noun == BrainKind.claude.name)
         for kind in BrainKind.allCases { #expect(!kind.noun.lowercased().contains("model")) }
-        for kept in ["On this device (Apple)", "Apple's model on this device", "Apple's on-device model", "Apple's on-device brain"] {
-            #expect(BrainKind.inSentence(kept) == "Apple's on-device brain")
+        for kept in ["On this device (Apple)", "Apple's model on this device", "Apple's on-device model", "Apple's on-device brain",
+                     "Apple's on-device AI"] {
+            #expect(BrainKind.inSentence(kept) == "Apple's on-device AI")
         }
         #expect(BrainKind.inSentence("Claude (Anthropic)") == "Claude (Anthropic)")
         // Not a brain's name: a pasted answer is kept as "Claude".
         #expect(BrainKind.inSentence("Claude") == "Claude")
         let fact = ProfileTag(text: "Likes swimming", source: .ask, learnedBy: "On this device (Apple)")
-        #expect(fact.provenance == "Learned from a question in the conversation, by Apple's on-device brain")
+        #expect(fact.provenance == "Learned from a question in the conversation, by Apple's on-device AI")
     }
 
     @Test func theOtherBrainsAreOfferedWhenOneCantAnswer() {

@@ -53,7 +53,7 @@ struct CompanyLogosView: View {
                 .accessibilityIdentifier("company-logos-sites")
             HowThisWorksLink("What the companies learn", paragraphs: Self.facts)
         } footer: {
-            FooterText("Off until you switch it on. It then gets the logos of \(KnownPlaces.all.count) well-known UK companies, each from its own site. It's the same list for everyone, so nothing says where you spend. Without it, every place still has a symbol or its first letters.")
+            FooterText("Off until you switch it on. It then gets the logos of \(KnownPlaces.all.count) well-known UK companies, each from its own site. It's the same list for everyone, so nothing says where you spend.")
         }
         .lookRows()
         if on { list(model.vault.companyLogos) }
@@ -89,7 +89,7 @@ struct CompanyLogosView: View {
         } header: {
             SectionHeader("The list")
         } footer: {
-            FooterText("Keep Inglenook open while it gets them, for a few minutes. It uses Wi-Fi unless you allow mobile data. It never asks again by itself. The logos belong to their companies.")
+            FooterText("Keep Inglenook open while it gets them. It uses Wi-Fi unless you allow mobile data.")
         }
         .lookRows()
     }
@@ -151,7 +151,7 @@ struct CompanyLogosKnownSection: View {
             } header: {
                 SectionHeader("Logos and pictures for places")
             } footer: {
-                FooterText("The logos are of a fixed list, the same for everyone, and say nothing about you. A picture or photo you chose, or a logo from a site you allowed, names the place, so it's behind the money lock, and switching photos off deletes the photos. No AI sees these, and none goes to your family or another device.")
+                FooterText("A picture you chose, or a logo from a site you allowed, names the place, so it's behind the money lock. No AI sees these, and switching photos off deletes the photos.")
             }
             .lookRows()
         }

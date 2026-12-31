@@ -118,7 +118,7 @@ struct CaptureView: View {
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 } footer: {
-                    FooterText("Or drop a picture, text or a link here. Nothing read is kept. Links are never opened: a link goes in the event's notes.")
+                    FooterText("Nothing read is kept, and links are never opened.")
                 }
                 .lookRows()
 
@@ -128,7 +128,7 @@ struct CaptureView: View {
                     Section {
                         Button(model.quietWaiting == 1 ? "Read 1 more" : "Read \(model.quietWaiting) more") { model.syncCaptureInbox() }
                     } footer: {
-                        FooterText("Saved by a shortcut, and still sealed. Inglenook reads as many as fit at once.")
+                        FooterText("Saved by a shortcut, and still sealed.")
                     }
                     .lookRows()
                 }
@@ -137,7 +137,7 @@ struct CaptureView: View {
                     Section {
                         Button(model.savedEmails.waiting == 1 ? "Read 1 email" : "Read \(model.savedEmails.waiting) emails") { model.openSavedEmails() }
                     } footer: {
-                        FooterText("Handed over by your automation in Shortcuts, and still sealed.")
+                        FooterText("Handed over by Shortcuts, and still sealed.")
                     }
                     .lookRows()
                 }
@@ -150,7 +150,7 @@ struct CaptureView: View {
                 }
 
                 if readingOnDevice {
-                    Section { ProgressView("Apple's on-device brain is reading it") }
+                    Section { ProgressView("Apple's on-device AI is reading it") }
                     .lookRows()
                 }
 
@@ -176,7 +176,7 @@ struct CaptureView: View {
                     Section {
                         Button("Clean it for Claude") { cleaning = true }
                     } footer: {
-                        FooterText("Swaps names, contact details and the like for labels on this device, and shows you the result to copy or share.")
+                        FooterText("Swaps names and contact details for labels, on this device.")
                     }
                     .lookRows()
                 }
@@ -188,7 +188,7 @@ struct CaptureView: View {
                         Text("Sounds like a gift idea: \(gift.what)" + (gift.who.isEmpty ? "" : ", for \(gift.who)")).fixedSize(horizontal: false, vertical: true)
                         Button("Keep it as a gift idea") { giftSheet = GiftsView.DraftSheet(draft: gift) }
                     } footer: {
-                        FooterText("Opens it to check first. Gift ideas are only for you, and no AI sees them.")
+                        FooterText("Gift ideas are only for you, and no AI sees them.")
                     }
                     .lookRows()
                 }
@@ -203,7 +203,7 @@ struct CaptureView: View {
                     } header: {
                         SectionHeader("Found")
                     } footer: {
-                        FooterText("Add opens the form filled in, and nothing is added until you save it. Check each date against the letter.")
+                        FooterText("Nothing is added until you save it. Check each date against the letter.")
                     }
                     .lookRows()
                 } else if hasRead && !reading {
@@ -452,7 +452,7 @@ struct CaptureView: View {
         } catch {
             // Not read in full, so its picture isn't offered for deleting.
             if let index = origins.firstIndex(where: { $0.id == origin }) { origins[index].complete = false }
-            say("Apple's on-device brain couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
+            say("Apple's on-device AI couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
         }
     }
 

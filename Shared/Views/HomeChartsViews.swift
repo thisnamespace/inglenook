@@ -68,7 +68,7 @@ struct HomeChartsView: View {
                             } header: {
                                 SectionHeader("Whose chart")
                             } footer: {
-                                FooterText("The frames at home. Their chores and stickers are kept by your home, apart from the chores in Reminders and Inglenook's own stars.")
+                                FooterText("Kept by your home, apart from the chores in Reminders and Inglenook's own stars.")
                             }
                             .lookRows()
                         }
@@ -161,7 +161,7 @@ struct HomeChartView: View {
         } header: {
             SectionHeader("Chores on the frame")
         } footer: {
-            FooterText("These are the chores on \(Possessive.of(chart.name)) frame, kept by your home. They aren't the ones in Reminders, and a sticker here gives no star in Inglenook.")
+            FooterText("Kept by your home. They aren't the ones in Reminders, and a sticker here gives no star in Inglenook.")
         }
         .lookRows()
     }
@@ -385,7 +385,7 @@ struct HomeChoresView: View {
                 } header: {
                     SectionHeader("On \(Possessive.of(chart.name)) frame")
                 } footer: {
-                    FooterText("Up to \(HomeChartChange.mostChores). Swipe to take one off. Stickers already given this week stay. This changes the frame at home, and nothing in Reminders.")
+                    FooterText("Up to \(HomeChartChange.mostChores). This changes the frame at home, and nothing in Reminders.")
                 }
                 .lookRows()
 
@@ -475,7 +475,7 @@ struct HomePresentsView: View {
                     }
                     .disabled(session.busy || wanted == plainly(chart.presents))
                 } footer: {
-                    FooterText("Up to \(HomePresent.most). \(Possessive.of(chart.name)) frame shows the first. They are apart from the rewards in Chore stars. A photo of one is added in Home Assistant.")
+                    FooterText("Up to \(HomePresent.most), apart from the rewards in Chore stars.")
                 }
                 .lookRows()
             }
@@ -525,7 +525,7 @@ struct HomeOwnStickersView: View {
                 } header: {
                     SectionHeader("At home")
                 } footer: {
-                    FooterText("Every child's frame can use these. Your home keeps them until the last adult's phone is unlinked.")
+                    FooterText("Every child's frame can use these.")
                 }
                 .lookRows()
 
@@ -590,7 +590,7 @@ private struct HomeStickerApproval: View {
                         .disabled(model.homeExtras.busy)
                         .accessibilityIdentifier("home-sticker-yes")
                 } footer: {
-                    FooterText("For a grown-up to look at. Your home cuts it out with a white edge, like the rest, and children can pick it from then on.")
+                    FooterText("For a grown-up to look at, before children can pick it.")
                 }
                 .lookRows()
             }

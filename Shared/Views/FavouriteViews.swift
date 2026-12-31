@@ -52,7 +52,7 @@ struct FavouritesView: View {
                 } header: {
                     SectionHeader("Longest since first")
                 } footer: {
-                    FooterText("Worked out from the meals you have planned here. Swipe one to take it off. Its recipe stays.")
+                    FooterText("From the meals you have planned here. Swipe one to take it off.")
                 }
                 .lookRows()
             }
@@ -128,7 +128,7 @@ struct FavouriteEditor: View {
                 Section {
                     NavigationLink("Add its recipe") { RecipeEditor(recipeID: nil, prefill: RecipePrefill(title: favourite.title)) }
                 } footer: {
-                    FooterText("With a recipe, its shopping goes on the list and its ingredients are checked for allergies.")
+                    FooterText("With a recipe, its shopping goes on the list and allergies are checked.")
                 }
                 .lookRows()
                 Section {
@@ -195,7 +195,7 @@ struct DishListSheet: View {
                             .frame(minHeight: boxHeight)
                             .accessibilityLabel("Your list, one dinner on each line")
                     } footer: {
-                        FooterText("One dinner a line. Bullets, ticks, headings and days are left out. You check it before anything is added.")
+                        FooterText("One dinner a line. You check it before anything is added.")
                     }
                     .lookRows()
                 } else {
@@ -282,7 +282,7 @@ struct DishListFoundSection: View {
                         DishListSheet(text: text) { added = $0.isEmpty ? nil : $0.count }.environment(model).talksInFront()
                     }
             } footer: {
-                FooterText("You check the list first. \u{201C}What shall we eat?\u{201D} chooses from them.")
+                FooterText("\u{201C}What shall we eat?\u{201D} chooses from them.")
             }
             .lookRows()
         }

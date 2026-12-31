@@ -19,7 +19,7 @@ struct YouView: View {
                     .lookRows()
                 Section {
                     row("Notifications", value: model.vault.briefing.level.label, systemImage: "bell", id: "notifications") { BriefingSettingsView() }
-                    row("What Home shows", systemImage: "house", id: "home") { EditHomeView() }
+                    row("What Home shows", systemImage: "slider.horizontal.3", id: "home") { EditHomeView() }
                     row("Look and voice", systemImage: "paintpalette", id: "look") { LookSettingsView() }
                     row("Home, work and travel", systemImage: "car", id: "travel") { TravelSettingsView() }
                     #if os(iOS)

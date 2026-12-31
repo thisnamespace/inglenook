@@ -94,11 +94,12 @@ struct StatementView: View {
                     } header: {
                         SectionHeader("What kind of place is this?")
                     } footer: {
-                        FooterText("Inglenook couldn't tell from the name, so these are in Other. Choose once and it knows the place from then on, in every month and on the next statement.")
+                        FooterText("Choose once and it knows the place from then on.")
                     }
                     .lookRows()
                 }
                 if let shown = work.month { breakdown(shown, months: work.months, payments: work.payments) }
+                Section { HowThisWorksLink(paragraphs: Self.facts) }.lookRows()
             }
             .task(id: asked) { await workOut(asked) }
             .lookPage()
@@ -119,6 +120,15 @@ struct StatementView: View {
         #endif
     }
 
+    private static let facts = [
+        "Closing this drops the statement, and only what you choose to keep stays. Leave while it is still reading and it waits on Home, for three days at most.",
+        "Card numbers are cut to their last four digits, and the file and account numbers are never kept.",
+        "Keep the monthly totals keeps one figure for each category in each month, the name you give the account, the days it covers and a scrambled mark that knows this statement again. With the money lock on, each payment is kept too, so you can look into any month later.",
+        "Name an account as your statements write it, so money moved between your own isn't counted as spending.",
+        "Moves between your own accounts include paying off a card.",
+        "The list of payments goes when this closes. What you keep of them is in Months and budgets."
+    ]
+
     static let types: [UTType] = [.commaSeparatedText, .tabSeparatedText, .plainText, .pdf]
 
     // MARK: Sections
@@ -137,7 +147,7 @@ struct StatementView: View {
             if let notice { NoticeRow(notice, kind: .done) }
             if let error { NoticeRow(error, kind: .problem) }
         } footer: {
-            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only what you choose to keep stays. Leave while it is still reading and it waits on Home, for three days at most. Nothing is sent, and no AI sees it unless you ask one what kind of place a name is. Card numbers are cut to their last four digits.")
+            FooterText("Read on this device, and dropped when you close it: only what you choose to keep stays. Nothing is sent, and no AI sees it unless you ask one what kind of place a name is.")
         }
         .lookRows()
     }
@@ -198,7 +208,7 @@ struct StatementView: View {
         } header: {
             SectionHeader(month.month.label)
         } footer: {
-            FooterText("Only the days the statements cover. Moves between your own accounts, such as paying off a card, aren't counted as spending.")
+            FooterText("Only the days the statements cover. Moves between your own accounts aren't counted.")
         }
         .lookRows()
 
@@ -214,7 +224,7 @@ struct StatementView: View {
             } header: {
                 SectionHeader("By category")
             } footer: {
-                FooterText("Inglenook guesses each one from the shop's name. Open a category to change one, and it's remembered.")
+                FooterText("Open a category to change one, and it's remembered.")
             }
             .lookRows()
         }
@@ -352,7 +362,7 @@ private struct CategoryPayments: View {
                     }
                 }
             } footer: {
-                FooterText("A change applies to every payment to the same place, and is remembered for the next statement.")
+                FooterText("A change applies to every payment to the same place.")
             }
             .lookRows()
         }
@@ -373,7 +383,7 @@ private struct PlacesView: View {
             Section {
                 ForEach(places) { StatementPlaceRow(place: $0, sort: sort) }
             } footer: {
-                FooterText("Refunds are taken off. This list goes when the statements close. What you keep of them is in Months and budgets.")
+                FooterText("Refunds are taken off.")
             }
             .lookRows()
         }

@@ -33,14 +33,14 @@ struct MoneyView: View {
             Section {
                 ReadStatementRows { reading = true }
             } footer: {
-                FooterText("Inglenook isn't connected to your bank, and never pays or moves money. It knows only what you put in, and no AI sees an amount.")
+                FooterText("Inglenook isn't connected to your bank, and never pays or moves money. No AI sees an amount.")
             }
             .lookRows()
             Section {
                 NavigationLink { MoneyLockView() } label: { ValueRow("Money lock", value: model.moneyLockLabel) }
                     .accessibilityIdentifier("money-lock-settings")
             } footer: {
-                FooterText("A PIN or password of its own for amounts, so opening Inglenook doesn't show them. Each payment on a statement is kept only with it on.")
+                FooterText("A PIN or password of its own, so opening Inglenook doesn't show amounts.")
             }
             .lookRows()
             SavePaymentsLink()

@@ -27,7 +27,7 @@ struct FridgePhotosSection: View {
         } header: {
             SectionHeader("Fridge photos")
         } footer: {
-            FooterText("Off until you switch it on, for when this device can't tell what is there. Each picture is checked here, you look at it, and it goes only when you tap Send. It is the same Claude model as Food photos.")
+            FooterText("Off until you switch it on. Each picture is checked here, you look at it, and it goes to Claude only when you tap Send.")
         }
         .lookRows()
     }

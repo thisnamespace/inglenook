@@ -83,10 +83,9 @@ struct KeepTotalsSection: View {
         } header: {
             SectionHeader("Keep the monthly totals")
         } footer: {
-            FooterText((model.moneyLockIsOn
-                ? "Keeps every payment and each month's totals behind the money lock, on this device only, so you can look into any month later. Never an account number or the file. "
-                : "Keeps one figure for each category in each month, the name you give, the days it covers and a scrambled mark that knows this statement again, and no payment. With the money lock on, each payment is kept too, so you can look into any month later. ")
-                + "Name an account as your statements write it, so money moved between your own isn't counted as spending.")
+            FooterText(model.moneyLockIsOn
+                ? "Keeps every payment and each month's totals behind the money lock, on this device only."
+                : "Keeps one figure for each category in each month, and no payment.")
         }
         .lookRows()
     }
@@ -264,7 +263,7 @@ struct MoneyMonthsView: View {
             Button(kept.budgeted.isEmpty ? "Set a budget" : "Change your budgets", systemImage: "slider.horizontal.3") { budgeting = true }
                 .accessibilityIdentifier("money-budgets")
         } footer: {
-            FooterText("Only you add to this. Inglenook isn't connected to your bank, never pays or moves money, and gives no advice. No AI sees any of it.")
+            FooterText("Only you add to this. Inglenook never pays or moves money, and gives no advice. No AI sees any of it.")
         }
         .lookRows()
     }
@@ -333,7 +332,7 @@ struct MoneyBudgetsForm: View {
                 } header: {
                     SectionHeader("Pounds a month")
                 } footer: {
-                    FooterText("Leave any of them empty. Each month then says what is left. It is only a figure to look at: nothing stops you spending, and nobody is told.")
+                    FooterText("Leave any of them empty. It is only a figure to look at: nothing stops you spending.")
                 }
                 .lookRows()
                 if let error {
@@ -429,7 +428,7 @@ private struct StatementReminderPicker: View {
             }
             .accessibilityIdentifier("statement-reminder")
         } footer: {
-            FooterText("A line inside Inglenook each month from the day you choose, for a week or until you've kept a statement. Never a notification.")
+            FooterText("A line inside Inglenook each month from the day you choose. Never a notification.")
         }
         .lookRows()
     }
@@ -503,7 +502,7 @@ struct MoneyMonthsKnownSection: View {
             } footer: {
                 FooterText(kept == nil
                     ? "Behind the money lock. The day of the reminder isn't, since it holds no money."
-                    : "One figure for each category in each month, from statements you chose to keep, with the name you gave each account, the days it covers and a scrambled mark so none counts twice. A payment you said isn't regular, and a place you chose a category for, are kept only as scrambled marks too. With the money lock on, every payment as well: its day, place and amount. On this device only, and no AI sees these. An export holds all of it but the marks, and goes only where you send it.")
+                    : "One figure for each category in each month you kept, and the name you gave each account. With the money lock on, every payment too. On this device only, and no AI sees these.")
             }
             .lookRows()
         }

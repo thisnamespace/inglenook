@@ -25,7 +25,7 @@ struct MailSourceSections: View {
                     NavigationLink { MailDatesView() } label: { ValueRow("Dates in your email", value: mail.finds.isEmpty ? "None" : String(mail.finds.count)) }
                     NavigationLink("Clean up email") { MailCleanUpView() }
                 } footer: {
-                    FooterText("Inglenook looks for dates when you open it. Clean up looks only when you open that screen.")
+                    FooterText("Inglenook looks for dates when you open it.")
                 }
                 .lookRows()
             }
@@ -63,7 +63,7 @@ struct MailSourceSections: View {
         "Read only finds dates and answers questions such as whether the school has emailed. Read and write adds one thing: archiving the newsletters you choose. Google asks you to agree each time you go further.",
         "Google's words for Read and write cover more than Inglenook does. It never deletes an email and never sends one.",
         "Emails are read on this device, held in memory while Inglenook looks at them, and dropped. The sign-in is kept in the vault, with the id of each email you added from or skipped, so it isn't offered again.",
-        "No brain off this device is ever shown an email, whatever you choose elsewhere. With Apple's on-device brain chosen for Mail, it reads one email at a time here.",
+        "No AI off this device is ever shown an email, whatever you choose elsewhere. With Apple's on-device AI chosen for Mail, it reads one email at a time here.",
         "One-time codes, password resets and bank security messages are left alone.",
         "Signing out tells Google to forget Inglenook and deletes the sign-in. An encrypted copy never holds it. If you erase Inglenook without signing out first, remove it under Security in your Google account."
     ]
@@ -83,7 +83,7 @@ struct MailSourceSections: View {
         } header: {
             SectionHeader("Senders to look out for")
         } footer: {
-            FooterText("Such as Riverside School, office@riverside-school.example.com. Every email from them is looked at for a date, and one that only pretends to be from them gets a warning. From anyone else, only emails with words such as match or appointment.")
+            FooterText("Such as Riverside School, office@riverside-school.example.com. Every email from them is looked at for a date, and one that only pretends to be from them gets a warning.")
         }
         .lookRows()
     }
@@ -106,7 +106,7 @@ struct MailSourceSections: View {
         } header: {
             SectionHeader("Changes to your email")
         } footer: {
-            FooterText("Archiving always asks you first, and no brain can do it or suggest it. An unsubscribe always asks too.")
+            FooterText("Archiving always asks you first, and no AI can do it or suggest it. An unsubscribe always asks too.")
         }
         .lookRows()
     }
@@ -153,7 +153,7 @@ struct MailKnownSection: View {
             } header: {
                 SectionHeader("Email")
             } footer: {
-                FooterText("The sign-in, the senders you listed, and a number Gmail gives each email you dealt with, so it isn't offered again. Never what an email says or who sent it.")
+                FooterText("The sign-in, the senders you listed, and a number for each email you dealt with. Never what an email says or who sent it.")
             }
             .lookRows()
         }

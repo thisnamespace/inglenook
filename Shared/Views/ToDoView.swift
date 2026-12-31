@@ -174,7 +174,7 @@ struct ToDoView: View {
                                 .submitLabel(.done)
                                 .onSubmit { addQuick(for: newPerson(shown)) }
                         } footer: {
-                            TipText("Press Return to add it, with no date. The plus button has the rest.")
+                            TipText("Press Return to add it, with no date.")
                         }
                         .lookRows()
                     }
@@ -750,7 +750,7 @@ struct ReminderEditorView: View {
                             if let unmatchedWho, let current = lists.first(where: { $0.id == listID }) {
                                 FooterText(FormWhoMatcher.note(for: unmatchedWho, reminder: true, stayingIn: current.title))
                             }
-                            FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Inglenook sends nothing itself.")
+                            FooterText("A list you share in Apple's Reminders app reaches the family through iCloud.")
                         }
                     }
                     .lookRows()

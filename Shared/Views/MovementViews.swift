@@ -84,7 +84,7 @@ struct MovementView: View {
                 if !model.standingOn { SourceSettingsLink(id: .healthStanding) { Text("Standing is off") } }
                 HowThisWorksLink(paragraphs: [
                     "The figures come from Apple Health, on this device. They are read when you look and never kept, and they are never on the Board, a widget, the Lock Screen or anyone else's device.",
-                    "You can ask in the conversation, such as \u{201C}How am I doing this week?\u{201D} Inglenook answers that itself. For anything it can't, only Apple's on-device brain is shown the figures, and an answer with them in it can't change anything.",
+                    "You can ask in the conversation, such as \u{201C}How am I doing this week?\u{201D} Inglenook answers that itself. For anything it can't, only Apple's on-device AI is shown the figures, and an answer with them in it can't change anything.",
                     "Those answers are cleared when Inglenook locks, whatever you chose under Keep conversations for.",
                     "Nudges are planned each time you open Inglenook. Health can't be read while your phone is locked, so a nudge may come after you've reached your goal.",
                     "Your goal and nudges are listed in Settings, Privacy, What Inglenook knows, where you can delete them."
@@ -134,7 +134,7 @@ struct MovementView: View {
         } header: {
             SectionHeader("Standing")
         } footer: {
-            FooterText(figures.hasStandHours ? "Hours of the day with some standing in them, as your Apple Watch counts them."
+            FooterText(figures.hasStandHours ? "Hours of the day with some standing in them."
                        : "Stand hours come from an Apple Watch. " + MovementWords.howToCheck)
         }
         .lookRows()
@@ -157,7 +157,7 @@ struct MovementView: View {
         } header: {
             SectionHeader("Your goal")
         } footer: {
-            FooterText("Yours to choose and change. It is kept on this device only.")
+            FooterText("Kept on this device only.")
         }
         .lookRows()
     }
@@ -171,7 +171,7 @@ struct MovementView: View {
             }
             if settings.walkNudge { NudgeProblemRows() }
         } footer: {
-            FooterText("\u{201C}Fancy a walk?\u{201D}, once a day at most, and never with a figure. It leaves out a time when your calendar has something on, and a day when Inglenook has seen you reach your goal.")
+            FooterText("\u{201C}Fancy a walk?\u{201D}, once a day at most, and never with a figure.")
         }
         .lookRows()
     }
@@ -199,8 +199,8 @@ struct MovementView: View {
             }
         } footer: {
             FooterText(model.movement.figures?.hasStandHours == true
-                       ? "Your Apple Watch can already remind you to stand, so Inglenook leaves this off unless you turn it on."
-                       : "By the clock, at the times you choose. Inglenook can't tell whether you're sitting. It leaves out a time when your calendar has something on.")
+                       ? "Your Apple Watch can already remind you to stand."
+                       : "By the clock, at the times you choose. Inglenook can't tell whether you're sitting.")
         }
         .lookRows()
     }
@@ -302,7 +302,7 @@ struct MovementSourceSection: View {
             if let note = model.movement.note { NoticeRow(note, kind: .warning) }
             if isOn { NavigationLink("Steps and standing") { MovementView() } }
         } footer: {
-            FooterText("Shows on Home and in the conversation while it is on. Only Apple's on-device brain can be shown it, when you ask. No other brain ever sees it.")
+            FooterText("Only Apple's on-device AI can be shown it, when you ask. No other AI ever sees it.")
         }
         .lookRows()
     }
@@ -324,7 +324,7 @@ struct MovementKnownSection: View {
             } header: {
                 SectionHeader("Steps and standing")
             } footer: {
-                FooterText("What you chose, on this device only. Your steps and stand hours are read from Apple Health when you look, and never kept.")
+                FooterText("What you chose, on this device only. Apple Health is read when you look, and never kept.")
             }
             .lookRows()
         }

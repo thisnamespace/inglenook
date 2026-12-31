@@ -56,9 +56,9 @@ public enum BrainFeature: String, Codable, Sendable, CaseIterable, Identifiable 
         case .mealIdeas: "Ask for meal ideas, on the week of meals."
         case .skills: "Skills you approved, when they run on their own."
         case .sitWithMe: "\u{201C}I'm stuck\u{201D}, and what you say, in Sit with me."
-        case .capture: "Asking a brain to find the dates in something you captured."
+        case .capture: "Asking an AI to find the dates in something you captured."
         case .priceChecks: "Checking prices for your Cheapest of rules."
-        case .mail: "Finding dates in Gmail. Only Apple's on-device brain is ever shown mail: with another brain, the rules read it alone."
+        case .mail: "Finding dates in Gmail. Only Apple's on-device AI is ever shown mail: with another AI, the rules read it alone."
         }
     }
 

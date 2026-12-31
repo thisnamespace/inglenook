@@ -37,7 +37,7 @@ struct HomeControlSwitchSection: View {
         } header: {
             SectionHeader("Control")
         } footer: {
-            FooterText(on ? "Allow and tell me is for Apple's on-device brain. \(PrivacyLines.homeAlwaysWaits) No AI is told what is in your home or how it is."
+            FooterText(on ? "Allow and tell me is for Apple's on-device AI. \(PrivacyLines.homeAlwaysWaits) No AI is told what is in your home or how it is."
                        : "Lights, music, heating, blinds, scenes, locks, the garage and the alarm, as far as your home allows this phone. Never a camera.")
         }
         .lookRows()
@@ -68,7 +68,7 @@ struct HomeControlView: View {
                 Button(session.reading ? "Asking your home" : "Look again") { Task { await model.readHome() } }
                     .disabled(session.reading || !model.vault.homeControlOn)
             } footer: {
-                FooterText("You can also type or say it in the conversation, such as \u{201C}turn off the kitchen lights\u{201D} or \u{201C}make it 20 in the lounge\u{201D}. A scene your home can't tell the contents of isn't listed.")
+                FooterText("You can say it in the conversation too, such as \u{201C}turn off the kitchen lights\u{201D}.")
             }
             .lookRows()
             if model.vault.homeControlOn, let home = session.home {
@@ -406,7 +406,7 @@ private struct HomeAutomationYes: View {
         } header: {
             SectionHeader("What it will do")
         } footer: {
-            FooterText("This is all of it. You can pause or delete it here at any time.")
+            FooterText("You can pause or delete it here at any time.")
         }
         .lookRows()
     }

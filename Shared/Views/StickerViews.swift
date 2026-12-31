@@ -67,7 +67,7 @@ struct ChildStickersView: View {
             } header: {
                 SectionHeader("Preview")
             } footer: {
-                FooterText("How a small frame on the wall would look today. It is only drawn here, and nothing is sent to a frame.")
+                FooterText("Only drawn here. Nothing is sent to a frame.")
             }
             .lookRows()
 
@@ -108,7 +108,7 @@ struct ChildStickersView: View {
             } header: {
                 SectionHeader("Reward")
             } footer: {
-                FooterText("The same reward \(person)'s stars are for. Having it once uses both its stars and its stickers, so it isn't earned twice.")
+                FooterText("The same reward \(person)'s stars are for. Having it once uses both.")
             }
             .lookRows()
 
@@ -178,7 +178,7 @@ struct StickersSettingsSection: View {
             } header: {
                 SectionHeader("Stickers")
             } footer: {
-                FooterText("After you tick their chore, a sheet opens for them to pick a sticker. Tick several in a row and it waits until you stop. Not now puts it off. No AI sees which they pick.")
+                FooterText("After you tick their chore, a sheet opens for them to pick a sticker.")
             }
             .lookRows()
         }
@@ -203,7 +203,7 @@ struct StickersKnownSection: View {
             } header: {
                 SectionHeader("Stickers")
             } footer: {
-                FooterText("The sticker on each chore, by the chore's id and the day, never its title. Also each child's theme and path to a reward. No AI sees these.")
+                FooterText("The sticker on each chore, never its title. No AI sees these.")
             }
             .lookRows()
         }
@@ -258,7 +258,7 @@ struct StickersKnownView: View {
                 } header: {
                     SectionHeader("How often")
                 } footer: {
-                    FooterText("Counted from the stickers above and older ones no longer listed, to put favourites first.")
+                    FooterText("Used to put favourites first.")
                 }
                 .lookRows()
             }
@@ -299,7 +299,7 @@ struct FamilyStickersChoiceSection: View {
         } header: {
             SectionHeader("Stickers")
         } footer: {
-            FooterText("Each child's stickers, theme, path and the reward they are saving for, the same on both phones once you both switch it on, and any stickers drawn for you. A chore ticked on both has one sticker, the later one. Its title never goes.")
+            FooterText("Each child's stickers, theme, path and reward go to the other phone once you both switch it on, and any stickers drawn for you. A chore's title never goes.")
         }
         .lookRows()
     }

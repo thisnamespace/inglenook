@@ -81,7 +81,7 @@ struct ShowFamilyAsView: View {
                         }
                     }
                 } footer: {
-                    FooterText("The calendar your family already shares, remembered for next time. Anyone you share it with in Apple's Calendar sees it. Inglenook can't tell who that is.")
+                    FooterText("Anyone you share it with in Apple's Calendar sees it. Inglenook can't tell who that is.")
                 }
                 .lookRows()
             }
@@ -278,7 +278,7 @@ struct DaysKnownSection: View {
             } header: {
                 SectionHeader("Days that matter")
             } footer: {
-                FooterText("Which calendar your family shares, and which of your events they see as something else. Inglenook keeps which event stands in for which, and never the real one's title, place or notes.")
+                FooterText("Which events your family sees as something else. Never the real one's title, place or notes.")
             }
             .lookRows()
         }

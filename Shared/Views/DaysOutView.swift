@@ -97,8 +97,8 @@ struct DaysOutView: View {
                     .accessibilityIdentifier("days-out-choices")
             } footer: {
                 FooterText(model.vault.outings.mayAskWhatWasNoticed
-                           ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
-                           : "Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
+                           ? "Ideas learn from how each day went, on this device unless you tap Send in What have you noticed?, which never sends a name."
+                           : "Ideas learn from how each day went, on this device. No AI sees it.")
             }
             .lookRows()
         }
@@ -162,7 +162,7 @@ struct DaysOutView: View {
         } header: {
             SectionHeader("Who is going")
         } footer: {
-            FooterText("Starts with who looks free in the calendar. Only the people going count: what someone at home doesn't like won't rule a place out.")
+            FooterText("Starts with who looks free in the calendar.")
         }
         .lookRows()
     }
@@ -197,7 +197,7 @@ struct DaysOutView: View {
                 if finding { ProgressView().accessibilityLabel("Looking for ideas") }
                 if let problem = model.dayOuts.problem { NoticeRow(problem, kind: .problem) }
             } footer: {
-                FooterText(size == .big ? Self.whatItSends : "Worked out here from their ages, what they like and the weather. Nothing is looked up.")
+                FooterText(size == .big ? Self.whatItSends : "Worked out here. Nothing is looked up.")
             }
             .lookRows()
         }
@@ -227,8 +227,8 @@ struct DaysOutView: View {
                 SectionHeader("What's on")
             } footer: {
                 FooterText(model.vault.webSearch.nearby == .nothing
-                           ? "Puts a search in the conversation for you to send. To search near you, choose what it may say in Settings, Connections, Web search, Near me."
-                           : "Puts a search in the conversation for you to send. It never says who is going.")
+                           ? "Nothing goes until you send it. To search near you, choose what it may say in Settings, Connections, Web search."
+                           : "Nothing goes until you send it, and it never says who is going.")
             }
             .lookRows()
         }
@@ -577,7 +577,7 @@ struct PersonOutingsSection: View {
                 SectionHeader("Days out")
             } footer: {
                 FooterText(model.vault.outings.mayAskWhatWasNoticed
-                           ? "What ideas for days out learn from. A cloud AI sees only kinds of place and ratings, with no names, when you tap Send in What have you noticed?"
+                           ? "What ideas for days out learn from. A cloud AI sees only kinds of place and ratings, with no names, and only when you tap Send."
                            : "What ideas for days out learn from. No AI sees these.")
             }
             .lookRows()

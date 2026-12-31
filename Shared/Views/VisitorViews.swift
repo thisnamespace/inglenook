@@ -43,7 +43,7 @@ struct VisitorsView: View {
                 AddRow("Name", text: $newName, addLabel: "Add someone who visits", add: add)
                 if let error { NoticeRow(error, kind: .problem) }
             } footer: {
-                FooterText("Kept apart from your family, on this device. No AI is shown what you note about them. A visitor's name you type in the conversation goes to a cloud brain as your family's names do.")
+                FooterText("Kept apart from your family, on this device. No AI is shown what you note about them. A visitor's name you type in the conversation goes to a cloud AI as your family's names do.")
             }
             .lookRows()
             SitterSheetLink()
@@ -241,7 +241,7 @@ struct VisitorView: View {
             } header: {
                 SectionHeader("Noticed")
             } footer: {
-                FooterText("Counted on this device, with no AI. Only the answer is kept, never the events. Switch it off in What Inglenook knows, Learning from, People who visit.")
+                FooterText("Counted on this device, with no AI. Only the answer is kept, never the events.")
             }
             .lookRows()
         }
@@ -459,7 +459,7 @@ struct ComingSheet: View {
                     } header: {
                         SectionHeader("Or use an event")
                     } footer: {
-                        FooterText("Only the day and time are kept, never the event. The next four weeks are shown.")
+                        FooterText("Only the day and time are kept, never the event.")
                     }
                     .lookRows()
                 }
@@ -583,7 +583,7 @@ struct VisitReadyView: View {
                 } header: {
                     SectionHeader("Is \(name) eating?")
                 } footer: {
-                    FooterText("The shopping for these meals then counts one more, next time you add it From the meals.")
+                    FooterText("The shopping for these meals then counts one more.")
                 }
                 .lookRows()
             }
@@ -746,7 +746,7 @@ struct VisitorsKnownSection: View {
                     ValueRow("People who visit", value: "\(model.vault.visitors.people.count)")
                 }
             } footer: {
-                FooterText("What you noted about each person who visits, when they came, what went on the shopping list for them, and any day they often come on. Tap to change or delete it. No AI sees these.")
+                FooterText("What you noted about each person who visits, and when they came. No AI sees these.")
             }
             .lookRows()
         }

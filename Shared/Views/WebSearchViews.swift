@@ -100,7 +100,7 @@ struct PlaceWordsKnownSection: View {
             } header: {
                 SectionHeader("Words that are places")
             } footer: {
-                FooterText("You said each of these is a place when a web search took it for a name. A search may say it. In a question to a brain it is still checked as before. Delete one and a search may ask again.")
+                FooterText("You said each of these is a place, so a search may say it. Delete one and a search may ask again.")
             }
             .lookRows()
         }
@@ -183,7 +183,7 @@ struct WebSearchSettingsView: View {
                 Section {
                     Text("\(ask.noun.prefix(1).uppercased() + ask.noun.dropFirst()) can't search the web. Claude, ChatGPT and Gemini on your own key can. Choose one for Questions, then come back here.")
                         .fixedSize(horizontal: false, vertical: true)
-                    NavigationLink("Choose a brain") { BrainSettingsView() }
+                    NavigationLink("Choose an AI") { BrainSettingsView() }
                     if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
                 }
                 .lookRows()

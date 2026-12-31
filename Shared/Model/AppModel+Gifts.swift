@@ -30,7 +30,7 @@ extension AppModel {
             update { $0.collections = book }
             return ((build.all.isEmpty ? "Corrected names in " : "Added to ") + "\(build.owner.name)'s \(build.name). It's on their page in People.", .restoreCollection(id: made.id, before: made.before))
         } catch let problem as CollectionBuild.Problem {
-            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+            throw DeviceSourceError.invalid("The AI \(problem.reason).")
         }
     }
 }

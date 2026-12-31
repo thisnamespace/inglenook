@@ -2079,7 +2079,7 @@ struct MealBrainTests {
                 #expect(throws: PriceCheck.Refusal.notShown) {
                     try PriceCheck.request(settings: BrainSettings(kind: kind), apiKey: "key", policy: low, queries: wanted)
                 }
-                #expect(PriceCheck.problem(kind: kind, hasKey: true, policy: low)?.contains("set A cloud brain may see to Everything") == true)
+                #expect(PriceCheck.problem(kind: kind, hasKey: true, policy: low)?.contains("set A cloud AI may see to Everything") == true)
             }
         }
         #expect(PriceCheck.problem(kind: .gemini, hasKey: false, policy: policy()) == "Add your Gemini key in Settings, AI.")

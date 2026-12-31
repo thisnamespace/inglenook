@@ -64,7 +64,7 @@ extension AppModel {
             update { $0.visitors = book }
             return build.done(calendar: .current)
         } catch let problem as VisitBuild.Problem {
-            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+            throw DeviceSourceError.invalid("The AI \(problem.reason).")
         }
     }
 }

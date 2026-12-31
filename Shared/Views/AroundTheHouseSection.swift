@@ -15,7 +15,7 @@ extension HouseFeature {
         case .bills: "doc.text"
         case .money: "sterlingsign.circle"
         case .chores: "star"
-        case .daysOut: "figure.walk"
+        case .daysOut: "map"
         case .collections: "square.stack.3d.up"
         case .gifts: "gift"
         }

@@ -90,7 +90,7 @@ struct TravelSettingsView: View {
             Section {
                 NavigationLink { WaysView() } label: { ValueRow("How we get there", value: WaysView.count(model.vault.ways.ways.count)) }
             } footer: {
-                FooterText("Say once how you get somewhere, such as work, and Inglenook can say when there's a problem on the way.")
+                FooterText("Say once how you get somewhere, and Inglenook can say when there's a problem on the way.")
             }
             .lookRows()
 
@@ -146,7 +146,7 @@ struct TravelSettingsView: View {
                 NavigationLink { HomePlaceView() } label: { ValueRow("Home", value: HomePlaceView.value(in: model.vault)) }
                     .accessibilityIdentifier("travel-home")
             } footer: {
-                FooterText("Where journeys start, if you save an address. It is the same Home as in People.")
+                FooterText("It is the same Home as in People.")
             }
             .lookRows()
         }

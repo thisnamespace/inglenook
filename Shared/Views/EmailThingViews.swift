@@ -17,7 +17,7 @@ struct EmailThingsSections: View {
         let shown = desk.things.filter { $0.kind != .paid || !model.moneyIsLocked }
         let empty = EmailThing.empty(desk.read, things: desk.things)
         if desk.looking > 0 {
-            Section { ProgressView("Apple's on-device brain is reading your emails") }
+            Section { ProgressView("Apple's on-device AI is reading your emails") }
                 .lookRows()
         }
         ForEach(EmailThing.groups(shown, emails: desk.read)) { group in

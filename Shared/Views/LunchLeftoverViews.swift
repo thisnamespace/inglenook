@@ -27,7 +27,7 @@ struct LunchSettingsSection: View {
         } header: {
             SectionHeader("Lunches of leftovers")
         } footer: {
-            FooterText("These don't count towards the dinners above. A lunch taken out is only offered if it can be heated there, or kept cold in a fridge or a cool bag. Rice is only for heating.")
+            FooterText("A lunch taken out is only offered if it can be heated there, or kept cold in a fridge or a cool bag. Rice is only for heating.")
         }
         .lookRows()
     }

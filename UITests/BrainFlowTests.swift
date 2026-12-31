@@ -26,7 +26,7 @@ final class BrainFlowTests: FlowTestCase {
         turnOn("Calendars")
 
         askForAChange("Add swimming tomorrow at 10")
-        XCTAssertTrue(text(containing: "Apple's on-device brain \u{00B7} On this device").exists, "Ask doesn't say where the answer came from.")
+        XCTAssertTrue(text(containing: "Apple's on-device AI \u{00B7} On this device").exists, "Ask doesn't say where the answer came from.")
         XCTAssertTrue(text(containing: "Add event: \(title)").waitForExistence(timeout: 5), "The proposal is not under the answer.")
         XCTAssertTrue(text(containing: "Waiting for you, Add event: \(title)").exists,
                       "The card under the answer doesn't say it is waiting.")
@@ -190,7 +190,7 @@ final class BrainFlowTests: FlowTestCase {
     }
 
     /// A change a cloud brain proposes waits for the person's tap, even where Allow and tell me is
-    /// chosen: that choice is for Apple's on-device brain until the person says cloud brains may
+    /// chosen: that choice is for Apple's on-device AI until the person says cloud brains may
     /// too. Once they have, it is made, shown with Undo and its send linked (rule 4).
     /// The script stands in for Claude's answer, so nothing is sent: see `scriptedCloudReply`.
     @MainActor
@@ -202,13 +202,13 @@ final class BrainFlowTests: FlowTestCase {
         ])
         turnOn("Reminders")
         choose("Allow and tell me", for: "Add a reminder")
-        let cloudMayToo = app.switches["Cloud brains may too"].firstMatch
+        let cloudMayToo = app.switches["Cloud AI may too"].firstMatch
         XCTAssertTrue(find(cloudMayToo), "Reminders has no switch for cloud brains.")
         XCTAssertEqual(cloudMayToo.value as? String, "0", "Cloud brains may act without asking before anyone chose it.")
 
         // Claude on an invented key, as Ask's brain.
         openSettings("ai")
-        choose("Claude (Anthropic)", for: "Brain")
+        choose("Claude (Anthropic)", for: "AI")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
@@ -241,7 +241,7 @@ final class BrainFlowTests: FlowTestCase {
         cloudMayToo.tap()
         if cloudMayToo.value as? String != "1" { cloudMayToo.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         XCTAssertEqual(cloudMayToo.value as? String, "1", "Cloud brains may too could not be switched on.")
-        snap("Cloud brains may too")
+        snap("Cloud AI may too")
 
         open("Ask")
         type("Remind me to post the parcel", into: growingField)
@@ -306,8 +306,9 @@ final class BrainFlowTests: FlowTestCase {
         ])
         turnOn("Profiles")
         openSettings("people")
+        reach(app.buttons["people-add"].firstMatch)
         let field = app.descendants(matching: .any).matching(identifier: "ask-to-build-words").firstMatch
-        XCTAssertTrue(find(field), "People has no Ask AI to build it.")
+        XCTAssertTrue(find(field), "Adding someone has no Ask AI to build it.")
         type("Percy, a child who loves dinosaurs", into: field)
         // As a person does it: the keyboard stays up and Build it is scrolled above it. Putting the
         // keyboard away first left the tap with nothing to do (28 Dec 2026).
@@ -315,9 +316,10 @@ final class BrainFlowTests: FlowTestCase {
 
         // The answer comes in under the button, which may be at the foot of the screen: scroll to it.
         _ = app.buttons["ask-to-build"].firstMatch.waitForExistence(timeout: 10)
-        XCTAssertTrue(find(text(containing: "Here is Percy to check.")), "The draft didn't come back on People.")
+        XCTAssertTrue(find(text(containing: "Here is Percy to check.")), "The draft didn't come back where it was asked for.")
         snap("A person drafted on People")
         reach(app.buttons["Confirm"].firstMatch)
+        goBack()
         XCTAssertTrue(button(startingWith: "Percy").waitForExistence(timeout: 5), "Confirm didn't add Percy.")
 
         open("Ask")
@@ -361,7 +363,7 @@ final class BrainFlowTests: FlowTestCase {
 
         // Confirmed on History itself, in the check-in's sheet, so the trial shows on the same screen.
         XCTAssertTrue(findAbove(app.staticTexts["On a 7 day trial"].firstMatch), "History doesn't show the trial.")
-        XCTAssertTrue(text(containing: "Suggested by Apple's on-device brain").exists, "The trial doesn't say who suggested it.")
+        XCTAssertTrue(text(containing: "Suggested by Apple's on-device AI").exists, "The trial doesn't say who suggested it.")
         snap("Trial on History")
     }
 
@@ -420,7 +422,7 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons["Sit with me"].firstMatch)
         type(task, into: app.textFields.firstMatch)
         hideKeyboard()
-        choose("Spoken lines and the brain", for: "During the session")
+        choose("Spoken lines and the AI", for: "During the session")
         reach(app.buttons["Start"].firstMatch)
         XCTAssertTrue(app.buttons["I've finished"].firstMatch.waitForExistence(timeout: 5), "The session didn't start.")
     }
@@ -463,7 +465,7 @@ final class BrainFlowTests: FlowTestCase {
         let stuck = app.buttons["I'm stuck"].firstMatch
         XCTAssertTrue(find(stuck), "I'm stuck isn't shown.")
         XCTAssertFalse(stuck.isEnabled, "I'm stuck can be tapped with no brain.")
-        XCTAssertTrue(find(text(containing: "needs a brain")), "Nothing says I'm stuck needs a brain.")
+        XCTAssertTrue(find(text(containing: "needs an AI")), "Nothing says I'm stuck needs a brain.")
         let countdown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "minutes left")).firstMatch
         XCTAssertTrue(countdown.exists, "The countdown isn't showing with no brain.")
         snap("I'm stuck with no brain")
@@ -502,7 +504,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "Claude (Anthropic) has no key on this device").waitForExistence(timeout: 10),
                       "Ask doesn't say why Claude couldn't answer.")
         XCTAssertFalse(app.buttons["Don't send"].exists, "A brain with no key asked to send.")
-        let other = app.buttons["Ask Apple's on-device brain instead"].firstMatch
+        let other = app.buttons["Ask Apple's on-device AI instead"].firstMatch
         XCTAssertTrue(other.exists, "The brain on this device isn't offered instead.")
         // The keyboard and the question box cover the end of the thread.
         hideKeyboard()
@@ -522,7 +524,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(answer("A quiet week.").waitForExistence(timeout: 10),
                       "The brain tapped didn't answer.")
         // The bubble says which brain answered, in the words VoiceOver reads.
-        XCTAssertTrue(answer("A quiet week.").label.contains("by Apple's on-device brain"), "The answer doesn't say which brain gave it.")
+        XCTAssertTrue(answer("A quiet week.").label.contains("by Apple's on-device AI"), "The answer doesn't say which brain gave it.")
         XCTAssertFalse(other.exists, "The brains are still offered after one was tapped.")
 
         // Ask's choice is still Claude: nothing was switched for it.

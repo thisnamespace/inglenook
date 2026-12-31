@@ -13,8 +13,8 @@ struct ExtraSupportView: View {
                     get: { model.extraSupport.isOn },
                     set: { on in Task { await model.setExtraSupport(on: on) } }))
             } footer: {
-                FooterText("Extra help with remembering and starting things. Designed with ADHD in mind, and free. "
-                    + "Inglenook never asks about a diagnosis and keeps none: it only remembers which of these are switched on, in the vault on this device.")
+                FooterText("Designed with ADHD in mind, and free. "
+                    + "Inglenook never asks about a diagnosis and keeps none.")
             }
             .lookRows()
 

@@ -44,7 +44,7 @@ struct AskBrainMenu: View {
                         picker([BrainChoice(kind: kind)], title: kind.name) { _ in kind.name }
                     }
                 }
-                Button("Add or change a brain", systemImage: "gearshape") { opened = .brains }
+                Button("Add or change an AI", systemImage: "gearshape") { opened = .brains }
             }
             Divider()
             Group {

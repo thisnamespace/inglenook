@@ -38,7 +38,7 @@ struct MoneySavingsView: View {
                 // Some bills, and no statement yet: this is what more to look at would come from.
                 if kept.months.isEmpty, !ideas.isEmpty || !subscriptions.isEmpty {
                     Section { starting } footer: {
-                        FooterText("Keep a statement's totals and this also shows fees, what is usual for you, and each month side by side.")
+                        FooterText("Keep a statement's totals and this also shows fees, and each month side by side.")
                     }
                     .lookRows()
                 }
@@ -68,7 +68,7 @@ struct MoneySavingsView: View {
         } header: {
             SectionHeader("Worth a look")
         } footer: {
-            FooterText("From what you've put in. Inglenook gives no advice and can't cancel anything: that is between you and whoever takes the money.")
+            FooterText("From what you've put in. Inglenook gives no advice and can't cancel anything.")
         }
         .lookRows()
     }
@@ -96,7 +96,7 @@ struct MoneySavingsView: View {
         } header: {
             SectionHeader("Do you use them?")
         } footer: {
-            FooterText("Once you say you're not using one, it is added up above until you stop it and delete it from Bills.")
+            FooterText("It is added up above until you delete it from Bills.")
         }
         .lookRows()
     }
@@ -107,7 +107,7 @@ struct MoneySavingsView: View {
         } header: {
             SectionHeader("What's usual for you")
         } footer: {
-            FooterText("From the monthly totals you've kept. Older statements make this better: a year shows the dear months, and two show what has changed.")
+            FooterText("From the monthly totals you've kept. A year shows the dear months.")
         }
         .lookRows()
     }
@@ -122,7 +122,7 @@ struct MoneySavingsView: View {
         } header: {
             SectionHeader("Look for a better deal")
         } footer: {
-            FooterText("Your AI searches the web for the kind of thing it is. You see the words before they go, and what you pay is never in them. Bills with nobody else to buy from, such as council tax, aren't listed.")
+            FooterText("Your AI searches the web for the kind of thing it is. You see the words before they go, and what you pay is never in them.")
         }
         .lookRows()
     }
@@ -190,7 +190,7 @@ struct RegularPaymentsSection: View {
             } header: {
                 SectionHeader("What are these?")
             } footer: {
-                FooterText("They come round, and aren't in Bills. Say what one is and it goes there under its real name, and Inglenook knows it on the next statement.")
+                FooterText("They come round, and aren't in Bills. Say what one is and it goes there.")
             }
             .lookRows()
         }

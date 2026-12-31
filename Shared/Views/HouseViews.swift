@@ -40,7 +40,7 @@ struct HouseView: View {
                     ValueRow("The washing", value: house.laundry.isSetUp ? house.laundry.daysLine : "Not set up")
                 }
             } footer: {
-                TipText("Say when you wash and where it dries, and Home says when a guest needs the room.")
+                TipText("Home says when a guest needs the room.")
             }
             .lookRows()
             ClothesSection()
@@ -81,7 +81,7 @@ struct HouseView: View {
         } header: {
             SectionHeader("Runs out")
         } footer: {
-            FooterText("Home says when one may be low, in one line for them all. Ticking it off the shopping list counts as bought. Or just say \u{201C}We're low on nappies\u{201D}.")
+            FooterText("Home says when one may be low. Or just say \u{201C}We're low on nappies\u{201D}.")
         }
         .lookRows()
     }
@@ -155,8 +155,8 @@ struct HouseView: View {
             SectionHeader("Little jobs")
         } footer: {
             FooterText(model.canWriteReminders
-                       ? "Each opens as a chore, filled in. Nothing is added until you save it. People can take turns, a week each."
-                       : "Each opens as a check-in, filled in. With Reminders at Read and write they are chores, which people can take turns at.")
+                       ? "Nothing is added until you save it. People can take turns, a week each."
+                       : "With Reminders at Read and write they are chores, which people can take turns at.")
         }
         .lookRows()
     }
@@ -207,7 +207,7 @@ struct RunningLowView: View {
                         GapOfferRows(offer: offer)
                     }
                 } footer: {
-                    FooterText(HouseSays.about(item, calendar: .current) + ". Inglenook may offer a better gap from your last few buys. Switch that off in What Inglenook knows, Learning from.")
+                    FooterText(HouseSays.about(item, calendar: .current) + ". Inglenook may offer a better gap from your last few buys.")
                 }
                 .lookRows()
                 Section {
@@ -324,7 +324,7 @@ struct ReplaceForm: View {
                         }
                     }
                 } footer: {
-                    FooterText("How often is only a start. Go by what the maker says.")
+                    FooterText("Go by what the maker says.")
                 }
                 .lookRows()
                 Section {
@@ -417,7 +417,7 @@ struct LaundryView: View {
                 } header: {
                     SectionHeader("When should I do the washing?")
                 } footer: {
-                    FooterText("Ask that in the conversation at any time. It goes by who is staying, from People who visit, and by the weather for a place outside, with Weather on.")
+                    FooterText("It goes by who is staying, and by the weather for a place outside.")
                 }
                 .lookRows()
             }
@@ -772,7 +772,7 @@ struct HouseKnownSection: View {
             } header: {
                 SectionHeader("The house")
             } footer: {
-                FooterText("What you typed or said, the last few days you bought each thing, the children's sizes, what they need and what is put away, and who takes turns at which chore. On this device, and in an encrypted copy you make. No AI sees these.")
+                FooterText("What you typed or said, what you bought and when, and the children's sizes. No AI sees these.")
             }
             .lookRows()
         }

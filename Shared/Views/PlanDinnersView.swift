@@ -71,7 +71,7 @@ struct PlanDinnersView: View {
                     }
                     .accessibilityIdentifier("plan-dinners-add")
                 } footer: {
-                    FooterText("Nothing changes until you tap. Then the shopping for them is one more.")
+                    FooterText("Nothing changes until you tap.")
                 }
                 .lookRows()
             }

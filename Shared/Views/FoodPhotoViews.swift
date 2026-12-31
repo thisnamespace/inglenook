@@ -60,7 +60,7 @@ struct FoodPhotosView: View {
                     Section {
                         SourceSettingsLink(id: .health) { Text("Apple Health: nutrition") }
                     } footer: {
-                        FooterText("At Read and write, a figure you confirm can go to Apple Health. Until then a meal is logged here with no figure.")
+                        FooterText("At Read and write, a figure you confirm can go to Apple Health.")
                     }
                     .lookRows()
                 }
@@ -255,7 +255,7 @@ struct FoodPhotoSheet: View {
             Button("Type it in instead", systemImage: "keyboard") { model.foodPhoto.startTyping() }
             if let note = model.foodPhoto.note { NoticeRow(note, kind: .problem) }
         } footer: {
-            FooterText("The photo is looked at on this device and never kept. A photo you take here isn't added to your library.")
+            FooterText("The photo is looked at on this device and never kept.")
         }
         .lookRows()
     }
@@ -306,7 +306,7 @@ struct FoodPhotoSheet: View {
         } header: {
             SectionHeader("On the plate")
         } footer: {
-            FooterText("Put right anything that's wrong, and give each food an amount in grams. A photo is a poor judge of both.")
+            FooterText("Put right anything that's wrong, and give each food an amount in grams.")
         }
         .lookRows()
         .disabled(session.busy == .asking || session.busy == .saving)
@@ -335,7 +335,7 @@ struct FoodPhotoSheet: View {
         } header: {
             SectionHeader("Another opinion")
         } footer: {
-            FooterText("You see the exact picture first, and nothing goes until you tap Send. Claude's answer takes the place of the foods above.")
+            FooterText("You see the exact picture first, and nothing goes until you tap Send.")
         }
         .lookRows()
     }
@@ -385,8 +385,8 @@ struct FoodPhotoSheet: View {
         } header: {
             SectionHeader("The meal")
         } footer: {
-            FooterText(planned.isEmpty ? "Marks are only counted, for you to look at."
-                       : "If it's on today's plan, this takes the place of what Inglenook wrote for it, so it counts once. Marks are only counted, for you to look at.")
+            FooterText(planned.isEmpty ? "Marks are only counted."
+                       : "If it's on today's plan, this takes its place, so it counts once.")
         }
         .lookRows()
 
@@ -406,8 +406,8 @@ struct FoodPhotoSheet: View {
                 .accessibilityIdentifier("food-photo-save")
         } footer: {
             FooterText(model.foodPhotosReachHealth
-                       ? "The figure starts in the middle of the range. Change it to the one you think is right: only what you save goes to Health, marked as Inglenook's. If a diet app logs this meal too, Health will hold it twice."
-                       : "Logged here by name, with no figure. The picture goes as you save.")
+                       ? "Only the figure you save goes to Health. If a diet app logs this meal too, Health will hold it twice."
+                       : "Logged here by name, with no figure.")
         }
         .lookRows()
     }
@@ -513,7 +513,7 @@ struct FoodPhotosKnownSection: View {
             } header: {
                 SectionHeader("Food photos")
             } footer: {
-                FooterText("Each meal you logged, by its name, its day and how you marked it, on this device only and for 35 days. After that only each month's counts are kept, until you delete them. Never the picture or a figure. Deleting a meal also takes out what Inglenook wrote for it in Apple Health.")
+                FooterText("Each meal's name, day and mark, for 35 days, and then only each month's counts. Deleting a meal also takes out what Inglenook wrote for it in Apple Health.")
             }
             .lookRows()
         }

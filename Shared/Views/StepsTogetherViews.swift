@@ -148,7 +148,7 @@ struct StepsKnownSection: View {
             } header: {
                 SectionHeader("Steps shared with you")
             } footer: {
-                FooterText("Kept on this device until midnight, then deleted. Your own steps are read from Apple Health when you look, and never kept.")
+                FooterText("Kept on this device until midnight, then deleted.")
             }
             .lookRows()
         }

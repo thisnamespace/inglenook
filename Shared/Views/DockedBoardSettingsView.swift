@@ -45,7 +45,7 @@ struct DockedBoardSettingsView: View {
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
-                        SettingsRow("Notifications", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
+                        SettingsRow("Notifications", value: level.label, systemImage: "bell", tint: .accentColor)
                     }
                 }
             } footer: {
@@ -73,7 +73,7 @@ struct DockedBoardSettingsView: View {
             } header: {
                 SectionHeader("While it's up")
             } footer: {
-                FooterText("On its charger the screen stays on. Off it, the iPad locks itself as usual unless you choose otherwise. A touch brightens a dimmed screen for a minute.")
+                FooterText("On its charger the screen stays on. A touch brightens a dimmed one for a minute.")
             }
             .lookRows()
 
@@ -87,7 +87,7 @@ struct DockedBoardSettingsView: View {
                 } header: {
                     SectionHeader("Weather while it's up")
                 } footer: {
-                    FooterText("The Board asks Apple Weather about once an hour, for a rounded point near home and never your address. All that is kept outside Inglenook's lock of where you live is that point, until you unlock. A larger distance rounds it more and gives away less about where you live, and the forecast may fit a little less well. A change counts from the next time the Board goes up.")
+                    FooterText("The Board asks Apple Weather about once an hour, for a rounded point near home and never your address. That point is kept outside Inglenook's lock until you unlock. A larger distance gives away less about where you live.")
                 }
                 .lookRows()
             }

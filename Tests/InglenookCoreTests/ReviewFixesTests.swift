@@ -201,7 +201,8 @@ struct ReviewFixesTests {
     @Test func everyRowOnTheListSaysWhatItIsForInALine() {
         for id in ConnectionRun.offered {
             let line = ConnectionRun.line(for: id)
-            #expect(line.hasSuffix(".") && line.count < 150 && !line.contains("\u{2014}"), "\(id)")
+            // Two lines at most on an iPhone: about 47 letters each.
+            #expect(line.hasSuffix(".") && line.count <= 94 && !line.contains("\u{2014}"), "\(id)")
         }
     }
 

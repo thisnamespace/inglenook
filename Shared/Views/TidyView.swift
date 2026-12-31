@@ -89,7 +89,7 @@ struct TidyView: View {
                 SelectionHeader(title: "Duplicate events: \(findings.duplicateExtras.count)",
                                 ids: findings.duplicateExtras.map(\.id), chosen: $chosen)
             } footer: {
-                FooterText("The same title at the same times. Repeating events, and events in read only, subscribed or birthday calendars, are left alone.")
+                FooterText("The same title at the same times. Repeating events are left alone.")
             }
             .lookRows()
         }
@@ -105,7 +105,7 @@ struct TidyView: View {
                 SelectionHeader(title: "Unused calendars: \(findings.staleCalendars.count)",
                                 ids: findings.staleCalendars.map(\.id), chosen: $chosen)
             } footer: {
-                FooterText("Nothing in them from a year ago to a year ahead. Your default calendar and each account's last calendar stay. If iOS won't remove a subscribed calendar, Inglenook shows you where to do it.")
+                FooterText("Nothing in them from a year ago to a year ahead. Your default calendar and each account's last calendar stay.")
             }
             .lookRows()
         }

@@ -429,7 +429,7 @@ struct FamilyChatTests {
         await Self.settle(&sam, &alex)
         let second = try #require(sam.chat(id))
         #expect(FamilyChatRules.answerer(for: claude, in: second, onDeviceReady: true)
-            == .onDeviceInstead("Alex hasn't agreed to this chat going to Anthropic, so Apple's on-device brain answered."))
+            == .onDeviceInstead("Alex hasn't agreed to this chat going to Anthropic, so Apple's on-device AI answered."))
         #expect(alex.chat(id)?.askedOfMe == [.claude] && alex.chat(id)?.askers(of: .claude) == "Sam")
         try alex.family.replica?.agree(to: .claude, in: id)
         await Self.settle(&sam, &alex)

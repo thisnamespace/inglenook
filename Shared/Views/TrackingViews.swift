@@ -41,7 +41,7 @@ struct TrackingSettingsView: View {
                     }
                 }
             } footer: {
-                FooterText("Nothing is tracked until someone switches it on for themselves. Each person picks what they want, and sees only their own. A child can have Variety and Good sources, which count meals: a child's calories are never counted or shown.")
+                FooterText("Nothing is tracked until someone switches it on for themselves, and each sees only their own. A child's calories are never counted or shown.")
             }
             .lookRows()
 
@@ -76,7 +76,7 @@ struct PersonTrackingView: View {
                 } header: {
                     SectionHeader("Counts of meals")
                 } footer: {
-                    FooterText("Variety counts the food groups and the different fruit and veg across the week. Good sources counts the meals with a good source of the things you choose. Neither shows a figure about \(isChild ? person.name : "you").")
+                    FooterText("Counted across the week. Neither shows a figure about \(isChild ? person.name : "you").")
                 }
                 .lookRows()
 
@@ -111,7 +111,7 @@ struct PersonTrackingView: View {
                     } header: {
                         SectionHeader("Figures for a day")
                     } footer: {
-                        FooterText("From the meals planned for you, at your own portion size. Shown only to you.")
+                        FooterText("From the meals planned for you. Shown only to you.")
                     }
                     .lookRows()
 

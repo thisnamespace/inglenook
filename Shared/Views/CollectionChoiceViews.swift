@@ -101,7 +101,7 @@ struct RangeSearchSheet: View {
                         .accessibilityLabel("Search the range")
                         .accessibilityIdentifier("range-search-words")
                 } footer: {
-                    FooterText("For \u{201C}\(row.before?.name ?? row.name)\u{201D}. This searches the list Inglenook has already found, so nothing is sent.")
+                    FooterText("For \u{201C}\(row.before?.name ?? row.name)\u{201D}. Nothing is sent.")
                 }
                 .lookRows()
                 Section {
@@ -314,7 +314,7 @@ struct HeardNamesView: View {
                     }
                     .onDelete { places in forget(places.map { names[$0].name.id }) }
                 } footer: {
-                    FooterText("Swipe to delete one, and you're asked again next time. They go with the thing, or with the collection, and are never shared.")
+                    FooterText("Swipe to delete one, and you're asked again next time.")
                 }
                 .lookRows()
             }

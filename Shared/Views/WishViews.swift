@@ -25,7 +25,7 @@ struct WishListsView: View {
                         }
                     }
                 } footer: {
-                    FooterText("Yours to share if you choose. Gift ideas are kept apart, only for you, and never show here.")
+                    FooterText("Gift ideas are kept apart, only for you.")
                 }
                 .lookRows()
             }
@@ -74,7 +74,7 @@ struct WishListView: View {
                     newWish = ""
                 }
             } footer: {
-                FooterText("Open one to say the most you'd pay and to look for its price. No AI sees the list.")
+                FooterText("Open one to say the most you'd pay and to look for its price.")
             }
             .lookRows()
             if !open.isEmpty {
@@ -321,7 +321,7 @@ struct WishesKnownSection: View {
                     }
                 }
             } footer: {
-                FooterText("What each person would like, the most you'd pay and the prices you kept. No AI sees these.")
+                FooterText("What each person would like and the most you'd pay. No AI sees these.")
             }
             .lookRows()
         }

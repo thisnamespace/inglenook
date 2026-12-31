@@ -51,7 +51,7 @@ struct CraftsView: View {
             } footer: {
                 FooterText(children.contains { $0.age(on: Date(), calendar: .current) == nil }
                            ? "Without a birth year, a child is taken to be under 3, to be safe. Add it in Settings, People and invites."
-                           : "Starts with the children the calendar shows at home. Every idea is safe for the youngest.")
+                           : "Every idea is safe for the youngest.")
             }
             .lookRows()
             somethingNew
@@ -59,7 +59,7 @@ struct CraftsView: View {
                 NavigationLink("What we have") { CraftMaterialsView() }
                 NavigationLink("Made and kept") { CraftsKnownView() }
             } footer: {
-                FooterText("Kept on your own devices. The ideas are Inglenook's own, and nothing is looked up.")
+                FooterText("The ideas are Inglenook's own, and nothing is looked up.")
             }
             .lookRows()
         }
@@ -119,7 +119,7 @@ struct CraftsView: View {
         } header: {
             SectionHeader("Something new")
         } footer: {
-            FooterText("Only what is shown goes, with instructions to keep it safe and cheap. Never a name, a birthday or an allergy. Inglenook checks what comes back itself.")
+            FooterText("Only what is shown goes. Never a name, a birthday or an allergy. Inglenook checks what comes back itself.")
         }
         .lookRows()
     }
@@ -164,7 +164,7 @@ private struct CraftRows: View {
             Text(craft.needWords)
             if hasSaid { Label(idea.missingWords, systemImage: idea.missing.isEmpty && craft.alsoNeeds.isEmpty ? "checkmark" : "bag").foregroundStyle(Brand.tileInk) }
             ForEach(idea.safety, id: \.self) { Text($0).font(.footnote).foregroundStyle(Brand.inkMuted) }
-            if let by = craft.by { Text("Thought of by \(by)").font(.footnote).foregroundStyle(Brand.inkMuted) }
+            if let by = craft.by { Text("Thought of by \(BrainKind.inSentence(by))").font(.footnote).foregroundStyle(Brand.inkMuted) }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -216,7 +216,7 @@ struct CraftStepsView: View {
             } header: {
                 SectionHeader("Step \(step + 1) of \(idea.craft.steps.count)")
             } footer: {
-                FooterText("In a conversation out loud, say \u{201C}yes\u{201D} to an idea and then \u{201C}next\u{201D} after each step.")
+                FooterText("Out loud, say \u{201C}yes\u{201D} to an idea, then \u{201C}next\u{201D} after each step.")
             }
             .lookRows()
         }
@@ -300,7 +300,7 @@ struct CraftsKnownView: View {
                     ForEach(book.kept) { craft in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(craft.name)
-                            Text("Thought of by \(craft.by ?? "a brain")").font(.footnote).foregroundStyle(Brand.inkMuted)
+                            Text("Thought of by \(craft.by.map(BrainKind.inSentence) ?? "an AI")").font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                         .accessibilityElement(children: .combine)
                     }
