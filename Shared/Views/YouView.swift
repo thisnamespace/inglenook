@@ -20,7 +20,7 @@ struct YouView: View {
                     row("Notifications", value: model.vault.briefing.level.label, systemImage: "bell", id: "notifications") { BriefingSettingsView() }
                     row("What Home shows", systemImage: "slider.horizontal.3", id: "home") { EditHomeView() }
                     row("Look and voice", systemImage: "paintpalette", id: "look") { LookSettingsView() }
-                    row("Home, work and travel", systemImage: "car", id: "travel") { TravelSettingsView() }
+                    row(SettingsPlace.travel.title, systemImage: "car", id: "travel") { TravelSettingsView() }
                     #if os(iOS)
                     row(YourHealth.title, value: healthOn == 0 ? "Off" : "\(healthOn) on", systemImage: "heart", id: "health") { YourHealthView() }
                     #endif
@@ -33,7 +33,7 @@ struct YouView: View {
                 if let owner {
                     Section {
                         // Opened here, so Close goes back to the tab you were on.
-                        NavigationLink { PersonPage(personID: owner.id) } label: { PlaceRow("Your page in Family", systemImage: "person.crop.circle") }
+                        NavigationLink { PersonPage(personID: owner.id, title: Self.yourPage) } label: { PlaceRow(Self.yourPage, systemImage: "person.crop.circle") }
                             .accessibilityIdentifier("you-page")
                     } footer: {
                         FooterText("Food, presents and stories.")
@@ -89,6 +89,8 @@ struct YouView: View {
             .accessibilityIdentifier("you-\(id)")
     }
 
+    private static let yourPage = "Your page in Family"
+
     private var healthOn: Int { YourHealth.sources.filter { model.vault.policy.allows(.read, on: $0) }.count }
 
     /// Home, on the conversation, which a private chat is one of.
@@ -113,14 +115,14 @@ struct YourHealthView: View {
             Section {
                 ForEach(YourHealth.sources, id: \.self) { id in
                     let manifest = ConnectorManifest.manifest(for: id)
-                    NavigationLink { ConnectorView(manifest: manifest) } label: {
+                    NavigationLink { ConnectorView(manifest: manifest, title: ConnectionRun.name(of: id)) } label: {
                         // The page says whose they are and where from, so a row says only which.
                         ValueRow(ConnectionRun.name(of: id), value: manifest.label(for: model.vault.policy.grant(for: id).access))
                     }
                     .accessibilityIdentifier("your-health-\(id.rawValue)")
                 }
             } footer: {
-                FooterText("Read from Apple Health on this device, when you look. Never kept, and never shown to the family.")
+                FooterText("Read from Apple Health on this device, when you look. The figures are never kept, and nobody else sees them unless you share your steps.")
             }
             .lookRows()
         }
@@ -149,7 +151,7 @@ struct LockSettingsView: View {
             .lookRows()
             Section { Button("Lock now") { model.lockNow() } }.lookRows()
         }
-        .pushedTitle("Lock")
+        .pushedTitle(SettingsPlace.lock.title)
         .lookPage()
     }
 }

@@ -39,7 +39,7 @@ public enum BrainFeature: String, Codable, Sendable, CaseIterable, Identifiable 
         case .breakDown: "Break this down"
         case .checkInSuggestions: "Check-in suggestions"
         case .mealIdeas: "Meal ideas"
-        case .skills: "Skills"
+        case .skills: "Running skills"
         case .sitWithMe: "Sit with me"
         case .capture: "Capture"
         case .priceChecks: "Price checks"
@@ -174,6 +174,17 @@ public enum BrainRouting {
         let words = label(choice, in: vault)
         guard words != choice.kind.name, let size = ModelSizes.size(of: choice.model, choice.kind) else { return words }
         return "\(words), \(SizeWords.goodFor(size))"
+    }
+
+    /// The row for no choice of its own, beside those from `ownRow`: "Standard, now Apple's on-device AI".
+    public static func standardRow(in vault: Vault) -> String { "Standard, now \(vault.brain.kind.name)" }
+
+    /// `row` for a feature to have as its own. The one that is standard today says how it differs from standing at Standard:
+    /// "Always Apple's on-device AI".
+    public static func ownRow(_ choice: BrainChoice, in vault: Vault) -> String {
+        let words = row(choice, in: vault), standard = vault.brain
+        guard choice.kind == standard.kind, choice.kind == .onDevice || choice.model == standard.model else { return words }
+        return "Always \(words)"
     }
 
     /// `label` in a word or two, for the chip in Ask's box, beside a symbol that says whether it

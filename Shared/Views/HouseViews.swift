@@ -40,7 +40,7 @@ struct HouseView: View {
                     ValueRow("The washing", value: house.laundry.isSetUp ? house.laundry.daysLine : "Not set up")
                 }
             } footer: {
-                TipText("Home says when a guest needs the room.")
+                TipText("Where it dries, and a line on Home when a guest needs that room.")
             }
             .lookRows()
             ClothesSection()

@@ -313,6 +313,20 @@ struct GiftPromptTests {
         #expect(GiftPrompts.due(book, now: GiftFixtures.day(2026, 4, 1), calendar: cal).isEmpty, "after the day")
     }
 
+    /// The page of ideas shows the day Home counts down to, and only when the name can mean nobody else.
+    @Test func theCalendarsBirthdayIsFoundForAPerson() throws {
+        let book = GiftFixtures.book(), day = GiftFixtures.day(2026, 3, 20)
+        let priya = try #require(book.people(named: "Priya Shah").first), mum = try #require(book.people(named: "Mum").first)
+        let birthdays = [CalendarBirthday(title: "Priya Shah's Birthday", date: day),
+                         CalendarBirthday(title: "Mum's birthday", date: GiftFixtures.day(2026, 3, 1))]
+        func found(_ person: GiftPerson) -> Date? {
+            GiftPrompts.onCalendar(person, in: book, birthdays: birthdays, now: GiftFixtures.now, calendar: GiftFixtures.calendar)
+        }
+        #expect(found(priya) == day)
+        // One that has gone isn't the next one.
+        #expect(found(mum) == nil)
+    }
+
     @Test func aBirthdayFromTheCalendar() {
         let book = GiftFixtures.book()
         let birthdays = [CalendarBirthday(title: "Priya Shah's Birthday", date: GiftFixtures.day(2026, 3, 20)),

@@ -39,6 +39,8 @@ private struct SizeToNote: Identifiable {
 
 /// One child: sizes now, what they need, and what still fits.
 struct ChildClothesView: View {
+    static func title(for name: String) -> String { "\(Possessive.of(name)) clothes" }
+
     @Environment(AppModel.self) private var model
     let childID: FamilyProfile.ID
     @State private var noting: SizeToNote?
@@ -89,7 +91,7 @@ struct ChildClothesView: View {
                 .lookRows()
             }
         }
-        .pushedTitle(child.name)
+        .pushedTitle(Self.title(for: child.name))
         .sheet(item: $noting) { note in SizeForm(child: child, what: note.what, size: note.size).talksInFront() }
         .lookPage()
     }

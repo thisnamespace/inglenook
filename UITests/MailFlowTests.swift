@@ -83,11 +83,15 @@ final class MailFlowTests: FlowTestCase {
         snap("Unsubscribed")
     }
 
-    /// A build with no Google client id says so, and its picker can't be used.
+    /// A build with no Google client id doesn't offer Gmail. Its page, if something opens it, says why it can't be used.
     @MainActor
-    func testABuildWithNoClientIdSaysSo() throws {
+    func testABuildWithNoClientIdDoesNotOfferIt() throws {
         try launch()
-        openConnection("Gmail")
+        openSettings("connections")
+        XCTAssertTrue(find(button(startingWith: "Home Assistant"), swipes: 8), "Connections has no row for a source beside it.")
+        XCTAssertFalse(app.buttons["connection-gmail"].exists, "Gmail is offered with nothing to sign in to.")
+        app.terminate()
+        try launch(arguments: ["-InglenookOpenSettings", "gmail"])
         let choice = button(startingWith: "Inglenook may")
         XCTAssertTrue(choice.waitForExistence(timeout: 5), "Gmail's screen didn't open.")
         XCTAssertFalse(choice.isEnabled, "Gmail can be switched on with nothing to sign in to.")

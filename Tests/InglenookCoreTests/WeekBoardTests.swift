@@ -83,6 +83,15 @@ struct WeekBoardTests {
         #expect(Self.board([Self.event("Old", day: 1)], offset: -1).summary.isEmpty)
     }
 
+    /// The number beside the busiest day is the one the strip of days has, all-day events with it.
+    @Test func theBusiestDayCountsAllThatIsOnIt() {
+        let timed = ["Swimming", "Vet", "Call"].map { Self.event($0, day: 7) }
+        let start = Self.at(7, 0), end = Self.at(8, 0)
+        let holiday = FamilyEvent(id: "Holiday", title: "Holiday", start: start, end: end, isAllDay: true, calendarID: "c", calendarTitle: "Family")
+        #expect(Self.board(timed + [holiday]).summary.last == "Thursday is the busiest, with 4.")
+        #expect(WeekStrip.events(timed + [holiday], on: start, calendar: Self.calendar).count == 4)
+    }
+
     @Test func todaysLineSaysWhatToPackDinnerAndWhatIsDue() {
         func parts(day: Int, needs: [EventNeed], dinner: String?, bills: [DueLine]) -> [TodaySummary.Part] {
             TodaySummary.parts(day: Self.at(day, 0), now: Self.now, events: [], clashes: [], reminders: [], needs: needs, dinner: dinner,

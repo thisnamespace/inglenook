@@ -23,7 +23,7 @@ struct PeopleView: View {
                 }
                 .accessibilityIdentifier("people-calendars")
                 NavigationLink { HomePlaceView() } label: {
-                    ValueRow("Home", value: HomePlaceView.value(in: model.vault))
+                    ValueRow(HomePlaceView.title, value: HomePlaceView.value(in: model.vault))
                 }
                 .accessibilityIdentifier("people-home")
             }
@@ -38,7 +38,7 @@ struct PeopleView: View {
             .lookRows()
             FamilySharingLinkSection()
         }
-        .pushedTitle("People")
+        .pushedTitle(SettingsPlace.people.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink { AddPersonView() } label: { Label("Add person", systemImage: "plus") }
@@ -373,6 +373,9 @@ private struct NewPersonRow: View {
 /// Where home is, once: an address if the person likes, and the town, which an address fills in. The weather, journeys,
 /// days out and a search near home all start from here.
 struct HomePlaceView: View {
+    /// Not Home, which is the tab.
+    static let title = "Where home is"
+
     @Environment(AppModel.self) private var model
     @State private var address = ""
     @State private var area = ""
@@ -437,7 +440,7 @@ struct HomePlaceView: View {
             }
             .lookRows()
         }
-        .pushedTitle("Home")
+        .pushedTitle(Self.title)
         .onAppear { area = model.vault.profiles.homeArea }
         .savesAsItGoes(saveArea)
         .lookPage()

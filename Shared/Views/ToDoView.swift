@@ -333,7 +333,7 @@ private struct ToDoMoreSection: View {
         Section {
             NavigationLink { CheckInsSettingsView() } label: { ValueRow("Check-ins", value: model.checkIns.isEmpty ? "None" : "\(model.checkIns.count)") }
                 .accessibilityIdentifier("todo-check-ins")
-            NavigationLink { StarsSettingsView() } label: { ValueRow("Chore stars and rewards", value: model.vault.stars.on ? "On" : "Off") }
+            NavigationLink { StarsSettingsView() } label: { ValueRow(SettingsPlace.stars.title, value: model.vault.stars.on ? "On" : "Off") }
                 .accessibilityIdentifier("todo-stars")
             NavigationLink { AimsView() } label: { ValueRow("Family aims", value: "\(model.vault.aims.aims.count)") }
                 .accessibilityIdentifier("todo-aims")

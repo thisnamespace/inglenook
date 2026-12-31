@@ -36,7 +36,7 @@ struct ShowFamilyAsView: View {
     @Environment(\.dismiss) private var dismiss
     let event: FamilyEvent
     let onDone: (String) -> Void
-    @State private var picked = CoverName.doctor
+    @State private var picked = CoverName.busy
     @State private var own = ""
     @State private var calendarID = ""
     @State private var problem: String?

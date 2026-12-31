@@ -192,7 +192,7 @@ final class AppModel {
     @ObservationIgnored var searchAreaFound: (source: SearchAreaSource, area: SearchArea, at: Date)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?
-    /// Why there are no leave-by times, for Home, work and travel.
+    /// Why there are no leave-by times, for Home and travel.
     var travelProblem: String?
     /// How the last sync with each outside shopping list went, by kind. In memory only.
     var outsideListNotes: [String: String] = [:]

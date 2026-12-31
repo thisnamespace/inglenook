@@ -29,7 +29,7 @@ struct ConversationMenu: View {
                     Button("End private chat", systemImage: "xmark") { model.endPrivateChat() }
                 }
             } label: {
-                Label("Private chat", systemImage: "ellipsis.circle")
+                Label(model.privateChat == nil ? "More" : "Private chat", systemImage: "ellipsis.circle")
             }
             .accessibilityIdentifier("conversation-menu")
         }

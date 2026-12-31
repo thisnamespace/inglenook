@@ -72,7 +72,7 @@ struct DaysOutView: View {
                 Section {
                     EmptyState(title: "Who is in the family?", systemImage: "person.2",
                                message: "Add profiles with what each person likes in Settings, People and invites, and ideas are chosen to suit them.")
-                    NavigationLink("Open People") { PeopleView() }
+                    NavigationLink("Open \(SettingsPlace.people.title)") { PeopleView() }
                 }
                 .lookRows()
             } else {
@@ -93,7 +93,7 @@ struct DaysOutView: View {
                 // At home, it is offered among the answers as well.
                 NavigationLink("Things to make") { CraftsView() }
                     .accessibilityIdentifier("days-out-crafts")
-                NavigationLink("Where home is, how far and how much") { DaysOutChoicesView() }
+                NavigationLink(DaysOutChoicesView.title) { DaysOutChoicesView() }
                     .accessibilityIdentifier("days-out-choices")
             } footer: {
                 FooterText(model.vault.outings.mayAskWhatWasNoticed
@@ -512,7 +512,7 @@ struct OutingForm: View {
                 Section { OutingRatings(outing: $outing) } header: { SectionHeader("How was it?") }
                 .lookRows()
                 Section { Toggle("Only me", isOn: $onlyMe) } footer: {
-                    FooterText("Never shared with your family's phones, and left out of anything a cloud AI is told.")
+                    FooterText("Never shared with your family, and left out of anything a cloud AI is told.")
                 }
                 .lookRows()
             }
@@ -543,12 +543,14 @@ struct OutingForm: View {
 
 /// Days out, its choices: the town ideas start from, how far you'll go and what to spend.
 struct DaysOutChoicesView: View {
+    static let title = "Where from and how far"
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Form {
             Section {
-                NavigationLink { HomePlaceView() } label: { ValueRow("Home", value: HomePlaceView.value(in: model.vault)) }
+                NavigationLink { HomePlaceView() } label: { ValueRow(HomePlaceView.title, value: HomePlaceView.value(in: model.vault)) }
                     .accessibilityIdentifier("days-out-home")
             } footer: {
                 FooterText("Ideas start from here.")
@@ -556,7 +558,7 @@ struct DaysOutChoicesView: View {
             .lookRows()
             DaysOutSection()
         }
-            .pushedTitle("Home and days out")
+            .pushedTitle(Self.title)
             .lookPage()
     }
 }

@@ -22,9 +22,18 @@ public struct OutsidePlaces: Sendable, Hashable, Identifiable {
         Thing(name: "Inglenook: What to eat", does: "Opens a few dinners to choose from.")
     ]
 
-    public static let all = [
-        OutsidePlaces(name: "Control Centre, Lock Screen and Action button", things: controls,
-                      how: "In Control Centre, touch and hold, then Add a Control. On the Lock Screen, touch and hold, Customise, then tap one of the two buttons at the foot. For the Action button, go to the Settings app, Action Button, then Controls. Each one opens Inglenook, which asks for Face ID first if it has locked. None shows anything about your family or changes anything."),
+    public static let all = places(hasActionButton: true)
+
+    /// - Parameter hasActionButton: only an iPhone has one, so an iPad is told nothing of it.
+    public static func places(hasActionButton: Bool) -> [OutsidePlaces] {
+        let start = "In Control Centre, touch and hold, then Add a Control. On the Lock Screen, touch and hold, Customise, then tap one of the two buttons at the foot."
+        let button = " For the Action button, go to the Settings app, Action Button, then Controls."
+        let end = " Each one opens Inglenook, which asks for Face ID first if it has locked. None shows anything about your family or changes anything."
+        return [OutsidePlaces(name: hasActionButton ? "Control Centre, Lock Screen and Action button" : "Control Centre and Lock Screen", things: controls,
+                              how: start + (hasActionButton ? button : "") + end)] + others
+    }
+
+    private static let others = [
         OutsidePlaces(name: "Home Screen", things: [
             Thing(name: "Family briefing", does: "Today and what's next, for everyone or one person."),
             Thing(name: "Bills and renewals", does: "What is due next, and when. Never how much.")

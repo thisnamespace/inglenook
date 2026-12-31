@@ -27,7 +27,7 @@ public enum WeatherAsk: Sendable, Hashable {
     /// - Parameters:
     ///   - people: everyone the family knows by name (`Vault.webSearchPeople`).
     ///   - area: the home area in Settings, People and invites.
-    ///   - address: home as it was typed in Home, work and travel.
+    ///   - address: home as it was typed in Home and travel.
     public static func read(_ text: String, after last: WeatherQuestion? = nil, people: [ShieldPerson], area: String, address: String?,
                             now: Date = Date(), calendar: Calendar = .current) -> WeatherAsk? {
         let home = SearchShield.privateParts(area: area, address: address)

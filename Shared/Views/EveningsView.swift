@@ -33,7 +33,7 @@ struct EveningsView: View {
             } header: {
                 SectionHeader("Quiet")
             } footer: {
-                FooterText("Until 07:00, on this phone only.")
+                FooterText("Until 07:00, on this \(AppModel.familyDeviceKind) only.")
             }
             .lookRows()
 
@@ -73,7 +73,7 @@ struct EveningsView: View {
     private static let facts = [
         "Good morning says the weather if that is on, who is where, what to bring, when to leave and what's for dinner. Say \u{201C}stop\u{201D} and it stops.",
         "To hear it when your alarm stops, run Good morning from Shortcuts.",
-        "While it is quiet, something big is a clash tomorrow, and only before 22:00. A clash that starts before 08:00 still comes in the night."
+        "Something big tomorrow is a clash. It comes only before 22:00, so it is for when you go quiet earlier than that. A clash that starts before 08:00 still comes in the night."
     ]
 
     /// What was asked for comes whatever the time, and is named, so quiet is never a surprise either way.

@@ -197,7 +197,7 @@ struct StoryLeaveView: View {
                 if isWorking { NoticeRow("Making it") }
                 if let result { NoticeRow(result.words, kind: result.worked ? .done : .problem) }
             } footer: {
-                FooterText("Anything marked Just me, or not to be brought up, is left out.")
+                FooterText("Anything marked Only me, or not to be brought up, is left out.")
             }
             .disabled(isWorking || parts.isEmpty)
             .lookRows()

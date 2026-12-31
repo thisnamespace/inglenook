@@ -93,7 +93,7 @@ struct BillsView: View {
                 NavigationLink { MoneySavingsView() } label: { Label("Where you could save", systemImage: "magnifyingglass") }
                     .accessibilityIdentifier("bills-savings")
                 HowThisWorksLink(paragraphs: [
-                    "Inglenook knows only what you add here, or what it reads on this device from a letter, your phone's list of subscriptions or a statement you share.",
+                    "Inglenook knows only what you add here, or what it reads on this device from a letter, your Apple Account's list of subscriptions or a statement you share.",
                     "Dates are kept in a Reminders list called \(DueList.renewals.title), which you can share.",
                     "Prices stay in Inglenook, and no AI sees them."
                 ])
@@ -436,7 +436,7 @@ struct BillForm: View {
                         SectionHeader("On your statement")
                     } footer: {
                         FooterText(found.isVague
-                            ? "Type what this one is. Your receipts, or Subscriptions in your phone's Settings, will say."
+                            ? "Type what this one is. Your receipts, or Subscriptions in the Settings app, will say."
                             : "Call it whatever you like.")
                     }
                     .lookRows()

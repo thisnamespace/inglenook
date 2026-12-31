@@ -40,7 +40,7 @@ struct SavePaymentsView: View {
                         .accessibilityIdentifier("save-payments")
                 } else {
                     EmptyState(title: "See today's spending today", systemImage: "creditcard",
-                               message: "Tap your card or phone to pay, and the amount and the place are in Inglenook when you next open it.")
+                               message: "Pay with Apple Pay, and the amount and the place are in Inglenook when you next open it.")
                 }
                 if let problem { NoticeRow(problem, kind: .problem) }
             } footer: {
@@ -83,7 +83,7 @@ struct SavePaymentsView: View {
             }
             .lookRows()
         }
-        .pushedTitle("Save payments")
+        .pushedTitle(SettingsPlace.savePayments.title)
         .moneySheet($sheet)
         .lookPage()
     }
@@ -101,7 +101,7 @@ struct SavePaymentsLink: View {
     var body: some View {
         #if os(iOS)
         Section {
-            NavigationLink { SavePaymentsView() } label: { ValueRow("Save payments as you spend", value: model.savingPayments ? "On" : "Off") }
+            NavigationLink { SavePaymentsView() } label: { ValueRow(SettingsPlace.savePayments.title, value: model.savingPayments ? "On" : "Off") }
                 .accessibilityIdentifier("money-save-payments")
         }
         .lookRows()

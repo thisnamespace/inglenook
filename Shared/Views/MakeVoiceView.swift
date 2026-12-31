@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Look and voice, Voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it, then
+/// Look and voice, Reading voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it, then
 /// Make a voice. The voices made here come first, then the starters and any private voice in this build
 /// not made yet. Tapping one makes it the voice that reads; a starter is saved as a made voice to do so.
 /// Each made voice is kept in the vault and listed here, to change or delete (rule 6).
@@ -20,6 +20,7 @@ struct MadeVoicesSection: View {
     /// The made voices, then the voices that come with Inglenook that aren't made yet.
     private var listed: [MadeVoice] {
         let made = model.vault.voice.made
+        guard KokoroSpeechEngine.isInApp else { return made }
         let names = Set(made.map(\.name))
         return made + KokoroSpeechEngine.offeredVoices.filter { !names.contains($0.name) }
     }
@@ -35,7 +36,7 @@ struct MadeVoicesSection: View {
                          choose: { choose(voice) }, hear: { hear(voice) },
                          change: { changing = voice }, delete: { deleting = voice })
             }
-            if model.vault.voice.made.count < VoiceSettings.mostMade {
+            if KokoroSpeechEngine.isInApp, model.vault.voice.made.count < VoiceSettings.mostMade {
                 NavigationLink("Make a voice") { MakeVoiceView(editing: nil) }
                 Button("Add a voice pack") { picking = true }
                     .accessibilityHint("Opens a file with a voice made outside Inglenook.")
@@ -106,7 +107,7 @@ struct MadeVoicesSection: View {
     }
 }
 
-/// One voice in Look and voice, Voice: its name and mix, a tick when it reads, and Hear it.
+/// One voice in Look and voice, Reading voice: its name and mix, a tick when it reads, and Hear it.
 private struct VoiceRow: View {
     let voice: MadeVoice
     let made: Bool

@@ -42,7 +42,7 @@ extension AppModel {
         }
     }
 
-    // MARK: Home, work and travel
+    // MARK: Home and travel
 
     func setTravelTimes(on: Bool) async {
         await setGrant(Grant(access: on ? .read : .off), for: .travel)
@@ -127,7 +127,7 @@ extension AppModel {
     }
 
     /// Asks Apple Maps for the journeys still needed, then brings the briefing and nudges in line.
-    /// Runs while unlocked, at each refresh and when Home, work and travel changes.
+    /// Runs while unlocked, at each refresh and when Home and travel changes.
     func syncTravelTimes() async {
         guard state == .unlocked else { return }
         let before = leaveByTimes
@@ -156,8 +156,8 @@ extension AppModel {
         }
         guard let origin else {
             travelProblem = settings.start == .home
-                ? "Save home in Travel, under your face on Home, or start from where you are."
-                : locationFinder.denied ? "Location is off for Inglenook in the Settings app, so there are no leave-by times. Save home in Travel, under your face on Home, instead."
+                ? "Say where home is in Settings, People and invites, or start from where you are."
+                : locationFinder.denied ? "Location is off for Inglenook in the Settings app, so there are no leave-by times. Say where home is in Settings, People and invites, instead."
                 : "Inglenook couldn't tell where this device is, so there are no leave-by times yet."
             return
         }

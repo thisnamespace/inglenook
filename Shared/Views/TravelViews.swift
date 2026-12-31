@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// One way of travelling to an event: the app chosen in Home, work and travel, and what opens instead
+/// One way of travelling to an event: the app chosen in Home and travel, and what opens instead
 /// when that app isn't installed.
 struct JourneyChoice: Identifiable {
     let mode: TravelMode
@@ -60,7 +60,7 @@ struct DirectionsMenu: View {
     }
 }
 
-/// You, Home, work and travel: which app opens each journey, how leave-by times are worked out, and where home is.
+/// You, Home and travel: which app opens each journey, how leave-by times are worked out, and where home is.
 struct TravelSettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -143,14 +143,14 @@ struct TravelSettingsView: View {
             }
 
             Section {
-                NavigationLink { HomePlaceView() } label: { ValueRow("Home", value: HomePlaceView.value(in: model.vault)) }
+                NavigationLink { HomePlaceView() } label: { ValueRow(HomePlaceView.title, value: HomePlaceView.value(in: model.vault)) }
                     .accessibilityIdentifier("travel-home")
             } footer: {
-                FooterText("It is the same Home as in People.")
+                FooterText("Kept once, and the same wherever it shows.")
             }
             .lookRows()
         }
-        .pushedTitle("Home, work and travel")
+        .pushedTitle(SettingsPlace.travel.title)
         .lookPage()
     }
 }

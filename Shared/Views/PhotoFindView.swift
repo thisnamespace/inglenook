@@ -48,7 +48,7 @@ struct PhotoFindView: View {
                 results(found)
             }
         }
-        .navigationTitle("Find")
+        .navigationTitle(AskShortcut.findPhotos.menuTitle)
         // The Move button, always in reach at the bottom, as on Clean up.
         .safeAreaInset(edge: .bottom) {
             if failure == nil, searching == nil, found?.isEmpty == false { moveBar }

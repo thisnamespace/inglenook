@@ -185,6 +185,18 @@ struct PrivacyLinesTests {
         }
     }
 
+    /// Apple Maps and Apple Weather are reached by iOS and have no host here, so each source says so itself.
+    @Test(arguments: [(ConnectorID.travel, ["Apple Maps"]), (.weather, ["Apple Weather", "Apple Maps"]), (.daysOut, ["Apple Maps", "Apple Weather"])] as [(ConnectorID, [String])])
+    func whatGoesToAppleIsNamed(_ id: ConnectorID, _ names: [String]) {
+        for access in [AccessLevel.off, .read] {
+            var policy = AccessPolicy()
+            policy.set(Grant(access: access), for: id)
+            let line = PrivacyLines.sendsTo(ConnectorManifest.manifest(for: id), policy: policy, brains: [.onDevice])
+            for name in names { #expect(line.contains(name), "\(id)") }
+            #expect(!line.contains("Nothing") && !line.contains("stays on this device"), "\(id)")
+        }
+    }
+
     @Test func aSourceWithItsOwnHostStillNamesIt() {
         for manifest in ConnectorManifest.all where !manifest.hosts.isEmpty && manifest.leavesDeviceThrough == nil {
             var policy = AccessPolicy()

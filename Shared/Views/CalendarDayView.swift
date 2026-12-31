@@ -499,7 +499,7 @@ extension AskShortcut {
         switch self {
         case .cleanUpPhotos: "Clean up photos"
         case .findPhotos: "Find photos"
-        case .tidy: "Tidy calendars and reminders"
+        case .tidy: "Tidy calendars and lists"
         case .mailDates: "Dates in your email"
         case .cleanUpMail: "Clean up email"
         case .pinAtHome: "Pin a picture at home"

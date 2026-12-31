@@ -24,7 +24,7 @@ struct SitterSheetView: View {
                 ShareLink(item: page.text) { Text("Share it") }
                 Button("Print it") { SitterPrinter.run(page.text) }
             } footer: {
-                FooterText("Leaving it locks Inglenook, and it goes when the phone locks too. Print or share it if they'll want it all evening.")
+                FooterText("Leaving it locks Inglenook, and it goes when the \(AppModel.familyDeviceKind) locks too. Print or share it if they'll want it all evening.")
             }
             .lookRows()
 
@@ -166,7 +166,7 @@ struct SitterOnlyView: View {
             Button("Keep the sheet open", role: .cancel) {}
             Button("Lock") { model.endSitter() }
         } message: {
-            Text("The sheet goes, and only the phone's owner can open it again.")
+            Text("The sheet goes, and only the \(AppModel.familyDeviceKind)'s owner can open it again.")
         }
     }
 }

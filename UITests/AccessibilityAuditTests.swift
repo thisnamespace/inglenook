@@ -1782,7 +1782,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Home, work and travel, with leave-by times on, and the Travel times source.
+    /// Home and travel, with leave-by times on, and the Travel times source.
     @MainActor
     func testTravelPassesTheAudit() throws {
         let app = XCUIApplication()
@@ -3031,9 +3031,8 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         try auditAtLargeText(app, "Brain, For each feature open", into: &findings)
 
-        // Skills' own screen: Standard, then each brain set up. Further down is a row for the skills themselves, "Skills,
-        // None running".
-        tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skills, Standard'")).firstMatch, in: app)
+        // Running skills' own screen: Standard, then each brain set up. Further down is a row for the skills themselves.
+        tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Running skills, Standard'")).firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons["ChatGPT (OpenAI)"].firstMatch, in: app)
         XCTAssertTrue(app.buttons["ChatGPT (OpenAI)"].firstMatch.isSelected, "The brain tapped isn't shown as chosen.")
@@ -3041,7 +3040,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
         // Under the features, which are open, so below the fold at this size.
-        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Skills sends to OpenAI.'")).firstMatch, in: app, below: true),
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Running skills sends to OpenAI.'")).firstMatch, in: app, below: true),
                       "The footer doesn't say which features leave the device.")
         try auditAtLargeText(app, "Brain, Skills on ChatGPT", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))

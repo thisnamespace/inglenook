@@ -18,8 +18,8 @@ public enum OwnerChange: Sendable, Equatable {
 
     /// What Face ID, Touch ID or the passcode is asked for, as iOS shows it.
     public static let reason = "Change who you are in Inglenook"
-    public static let claimReason = "Put back what was marked Just me"
-    public static let deleteReason = "Delete what someone marked Just me"
+    public static let claimReason = "Put back what was marked Only me"
+    public static let deleteReason = "Delete what someone marked Only me"
 
     public static let deleteProfileReason = "Delete your own profile"
     public static let stageReason = "Change whether you're an adult or a child"
@@ -33,11 +33,11 @@ public enum OwnerChange: Sendable, Equatable {
 
     /// Why someone's profile stays.
     public static func staysWords(_ name: String) -> String {
-        "\(name) marked some firsts or stories Just me, and they're kept here for \(name). Delete those first, in Settings, Privacy, What Inglenook knows."
+        "\(name) marked some firsts or stories Only me, and they're kept here for \(name). Delete those first, in Settings, Privacy, What Inglenook knows."
     }
 
     /// Where a copy is made.
-    public static let copyLine = "What you marked Just me goes in the copy, out of sight at first. Whoever opens the copy with its passphrase can say they are you and see it, with their own Face ID, Touch ID or passcode."
+    public static let copyLine = "The firsts and stories you marked Only me go in the copy, out of sight at first. Whoever opens the copy with its passphrase can say they are you and see them, with their own Face ID, Touch ID or passcode."
 }
 
 extension Vault {

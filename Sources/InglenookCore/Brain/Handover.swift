@@ -79,7 +79,7 @@ public struct Handover: Sendable, Equatable {
         if !turns.isEmpty {
             var said = turns.map { ($0.role == .user ? "Me: " : "Inglenook: ") + $0.text }
             if leftOutAnswers {
-                said.append("(Inglenook's answers are left out: they were worked out on my phone and may use more than I share with cloud AI.)")
+                said.append("(Inglenook's answers are left out: they were worked out on my device and may use more than I share with cloud AI.)")
             }
             parts.append("Our conversation so far:\n" + said.joined(separator: "\n"))
         }

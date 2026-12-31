@@ -155,7 +155,7 @@ struct LookSettingsView: View {
                     VoiceSettingsView()
                 } label: {
                     // Not "Voice", which is the row in Settings: VoiceOver read the two alike (Michael, 29 Dec 2026).
-                    ValueRow("Reading voice", value: voiceName)
+                    ValueRow(SettingsPlace.voice.title, value: voiceName)
                 }
             } footer: {
                 FooterText("Automatic follows this device.")
@@ -179,7 +179,7 @@ struct LookSettingsView: View {
                 .lookRows()
             }
         }
-        .pushedTitle("Look and voice")
+        .pushedTitle(SettingsPlace.look.title)
         .confirmationDialog("Use its voice too?", isPresented: Binding(
             get: { asking != nil },
             set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { look in
@@ -250,7 +250,8 @@ struct LookSettingsView: View {
         let voices = look.suggestedVoices
         let settings = model.vault.voice
         func offer(_ names: [String]) -> Offer {
-            guard let starter = LookVoices.first(of: names) else { return Offer() }
+            // Not offered where this copy was built without them: Apple's voice would read instead.
+            guard KokoroSpeechEngine.isInApp, let starter = LookVoices.first(of: names) else { return Offer() }
             return Offer(voice: .made(starter, fallback: settings.identifier), name: starter.name, changes: starter)
         }
         let chosenNow = settings.madeVoice != nil || settings.identifier != nil
@@ -261,7 +262,7 @@ struct LookSettingsView: View {
     }
 
     /// Makes a look's voice the one that speaks: one already made with its name, or a copy of the
-    /// starter, listed in Look and voice, Voice to change or delete.
+    /// starter, listed in Look and voice, Reading voice to change or delete.
     private func useVoice(_ starter: MadeVoice) {
         model.update { vault in
             if let made = vault.voice.made.first(where: { $0.name == starter.name }) {

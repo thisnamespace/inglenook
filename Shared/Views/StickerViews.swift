@@ -113,11 +113,11 @@ struct ChildStickersView: View {
             .lookRows()
 
             Section {
-                NavigationLink("Stickers chosen") { StickersKnownView(person: person) }
+                NavigationLink("\(Possessive.of(person)) stickers") { StickersKnownView(person: person) }
             }
             .lookRows()
         }
-        .pushedTitle("\(Possessive.of(person)) stickers")
+        .pushedTitle("Theme and frame")
         .lookPage()
     }
 }
@@ -198,7 +198,7 @@ struct StickersKnownSection: View {
                     NavigationLink("\(Possessive.of(person)) stickers") { StickersKnownView(person: person) }
                 }
                 if !stickers.drawn.isEmpty {
-                    NavigationLink { NewStickersView() } label: { ValueRow("Stickers drawn for you", value: "\(stickers.drawn.count)") }
+                    NavigationLink { NewStickersView() } label: { ValueRow("New stickers", value: "\(stickers.drawn.count) drawn") }
                 }
             } header: {
                 SectionHeader("Stickers")
@@ -269,7 +269,7 @@ struct StickersKnownView: View {
                 .lookRows()
             }
         }
-        .pushedTitle("Stickers chosen")
+        .pushedTitle("\(Possessive.of(person)) stickers")
         .confirmationDialog("Clear \(Possessive.of(person)) stickers?", isPresented: $clearing, titleVisibility: .visible) {
             Button("Clear", role: .destructive) { model.setStickers { $0.clear(person) } }
         } message: {

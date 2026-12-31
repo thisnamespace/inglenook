@@ -198,6 +198,16 @@ public enum GiftPrompts {
     /// Christmas suggestions start on this day of November.
     public static let christmasFromDay = 15
 
+    /// The next birthday the calendar has for someone, when its name can only mean them.
+    public static func onCalendar(_ person: GiftPerson, in book: GiftBook, birthdays: [CalendarBirthday], now: Date = Date(),
+                                  calendar: Calendar = .current) -> Date? {
+        let today = calendar.startOfDay(for: now)
+        return birthdays.filter { birthday in
+            guard birthday.date >= today, let name = birthday.personName else { return false }
+            return book.people(named: name).map(\.id) == [person.id]
+        }.map(\.date).min()
+    }
+
     /// The suggestions due today: three weeks before each birthday, from the calendar or added in
     /// gifts, and from mid-November for Christmas, for everyone with an idea. One you dismissed
     /// doesn't come back that year.

@@ -39,6 +39,13 @@ struct OutsidePlacesTests {
         #expect(board.contains("ControlDoor.shared.wanted != nil"))
     }
 
+    /// Only an iPhone has an Action button.
+    @Test func anIPadIsToldNothingOfAnActionButton() {
+        let places = OutsidePlaces.places(hasActionButton: false)
+        #expect(places.count == OutsidePlaces.all.count && places.first?.things == OutsidePlaces.controls)
+        for place in places { #expect(!(place.name + place.how).contains("Action"), "\(place.name)") }
+    }
+
     @Test func theGuideIsPlain() {
         #expect(Set(OutsidePlaces.all.map(\.name)).count == OutsidePlaces.all.count)
         for place in OutsidePlaces.all {

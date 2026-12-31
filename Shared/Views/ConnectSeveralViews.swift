@@ -292,7 +292,7 @@ struct ConnectNeedsSection: View {
     }
 
     private func shown(_ need: ConnectionNeed) -> [ConnectorID] {
-        need.sources.filter { $0 != .placeLogos || model.offersPlaceLogos }
+        need.sources.filter { ConnectionsView.isListed($0, model: model) }
     }
 }
 

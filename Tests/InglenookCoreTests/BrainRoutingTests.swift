@@ -23,6 +23,19 @@ struct BrainRoutingTests {
         }
     }
 
+    /// The AI that is standard today is on the list twice, so each row says how it differs, and no two read the same.
+    @Test func theStandardAndTheSameOneChosenReadApart() {
+        let vault = Self.vault()
+        let rows = [BrainRouting.standardRow(in: vault)] + BrainRouting.choices(in: vault).map { BrainRouting.ownRow($0, in: vault) }
+        let name = BrainKind.onDevice.name
+        #expect(rows.first == "Standard, now \(name)")
+        #expect(rows.contains("Always \(name)") && !rows.contains(name))
+        #expect(Set(rows).count == rows.count)
+        #expect(rows.filter { $0.hasPrefix("Always") }.count == 1)
+        let names = BrainFeature.allCases.map(\.name)
+        #expect(!names.contains(SettingsPlace.skills.title), "Skills is the page of them")
+    }
+
     @Test func aChoiceWinsForItsFeatureOnly() {
         var vault = Self.vault()
         vault.setBrain(BrainChoice(kind: .claude), for: .capture)

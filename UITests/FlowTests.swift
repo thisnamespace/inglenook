@@ -376,7 +376,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testTheSearchInSettingsStaysThere() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
-        for (words, id, title) in [("tidy", "tidyUp", "Tidy up"), ("health", "health", "Health"), ("invite", "people", "People"), ("quiet", "briefing", "Notifications")] {
+        for (words, id, title) in [("tidy", "tidyUp", "Tidy up"), ("health", "health", "Health"), ("invite", "people", "People and invites"), ("quiet", "briefing", "Notifications")] {
             openSettings()
             let search = app.searchFields.firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 5), "Settings has no search.")
@@ -410,7 +410,7 @@ final class FlowTests: FlowTestCase {
     func testAWordOfTheFamilysOwnIsTakenOut() throws {
         try launch()
         openSettings("ai")
-        let rules = button(startingWith: "What is taken out first")
+        let rules = button(startingWith: "What is taken out")
         XCTAssertTrue(find(rules, swipes: 8), "Settings, AI has no way to what is taken out.")
         rules.tap()
         XCTAssertTrue(app.navigationBars["What is taken out"].waitForExistence(timeout: 5))
@@ -1241,7 +1241,7 @@ final class FlowTests: FlowTestCase {
         turnOn("Calendars")
         addProfile("Robin")
         // From their own page to every calendar, and the simulator's own one, which new events go to.
-        reach(app.buttons["Choose their calendars and lists"].firstMatch)
+        reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose' AND label ENDSWITH 'calendars and lists'")).firstMatch)
         reach(button(startingWith: "Calendar, "))
         choose("Robin", for: "Whose it is")
         snap("Robin's calendar chosen from the list")
@@ -1614,7 +1614,7 @@ final class FlowTests: FlowTestCase {
         switchOn("Leave-by times")
         XCTAssertTrue(find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usually travel by'")).firstMatch),
                       "Travel times has no way of travelling to choose.")
-        snap("Travel, under your face on Home")
+        snap("Home and travel, under your face on Home")
 
         let title = unique("Swimming")
         open("Today")

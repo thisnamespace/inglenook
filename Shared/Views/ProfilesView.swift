@@ -600,7 +600,7 @@ private struct PersonCalendarsSection: View {
         let titles = model.calendarTitles.filter { theirs.contains($0.key) }.map(\.value).sorted()
         Section {
             ForEach(Array(titles.enumerated()), id: \.offset) { _, title in Text(title) }
-            NavigationLink(theirs.isEmpty ? "Choose their calendars and lists" : "Change whose each is") { CalendarsAndListsView() }
+            NavigationLink(theirs.isEmpty ? "Choose \(profile.id == model.vault.profiles.owner ? "your" : "their") calendars and lists" : "Change whose each is") { CalendarsAndListsView() }
             if let member = model.vault.family?.replica?.members.first(where: { $0.id == profile.memberID }), profile.memberID != nil {
                 ValueRow("In your family", value: member.role == .child ? "Child" : member.devices.map(\.name).joined(separator: ", "))
             }
@@ -628,7 +628,7 @@ struct KnowsProfilesSections: View {
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
             }
             DeletedProfileRow()
-            NavigationLink("People") { PeopleView() }
+            NavigationLink(SettingsPlace.people.title) { PeopleView() }
             if !book.answeredNames.isEmpty {
                 Text("You've said who these calendar names mean: \(book.answeredNames.formatted(.list(type: .and)))").fixedSize(horizontal: false, vertical: true)
                 Button("Ask me again") { model.update { $0.profiles.forgetAnsweredNames() } }

@@ -160,7 +160,7 @@ struct AskPage: View {
             } header: {
                 SectionHeader("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. \u{201C}Add milk to the shopping list\u{201D} goes straight on the list. Ask \u{201C}What's on tomorrow?\u{201D} and it answers what it can by itself. Another AI can answer more.")
+                FooterText("This \(AppModel.familyDeviceKind) can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. \u{201C}Add milk to the shopping list\u{201D} goes straight on the list. Ask \u{201C}What's on tomorrow?\u{201D} and it answers what it can by itself. Another AI can answer more.")
             }
             .lookRows()
         }
