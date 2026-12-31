@@ -286,7 +286,8 @@ struct WhatIUseTests {
         ("tips", .help), ("help", .help), ("lock now", .lock), ("private chat", .privateChats), ("private chats", .privateChats),
         ("the board", .screens), ("screens", .screens), ("kitchen screen", .screens), ("iPad", .screens), ("control centre", .screens),
         ("action button", .screens), ("eats elsewhere", .eatsElsewhere), ("alexa", .addByVoice), ("shared calendar", .calendars),
-        ("whose calendar", .calendars), ("find a time", .findTime), ("share the day", .shareDay), ("crafts", .crafts), ("invite my wife", .people)
+        ("whose calendar", .calendars), ("find a time", .findTime), ("share the day", .shareDay), ("crafts", .crafts), ("invite my wife", .people),
+        ("spending", .spending), ("ai costs", .spending), ("tokens", .spending)
     ] as [(String, SettingsPlace)])
     func ordinaryWordsForPages(_ typed: String, _ place: SettingsPlace) {
         #expect(SettingsPlace.find(typed).contains(place), "\(typed)")

@@ -60,9 +60,9 @@ struct ModelChoosingView: View {
             HowThisWorksLink("How it chooses", paragraphs: [
                 "Inglenook looks at the words of your question on this device: whether it asks to find, change or reword something, to compare or plan, to weigh something up or do a sum. How long the conversation is counts too.",
                 "Say \u{201C}think hard\u{201D} for the largest, or start with \u{201C}quick question\u{201D} for the smallest. After an answer, \u{201C}think harder about that\u{201D} asks the next one up.",
-                "The small one can say it needs a bigger one, before it writes anything. Then the next one up gets the same question, once. That is a second line in the Sent log, and both are counted in Spending.",
+                "The small one can say it needs a bigger one, before it writes anything. Then the next one up gets the same question, once. That is a second line in the Sent log, and both are counted in AI costs.",
                 "It never moves a question to another company, or from this device to one. What is sent, what is taken out first and what you agreed to stay the same.",
-                "Your spending limits always come first. The largest is chosen for you only while it has had less than \(SizeLimit.largestPart)% of the day's share.",
+                "Your limits in AI costs always come first. The largest is chosen for you only while it has had less than \(SizeLimit.largestPart)% of the day's share.",
                 "It is for what you ask in the conversation. Skills, Sit with me, photos, prices, web searches and anything with a model of its own keep the model you chose."
             ])
         }
@@ -126,7 +126,7 @@ private struct SizedCompanySection: View {
 
     private func price(_ named: String) -> String {
         guard let price = model.vault.costs.price(named, kind: kind, on: CostDay(Date(), calendar: .current)) else {
-            return "Price not known. Type it in Spending."
+            return "Price not known. Type it in AI costs."
         }
         return "\(CostWords.price(price.rates.input)) read and \(CostWords.price(price.rates.output)) written, for a million tokens"
     }

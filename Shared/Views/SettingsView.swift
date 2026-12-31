@@ -81,7 +81,7 @@ struct ConnectionsView: View {
             }
             Section { HowThisWorksLink(paragraphs: Self.facts) }.lookRows()
         }
-        .navigationTitle("Connections")
+        .pushedTitle("Connections")
         .lookPage()
     }
 
@@ -353,7 +353,7 @@ struct BrainSettingsView: View {
             // Skills, and the AI apps on a Mac (`SettingsFront.swift`).
             AIMoreSections()
         }
-        .navigationTitle("AI")
+        .pushedTitle("AI")
         .onChange(of: brain.kind) { _, _ in
             checkResult = nil
             offered = []
@@ -506,7 +506,7 @@ struct FeatureBrainView: View {
         Button(action: action) {
             HStack {
                 Text(title)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(chosen ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.tint))
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 if chosen {
@@ -561,7 +561,7 @@ struct BrainKeySection: View {
                 "Kept in Inglenook's encrypted vault on this device only, behind Face ID.",
                 "It's sent to \(hosts) with each question, and nowhere else.",
                 "Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.",
-                "What it costs is added up in Settings, AI, Spending, where you can set a limit for the month."
+                "What it costs is added up in Settings, AI, AI costs, where you can set a limit for the month."
             ])
             if saved {
                 Button("Remove key", role: .destructive) {
@@ -1133,7 +1133,7 @@ struct BriefingSettingsView: View {
 
             Section { HowThisWorksLink("What shows, and where", paragraphs: showing(at: briefing.level)) }.lookRows()
         }
-        .navigationTitle("Notifications")
+        .pushedTitle("Notifications")
         // iOS's Show Previews for Inglenook, read each time the screen opens, since it is changed in
         // the Settings app. Notifications follow it, so this screen says what it is set to.
         .task { showPreviews = await Self.readShowPreviews() }
@@ -1556,7 +1556,7 @@ struct LedgerView: View {
                 .lookRows()
             }
         }
-        .navigationTitle("Sent log")
+        .pushedTitle("Sent log")
         .toolbar {
             if !ledger.isEmpty {
                 Button("Clear") { confirmClear = true }

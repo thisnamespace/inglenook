@@ -81,7 +81,7 @@ private struct CostStopSheet: View {
                 .lookRows()
             }
             .lookPage()
-            .navigationTitle(asker == .child ? "Not just now" : "Spending")
+            .navigationTitle(asker == .child ? "Not just now" : SettingsPlace.spending.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

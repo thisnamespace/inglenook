@@ -64,7 +64,7 @@ enum VaultLoss {
         "firsts": "Firsts and questions", "stories": "Stories", "nextWeek": "One question a week",
         "daysThatMatter": "Days that matter", "books": "My books", "ways": "How we get there",
         "emailWatch": "Emails that matter", "mornings": "Headlines and podcasts",
-        "costs": "Spending limits", "sizing": "Choosing the model", "placeWords": "Words that are places", "whatIUse": "What you use"
+        "costs": "AI cost limits", "sizing": "Choosing the model", "placeWords": "Words that are places", "whatIUse": "What you use"
     ]
 
     /// The sections with something in the file that isn't in the vault as it was read.
