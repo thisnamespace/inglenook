@@ -449,8 +449,10 @@ private struct BoardPanel: View {
             if events.isEmpty {
                 Text(empty).font(.title3)
             }
+            // Worked out once for the panel, not again for each event.
+            let clashes = model.clashesForOthers, leaveBy = model.leaveByTimes
             ForEach(events) { event in
-                let words = BoardEventWords(event: event, now: now, clashes: model.clashesForOthers, leaveBy: model.leaveByTimes)
+                let words = BoardEventWords(event: event, now: now, clashes: clashes, leaveBy: leaveBy)
                 Button { open(event) } label: {
                     HStack(alignment: .top, spacing: 12) {
                         // At the largest text sizes the title has the room; the name is in words below.
