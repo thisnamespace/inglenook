@@ -91,23 +91,93 @@ import Testing
         #expect(!choice.changes.joined().contains("canary"))
     }
 
-    @Test func choosingTheOthersSetupKeepsAWayBackThatTheGroupFollows() async throws {
+    /// The zone's records as they stand, by name and change tag.
+    static func tags(_ zone: FakePrivateZone) async -> [String: String] {
+        await zone.records.mapValues { $0.record.tag ?? "" }
+    }
+
+    @Test(arguments: [false, true])
+    func goingBackToHowThisDeviceWasLeavesTheGroupAsItIs(threeDevices: Bool) async throws {
+        let zone = FakePrivateZone(account: "sam")
+        var own = Self.setUpPad()
+        own.setBrainKey("sk-pads-own-canary", for: .openAI)
+        var (phone, pad) = try await Self.pair(zone, pad: own)
+        var mac = Device("Sam's Mac", zone: zone)
+        if threeDevices {
+            try await Self.join(&mac, to: &phone)
+        }
+        pad.vault.chooseSetup(keepMine: false)
+        try await pad.sync()
+        try await phone.sync()
+        #expect(pad.vault.brainKey(for: .claude) == "sk-test-canary")
+        #expect(pad.vault.setupKeysGoingBackRemoves == [.claude])
+        let aside = try #require(pad.vault.setupHere.aside)
+        #expect(aside.wasThisDevice && aside.goBackTitle(device: "iPad") == "Go back to how this iPad was")
+
+        // As the app does: stop syncing, then put it back.
+        var leaving = pad.state
+        let result = await OwnDeviceSync.leave(&leaving, over: pad.client)
+        #expect(result.reached)
+        pad.vault.ownDevices = nil
+        let sent = await Self.tags(zone)
+        pad.vault.goBackSetup()
+        pad.vault.noteSetupChange()
+        #expect(OwnDeviceSync.applySetup(to: &pad.vault).isEmpty)
+        let nothingToSend = pad.vault.readyToSync() == nil
+        let after = await Self.tags(zone)
+        #expect(nothingToSend)
+        #expect(after == sent)
+
+        #expect(pad.vault.brain.kind == .openAI)
+        #expect(pad.vault.policy.grant(for: .calendar).access == .off)
+        #expect(pad.vault.brainKey(for: .openAI) == "sk-pads-own-canary")
+        #expect(pad.vault.brainKey(for: .claude) == nil)
+        #expect(pad.vault.setupHere.aside == nil)
+        try await phone.sync()
+        #expect(phone.vault.brain.kind == .claude)
+        #expect(phone.vault.brainKey(for: .claude) == "sk-test-canary")
+        if threeDevices {
+            try await mac.sync()
+            #expect(mac.vault.brain.kind == .claude)
+            #expect(mac.vault.brainKey(for: .claude) == "sk-test-canary")
+        }
+    }
+
+    @Test func aKeyTypedHereAfterJoiningIsNotTakenAway() async throws {
+        var (_, pad) = try await Self.pair(FakePrivateZone(account: "sam"), pad: Self.setUpPad())
+        pad.vault.chooseSetup(keepMine: false)
+        pad.vault.setBrainKey("sk-typed-on-the-pad", for: .claude)
+        #expect(pad.vault.setupKeysGoingBackRemoves.isEmpty)
+        pad.vault.goBackSetup()
+        #expect(pad.vault.ownDevices == nil)
+        #expect(pad.vault.brainKey(for: .claude) == "sk-typed-on-the-pad")
+    }
+
+    @Test(arguments: [false, true])
+    func goingBackToHowTheOthersWereChangesThemToo(threeDevices: Bool) async throws {
         let zone = FakePrivateZone(account: "sam")
         var (phone, pad) = try await Self.pair(zone, pad: Self.setUpPad())
-        pad.vault.chooseSetup(keepMine: false)
-        #expect(pad.vault.brain.kind == .claude)
-        #expect(pad.vault.brainKey(for: .claude) == "sk-test-canary")
-        let aside = try #require(pad.vault.setupHere.aside)
-        #expect(aside.wasThisDevice && aside.goBackTitle == "Go back to how this device was")
-        try await pad.sync()
-        pad.vault.goBackSetup()
-        #expect(pad.vault.brain.kind == .openAI)
-        // Going back never takes a key away.
-        #expect(pad.vault.brainKey(for: .claude) == "sk-test-canary")
-        #expect(pad.vault.setupHere.aside == nil)
+        var mac = Device("Sam's Mac", zone: zone)
+        if threeDevices {
+            try await Self.join(&mac, to: &phone)
+        }
+        pad.vault.chooseSetup(keepMine: true)
         try await pad.sync()
         try await phone.sync()
         #expect(phone.vault.brain.kind == .openAI)
+        #expect(pad.vault.setupHere.aside?.wasThisDevice == false)
+        #expect(pad.vault.setupKeysGoingBackRemoves.isEmpty)
+        pad.vault.goBackSetup()
+        #expect(pad.vault.ownDevices != nil)
+        #expect(pad.vault.brain.kind == .claude)
+        #expect(pad.vault.brainKey(for: .claude) == "sk-test-canary")
+        try await pad.sync()
+        try await phone.sync()
+        #expect(phone.vault.brain.kind == .claude)
+        if threeDevices {
+            try await mac.sync()
+            #expect(mac.vault.brain.kind == .claude)
+        }
     }
 
     @Test func keepingThisDevicesSetupChangesTheOthersAndSaysSoOnce() async throws {

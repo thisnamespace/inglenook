@@ -46,12 +46,20 @@ extension AppModel {
         Task { await refresh() }
     }
 
-    func goBackSetup() {
-        guard state == .unlocked, !OwnDevicesActivity.shared.syncing else { return }
-        let needs = setupNeeds
+    /// Back to how this device was: it stops syncing first, as with Stop syncing on this device, and nothing put
+    /// back is sent. Back to how the others were: every device follows.
+    func goBackSetup() async {
+        guard state == .unlocked, !OwnDevicesActivity.shared.syncing, let aside = vault.setupHere.aside else { return }
+        var needs = setupNeeds
+        if aside.wasThisDevice {
+            if vault.ownDevices != nil { await switchOffOwnDevices() }
+            guard state == .unlocked, vault.ownDevices == nil else { return }
+            // Apple Health was asked about here already, for what was on then.
+            needs.subtract([.health, .healthSteps, .healthStanding, .healthActivity, .healthWeight])
+        }
         takeSetup { $0.goBackSetup(needing: needs) }
-        syncOwnDevicesNow()
-        Task { await refresh() }
+        if !aside.wasThisDevice { syncOwnDevicesNow() }
+        await refresh()
     }
 
     func forgetSetupAside() {

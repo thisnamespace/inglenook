@@ -102,16 +102,27 @@ struct SetupAsideSection: View {
     @Environment(AppModel.self) private var model
     @State private var asking = false
 
+    private func warning(_ aside: SetupAside) -> String {
+        let device = AppModel.familyDeviceKind, inGroup = model.vault.ownDevices != nil
+        guard aside.wasThisDevice else { return inGroup ? "This changes your other devices too." : "Only this \(device) changes." }
+        var words = inGroup ? "This \(device) goes back to how it was and stops syncing. Your other devices stay as they are."
+            : "Only this \(device) changes."
+        if !model.vault.setupKeysGoingBackRemoves.isEmpty {
+            words += " AI keys it only got from your other devices are removed from it."
+        }
+        return words
+    }
+
     var body: some View {
         if let aside = model.vault.setupHere.aside, !aside.isExpired(at: Date()) {
             Section {
-                Button(aside.goBackTitle) { asking = true }
-                    .confirmationDialog(aside.goBackTitle + "?", isPresented: $asking, titleVisibility: .visible) {
-                        Button("Go back") { model.goBackSetup() }
+                Button(aside.goBackTitle(device: AppModel.familyDeviceKind)) { asking = true }
+                    .confirmationDialog(aside.goBackTitle(device: AppModel.familyDeviceKind) + "?", isPresented: $asking,
+                                        titleVisibility: .visible) {
+                        Button("Go back") { Task { await model.goBackSetup() } }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text(model.vault.ownDevices == nil ? "Only this \(AppModel.familyDeviceKind) changes."
-                             : "Your devices keep one setup, so they all change to match.")
+                        Text(warning(aside))
                     }
             } footer: {
                 FooterText("Kept until \(aside.until.formatted(date: .abbreviated, time: .omitted)).")

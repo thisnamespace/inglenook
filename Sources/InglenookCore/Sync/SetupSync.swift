@@ -85,20 +85,44 @@ extension Vault {
         guard var state = ownDevices, state.isChoosingSetup else { return }
         let aside = state.setup.choose(keepMine: keepMine, local: setupValues().values, by: state.deviceID, now: now)
         ownDevices = state
-        setupHere.aside = SetupAside(at: now, wasThisDevice: !keepMine, values: aside)
+        var kept = aside
+        if !keepMine {
+            // Every key this device had, shared or not, so going back knows which ones came from the others.
+            for kind in BrainKind.allCases where kind.needsAPIKey {
+                kept[SetupBook.keyPrefix + kind.rawValue] = ownBrainKey(for: kind).map { JSONValue.string($0) } ?? .null
+            }
+        }
+        setupHere.aside = SetupAside(at: now, wasThisDevice: !keepMine, values: kept)
         _ = OwnDeviceSync.applySetup(to: &self, needing: needing, now: now)
     }
 
-    /// Puts back the setup that was set aside. In a group it is the newest change, so the other devices follow.
+    /// Puts back the setup that was set aside. How this device was: it stops syncing first, so only it changes,
+    /// its own keys come back and those it only got from the others go. How the others were: in a group it is
+    /// the newest change, so every device follows.
     public mutating func goBackSetup(needing: Set<ConnectorID> = [], now: Date = Date()) {
         guard let aside = setupHere.aside, !aside.isExpired(at: now) else { return }
-        // A key added since stays: going back never takes one away.
-        let values = aside.values.filter { !($0.key.hasPrefix(SetupBook.keyPrefix) && $0.value == .null) }
-        applySetup(values, needing: needing)
+        let removed = setupKeysGoingBackRemoves
+        if aside.wasThisDevice { ownDevices = nil }
+        applySetup(aside.values.filter { !$0.key.hasPrefix(SetupBook.keyPrefix) }, needing: needing)
+        // A null never takes a key away by itself: only one that came from the others goes, and only here.
+        for kind in BrainKind.allCases where kind.needsAPIKey {
+            if case .string(let key)? = aside.values[SetupBook.keyPrefix + kind.rawValue] { setBrainKey(key, for: kind) }
+        }
+        for kind in removed { setBrainKey(nil, for: kind) }
         setupHere.aside = nil
         if var state = ownDevices {
             state.noteSetup(setupValues(), now: now)
             ownDevices = state
+        }
+    }
+
+    /// The AI keys going back would remove from this device: it had none before, and has the one the others sent.
+    public var setupKeysGoingBackRemoves: [BrainKind] {
+        guard let aside = setupHere.aside, aside.wasThisDevice else { return [] }
+        return BrainKind.allCases.filter { kind in
+            let name = SetupBook.keyPrefix + kind.rawValue
+            guard aside.values[name] == .null, let key = ownBrainKey(for: kind) else { return false }
+            return aside.fromGroup[name] == OwnDeviceMerge.digest(Data(key.utf8))
         }
     }
 
@@ -131,6 +155,12 @@ extension OwnDeviceSync {
             let incoming = state.setup.incoming(local)
             if incoming.isEmpty { break }
             vault.applySetup(incoming, needing: needing)
+            // Which keys came from the others, for going back.
+            for (name, value) in incoming where name.hasPrefix(SetupBook.keyPrefix) {
+                if case .string(let key) = value, vault.setupHere.aside?.wasThisDevice == true {
+                    vault.setupHere.aside?.fromGroup[name] = OwnDeviceMerge.digest(Data(key.utf8))
+                }
+            }
             let after = vault.setupValues().values
             for name in incoming.keys {
                 if let value = after[name] { state.setup.mine[name] = value }

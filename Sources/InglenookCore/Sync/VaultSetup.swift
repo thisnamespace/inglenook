@@ -36,12 +36,14 @@ public struct SetupAside: Codable, Sendable, Equatable {
     /// True when it is how this device was, false when it is how the others were.
     public var wasThisDevice: Bool
     var values: [String: JSONValue]
+    /// A fingerprint of each AI key this device has taken from the others since, by the key's setting.
+    var fromGroup: [String: Data] = [:]
 
     public var until: Date { at.addingTimeInterval(Double(Self.days) * 86_400) }
     public func isExpired(at now: Date) -> Bool { now >= until }
 
-    public var goBackTitle: String {
-        wasThisDevice ? "Go back to how this device was" : "Go back to how your other devices were"
+    public func goBackTitle(device: String) -> String {
+        wasThisDevice ? "Go back to how this \(device) was" : "Go back to how your other devices were"
     }
 }
 
