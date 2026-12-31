@@ -434,7 +434,12 @@ class FlowTestCase: XCTestCase {
     func choose(_ choice: String, for picker: String, iOSMayAsk: Bool = false,
                 file: StaticString = #filePath, line: UInt = #line) {
         reach(button(startingWith: picker), file: file, line: line)
-        app.buttons[choice].firstMatch.tap()
+        // The one in the menu: a screen under the form can have a button of the same name, as Calendar has Everyone.
+        let options = app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", choice, choice))
+        let open = Date().addingTimeInterval(3)
+        var option: XCUIElement?
+        repeat { option = options.allElementsBoundByIndex.last { $0.isHittable } } while option == nil && Date() < open
+        (option ?? options.firstMatch).tap()
         let chosen = app.buttons.matching(NSPredicate(
             format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)", picker, choice, choice)).firstMatch
         // iOS asks the first time a source is turned on, unless the simulator was given the
