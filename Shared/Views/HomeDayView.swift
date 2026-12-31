@@ -163,8 +163,8 @@ struct HomeDayView: View {
             VStack(alignment: .leading, spacing: 12) { SystemRefusedRows(id: .calendar, chooseAgain: false) }.homeCard()
         }
         if !home.today.rows.isEmpty {
+            // No identifier here: on the whole card it takes the place of its rows' own.
             HomeDayCard(rows: home.today.rows, day: now, now: now, open: { viewing = $0 }, openDinner: { show(.meals) })
-                .accessibilityIdentifier("home-day")
         }
         // With nothing more at a set time, what comes next.
         if let ahead = home.today.ahead {
