@@ -47,10 +47,10 @@ extension AppModel {
         return leaveByTimes
     }
 
-    /// Today's to-dos and the late ones, with a tick still on show until its moment is over.
+    /// Today's to-dos and the late ones. One just ticked stays, struck through, until Reminders has it.
     private func homeToDos() -> [FamilyReminder] {
         let board = toDoBoard()
-        return ticks.listed(board.items(.overdue) + board.items(.today), now: Date())
+        return board.items(.overdue) + board.items(.today)
     }
 
     func homeMoment(now: Date) -> HomeMoment {

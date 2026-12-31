@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-/// Ticking off shows at once, stays a moment, then leaves with Undo; Reminders is written after.
+/// Ticking off shows at once and stays in its place, with Undo; Reminders is written after.
 /// Invented reminders only.
 @Suite("Ticking off")
 struct TickQueueTests {
@@ -10,15 +10,12 @@ struct TickQueueTests {
     let milk = FamilyReminder(id: "r2", title: "Buy milk", listID: "l")
     let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test func aTickStaysAMomentThenLeavesWithUndo() {
+    @Test func aTickShowsAtOnceAndIsNoLongerCounted() {
         var queue = TickQueue()
         queue.tick(bins, at: start)
-        #expect(queue.isTicked("r1"))
-        #expect(queue.listed([bins, milk], now: start.addingTimeInterval(0.5)).map(\.id) == ["r1", "r2"])
-        #expect(queue.undoable(now: start.addingTimeInterval(0.5)) == nil)
-        let later = start.addingTimeInterval(TickQueue.leaveAfter)
-        #expect(queue.listed([bins, milk], now: later).map(\.id) == ["r2"])
-        #expect(queue.undoable(now: later).map(TickQueue.line) == "Done: Bins out")
+        #expect(queue.isTicked("r1") && !queue.isTicked("r2"))
+        #expect(queue.stillToDo([bins, milk]).map(\.id) == ["r2"])
+        #expect(TickQueue.line(for: bins) == "Done: Bins out")
     }
 
     @Test func undoMeansNothingIsWritten() {
@@ -27,24 +24,28 @@ struct TickQueueTests {
         let undone = queue.undo("r1")
         #expect(undone)
         #expect(!queue.isTicked("r1"))
+        #expect(queue.wait(now: start) == nil)
         let due = queue.due(now: start.addingTimeInterval(TickQueue.undoFor))
         #expect(due.isEmpty)
-        #expect(queue.listed([bins], now: start.addingTimeInterval(2)).map(\.id) == ["r1"])
+        #expect(queue.stillToDo([bins]).map(\.id) == ["r1"])
     }
 
-    @Test func itIsWrittenOnceUndoHasHadItsTime() {
+    /// One after another down a list: nothing moves until the last has had its Undo time, then all of it at once.
+    @Test func ticksAreWrittenTogetherOnceTheNewestHasHadItsTime() {
         var queue = TickQueue()
         queue.tick(bins, at: start)
         queue.tick(milk, at: start.addingTimeInterval(3))
         // Ticking again while it waits changes nothing.
-        queue.tick(bins, at: start.addingTimeInterval(1))
+        queue.tick(bins, at: start.addingTimeInterval(4))
         #expect(queue.ticks.count == 2)
-        let early = queue.due(now: start.addingTimeInterval(TickQueue.undoFor - 0.1))
+        #expect(queue.wait(now: start.addingTimeInterval(3)) == TickQueue.undoFor)
+        let early = queue.due(now: start.addingTimeInterval(TickQueue.undoFor + 2.5))
         #expect(early.isEmpty)
-        let due = queue.due(now: start.addingTimeInterval(TickQueue.undoFor))
-        #expect(due.map(\.id) == ["r1"])
-        // Still out of the list until Reminders is read again with it ticked.
-        #expect(queue.listed([bins], now: start.addingTimeInterval(TickQueue.undoFor)).isEmpty)
+        let end = start.addingTimeInterval(TickQueue.undoFor + 3)
+        let due = queue.due(now: end)
+        #expect(due.map(\.id) == ["r1", "r2"])
+        // Still ticked in its place until Reminders is read again with it done.
+        #expect(queue.isTicked("r1"))
         queue.written("r1")
         #expect(queue.ticks.map(\.id) == ["r2"])
         // As Inglenook locks, whatever is waiting is written.
@@ -54,12 +55,19 @@ struct TickQueueTests {
     }
 
     @Test func undoCanBeOfferedForLonger() {
-        #expect(TickQueue().undoLasts == TickQueue.undoFor)
-        var queue = TickQueue(undoLasts: 20)
-        queue.tick(bins, at: start)
+        var queue = TickQueue()
+        queue.tick(bins, at: start, undoLasts: 20)
         let early = queue.due(now: start.addingTimeInterval(19)), late = queue.due(now: start.addingTimeInterval(20))
         #expect(early.isEmpty)
         #expect(late.map(\.id) == ["r1"])
-        #expect(queue.undoable(now: start.addingTimeInterval(19))?.id == "r1")
+    }
+
+    @Test func onlyASearchThatFindsNothingSaysNoMatches() {
+        #expect(ToDoEmpty.of(hasAny: false, showsAny: false, search: "") == .nothingToDo)
+        #expect(ToDoEmpty.of(hasAny: false, showsAny: false, search: "bins") == .nothingToDo)
+        #expect(ToDoEmpty.of(hasAny: true, showsAny: false, search: " bins ") == .noMatches("bins"))
+        // Nothing was searched for, so nothing failed to match.
+        #expect(ToDoEmpty.of(hasAny: true, showsAny: false, search: " ") == nil)
+        #expect(ToDoEmpty.of(hasAny: true, showsAny: true, search: "bins") == nil)
     }
 }

@@ -279,9 +279,7 @@ struct ChildChoresView: View {
     private var book: StarBook { model.vault.stars }
 
     var body: some View {
-        // Read, so a ticked chore leaves the list when its moment is over.
-        let _ = model.tickMoments
-        let chores = ChildChores.build(model.ticks.listed(model.remindersForOthers, now: Date()), person: person, now: Date(),
+        let chores = ChildChores.build(model.remindersForOthers, person: person, now: Date(),
                                        calendar: .current)
         List {
             starsSection
@@ -324,7 +322,8 @@ struct ChildChoresView: View {
         // the end of a list.
         .contentMargins(.bottom, 24, for: .scrollContent)
         .safeAreaInset(edge: .bottom) {
-            if let award = model.lastStar { StarBanner(award: award) }
+            // One bar at a time.
+            if let award = model.lastStar, ResultDesk.shared.line == nil { StarBanner(award: award) }
         }
         .animation(.default, value: model.lastStar?.id)
         // The prize is felt as well as seen, as on To do. With Reduce Motion the count just changes.
@@ -332,8 +331,7 @@ struct ChildChoresView: View {
             awarded == nil || reduceMotion ? nil : .success
         }
         .resultBanner($notice, problem: problem, undo: undo)
-        .undoesDeletedReminder()
-        .undoesTick()
+        .saysWhatHappened()
         .confirmationDialog(choosing.map { "Trade \(StarWords.count($0.stars)) for \($0.name)?" } ?? "",
                             isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
                             titleVisibility: .visible, presenting: choosing) { reward in

@@ -48,6 +48,7 @@ struct PeopleView: View {
         // Names feed the briefing, so bring the widget and notifications up to date.
         .onDisappear { Task { await model.refresh() } }
         .lookPage()
+        .saysWhatHappened()
     }
 }
 

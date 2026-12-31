@@ -16,7 +16,6 @@ struct ProfilesSection: View {
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
                 StageQuestionRow(personID: profile.id)
             }
-            DeletedProfileRow()
             if book.people.isEmpty {
                 NavigationLink("Add someone") { AddPersonView() }
                     .accessibilityIdentifier("people-add-first")
@@ -61,7 +60,7 @@ struct StageQuestionRow: View {
 }
 
 /// A profile's row, which opens it. Swiping it away asks first, as the profile's own Delete does,
-/// and Undo then puts it back (`DeletedProfileRow`).
+/// and Undo then puts it back (`AppModel.deleteProfile`), on a screen with `saysWhatHappened`.
 struct DeletableProfileRow: View {
     @Environment(AppModel.self) private var model
     let profile: FamilyProfile
@@ -92,33 +91,6 @@ struct DeletableProfileRow: View {
                  + model.storyStays(profile.id) + model.asksFirst(deleting: profile.id))
         }
         .alert(OwnerChange.refused, isPresented: $refused) { Button("OK", role: .cancel) {} }
-    }
-}
-
-/// "Deleted Percy's profile", with Undo, under the profiles just after one was swiped away.
-struct DeletedProfileRow: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        if let deleted = model.deletedProfile {
-            HStack {
-                Label(deleted.message, systemImage: "trash")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Undo") { model.undoDeleteProfile(deleted) }
-                    .buttonStyle(.borderless)
-                    .frame(minWidth: 44, minHeight: 44)
-                Button {
-                    model.dismissDeletedProfile()
-                } label: {
-                    Image(systemName: "xmark")
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .tint(.primary)
-                .accessibilityLabel("Dismiss")
-            }
-        }
     }
 }
 
@@ -627,7 +599,6 @@ struct KnowsProfilesSections: View {
             ForEach(book.people) { profile in
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
             }
-            DeletedProfileRow()
             NavigationLink(SettingsPlace.people.title) { PeopleView() }
             if !book.answeredNames.isEmpty {
                 Text("You've said who these calendar names mean: \(book.answeredNames.formatted(.list(type: .and)))").fixedSize(horizontal: false, vertical: true)

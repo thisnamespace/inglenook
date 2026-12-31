@@ -32,9 +32,7 @@ struct BillsView: View {
     }
 
     var body: some View {
-        // Read, so one ticked off leaves the list when its moment is over.
-        let _ = model.tickMoments
-        let open = model.ticks.listed(model.reminders, now: Date())
+        let open = model.reminders
         let items = DueRules.items(in: open, extras: model.billNotes)
         let page = BillsPage.build(items, now: Date(), calendar: .current)
         List {
@@ -116,8 +114,7 @@ struct BillsView: View {
             }
         }
         .resultBanner($notice)
-        .undoesDeletedReminder()
-        .undoesTick()
+        .saysWhatHappened()
         .sheet(item: $editing) { BillForm(subject: $0).talksInFront() }
         .moneySheet($moneySheet)
         .sheet(isPresented: $readingStatement) {
@@ -281,7 +278,7 @@ private struct BillRow: View {
 
     private var lines: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(item.title)
+            Text(item.title).strikethrough(isTicked)
             Text(item.due.map { Bills.when($0, now: Date(), calendar: .current) } ?? "No date yet, so it can't remind you")
                 .foregroundStyle(Brand.inkMuted)
             if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted) }
@@ -319,7 +316,9 @@ private struct BillRow: View {
                 Button("Delete") { confirmingDelete = true }.tint(.red)
             }
         }
-        .confirmationDialog("Delete \(item.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+        // An alert, as for any reminder: on an iPhone a dialog has no Cancel.
+        .alert("Delete \(item.title)?", isPresented: $confirmingDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 guard let reminder else { return }
                 do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
@@ -327,6 +326,7 @@ private struct BillRow: View {
         } message: {
             Text("It goes from Reminders on every device that shares the list, with any repeats, and its price goes from Inglenook. This doesn't cancel the bill itself.")
         }
+        .holdsTicks(confirmingDelete, for: item.id)
         .task(id: item) { trip = model.passportWarning(for: item) }
     }
 }

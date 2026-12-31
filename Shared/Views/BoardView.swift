@@ -62,8 +62,6 @@ struct EveryoneView: View {
             .sheet(item: $editingReminder) { seed in ReminderEditorView(seed: seed).talksInFront() }
             .opensEvents($viewing, clashes: clashes(Date()))
             .stageProblem($problem)
-            .undoesDeletedReminder()
-            .undoesTick()
             .onChange(of: chosenDay, initial: true) { load() }
             .onChange(of: model.calendarReads) { load() }
             // As Inglenook locks, another day goes from memory with the rest.
@@ -88,8 +86,8 @@ struct EveryoneView: View {
 
     private func page(now: Date) -> some View {
         let shown = self.shown(now), isToday = self.isToday(now), events = self.events(now)
-        let _ = model.tickMoments
-        let open = model.ticks.listed(model.remindersForOthers, now: now)
+        // One just ticked off keeps its place, struck through, until its Undo is over.
+        let open = model.remindersForOthers
         // Another day is built from its start, so the whole of it is there.
         let day = BoardDay.build(now: isToday ? now : shown, events: events,
                                  reminders: isToday ? open : WeekStrip.reminders(open, on: shown, calendar: .current),

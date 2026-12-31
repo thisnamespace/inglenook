@@ -93,9 +93,12 @@ struct EventEditorView: View {
     /// Whether the event being changed is one of a series, asked of the calendar as the form opens.
     @State private var repeats = false
     @FocusState private var titleFocused: Bool
-    /// Asks to delete the event being changed, once the form has closed. Nil where the screen
+    /// Deletes the event being changed, once the question has been answered here. Nil where the screen
     /// behind has no delete to offer.
-    private var onDelete: (() -> Void)?
+    private var onDelete: ((EventDelete) -> Void)?
+    /// The event being changed, to ask about deleting. Nil for a new one, and for a form put back after a lock.
+    private let existing: FamilyEvent?
+    @State private var deleting: FamilyEvent?
     /// Told when the event starts, once it is saved, so Today can show that day.
     private var onSaved: ((Date) -> Void)?
     /// The form as it opened, so a lock keeps a change to an event only once there is one. Nil for
@@ -117,7 +120,7 @@ struct EventEditorView: View {
     /// the person's own changes make Cancel ask first.
     @State private var baseline: KeptEvent?
 
-    init(seed: EditorSeed, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
+    init(seed: EditorSeed, onDelete: ((EventDelete) -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
         func kept(_ draft: EventDraft) -> KeptEvent {
             // A new event starts as a one-off with no alerts. One being changed reads its own as the form opens.
             let new = seed.existing == nil
@@ -132,7 +135,7 @@ struct EventEditorView: View {
         // calendar has it: Save is ready, and a lock keeps the change.
         let started = seed.existing.map { kept(EditorSeed.draft(of: $0)) } ?? opened
         self.init(kept: opened, started: started, timeFirst: seed.timeFirst, onDelete: onDelete, onSaved: onSaved,
-                  withCopies: seed.existing.flatMap { $0.changeableCopies.count > 1 ? $0 : nil })
+                  existing: seed.existing)
     }
 
     /// The form as it was left when Inglenook locked.
@@ -140,9 +143,10 @@ struct EventEditorView: View {
         self.init(kept: kept, started: nil, onSaved: onSaved)
     }
 
-    private init(kept: KeptEvent, started: KeptEvent?, timeFirst: Bool = false, onDelete: (() -> Void)? = nil,
-                 onSaved: ((Date) -> Void)? = nil, withCopies: FamilyEvent? = nil) {
-        self.withCopies = withCopies
+    private init(kept: KeptEvent, started: KeptEvent?, timeFirst: Bool = false, onDelete: ((EventDelete) -> Void)? = nil,
+                 onSaved: ((Date) -> Void)? = nil, existing: FamilyEvent? = nil) {
+        self.existing = existing
+        withCopies = existing.flatMap { $0.changeableCopies.count > 1 ? $0 : nil }
         openedInCalendar = kept.existingID == nil || kept.calendarID.isEmpty ? nil : kept.calendarID
         self.onDelete = onDelete
         self.onSaved = onSaved
@@ -270,14 +274,8 @@ struct EventEditorView: View {
                 // What a change does to a series is said only on an event that is one of a series.
                 if existingID != nil, onDelete != nil || repeats {
                     Section {
-                        if let onDelete {
-                            // The second tap a delete always takes is asked by the screen behind,
-                            // once this form has closed (rule 4).
-                            DangerButton("Delete event") {
-                                dismiss()
-                                onDelete()
-                            }
-                        }
+                        // The second tap a delete always takes is asked over the form, so Cancel stays on it (rule 4).
+                        if onDelete != nil, let existing { DangerButton("Delete event") { deleting = existing } }
                     } footer: {
                         if repeats {
                             FooterText("This event repeats. Save and Delete ask whether it's only this one, or this and later ones.")
@@ -306,6 +304,10 @@ struct EventEditorView: View {
                 Button(EventSpan.futureEvents.title(deleting: false)) { save(span: .futureEvents) }
             } message: {
                 Text(EventSpan.question(deleting: false, changesRepeat: !spans.contains(.thisEvent)))
+            }
+            .asksToDelete($deleting) { asked in
+                onDelete?(asked)
+                dismiss()
             }
             // The same event in several calendars: one card, and the change waits for its tap.
             .confirmationDialog("Change every copy?", isPresented: $askingCopies, titleVisibility: .visible,
@@ -401,9 +403,7 @@ struct EventEditorView: View {
     /// on the form applies to the event opened.
     private func save(allCopiesOf event: FamilyEvent) {
         do {
-            _ = try model.changeEventCopies(draft, from: original ?? EditorSeed.draft(of: event), calendarID: calendarID.isEmpty ? nil : calendarID, event: event)
-            onSaved?(draft.start)
-            dismiss()
+            finish(try model.changeEventCopies(draft, from: original ?? EditorSeed.draft(of: event), calendarID: calendarID.isEmpty ? nil : calendarID, event: event))
         } catch {
             self.error = error.localizedDescription
         }
@@ -414,12 +414,20 @@ struct EventEditorView: View {
         if withCopies != nil { askingCopies = true } else { save() }
     }
 
+    /// Says what was saved, at the foot of the screen behind, and closes.
+    private func finish(_ said: String) {
+        // First, so that a screen with words of its own for it has the last word.
+        ResultDesk.shared.say(said)
+        onSaved?(draft.start)
+        dismiss()
+    }
+
     private func save(span: EventSpan = .thisEvent) {
         do {
-            _ = try model.addEvent(draft, from: original, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID,
-                                   span: span)
-            onSaved?(draft.start)
-            dismiss()
+            let said = try model.addEvent(draft, from: original, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID,
+                                          span: span)
+            // With its day, since that may not be the day on show.
+            finish("\(said), \(draft.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
         } catch {
             self.error = error.localizedDescription
         }

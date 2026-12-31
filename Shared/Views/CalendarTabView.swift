@@ -43,6 +43,8 @@ struct CalendarTabView: View {
             // One title on all three, and each says its day or week on its own page, so the control under the bar stays put.
             .navigationTitle(MainPlace.calendar.title)
             .safeAreaInset(edge: .top, spacing: 0) { CalendarShowPicker(shows: $shows) }
+            // Whichever way it is shown, for an event added, changed or deleted here.
+            .saysWhatHappened()
             // The same ground as the lists on the other tabs, with the cards raised on it.
             .background(Surface.page)
             #if os(iOS)

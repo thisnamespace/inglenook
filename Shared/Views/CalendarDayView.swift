@@ -20,20 +20,14 @@ struct CalendarDayView: View {
     @State private var now = Date()
     /// The event waiting for its delete to be confirmed.
     @State private var deleting: FamilyEvent?
-    /// Asked for on the form, and asked about once it has closed.
-    @State private var deleteAfterEditing: FamilyEvent?
     /// The events of a week paged to, read live as it comes on show and dropped as it goes
     /// (rule 6). The week that starts today is `model.events`, and is not held twice.
     @State private var weekEvents: [FamilyEvent] = []
     /// The event open to read.
     @State private var viewing: FamilyEvent?
-    /// The event whose form opens once the sheet that shows it has closed.
-    @State private var editAfterViewing: FamilyEvent?
     /// The row the summary line asked to show, scrolled to and then put back to nil.
     @State private var scrollTarget: String?
     @Environment(\.openTab) private var openTab
-    /// A clashing event to open in the form at a new time, once its sheet has closed.
-    @State private var moveAfterViewing: EditorSeed?
     /// The to-do open in its form, from a row under To do, as To do's own rows open it.
     @State private var editingReminder: ReminderSeed?
     #if DEBUG
@@ -144,15 +138,9 @@ struct CalendarDayView: View {
                     now = Date()
                 }
             }
-            .sheet(item: $editor, onDismiss: {
-                if let event = deleteAfterEditing {
-                    deleteAfterEditing = nil
-                    deleting = event
-                }
-            }) { seed in
+            .sheet(item: $editor) { seed in
                 // The day moves to the one the event is now on, so it is there to see.
-                EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleteAfterEditing = event } },
-                                onSaved: { show($0) })
+                EventEditorView(seed: seed, onDelete: { delete($0) }, onSaved: { show($0) })
                     .talksInFront()
             }
             // A day picked with Go to date, or the one an event was added to.
@@ -164,19 +152,10 @@ struct CalendarDayView: View {
             .onChange(of: model.state == .unlocked) { loadWeek(showing: selectedDay) }
             // Weeks are counted from today, so at midnight the day on show may be in another one.
             .onChange(of: Calendar.current.startOfDay(for: now)) { loadWeek(showing: selectedDay) }
-            // An event, opened to read. Edit closes it, and then the form opens.
-            .sheet(item: $viewing, onDismiss: {
-                if let event = editAfterViewing {
-                    editAfterViewing = nil
-                    editor = EditorSeed(editing: event)
-                }
-                if let seed = moveAfterViewing {
-                    moveAfterViewing = nil
-                    editor = seed
-                }
-            }) { event in
-                EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil,
-                                clashes: shownClashes, onMove: { moveAfterViewing = $0 })
+            // An event, opened to read, with its form over it.
+            .sheet(item: $viewing) { event in
+                EventDetailView(event: event, mayChange: model.canChange(event), clashes: shownClashes,
+                                onSaved: { show($0) }, onDelete: { delete($0) })
                     .talksInFront()
             }
             #if DEBUG
@@ -209,11 +188,14 @@ struct CalendarDayView: View {
                 await model.refresh()
                 loadWeek(showing: selectedDay)
             }
-            .asksToDelete($deleting) { loadWeek(showing: selectedDay) }
+            .asksToDelete($deleting) { delete($0) }
             .resultBanner($message, problem: messageIsProblem)
-            .undoesDeletedReminder()
-            .undoesTick()
         }
+    }
+
+    /// Deletes an event once that was said yes to, and reads a week paged to again. `CalendarTabView` says what happened.
+    private func delete(_ asked: EventDelete) {
+        model.delete(asked) { loadWeek(showing: selectedDay) }
     }
 
     /// What matters on the day on show, in one short line, each part opening what it names. Worked
@@ -340,8 +322,7 @@ struct CalendarDayView: View {
     @ViewBuilder private var otherDaySections: some View {
         daySection(selectedDay).readingColumn(.first)
 
-        let _ = model.tickMoments
-        let due = model.ticks.listed(WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current), now: Date())
+        let due = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current)
         if !due.isEmpty {
             Section {
                 ForEach(due) { reminder in
@@ -413,9 +394,7 @@ struct CalendarDayView: View {
     /// Overdue and due today, for everyone.
     private var toDoNow: [FamilyReminder] {
         let board = model.toDoBoard()
-        // A row ticked a moment ago stays, ticked, then leaves, as on To do.
-        let _ = model.tickMoments
-        return model.ticks.listed(board.items(.overdue) + board.items(.today), now: Date())
+        return board.items(.overdue) + board.items(.today)
     }
 
     /// The week's name, "Week A", on today and on the first day of each new week. Nil otherwise.

@@ -36,7 +36,7 @@ struct StatementView: View {
 
     /// The bills as they are now, so one just named here is known at once.
     private var listed: [DueItem] {
-        let now = model.remindersOn ? DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes) : []
+        let now = model.remindersOn ? DueRules.items(in: model.ticks.stillToDo(model.reminders), extras: model.billNotes) : []
         return now.isEmpty ? bills : now
     }
 

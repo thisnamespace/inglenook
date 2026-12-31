@@ -1427,6 +1427,7 @@ struct KnowsView: View {
             }
             .lookRows()
         }
+        .saysWhatHappened()
         .pushedTitle("What Inglenook knows")
         .lookPage()
     }

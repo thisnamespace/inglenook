@@ -11,11 +11,15 @@ struct PersonPage: View {
     var title: String?
 
     var body: some View {
-        if let person = model.vault.profiles.profile(personID) {
-            page(person)
-        } else {
-            Text("This person has been deleted.").navigationTitle("Family")
+        Group {
+            if let person = model.vault.profiles.profile(personID) {
+                page(person)
+            } else {
+                Text("This person has been deleted.").navigationTitle("Family")
+            }
         }
+        // Deleted on their profile, which comes back to this, with Undo.
+        .saysWhatHappened()
     }
 
     private func page(_ person: FamilyProfile) -> some View {
@@ -234,7 +238,6 @@ private struct PersonCalendarPage: View {
         let name = model.vault.profiles.profile(personID)?.name ?? ""
         let calendarOn = model.vault.policy.allows(.read, on: .calendar)
         let events = calendarOn ? model.events.filter { $0.person == name } : []
-        let _ = model.tickMoments
         let toDo = model.toDoBoard(for: name).sections.filter { $0.kind != .done }.flatMap(\.items)
         List {
             Section {
@@ -254,7 +257,7 @@ private struct PersonCalendarPage: View {
             .lookRows()
             if !toDo.isEmpty {
                 Section {
-                    ForEach(model.ticks.listed(toDo, now: Date())) { reminder in
+                    ForEach(toDo) { reminder in
                         ReminderRow(reminder: reminder, showsPerson: false, onError: { problem = $0 })
                     }
                 } header: {
@@ -265,6 +268,7 @@ private struct PersonCalendarPage: View {
         }
         .pushedTitle(Self.title(for: name, isYou: personID == model.vault.profiles.owner))
         .opensEvents($viewing)
+        .saysWhatHappened()
         .stageProblem($problem)
         .lookPage()
     }

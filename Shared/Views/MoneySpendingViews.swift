@@ -181,7 +181,7 @@ private struct LiveSpending: ViewModifier {
 extension AppModel {
     /// The bills a month's spending is set against, as the month's page lists them.
     var spendingBills: [DueItem] {
-        remindersOn ? DueRules.items(in: ticks.listed(reminders, now: Date()), extras: billNotes) : []
+        remindersOn ? DueRules.items(in: ticks.stillToDo(reminders), extras: billNotes) : []
     }
 }
 
