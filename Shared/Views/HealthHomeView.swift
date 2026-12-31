@@ -6,6 +6,13 @@ import SwiftUI
 struct HealthHomeView: View {
     @Environment(AppModel.self) private var model
 
+    /// A plan with nothing of Apple Health's behind it says so, and not On.
+    private var planValue: String {
+        if !model.planOn { return "Off" }
+        if model.vault.healthPlan.paused { return "Paused" }
+        return model.activityOn || model.weightOn ? "On" : "Activity and Weight are off"
+    }
+
     var body: some View {
         let followed = model.trackedPeople.count
         Form {
@@ -16,7 +23,7 @@ struct HealthHomeView: View {
                 }
                 .accessibilityIdentifier("health-steps")
                 NavigationLink { HealthPlanView() } label: {
-                    PlaceRow("Health plan", value: !model.planOn ? "Off" : model.vault.healthPlan.paused ? "Paused" : "On", systemImage: "heart.text.square")
+                    PlaceRow("Health plan", value: planValue, systemImage: "heart.text.square")
                 }
                 .accessibilityIdentifier("health-plan")
             } footer: {
@@ -36,12 +43,12 @@ struct HealthHomeView: View {
             Section {
                 if followed > 0 {
                     NavigationLink { TrackingWeekView(days: MealDay.week(of: Date(), calendar: .current)) } label: {
-                        PlaceRow("Tracking for this week", systemImage: "chart.bar")
+                        PlaceRow(TrackingWeekView.title, systemImage: "chart.bar")
                     }
                     .accessibilityIdentifier("health-tracking-week")
                 }
                 NavigationLink { TrackingSettingsView() } label: {
-                    PlaceRow("What each person tracks", value: followed == 0 ? "Off" : followed == 1 ? "1 person" : "\(followed) people", systemImage: "person.2")
+                    PlaceRow(TrackingSettingsView.title, value: followed == 0 ? "Off" : followed == 1 ? "1 person" : "\(followed) people", systemImage: "person.2")
                 }
                 .accessibilityIdentifier("health-tracking")
             } footer: {

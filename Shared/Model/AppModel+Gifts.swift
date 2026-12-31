@@ -8,11 +8,19 @@ extension AppModel {
     /// read live. Nil with none, or once each was put away.
     var giftPrompt: GiftPrompt? {
         guard state == .unlocked, !vault.gifts.people.isEmpty else { return nil }
+        return GiftPrompts.due(vault.gifts, calendarBirthdays: calendarBirthdays, now: HomeClock.now).first
+    }
+
+    /// The birthdays on the calendar in the next three weeks: the week that is held would leave no time to get anything.
+    private var calendarBirthdays: [CalendarBirthday] {
         let ids = sources.birthdayCalendarIDs()
-        // Three weeks ahead: the week that is held would leave no time to get anything.
-        let birthdays = (dayDesk.occasions + events).filter { NudgeBuilder.isBirthday($0, birthdayCalendarIDs: ids) }
+        return (dayDesk.occasions + events).filter { NudgeBuilder.isBirthday($0, birthdayCalendarIDs: ids) }
             .map { CalendarBirthday(title: $0.title, date: $0.start) }
-        return GiftPrompts.due(vault.gifts, calendarBirthdays: birthdays, now: HomeClock.now).first
+    }
+
+    /// Someone's birthday as the calendar has it, for their page of ideas when none was added there. Read live, never kept.
+    func birthdayOnCalendar(of person: GiftPerson) -> Date? {
+        GiftPrompts.onCalendar(person, in: vault.gifts, birthdays: calendarBirthdays, now: HomeClock.now)
     }
 
     /// Someone's collections, by their profile or, without one, their name.

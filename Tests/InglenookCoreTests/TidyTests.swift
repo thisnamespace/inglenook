@@ -217,7 +217,8 @@ struct TidyTests {
             reminders: [TidyReminder(id: "r1", title: "Bins", listID: "chores", isCompleted: true, completed: Self.at(2025, 1, 1))],
             defaultCalendarID: "family", defaultListID: "chores")
         let found = TidyRules.findings(in: library, now: Self.now, calendar: Self.utc)
-        #expect(found.counts == TidyCounts(events: 2, calendars: 6, completedReminders: 1, lists: 4))
+        // The birthdays calendar is iOS's own, and isn't counted.
+        #expect(found.counts == TidyCounts(events: 2, calendars: 5, completedReminders: 1, lists: 4))
         #expect(found.duplicateExtras.count == 1)
         #expect(found.oldReminders.map(\.id) == ["r1"])
         #expect(found.emptyLists.map(\.id) == ["packing", "shopping"])

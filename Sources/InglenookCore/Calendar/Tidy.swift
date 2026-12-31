@@ -238,7 +238,8 @@ public struct TidyLibrary: Sendable, Hashable {
     }
 
     public var counts: TidyCounts {
-        TidyCounts(events: events.count, calendars: calendars.count,
+        // The birthdays calendar is iOS's own, and isn't among the calendars listed anywhere else.
+        TidyCounts(events: events.count, calendars: calendars.filter { !$0.isBirthday }.count,
                    completedReminders: reminders.filter(\.isCompleted).count, lists: lists.count)
     }
 }

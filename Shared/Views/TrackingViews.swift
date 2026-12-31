@@ -23,6 +23,8 @@ extension AppModel {
 
 /// Health, What each person tracks: each person, and what they track.
 struct TrackingSettingsView: View {
+    static let title = "Who tracks what"
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -31,7 +33,7 @@ struct TrackingSettingsView: View {
             Section {
                 if people.isEmpty {
                     NoticeRow("Add the family in Settings, People and invites first")
-                    NavigationLink("Open People") { PeopleView() }
+                    NavigationLink("Open \(SettingsPlace.people.title)") { PeopleView() }
                 }
                 ForEach(people) { person in
                     NavigationLink {
@@ -50,7 +52,7 @@ struct TrackingSettingsView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Tracking")
+        .navigationTitle(Self.title)
         .lookPage()
     }
 
@@ -192,6 +194,8 @@ private struct TargetSection: View {
 
 /// A week as Tracking sees it, for each person this device shows.
 struct TrackingWeekView: View {
+    static let title = "Tracking this week"
+
     @Environment(AppModel.self) private var model
     let days: [String]
 
@@ -243,7 +247,7 @@ struct TrackingWeekView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Tracking")
+        .navigationTitle(Self.title)
         .lookPage()
         .task { await model.readHealthPlan() }
     }

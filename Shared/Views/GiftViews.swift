@@ -361,7 +361,9 @@ struct GiftPersonView: View {
             Picker("Birthday month", selection: Binding(
                 get: { person.birthday?.month },
                 set: { month in set(person, day: person.birthday?.day ?? 1, month: month) })) {
-                Text("Not set").tag(Int?.none)
+                // Home counts down to the calendar's, so this doesn't say there is none.
+                let onCalendar = person.birthday == nil ? model.birthdayOnCalendar(of: person) : nil
+                Text(onCalendar.map { "\($0.formatted(.dateTime.day().month(.abbreviated))), on your calendar" } ?? "Not set").tag(Int?.none)
                 ForEach(1...12, id: \.self) { Text(Self.months[$0 - 1]).tag(Int?.some($0)) }
             }
             if let birthday = person.birthday {
