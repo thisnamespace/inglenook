@@ -57,9 +57,9 @@ struct CalendarTabView: View {
             .settingsWithinReach()
             .toolbar {
                 // The way back from another day, in words, only while one is on show.
-                ToolbarItem(placement: .navigation) {
-                    if calendarOn, day.map({ !Calendar.current.isDateInToday($0) }) ?? false {
-                        Button("Today") { day = nil }
+                if calendarOn, let day, !Calendar.current.isDateInToday(day) {
+                    ToolbarItem(placement: .navigation) {
+                        Button("Today") { self.day = nil }
                             .accessibilityIdentifier("today.back")
                             .accessibilityHint("Goes back to today")
                     }

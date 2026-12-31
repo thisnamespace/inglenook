@@ -76,10 +76,11 @@ public struct WeekBoard: Sendable, Equatable {
             sentences.append(line + ".")
         }
 
-        // Only a day that stands out: two level days say nothing.
+        // Only a day that stands out: two level days say nothing. What takes all day doesn't make it busy, and is counted in the
+        // number, which is then the one the day itself shows.
         let counts = ahead.map { (day: $0, count: $0.events.filter { !$0.isAllDay }.count) }.sorted { $0.count > $1.count }
         if counts.count > 1, counts[0].count >= 3, counts[0].count > counts[1].count {
-            sentences.append("\(weekday(counts[0].day.date, calendar)) is the busiest, with \(counts[0].count).")
+            sentences.append("\(weekday(counts[0].day.date, calendar)) is the busiest, with \(counts[0].day.events.count).")
         }
 
         let due = ahead.flatMap { day in day.due.map { (title: $0, day: day.date) } }
