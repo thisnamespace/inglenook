@@ -18,6 +18,8 @@ import Crypto
 // a shop the phone sleeps and wakes all the time, so the list opens again for two hours. Only when it was in front is
 // kept, and nothing that is on it.
 //
+// It opens again on the tab it was on (`tab`), and with nothing to open an unlock leads to Home's day.
+//
 // What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
 // in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe, one of your own books); Capture's
 // drafts not yet added or skipped (`KeptCapture`), never the picture or the text; and the meal week
@@ -53,10 +55,13 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var collectionJob: KeptCollectionJob?
     /// When the shopping list was in front as Inglenook locked. The one thing here with nothing unsaved in it.
     public var shoppingAt: Date?
+    /// The tab what opens again was on. Nil, as in a place kept by an older version, is Home.
+    public var tab: MainPlace?
 
     public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil, askDraft: String? = nil,
                 form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil,
-                capture: KeptCapture? = nil, collectionJob: KeptCollectionJob? = nil, shoppingAt: Date? = nil) {
+                capture: KeptCapture? = nil, collectionJob: KeptCollectionJob? = nil, shoppingAt: Date? = nil,
+                tab: MainPlace? = nil) {
         self.savedAt = savedAt
         self.cleanUp = cleanUp
         self.scanKey = scanKey
@@ -66,9 +71,10 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         self.capture = capture
         self.collectionJob = collectionJob
         self.shoppingAt = shoppingAt
+        self.tab = tab
     }
 
-    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, capture, collectionJob, shoppingAt }
+    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, capture, collectionJob, shoppingAt, tab }
 
     /// Each part on its own: one this build can't read, such as a form a later version added, is
     /// dropped and the rest kept. A place kept before a part existed opens without it.
@@ -83,6 +89,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         capture = try? c.decodeIfPresent(KeptCapture.self, forKey: .capture)
         collectionJob = try? c.decodeIfPresent(KeptCollectionJob.self, forKey: .collectionJob)
         shoppingAt = try? c.decodeIfPresent(Date.self, forKey: .shoppingAt)
+        tab = try? c.decodeIfPresent(MainPlace.self, forKey: .tab)
     }
 
     /// True once a day has passed, or when the date is well in the future, which only a wrong clock gives.
@@ -96,6 +103,12 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     /// Something here would be lost: anything but the shopping list.
     public var holdsUnsaved: Bool {
         cleanUp != nil || askDraft != nil || form != nil || mealWeek != nil || capture != nil || collectionJob != nil
+    }
+
+    /// Something here opens again as a screen or a form, so the tab it was on is kept with it. A question not sent goes
+    /// back in its box on Home.
+    public var opensAgain: Bool {
+        cleanUp != nil || form != nil || mealWeek != nil || capture != nil || shoppingAt != nil
     }
 
     /// Whether the shopping list opens again: it was in front less than two hours ago. Not when the date is well in the
@@ -119,15 +132,18 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     /// The place to keep as Inglenook locks again, with `waiting` still in the vault from before.
     /// Nothing new keeps what was waiting. A Clean up place still waiting for Photos is carried over
     /// when there is no newer one. The older date is kept, so no part is kept for more than a day.
+    /// The tab is the newer one's, where it has one.
     public func keeping(_ waiting: KeptPlace?, now: Date) -> KeptPlace? {
         guard let waiting, !waiting.isExpired(now: now) else { return isEmpty ? nil : self }
         guard holdsUnsaved else {
             var kept = waiting
             kept.shoppingAt = shoppingAt ?? waiting.shoppingAt
+            kept.tab = tab ?? waiting.tab
             return kept
         }
         var merged = self
         merged.shoppingAt = shoppingAt ?? waiting.shoppingAt
+        merged.tab = tab ?? waiting.tab
         if merged.cleanUp == nil, let older = waiting.cleanUp {
             merged.cleanUp = older
             merged.scanKey = waiting.scanKey
@@ -157,6 +173,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         if let mealWeek { lines.append(mealWeek.listing) }
         if let collectionJob { lines.append(collectionJob.listing) }
         if shoppingAt != nil { lines.append("The shopping list was open") }
+        if let tab, opensAgain { lines.append("On the \(tab.title) tab") }
         return lines
     }
 

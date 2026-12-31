@@ -12,6 +12,7 @@ import ContactsUI
 /// The guide: who, what to tap in Shortcuts, a test, and whether it works.
 struct EmailsThatMatterView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.ownTab) private var ownTab
     @State private var typed = ""
     @State private var yours = ""
     @State private var problem: String?
@@ -60,11 +61,12 @@ struct EmailsThatMatterView: View {
         .lookPage()
         .onAppear {
             model.savedEmails.guideIsOpen = true
+            model.savedEmails.guideTab = ownTab ?? model.selectedTab
             // Someone who has listed who matters opens on that.
             if !netIsSet, watch.senders.contains(where: { !$0.isYou }) { net = .chosen }
             netIsSet = true
         }
-        // Going while locked is the lock itself, and it opens again over Home after it.
+        // Going while locked is the lock itself, and it opens again on this tab after it.
         .onDisappear { if model.state == .unlocked { model.savedEmails.guideIsOpen = false } }
         // One may come while this is on screen.
         .task {

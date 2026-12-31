@@ -42,14 +42,32 @@ struct SheetTurnsTests {
         #expect(chore.contains("sheetTurns.closed(.asked)") && !chore.contains("onChange(of: IntentInbox.shared.pendingChore"))
     }
 
-    /// The guide to Emails that matter sends you to Shortcuts. It opens again over Home, after anything unsaved, and
-    /// Settings opens on Settings.
-    @Test func theEmailGuideOpensAgainOverHome() throws {
+    /// The guide to Emails that matter sends you to Shortcuts. It opens again on the tab it was on, after anything
+    /// unsaved.
+    @Test func theEmailGuideOpensAgainOnItsTab() throws {
         let model = try Self.source("Shared/Model/AppModel.swift")
         let restored = try #require(model.range(of: "await restoreKeptPlace()")), guide = try #require(model.range(of: "reopenEmailGuide()"))
         #expect(restored.lowerBound < guide.lowerBound)
         let screens = try Self.source("Shared/Views/ReopenKeptPlace.swift"), settings = try Self.source("Shared/Views/SettingsFront.swift")
         #expect(screens.contains("case .emailGuide:") && screens.contains("case .shopping:"))
         #expect(!settings.contains("EmailGuide"))
+        #expect(try Self.source("Shared/Views/EmailsThatMatterView.swift").contains("savedEmails.guideTab = ownTab"))
+    }
+
+    /// What was put back opens on the pages of the tab it was on, so each tab can open it, and only that one does.
+    @Test func everyTabCanOpenWhatWasOnItAndOnlyOneDoes() throws {
+        for file in ["ConversationStageViews", "CalendarTabView", "FamilyTabView", "SettingsFront"] {
+            let source = try Self.source("Shared/Views/\(file).swift")
+            #expect(source.components(separatedBy: ".reopensKeptPlace(").count == 2, "\(file)")
+        }
+        let app = try Self.source("Shared/InglenookApp.swift"), screens = try Self.source("Shared/Views/ReopenKeptPlace.swift")
+        for tab in ["today", "calendar", "family", "settings"] {
+            #expect(app.components(separatedBy: ".environment(\\.ownTab, AppTab.\(tab))").count == 2, "\(tab)")
+        }
+        #expect(screens.contains("isOn && ownTab == model.reopenTab") && screens.contains("isReady && isHere && model.reopenScreen != nil"))
+        // The tab changes once, and never from under a sheet asked for from outside.
+        #expect(screens.contains("model.sheetTurns.front == .asked ? nil : model.tabToShow") && screens.contains("model.tabToShow = nil"))
+        // Going to the tab isn't leaving the screen.
+        #expect(app.contains("before == model.reopenTab { model.putAwayReopenedScreen() }"))
     }
 }

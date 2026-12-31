@@ -83,8 +83,8 @@ struct ConversationHomeView: View {
         .onAppear(perform: openOnTheDay)
         // Siri or another screen handed something over: the conversation picks each up, so it has to be there.
         .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
-        // A lock put a half-done screen back: it opens over the day, and Back from it is the day.
-        .onChange(of: model.reopenScreen != nil, initial: true) { _, isBack in if isBack { showDay() } }
+        // A lock put a half-done screen back on Home: it opens over the day, and Back from it is the day.
+        .onChange(of: model.reopenScreen != nil && model.reopenTab == .today, initial: true) { _, isBack in if isBack { showDay() } }
         // The Home tab was tapped while on Home, as in Apple's apps: back to the day.
         .onChange(of: homeTaps) { goHome() }
         .onChange(of: stageOpen) { _, open in if !open { model.sawAwayAnswers() } }
