@@ -4,7 +4,16 @@ import Foundation
 /// "-InglenookSeedEveryday", with "-InglenookSeedWebSearch": two invented everyday answers, written as the events
 /// Claude streams. One searches, then gives a list, a table and two sources; the other follows it up.
 enum EverydaySeed {
-    static func lines(for question: String) -> [String] {
+    /// - Parameter sent: the request's body. "Can you see the specs?" is answered from what it carried, so a flow sees
+    ///   whether an earlier message went with the question.
+    static func lines(for question: String, sent: Data? = nil) -> [String] {
+        if question.localizedCaseInsensitiveContains("can you see the specs") {
+            let carried = sent.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            return events(text: carried.contains("Ryzen") ? "Yes. You have a Ryzen in it." : "No, I can't see any specs in our conversation.", search: nil)
+        }
+        if question.localizedCaseInsensitiveContains("should I upgrade") {
+            return events(text: "It depends on what you have now. What is in it?", search: nil)
+        }
         if question.localizedCaseInsensitiveContains("which one") {
             return events(text: "The **thin** one. It is the quickest to make.", search: nil)
         }
