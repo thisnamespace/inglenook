@@ -850,7 +850,8 @@ final class FlowTests: FlowTestCase {
         snap("Choosing a sticker for the frame")
         robot.tap()
         XCTAssertTrue(text(containing: "It's on the frame.").waitForExistence(timeout: 10), "The home didn't say it was done.")
-        XCTAssertTrue(find(text(containing: "All 5 stickers towards Swimming with Gran")), "The sticker isn't on the way to the present.")
+        // The way to the present is over the chores.
+        XCTAssertTrue(findAbove(text(containing: "All 5 stickers towards Swimming with Gran")), "The sticker isn't on the way to the present.")
         XCTAssertTrue(find(app.buttons["Take back, Tidy toys"].firstMatch), "It can't be taken back.")
         XCTAssertTrue(find(text(containing: "They aren't the ones in Reminders")), "It doesn't say which chores these are.")
         snap("Percy's chart")

@@ -21,12 +21,14 @@ struct HomeExtrasLinks: View {
 struct HomeExtrasStatus: View {
     @Environment(AppModel.self) private var model
     let isRead: Bool
+    /// False where what a change did is said at the foot of the screen, since what was tapped is far below this.
+    var saysNote = true
     let look: @MainActor () async -> Void
 
     var body: some View {
         let session = model.homeExtras
         Section {
-            if let note = session.note { NoticeRow(note.words, kind: note.failed ? .problem : .done) }
+            if saysNote, let note = session.note { NoticeRow(note.words, kind: note.failed ? .problem : .done) }
             if !model.vault.homeControlOn {
                 NoticeRow("Control of your home is off on this phone. Switch it on in Settings, Home Assistant.")
             } else if let problem = session.problem {
@@ -102,7 +104,7 @@ struct HomeChartView: View {
         let session = model.homeExtras
         let chart = session.charts?.chart(childID)
         Form {
-            HomeExtrasStatus(isRead: chart != nil || session.charts != nil) { await model.readCharts() }
+            HomeExtrasStatus(isRead: chart != nil || session.charts != nil, saysNote: false) { await model.readCharts() }
             if let charts = session.charts, let chart {
                 path(chart, charts)
                 day(chart)
@@ -114,6 +116,7 @@ struct HomeChartView: View {
         .pushedTitle(chart.map { "\(Possessive.of($0.name)) frame" } ?? "Sticker chart")
         .lookPage()
         .refreshable { await model.readCharts() }
+        .resultBanner(Binding(get: { session.note?.words }, set: { if $0 == nil { session.note = nil } }), problem: session.note?.failed == true)
         .sheet(item: $choosing) { choosing in
             HomeStickerChooser(childID: childID, row: choosing.row, day: choosing.day).talksInFront()
         }
