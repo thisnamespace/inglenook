@@ -56,7 +56,8 @@ extension FlowTests {
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         reach(toDos)
         XCTAssertTrue(app.navigationBars["To do"].waitForExistence(timeout: 5), "To do doesn't open.")
-        XCTAssertTrue(app.buttons["Add reminder"].firstMatch.waitForExistence(timeout: 5), "To do from Home has no Add.")
+        // The Board's seed only reads Reminders, so there is no Add here. Family's page has its View menu either way.
+        XCTAssertTrue(app.buttons["View"].firstMatch.waitForExistence(timeout: 5), "To do from Home isn't Family's page.")
         snap("To do, from Home")
         app.buttons["way-out"].firstMatch.tap()
 
