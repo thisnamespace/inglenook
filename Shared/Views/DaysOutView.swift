@@ -351,58 +351,38 @@ struct OutingRatings: View {
     }
 }
 
-/// On Today, the evening of a day out or after it: how each person liked it, once, and skippable.
+/// On Home, the evening of a day out or after it: how each person liked it, once, and skippable.
 /// Then, where a kind of place was loved twice, a like offered for that person's profile.
-struct HowWasItSection: View {
+struct HomeOutingCard: View {
     @Environment(AppModel.self) private var model
-    /// Home has the bag, and something made, as cards of their own.
-    var alone = false
-    @State private var draft: Outing?
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
+    let now: Date
 
     var body: some View {
-        if !alone {
-            // What to take on the next one, the evening before it.
-            PackForTheDaySection()
-            HowWasTheCraftSection()
-        }
-        if let outing = model.outingToAsk() {
-            Section {
-                OutingRatings(outing: Binding(get: { draft?.id == outing.id ? draft ?? outing : outing }, set: { draft = $0 }))
-                Button("Save") { finish(draft?.id == outing.id ? draft ?? outing : outing) }
-                Button("Skip") { finish(outing) }
-                    .accessibilityHint("It isn't asked again")
-            } header: {
-                SectionHeader("How was \(outing.place.name)?")
-            } footer: {
-                FooterText("Children can be answered for. It makes the next ideas better, stays on this device, and can be changed under Days out.")
+        if let outing = model.outingToAsk(now: now) {
+            HomeNote(card, title: "How was \(outing.place.name)?", also: [HomeNoteChoice("Skip", "xmark") { model.update { $0.outings.set(Self.asked(outing)) } }]) {
+                Button("Say how it was") { door.sheet = .outing(Self.asked(outing)) }
+                    .accessibilityHint("For each person who went. It makes the next ideas better")
             }
-            .lookRows()
         } else if let offer = model.likeToOffer {
-            Section {
-                Text("Add \u{201C}\(offer.kind.plural)\u{201D} to \(offer.person.name)'s likes?")
+            HomeNote(card, title: "Add \u{201C}\(offer.kind.plural)\u{201D} to \(offer.person.name)'s likes?", lines: [HomeNoteLine(words: "From your days out")],
+                     also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.outings.declineLike(offer.kind, for: offer.person.id) } }]) {
                 Button("Add") { model.acceptLike(offer.kind, for: offer.person.id) }
-                Button("No thanks") { model.update { $0.outings.declineLike(offer.kind, for: offer.person.id) } }
-            } header: {
-                SectionHeader("From your days out")
             }
-            .lookRows()
         } else if let offer = model.dislikeToOffer {
-            Section {
-                Text("Add \u{201C}\(offer.kind.plural)\u{201D} to what \(offer.person.name) doesn't like?")
+            HomeNote(card, title: "Add \u{201C}\(offer.kind.plural)\u{201D} to what \(offer.person.name) doesn't like?", lines: [HomeNoteLine(words: "From your days out")],
+                     also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.outings.declineDislike(offer.kind, for: offer.person.id) } }]) {
                 Button("Add") { model.acceptDislike(offer.kind, for: offer.person.id) }
-                Button("No thanks") { model.update { $0.outings.declineDislike(offer.kind, for: offer.person.id) } }
-            } header: {
-                SectionHeader("From your days out")
             }
-            .lookRows()
         }
     }
 
-    private func finish(_ outing: Outing) {
+    /// Asked once, whatever is answered.
+    private static func asked(_ outing: Outing) -> Outing {
         var outing = outing
         outing.asked = true
-        model.update { $0.outings.set(outing) }
-        draft = nil
+        return outing
     }
 }
 

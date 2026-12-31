@@ -14,7 +14,8 @@ extension FlowTests {
     func testWhatWasDoneWhileAwayIsLookedAtBeforeItIsUsed() throws {
         try launch(arguments: Self.away + ["done"])
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open on the day.")
-        XCTAssertTrue(find(awayHeading, swipes: 6), "Home doesn't say what was done.")
+        XCTAssertTrue(awayHeading.waitForExistence(timeout: 5) && awayHeading.isHittable, "What was done isn't on the first screen.")
+        XCTAssertGreaterThan(awayHeading.frame.minY, app.staticTexts["Tomorrow"].firstMatch.frame.minY, "It is over the day.")
         XCTAssertTrue(row("prices").label.contains("2 of 2 found"), "A row doesn't say what came of it: \(row("prices").label)")
         XCTAssertTrue(row("letter").label.contains("2 things found to add"), "The letter's row is wrong: \(row("letter").label)")
         snap("Done while you were away")

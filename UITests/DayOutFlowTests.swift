@@ -76,8 +76,12 @@ final class DayOutFlowTests: FlowTestCase {
     @MainActor
     func testTheEveningBeforeHasTheBag() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut", "evening"])
+        let bag = app.buttons["home-packing"].firstMatch
+        XCTAssertTrue(find(bag, swipes: 8) && bag.label.contains("still to go in"), "Home doesn't say there is a bag to pack.")
+        snap("The bag, on Home")
+        bag.tap()
         let cards = app.buttons["Membership cards"].firstMatch
-        XCTAssertTrue(find(cards, swipes: 8), "Home doesn't say what to take.")
+        XCTAssertTrue(find(cards, swipes: 8), "It doesn't open what to take.")
         cards.tap()
         XCTAssertEqual(cards.value as? String, "In the bag")
         snap("What to take")

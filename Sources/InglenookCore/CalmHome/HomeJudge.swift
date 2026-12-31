@@ -3,9 +3,9 @@ import Foundation
 /// What Home shows now, and what waits under "more".
 public struct HomeDeck: Sendable, Equatable {
     public let moment: HomeMoment
-    /// What always comes first, over the day: a clash today, a check-in that is asking, an allergy.
+    /// What goes over the day: what must be seen, is for today and is still ahead, such as a clash this afternoon.
     public let first: [HomeCardID]
-    /// The few cards under the day.
+    /// The few cards under the day. What must be seen on another day is the first of them.
     public let cards: [HomeCardID]
     /// Under "more", the most useful first.
     public let rest: [HomeCardID]
@@ -14,6 +14,8 @@ public struct HomeDeck: Sendable, Equatable {
     public let answered: Set<HomeCardID>
     /// Something under "more" could be done, though not now.
     public let somethingWaits: Bool
+    /// What is there whatever anyone does, over the day or under it, so there is nothing to learn from its being seen.
+    public let must: Set<HomeCardID>
 
     public var shown: [HomeCardID] { first + cards }
 
@@ -27,7 +29,7 @@ public struct HomeDeck: Sendable, Equatable {
     /// The same without what was put away since. That wasn't dealt with, so it keeps no place.
     public func keeping(_ isOnHome: (HomeCardID) -> Bool) -> HomeDeck {
         HomeDeck(moment: moment, first: first.filter(isOnHome), cards: cards.filter(isOnHome), rest: rest.filter(isOnHome),
-                 answered: answered.filter(isOnHome), somethingWaits: somethingWaits)
+                 answered: answered.filter(isOnHome), somethingWaits: somethingWaits, must: must.filter(isOnHome))
     }
 }
 
@@ -38,9 +40,10 @@ public enum HomeLean: String, Codable, Sendable, CaseIterable, Hashable {
 
 /// Judges what is worth a place on Home. The one place that decides it.
 ///
-/// The order is fixed: what must be seen, then what the person chose always to show, then what to act on before
-/// leaving, today, tomorrow and any time, and in each of those what is due, then what needs a decision, then what is
-/// only useful now. What was chosen for a card, and what Home has learned about it, only choose between cards that are
+/// The day comes first. Only what must be seen, is for today and is still ahead goes over it. Under it the order is
+/// fixed: anything else that must be seen, then what was done while the person was away, then what they chose always to
+/// show, then what to act on before leaving, today, tomorrow and any time, and in each of those what is due, then what
+/// needs a decision, then what is only useful now. What was chosen for a card, and what Home has learned about it, only choose between cards that are
 /// the same in all of that. So nothing learned can go over something due, and nothing that must be seen can be pushed
 /// down. A few at most come forward, and nothing that can wait does unless it was asked for, so a quiet day is a short
 /// screen.
@@ -85,14 +88,17 @@ public enum HomeJudge {
             !repeated.contains(card.id) && isWorthAPlace(card, choices.choice(for: card.id), leans[card.id], moment)
         }.prefix(room)
 
-        let first = putBack(dealtWith, from: last?.first ?? [], into: must.map(\.id))
-        let cards = putBack(dealtWith, from: last?.cards ?? [], into: keptNow.map(\.id) + chosen.map(\.id))
+        let over = must.filter { $0.goesOverTheDay(now: now) }, under = must.filter { !$0.goesOverTheDay(now: now) }
+        let leading = chosen.filter(\.leads), following = chosen.filter { !$0.leads }
+        let first = putBack(dealtWith, from: last?.first ?? [], into: over.map(\.id))
+        let cards = putBack(dealtWith, from: last?.cards ?? [], into: (under + leading + keptNow + following).map(\.id))
         let shown = Set(first + cards)
         let waiting = ranked.filter { !shown.contains($0.id) && !repeated.contains($0.id) }
         let goneFromRest = gone(last?.rest ?? []).filter { !shown.contains($0) }
         return HomeDeck(moment: moment, first: first, cards: cards, rest: putBack(goneFromRest, from: last?.rest ?? [], into: waiting.map(\.id)),
                         answered: Set(dealtWith + goneFromRest),
-                        somethingWaits: waiting.contains { $0.kind == .due || $0.kind == .decision || ($0.id == .part(.toDos) && $0.since != nil) })
+                        somethingWaits: waiting.contains { $0.kind == .due || $0.kind == .decision || ($0.id == .part(.toDos) && $0.since != nil) },
+                        must: Set(must.map(\.id)))
     }
 
     /// Nothing that can wait, unless it was asked for or is opened at this time most weeks. In the evening, only what is
@@ -139,13 +145,13 @@ public enum HomeJudge {
         static func < (one: Rank, other: Rank) -> Bool { one.parts.lexicographicallyPrecedes(other.parts) }
     }
 
-    /// First when it helps, then its kind, then what was chosen or learned. Something that has waited for days goes
+    /// What leads, then when it helps, then its kind, then what was chosen or learned. Something that has waited for days goes
     /// behind, and a time already past counts for nothing. Last, Home's own order.
     private static func rank(_ card: HomeCard, _ weight: Int, _ place: Int, _ now: Date) -> Rank {
         let isStale = card.since.map { now.timeIntervalSince($0) > staleAfter } ?? false
         let left = card.by.map { $0.timeIntervalSince(now) } ?? 0
         let by = left > 0 ? left : Double.greatestFiniteMagnitude
-        return Rank(parts: [Double(card.when.rawValue), Double(card.kind.rawValue), Double(weight), isStale ? 1 : 0, by, Double(place)])
+        return Rank(parts: [card.leads ? 0 : 1, Double(card.when.rawValue), Double(card.kind.rawValue), Double(weight), isStale ? 1 : 0, by, Double(place)])
     }
 
     // MARK: Why

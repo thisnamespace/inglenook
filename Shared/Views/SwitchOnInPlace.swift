@@ -5,9 +5,10 @@ import UIKit
 #endif
 
 // What a tab shows when the source it needs is off or read only, from what the answers already given
-// decide (`SetupAnswers.swift` in core). Never asked: the choice is offered in place, in the words
-// Connections uses, so there is no trip to Settings. Off by choice: a line that
-// opens the source's screen in Settings, and asks nothing. A tap on a choice here is the person's
+// decide (`SetupAnswers.swift` in core). Never asked: one short line that opens the list of what Inglenook
+// may use, to tick and switch on together (`ConnectSeveralView`). Off by choice: a line that
+// opens the source's screen in Settings, and asks nothing. Ask offers the choice in place, since the person
+// has just asked for what the source holds. A tap on a choice there is the person's
 // own switch, written by `setGrant` as Settings writes it, and iOS asks at that moment (rules 1
 // and 3). What a cloud brain may see is not touched.
 
@@ -91,7 +92,9 @@ struct SourceOffRows: View {
     let id: ConnectorID
     /// Today has more to show than the calendar, so there a source off by choice is one line.
     var brief = false
-    @State private var refused = false
+
+    /// The way to the list of ticks, wherever a source nobody has been asked about is missing.
+    static let tickTitle = "Tick what Inglenook may use"
 
     var body: some View {
         switch model.vault.whyOff(id) {
@@ -111,11 +114,14 @@ struct SourceOffRows: View {
                 SourceSettingsLink(id: id)
             }
         case .notAsked:
-            EmptyState(title: id.offTitle, systemImage: id.offSymbol,
-                       message: PrivacyLines.readLine(for: id, policy: model.vault.policy,
-                                                         brains: model.vault.brainsInUse.map(\.kind)))
-            SwitchOnChoices(id: id, refused: $refused)
-            if refused { SystemRefusedRows(id: id) }
+            NavigationLink { ConnectSeveralView() } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Self.tickTitle).foregroundStyle(Color.primary)
+                    Text(id.offTitle).font(.footnote).foregroundStyle(Brand.inkMuted)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("tick-what-it-may-use")
         }
     }
 }
@@ -124,7 +130,6 @@ struct SourceOffRows: View {
 struct SourceOffCard: View {
     @Environment(AppModel.self) private var model
     let id: ConnectorID
-    @State private var refused = false
 
     var body: some View {
         switch model.vault.whyOff(id) {
@@ -151,19 +156,11 @@ struct SourceOffCard: View {
                 .buttonStyle(.plain)
             }
         case .notAsked:
-            VStack(alignment: .leading, spacing: 16) {
-                EmptyState(title: id.offTitle, systemImage: id.offSymbol,
-                           message: PrivacyLines.readLine(for: id, policy: model.vault.policy,
-                                                         brains: model.vault.brainsInUse.map(\.kind)))
-                VStack(alignment: .leading, spacing: 16) {
-                    SwitchOnChoices(id: id, refused: $refused)
-                        .frame(minHeight: 44)
-                    if refused { SystemRefusedRows(id: id) }
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
+            NavigationLink { ConnectSeveralView() } label: {
+                HomeDoorLabel(title: SourceOffRows.tickTitle, line: id.offTitle, systemImage: "checklist.checked")
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("tick-what-it-may-use")
         }
     }
 }

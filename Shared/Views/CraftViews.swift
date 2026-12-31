@@ -319,22 +319,22 @@ struct CraftsKnownView: View {
     }
 }
 
-/// On Home, that evening or after: how it was, in one tap, once.
-struct HowWasTheCraftSection: View {
+/// On Home, that evening or after: how it was, once.
+struct HomeCraftCard: View {
     @Environment(AppModel.self) private var model
+    let card: HomeCard?
+    let now: Date
 
     var body: some View {
-        if let made = model.craftBook.toAsk(now: Date(), calendar: .current) {
-            Section {
-                ForEach(OutingRating.allCases) { rating in
-                    Button(rating == .notForMe ? "Not for us" : rating.label) { model.update { $0.outings.crafts.rate(made.id, rating) } }
+        if let made = model.craftBook.toAsk(now: now, calendar: .current) {
+            HomeNote(card, title: "How was \(made.name.prefix(1).lowercased() + made.name.dropFirst())?", also: []) {
+                HomeAnswers(title: "Say how it was", identifier: "home-craft") {
+                    ForEach(OutingRating.allCases) { rating in
+                        Button(rating == .notForMe ? "Not for us" : rating.label) { model.update { $0.outings.crafts.rate(made.id, rating) } }
+                    }
+                    Button("Skip") { model.update { $0.outings.crafts.rate(made.id, nil) } }
                 }
-                Button("Skip") { model.update { $0.outings.crafts.rate(made.id, nil) } }
-                    .accessibilityHint("It isn't asked again")
-            } header: {
-                SectionHeader("How was \(made.name.prefix(1).lowercased() + made.name.dropFirst())?")
             }
-            .lookRows()
         }
     }
 }

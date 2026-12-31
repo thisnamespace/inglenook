@@ -2,26 +2,31 @@ import XCTest
 
 /// The house (30 Dec 2026), with an invented family: `HouseSeed`.
 extension FlowTests {
-    /// Home's card: what is running low goes on the list with one tap, a filter is done with one, and the line about
-    /// Gran's room is put away. Then there is no card.
+    /// Home's card, one thing at a time: what is running low goes on the list with one tap, a filter is done with one, and
+    /// the line about Gran's room is put away. Then there is no card.
     @MainActor
     func testTheHouseIsDealtWithFromHome() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedHouse"])
-        XCTAssertTrue(find(text(containing: "Nappies may be running low"), swipes: 8), "Home doesn't say what is low.")
+        let card = app.buttons["home-house"].firstMatch
+        @MainActor func says(_ words: String) -> Bool {
+            let told = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", words), object: card)
+            return XCTWaiter().wait(for: [told], timeout: 5) == .completed && (find(card, swipes: 8) || findAbove(card))
+        }
+        XCTAssertTrue(says("Nappies may be running low"), "Home doesn't say what is low.")
         snap("The house on home")
         reach(app.buttons["Add to the list, Nappies"].firstMatch)
-        XCTAssertTrue(text(containing: "Nappies may be running low").waitForNonExistence(timeout: 5), "It is said again once it is on the list.")
+        XCTAssertTrue(says("Water filter: due now") && !card.label.contains("Nappies"), "It is said again once it is on the list.")
         reach(app.buttons["Done today, Water filter"].firstMatch)
-        XCTAssertTrue(text(containing: "Water filter: due now").waitForNonExistence(timeout: 5), "Done didn't move it on.")
-        XCTAssertTrue(find(text(containing: "Gran arrives")), "The washing doesn't say who needs the room.")
+        XCTAssertTrue(says("Gran arrives"), "The washing doesn't say who needs the room.")
+        XCTAssertFalse(card.label.contains("Water filter"), "Done didn't move it on.")
         reach(app.buttons["OK, the washing"].firstMatch)
         // Clothes wait for a day with nothing else to say: what Juno has moved on from is kept for Robin.
-        XCTAssertTrue(find(text(containing: "Juno has moved on from age 5 to 6 clothes")), "What was grown out of isn't mentioned.")
+        XCTAssertTrue(says("Juno has moved on from age 5 to 6 clothes"), "What was grown out of isn't mentioned.")
         reach(app.buttons["Keep for Robin"].firstMatch)
         // Then the better gap for nappies is offered. A no keeps the one there is.
-        XCTAssertTrue(find(text(containing: "Tell you every 7 days, not 10?")), "The better gap isn't offered.")
-        reach(app.buttons["No, keep 10"].firstMatch)
-        XCTAssertTrue(app.buttons["All, The house"].firstMatch.waitForNonExistence(timeout: 5), "The card stays with nothing to say.")
+        XCTAssertTrue(says("Tell you every 7 days, not 10?"), "The better gap isn't offered.")
+        hold(card, choosing: "No, keep 10")
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "The card stays with nothing to say.")
     }
 
     /// The washing, set up from nothing: one day, one place, and it answers.

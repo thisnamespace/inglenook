@@ -143,24 +143,56 @@ struct LunchNotesSection: View {
     }
 }
 
-/// Home, after "Any left?": what it could be, or what it is down for.
-struct LeftoverUseRows: View {
+/// Home, after "Any left?": what it could be, with the first of them on the button, or what it is down for and how to eat
+/// it safely.
+struct HomeLeftoverCard: View {
     @Environment(AppModel.self) private var model
+    let card: HomeCard?
     let leftover: KeptLeftover
+    let finish: () -> Void
 
     var body: some View {
-        let now = Date(), people = model.mealPeople
+        let now = HomeClock.now, today = MealDay.stamp(now, calendar: .current), people = model.mealPeople
+        let note = HomeNoteLine(words: leftover.note(today: today))
         if let planned = model.meals.plannedUse(of: leftover.id) {
-            NoticeRow("On the plan for \(planned.when)", kind: .done)
-            LunchNoteRows(notes: model.meals.lunchNotes(for: planned.dish, on: planned.day, at: planned.slot, people: people, calendar: .current))
+            let safely = model.meals.lunchNotes(for: planned.dish, on: planned.day, at: planned.slot, people: people, calendar: .current)
+            HomeNote(card, title: "On the plan for \(planned.when)", lines: [note] + safely.map { HomeNoteLine(words: $0.text, warns: $0.isWarning) }, also: []) {
+                Button("Done", action: finish)
+            }
+        } else if leftover.frozenOn != nil {
+            HomeNote(card, title: "On the freezer list", lines: [note], also: []) { Button("Done", action: finish) }
         } else {
             let next = model.meals.nextUses(of: leftover.id, people: people, now: now, calendar: .current)
-            ForEach(next.uses) { use in
-                Button(title(use)) { model.setMeals { $0.use(use) } }
-                    .accessibilityIdentifier("use-leftover-\(use.slot.rawValue)")
+            let freeze: [HomeNoteChoice] = leftover.mayBeFrozen(on: today) ? [HomeNoteChoice("Freeze it", "snowflake") { self.freeze(on: today) }] : []
+            let leave = [HomeNoteChoice("Leave it in the fridge", "checkmark", act: finish)]
+            if let person = next.ask {
+                // Only what is safe is offered, so where they have it comes first.
+                let skip = HomeNoteChoice("Don't ask about \(person.name)", "xmark") { model.setMeals { $0.pantry.skipLunchQuestion(for: person.id) } }
+                let also: [HomeNoteChoice] = next.uses.map(choice) + freeze + [skip] + leave
+                HomeNote(card, title: "Can \(person.name)'s lunch be heated there?", lines: [note], also: also) {
+                    HomeAnswers(title: "Answer for \(person.name)", identifier: "lunch-place") {
+                        ForEach(LunchPlace.allCases.filter { $0 != .home || !model.meals.eatsLunchOut(person.id) }, id: \.self) { place in
+                            Button(place.answer) { model.setMeals { $0.pantry.setLunchPlace(place, for: person.id) } }
+                        }
+                    }
+                }
+            } else if let use = next.uses.first {
+                HomeNote(card, title: "In the fridge", lines: [note], also: next.uses.dropFirst().map(choice) + freeze + leave) {
+                    Button(title(use)) { model.setMeals { $0.use(use) } }
+                        .accessibilityIdentifier("use-leftover-\(use.slot.rawValue)")
+                }
+            } else if !freeze.isEmpty {
+                HomeNote(card, title: "In the fridge", lines: [note], also: leave) { Button("Freeze it") { self.freeze(on: today) } }
+            } else {
+                HomeNote(card, title: "In the fridge", lines: [note], also: []) { Button("Done", action: finish) }
             }
-            if let person = next.ask { LunchPlaceQuestion(person: person) }
         }
+    }
+
+    private func freeze(on today: String) { model.setMeals { $0.pantry.freeze(leftover.id, today: today) } }
+
+    private func choice(_ use: LeftoverUse) -> HomeNoteChoice {
+        HomeNoteChoice(title(use), "fork.knife") { model.setMeals { $0.use(use) } }
     }
 
     /// "Have it for Tuesday's lunch, for Sam", since a lunch may not be for everyone.

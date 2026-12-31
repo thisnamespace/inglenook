@@ -181,23 +181,22 @@ struct ShowFamilyAsView: View {
 }
 
 /// On Home: what the family sees no longer matches, with what to do about it. A delete always waits for this tap.
-struct CoverAskRows: View {
+struct HomeCoverCard: View {
     @Environment(AppModel.self) private var model
+    let card: HomeCard?
     let ask: CoverAsk
     @State private var problem: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(question).fixedSize(horizontal: false, vertical: true)
-            if let problem { NoticeRow(problem, kind: .problem) }
-            ConfirmSkipButtons(confirmTitle: confirm, onConfirm: {
+        HomeNote(card, title: question, lines: problem.map { [HomeNoteLine(words: $0, warns: true)] } ?? [],
+                 also: [HomeNoteChoice("Leave theirs as it is", "xmark") { model.leaveCover(ask) }]) {
+            Button(confirm) {
                 Task {
                     let said = await model.answerCover(ask)
                     if model.dayDesk.asks.contains(ask) { problem = said }
                 }
-            }, onSkip: { model.leaveCover(ask) })
+            }
         }
-        .padding(.vertical, 6)
     }
 
     private var confirm: LocalizedStringKey {

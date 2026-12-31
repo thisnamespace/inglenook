@@ -30,7 +30,12 @@ final class FlowTests: FlowTestCase {
         let top = homeHeadline
         XCTAssertTrue(top.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         XCTAssertTrue(top.label.hasPrefix("Leave by") && top.label.contains("for Ella's school"), "It doesn't say when to leave: \(top.label)")
-        XCTAssertTrue(top.label.contains("4°, and rain by"), "It doesn't say the weather: \(top.label)")
+        XCTAssertTrue(top.label.contains("4°, and rain by nine. Coats."), "It doesn't say the weather: \(top.label)")
+        // The day is first, and a visitor who comes tomorrow is a small card under it.
+        let school = app.buttons.matching(NSPredicate(format: "identifier == 'home-event' AND label CONTAINS 'School'")).firstMatch
+        XCTAssertTrue(school.isHittable, "The day isn't on the first screen.")
+        let visitor = app.buttons["home-visit"].firstMatch
+        XCTAssertTrue(visitor.exists && visitor.frame.minY > school.frame.minY, "Something for tomorrow is over the day.")
         for gone in ["More", "Show", "Add event"] { XCTAssertFalse(app.navigationBars.buttons[gone].exists, "Home still has \(gone).") }
         XCTAssertTrue(app.buttons["home-face"].firstMatch.exists, "Home has no way to your own settings.")
         snap("Home on a school morning")
@@ -946,7 +951,8 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {
         try launch()
-        XCTAssertTrue(app.staticTexts["Calendars are off"].waitForExistence(timeout: 5),
+        let tick = app.buttons["tick-what-it-may-use"].firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5) && tick.label.contains("Calendars are off"),
                       "A fresh install reads no calendar until it is turned on.")
         snap("Today with Calendars off")
 
@@ -1002,7 +1008,8 @@ final class FlowTests: FlowTestCase {
     func testAddTickOffAndDeleteAReminder() throws {
         try launch()
         open("To do")
-        XCTAssertTrue(app.staticTexts["Reminders are off"].waitForExistence(timeout: 5),
+        let tick = app.buttons["tick-what-it-may-use"].firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5) && tick.label.contains("Reminders are off"),
                       "A fresh install reads no reminders until they are turned on.")
 
         turnOn("Reminders")
@@ -1063,10 +1070,13 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on the timer:\n" + findings.joined(separator: "\n"))
 
         open("Home")
-        XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5), "The timer is not on Home.")
+        // One button on Home, and Stop in the card's menu.
+        let done = app.buttons["Done: \(title)"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "The timer is not on Home.")
+        XCTAssertFalse(app.buttons["Stop the timer"].exists, "The timer on Home has more than one button.")
         snap("Timer running on Home")
-        app.buttons["Stop the timer"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForNonExistence(timeout: 5), "The timer is still showing after Stop.")
+        hold(app.staticTexts["Timer"].firstMatch, choosing: "Stop the timer")
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "The timer is still showing after Stop.")
 
         // Leave Reminders as it was found.
         deleteReminder(title)
@@ -1673,7 +1683,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(button(startingWith: "Family walks, 3 of 5")), "The aim isn't on home.")
         let yes = app.buttons["aim-offer-yes"].firstMatch
         XCTAssertTrue(find(yes), "The walk isn't offered.")
-        XCTAssertTrue(text(containing: "You logged a walk").exists)
+        XCTAssertTrue(button(startingWith: "Family walks, 3 of 5").label.contains("You logged a walk"), "It doesn't say what it would count.")
         snap("A walk offered on home")
         yes.tap()
         XCTAssertTrue(button(startingWith: "Family walks, 4 of 5").waitForExistence(timeout: 5), "A yes didn't count it.")

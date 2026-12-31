@@ -374,29 +374,43 @@ struct MoneyBudgetsForm: View {
 
 // MARK: Time to share a statement
 
-/// The quiet line, on the day chosen and for a week after. Inside Inglenook only, never a notification,
-/// and with no figure in it, so it shows while money is locked too.
+/// The quiet line on the bills screen, on the day chosen and for a week after. Inside Inglenook only, never a
+/// notification, and with no figure in it, so it shows while money is locked too.
 struct StatementReminderSection: View {
     @Environment(AppModel.self) private var model
-    /// On the bills screen, reads one there. Nil elsewhere, where the line opens that screen.
-    var read: (() -> Void)?
+    /// Reads one there.
+    let read: () -> Void
 
     var body: some View {
         let today = StatementDay(Date(), calendar: .current)
         if model.vault.statementReminder.shows(on: today) {
             Section {
-                if let read, model.captureOn {
+                if model.captureOn {
                     Button(StatementReminder.line, systemImage: "doc.text.magnifyingglass", action: read)
-                } else if let read {
+                } else {
                     Text(StatementReminder.line)
                     ReadStatementRows(read: read)
-                } else {
-                    NavigationLink { BillsView() } label: { Text(StatementReminder.line) }
                 }
                 Button("Not now") { model.update { $0.statementReminder.answer(on: today) } }
                     .accessibilityHint("It isn't said again until next month")
             }
             .lookRows()
+        }
+    }
+}
+
+/// The same line on Home, which opens that screen.
+struct HomeStatementCard: View {
+    @Environment(AppModel.self) private var model
+    let card: HomeCard?
+    let now: Date
+    let openBills: () -> Void
+
+    var body: some View {
+        let today = StatementDay(now, calendar: .current)
+        if model.vault.statementReminder.shows(on: today) {
+            HomeNote(card, title: StatementReminder.line, identifier: "home-statement", open: openBills,
+                     also: [HomeNoteChoice("Not now", "clock") { model.update { $0.statementReminder.answer(on: today) } }])
         }
     }
 }

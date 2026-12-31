@@ -36,18 +36,18 @@ struct ExtraSupportView: View {
     }
 }
 
-/// The one setup question, shown on Today until it is answered. Not now is as good an answer as Yes.
-struct ExtraSupportQuestion: View {
+/// The one setup question, shown on Home until it is answered. Not now, in its menu, is as good an answer as Yes, and What
+/// Home shows has it either way.
+struct HomeExtraSupportCard: View {
     @Environment(AppModel.self) private var model
+    let card: HomeCard?
 
     var body: some View {
-        Section {
-            Text("Do you want extra help with remembering and starting things?")
-            Button("Yes, switch it on") { Task { await model.setExtraSupport(on: true) } }
-            Button("Not now") { Task { await model.setExtraSupport(on: false) } }
-        } footer: {
-            FooterText("Extra support is designed with ADHD in mind. You can change this in What Home shows, under your face on Home.")
+        if !model.extraSupport.asked {
+            HomeNote(card, title: "Do you want extra help with remembering and starting things?", lines: [HomeNoteLine(words: "Designed with ADHD in mind")],
+                     also: [HomeNoteChoice("Not now", "clock") { Task { await model.setExtraSupport(on: false) } }]) {
+                Button("Yes, switch it on") { Task { await model.setExtraSupport(on: true) } }
+            }
         }
-        .lookRows()
     }
 }

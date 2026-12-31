@@ -659,92 +659,76 @@ struct TakeTurnsSection: View {
 
 // MARK: Home
 
-/// Home's one card about the house: a line for each thing worth saying, and a tap to deal with it. Home draws it only
-/// when there is something.
-struct HouseCard: View {
+/// Home's one card about the house: the thing most worth saying and the tap that deals with it. The next follows once it is
+/// dealt with, and a tap on the words has all of it. Home draws it only when there is something.
+struct HomeHouseCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
     let now: Date
+    @State private var problem: String?
 
     var body: some View {
         let house = model.houseNow(now: now)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                Text("The house").homeHeading()
-                NavigationLink { HouseView() } label: { Text("All").homeHeadingButton() }
-                    .accessibilityLabel("All, The house")
+        let due = HouseSays.due(house.due, now: now, calendar: .current)
+        if let words = HouseSays.low(house.low) {
+            let names = house.low.map(\.name)
+            note(words, [due ?? house.tip?.text],
+                 also: house.low.map { item in HomeNoteChoice("Just bought \(item.name)", "checkmark") { model.boughtForHouse([item.name]) } }
+                     + [HomeNoteChoice("Not now", "clock") { model.changeHouse { $0.notNow(house.low.map(\.id), now: now, calendar: .current) } }]) {
+                Button("Add to the list") { model.addToShoppingList(names) }
+                    .accessibilityLabel("Add to the list, \(names.formatted(.list(type: .and)))")
             }
-            VStack(alignment: .leading, spacing: 12) {
-                if let words = HouseSays.low(house.low) { low(house.low, words) }
-                if let first = house.due.first, let words = HouseSays.due(house.due, now: now, calendar: .current) {
-                    if !house.low.isEmpty { Divider() }
-                    HouseLine(text: words, detail: first.note.isEmpty ? nil : first.note, action: "Done today", about: first.name) {
-                        model.changeHouse { $0.done(first.id, now: Date(), calendar: .current) }
-                    } more: {
-                        Button("In a week") { model.changeHouse { $0.inAWeek(first.id, now: Date(), calendar: .current) } }
-                    }
-                }
-                if let tip = house.tip {
-                    if !house.low.isEmpty || !house.due.isEmpty { Divider() }
-                    Text(tip.text).foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true)
-                    Button("OK") { model.changeHouse { $0.putAway(tip) } }
-                        .buttonStyle(.bordered)
-                        .accessibilityLabel("OK, the washing")
-                        .accessibilityHint("Puts this away")
-                }
-                if let line = house.clothes { ClothesCardRows(line: line) }
-                if let offer = house.offer { GapOfferRows(offer: offer).buttonStyle(.bordered) }
+        } else if let first = house.due.first, let due {
+            note(due, [first.note, house.tip?.text],
+                 also: [HomeNoteChoice("In a week", "calendar") { model.changeHouse { $0.inAWeek(first.id, now: now, calendar: .current) } }]) {
+                Button("Done today") { model.changeHouse { $0.done(first.id, now: now, calendar: .current) } }
+                    .accessibilityLabel("Done today, \(first.name)")
             }
-            .homeCard(padding: 14)
+        } else if let tip = house.tip {
+            note(tip.text) {
+                Button("OK") { model.changeHouse { $0.putAway(tip) } }
+                    .accessibilityLabel("OK, the washing")
+                    .accessibilityHint("Puts this away")
+            }
+        } else if let line = house.clothes {
+            clothes(line)
+        } else if let offer = house.offer {
+            note(offer.sentence, also: [HomeNoteChoice("No, keep \(offer.from)", "xmark") { model.changeHouse { $0.decline(offer) } }]) {
+                Button("Yes, every \(offer.to) days") { model.changeHouse { $0.accept(offer, now: now, calendar: .current) } }
+            }
         }
     }
 
-    private func low(_ items: [RunningLow], _ words: String) -> some View {
-        HouseLine(text: words, detail: nil, action: "Add to the list", about: items.map(\.name).formatted(.list(type: .and))) {
-            model.addToShoppingList(items.map(\.name))
-        } more: {
-            ForEach(items) { item in Button("Just bought \(item.name)") { model.boughtForHouse([item.name]) } }
-            Button("Not now") { model.changeHouse { $0.notNow(items.map(\.id), now: Date(), calendar: .current) } }
-        }
-    }
-}
-
-/// One line on the card, what a tap does about it, and the rest under More.
-private struct HouseLine<More: View>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let text: String
-    let detail: String?
-    let action: String
-    /// What it is about, for VoiceOver.
-    let about: String
-    let act: () -> Void
-    let more: More
-
-    init(text: String, detail: String?, action: String, about: String, act: @escaping () -> Void, @ViewBuilder more: () -> More) {
-        self.text = text
-        self.detail = detail
-        self.action = action
-        self.about = about
-        self.act = act
-        self.more = more()
+    private func note<Action: View>(_ title: String, _ lines: [String?] = [], also: [HomeNoteChoice] = [], @ViewBuilder action: () -> Action) -> some View {
+        HomeNote(card, title: title, lines: lines.compactMap { $0 }.filter { !$0.isEmpty }.prefix(2).map { HomeNoteLine(words: $0) },
+                 identifier: "home-house", open: { door.page = .house }, also: also, action: action)
     }
 
-    var body: some View {
-        // At the largest text sizes the two buttons go one under the other, so neither is squeezed.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(text).foregroundStyle(Color.primary)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted) }
+    /// The one line about clothes, on a day with nothing else about the house to say.
+    @ViewBuilder private func clothes(_ line: ClothesLine) -> some View {
+        switch line {
+        case .putAway(let thing, let child):
+            note(ClothesSays.waiting(thing, for: child.name)) {
+                Button("OK") { model.changeClothes { $0.saidWaiting(thing.id, for: child.id) } }.accessibilityLabel("OK, clothes put away")
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-            layout {
-                Button(action, action: act)
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel("\(action), \(about)")
-                Menu("More") { more }
-                    .frame(minHeight: 44)
-                    .accessibilityLabel("More, \(about)")
+        case .grownOutOf(let old, let child, _):
+            let younger = ClothesBook.younger(than: child, in: model.vault.profiles)
+            note(ClothesSays.grownOutOf(old, name: child.name), [problem],
+                 also: (model.canWriteReminders ? [HomeNoteChoice("Pass on or sell", "checklist") { problem = model.passOn(old) }] : [])
+                     + [HomeNoteChoice("Nothing to do", "xmark") { model.changeClothes { $0.dealtWith(old) } }]) {
+                Button(younger.map { "Keep for \($0.name)" } ?? "Keep for later") { model.changeClothes { $0.keep(old, for: younger?.id) } }
+            }
+        case .shoes(let children):
+            note(ClothesSays.shoes(children.map(\.name)),
+                 also: children.map { child in
+                     HomeNoteChoice("\(child.name)'s are too small", "arrow.up.right") { model.changeClothes { $0.need(WornSize.shoes, sizeUp: true, for: child.id) } }
+                 }) {
+                Button("They fit") { model.changeClothes { $0.shoesFit(children.map(\.id), now: now, calendar: .current) } }
+            }
+        case .season(let season, let key):
+            note(season.words) {
+                Button("OK") { model.changeClothes { $0.putAwaySeason(key) } }.accessibilityLabel("OK, a look through")
             }
         }
     }

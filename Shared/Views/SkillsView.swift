@@ -205,37 +205,45 @@ struct SkillScheduleEditor: View {
     }
 }
 
-/// On Today: what each scheduled skill said when it last ran, or why it couldn't, with the badge
-/// saying where the question went. Held in memory until Inglenook locks (`SkillRunResult`).
-struct SkillResultsSection: View {
+/// On Home: what a scheduled skill said when it last ran, or why it couldn't, with the badge saying where the question
+/// went. The start of it, until it is tapped. Held in memory until Inglenook locks (`SkillRunResult`).
+struct HomeSkillCard: View {
     @Environment(AppModel.self) private var model
+    let card: HomeCard?
+    /// Which one is open to read in full.
+    @State private var reading: Skill.ID?
 
     var body: some View {
         let results = model.skillResultsShown
-        if !results.isEmpty {
-            Section("From your skills") {
-                ForEach(results) { result in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(result.name).font(.headline)
-                        if let problem = result.problem {
-                            NoticeRow("Couldn't run: \(problem)", kind: .problem)
-                        } else if let answer = result.answer {
-                            Text(answer)
-                            BoundaryBadge(leavesTo: result.sentTo)
-                        }
-                        Text(result.ran.formatted(date: .omitted, time: .shortened))
-                            .font(.footnote)
-                            .foregroundStyle(Color.secondary)
+        // One at a time: the next is there once this is put away.
+        if let result = results.first {
+            let isWhole = reading == result.id, time = result.ran.formatted(date: .omitted, time: .shortened)
+            VStack(alignment: .leading, spacing: 8) {
+                Button { reading = isWhole ? nil : result.id } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(result.name).fontWeight(.semibold)
+                        Text(results.count == 1 ? time : "\(time), the first of \(results.count)").font(.footnote).foregroundStyle(Brand.inkMuted)
+                        if let answer = result.answer { Text(answer).lineLimit(isWhole ? nil : 3) }
                     }
-                    .swipeActions {
-                        Button("Dismiss") { model.dismissSkillResult(result.id) }
-                    }
-                    .contextMenu {
-                        Button("Dismiss") { model.dismissSkillResult(result.id) }
-                    }
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint(isWhole ? "Shows less of it" : "Shows all of it")
+                if let problem = result.problem {
+                    NoticeRow("Couldn't run: \(problem)", kind: .problem)
+                } else if result.answer != nil {
+                    BoundaryBadge(leavesTo: result.sentTo)
+                }
+                Button("Put away") { model.dismissSkillResult(result.id) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityLabel("Put away \(result.name)")
             }
-            .lookRows()
+            .homeCard(padding: 14)
+            .homeMenu(card)
         }
     }
 }

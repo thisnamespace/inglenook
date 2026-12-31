@@ -64,6 +64,28 @@ struct HomeHeadlineTests {
         #expect(headline(.day, [off], now: at(10)).title == "Nothing on today")
     }
 
+    @Test("What began earlier and is still going is said, over midnight too, and what is all day by what it is")
+    func stillGoing() {
+        let bins = event("Recycling goes out", at(0), minutes: 24 * 60, allDay: true)
+        let swim = event("Swimming lesson", at(23, 30), who: "Percy"), ballet = event("Ballet", at(16, day: 6))
+        for moment in [HomeMoment.day, .evening, .quiet] {
+            #expect(headline(moment, [bins, swim, ballet], now: at(23, 50)).title == "Percy's swimming lesson until 00:30")
+        }
+        #expect(headline(.quiet, [swim, ballet], now: at(0, 10, day: 6)).title == "Percy's swimming lesson until 00:30")
+        #expect(headline(.quiet, [swim, ballet], now: at(0, 40, day: 6)).title == "Today starts with ballet")
+        // Tomorrow isn't what runs on into it.
+        #expect(headline(.evening, [swim], now: at(23, 20)).title == "Percy's swimming lesson at 23:30")
+        #expect(headline(.quiet, [swim], now: at(22)).title == "Nothing on tomorrow")
+
+        #expect(headline(.day, [bins], now: at(10)).title == "Just the recycling today")
+        #expect(headline(.day, [bins, event("Vet", at(9))], now: at(11)).title == "Just the recycling left today")
+        #expect(headline(.day, [event("Bins out", at(0), minutes: 24 * 60, allDay: true)], now: at(10)).title == "Just the bins today")
+        // A week away isn't "until 17:00", and it is what tomorrow is.
+        let away = event("Camping", at(10, day: 4), minutes: 4 * 24 * 60)
+        #expect(headline(.day, [away], now: at(10)).title == "Camping")
+        #expect(headline(.quiet, [away], now: at(22)).title == "Tomorrow: Camping")
+    }
+
     @Test("An evening with nothing left says how tomorrow starts")
     func evening() {
         let dentist = event("Dentist", at(9, 10, day: 6), minutes: 30, who: "Percy")

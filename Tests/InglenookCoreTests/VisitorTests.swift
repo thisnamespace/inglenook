@@ -331,6 +331,25 @@ import Testing
         #expect(offer.day == "2027-01-13")
     }
 
+    @Test func theCardIsOneWarningAndOneButton() throws {
+        var (vault, gran) = try vault(allergies: tags("nuts"), haveIn: tags("Oat milk", "Ginger beer"))
+        let visit = try vault.visitors.coming(gran, on: saturday, now: now, calendar: calendar)
+        let plan = try #require(vault.visitPlan(visit.id))
+        #expect(plan.warning == "Allergic to nuts" && plan.addWords == "Add oat milk and ginger beer")
+        vault.getReady(visit.id, adding: plan.toAdd, eating: [])
+        #expect(vault.visitPlan(visit.id)?.addWords == nil && vault.visitPlan(visit.id)?.warning == "Allergic to nuts")
+
+        let long = Visitor(name: "Robin", kind: .friend, haveIn: tags("Oat milk", "Tea", "Jam", "Crumpets"))
+        let more = VisitPlan(visit: Visit(visitorID: long.id, day: saturday), visitor: long, book: .empty)
+        #expect(more.warning == nil && more.addWords == "Add oat milk and 3 more")
+
+        // A dish they can't have is named on it, in the check's own words.
+        var (dinner, guest, _) = try withPie(allergies: tags("dairy"))
+        let coming = try dinner.visitors.coming(guest, on: saturday, now: now, calendar: calendar)
+        let warning = try #require(dinner.visitPlan(coming.id)?.warning)
+        #expect(warning.hasPrefix("Allergic to dairy. Cottage pie. Gran: butter contains milk (dairy)."))
+    }
+
     @Test func anAllergyInADishPlannedSinceBringsTheCardBack() throws {
         var (vault, gran, _) = try withPie(allergies: tags("dairy"))
         let visit = try vault.visitors.coming(gran, on: saturday, now: now, calendar: calendar)

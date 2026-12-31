@@ -1361,11 +1361,14 @@ final class AccessibilityAuditTests: XCTestCase {
                                "-InglenookSeedBoard", "-InglenookSeedPantry", "full", "-InglenookSeedDinnerTime"]
         app.launch()
         var findings: [String] = []
-        tapWhenVisible(app.buttons["any-left-enough"].firstMatch, in: app, reach: 20)
+        tapWhenVisible(app.buttons["any-left"].firstMatch, in: app, reach: 20)
+        pickFromMenu(app.buttons["Enough for another meal"].firstMatch)
         settle(app)
         try auditAtLargeText(app, "Home, with dinner left over", into: &findings)
-        tapWhenVisible(app.buttons["Freeze it"].firstMatch, in: app)
-        XCTAssertTrue(app.staticTexts["On the freezer list"].firstMatch.waitForExistence(timeout: 5))
+        // What else there is to do about it is in the card's menu.
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'lunch be heated there?'")).firstMatch.press(forDuration: 1.2)
+        pickFromMenu(app.buttons["Freeze it"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'On the freezer list'")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -1378,7 +1381,8 @@ final class AccessibilityAuditTests: XCTestCase {
                                "-InglenookSeedBoard", "-InglenookSeedPantry", "full", "-InglenookSeedDinnerTime"]
         app.launch()
         var findings: [String] = []
-        tapWhenVisible(app.buttons["any-left-enough"].firstMatch, in: app, reach: 20)
+        tapWhenVisible(app.buttons["any-left"].firstMatch, in: app, reach: 20)
+        pickFromMenu(app.buttons["Enough for another meal"].firstMatch)
         settle(app)
         XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'lunch be heated there?'")).firstMatch, in: app))
         tapWhenVisible(app.buttons["lunch-place"].firstMatch, in: app)
@@ -2589,6 +2593,8 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Known, with what Home learned", ["-InglenookSeedHomeLearned", "-InglenookSeedHomeEdited", "-InglenookOpenSettings", "knows"], true),
             ("A calm home, a quiet day", ["-InglenookSeedQuiet"] + home("day"), false),
             ("A calm home, an evening", full + home("evening"), false),
+            ("A calm home, an evening with the day done", ["-InglenookSeedHomeDay"] + home("evening"), false),
+            ("A calm home, a quiet day with someone coming", ["-InglenookSeedQuiet", "-InglenookSeedExtras"] + home("day"), false),
             ("A calm home, once it is quiet", full + home("quiet"), false),
             ("A calm home, meals and days only", ["-InglenookSeedQuiet", "-InglenookSeedUse", "days,meals"] + home("day"), false),
             ("A calm home, offered", ["-InglenookSeedQuiet", "-InglenookOfferUse"] + home("day"), false),
@@ -3391,7 +3397,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         open("Home", in: app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Have you fed the fish?")).firstMatch
-        // On an iPhone at this size the calendars-off card fills the screen, so the row is below it.
+        // On an iPhone at this size the row can be below the fold.
         XCTAssertTrue(reveal(row, in: app, below: true), "The check-in should show under Still to do today")
         settle(app)
         visit("Home with a check-in")

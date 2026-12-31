@@ -405,21 +405,17 @@ struct GiftPersonView: View {
     }
 }
 
-/// On Today, only on this device and only while unlocked: a birthday or Christmas coming, for someone
+/// On Home, only on this device and only while unlocked: a birthday or Christmas coming, for someone
 /// with gift ideas. A tap opens their ideas, and it asks once.
-struct GiftPromptSection: View {
+struct HomeGiftCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
 
     var body: some View {
         if let prompt = model.giftPrompt {
-            Section {
-                NavigationLink { GiftPersonView(personID: prompt.personID) } label: { Text(prompt.text) }
-                Button("Not now") { model.update { GiftPrompts.dismiss(prompt, in: &$0.gifts) } }
-                    .accessibilityHint("It isn't said again for this one")
-            } header: {
-                SectionHeader("Only you see this")
-            }
-            .lookRows()
+            HomeNote(card, title: prompt.text, lines: [HomeNoteLine(words: "Only you see this")], identifier: "home-gift", open: { door.page = .gifts(prompt.personID) },
+                     also: [HomeNoteChoice("Not now", "clock") { model.update { GiftPrompts.dismiss(prompt, in: &$0.gifts) } }])
         }
     }
 }

@@ -32,39 +32,69 @@ public struct HomeHeadline: Sendable, Equatable {
             return
         }
         let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
         let isSmallHours = moment == .quiet && HomeMoment.minutes(now, calendar) < HomeMoment.morningFrom
-        if moment != .quiet, let next = Self.next(WeekStrip.events(events, on: today, calendar: calendar), leaveBy: leaveBy, me: me, now: now, time: time) {
-            self = next
+        let onToday = WeekStrip.events(events, on: today, calendar: calendar)
+        if moment != .quiet {
+            let coming = Self.next(onToday, leaveBy: leaveBy, me: me, now: now, time: time)
+            if let next = coming ?? Self.onNow(onToday, until: Self.midday(tomorrow), me: me, now: now, time: time) {
+                self = next
+                return
+            }
+        } else if let late = Self.onNow(onToday.filter { isSmallHours || $0.end > tomorrow },
+                                        until: (isSmallHours ? today : tomorrow).addingTimeInterval(Double(HomeMoment.morningFrom) * 60),
+                                        me: me, now: now, time: time) {
+            // Once it is quiet it is about tomorrow, but for what runs on over midnight.
+            self = late
             return
         }
         guard moment != .day else {
-            self = Self.quietDay(WeekStrip.events(events, on: today, calendar: calendar))
+            self = Self.quietDay(onToday, until: Self.midday(tomorrow))
             return
         }
-        let day = isSmallHours ? today : calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        let day = isSmallHours ? today : tomorrow
         self = Self.start(of: day, named: isSmallHours ? "Today" : "Tomorrow", events: WeekStrip.events(events, on: day, calendar: calendar),
                           leaveBy: leaveBy, isNight: moment == .quiet, time: time)
     }
 
-    /// Whichever has to be acted on first: leaving for one thing can come before another starts. Then what is on now.
+    /// Something still going after this goes on all day, whatever its times say: a week away isn't "until 17:00".
+    private static func midday(_ day: Date) -> Date { day.addingTimeInterval(12 * 3_600) }
+
+    /// Whichever has to be acted on first: leaving for one thing can come before another starts.
     private static func next(_ today: [FamilyEvent], leaveBy: [String: Date], me: String?, now: Date, time: (Date) -> String) -> HomeHeadline? {
         let timed = today.filter { !$0.isAllDay && $0.takesTime }
         func acts(_ event: FamilyEvent) -> Date { leaveBy[event.id].map { max($0, now) } ?? event.start }
         let coming = timed.filter { $0.start > now }.min { (acts($0), $0.start, $0.id) < (acts($1), $1.start, $1.id) }
-        if let coming {
-            let what = subject(coming, me: me)
-            guard let leave = leaveBy[coming.id] else { return HomeHeadline("\(capitalised(what)) at \(time(coming.start))", eventID: coming.id) }
-            return HomeHeadline(leave > now ? "Leave by \(time(leave)) for \(what)" : "Time to go to \(what)", eventID: coming.id)
-        }
-        guard let on = timed.filter({ $0.start <= now && $0.end > now }).min(by: { ($0.end, $0.id) < ($1.end, $1.id) }) else { return nil }
-        return HomeHeadline("\(capitalised(subject(on, me: me))) until \(time(on.end))", eventID: on.id)
+        guard let coming else { return nil }
+        let what = subject(coming, me: me)
+        guard let leave = leaveBy[coming.id] else { return HomeHeadline("\(capitalised(what)) at \(time(coming.start))", eventID: coming.id) }
+        return HomeHeadline(leave > now ? "Leave by \(time(leave)) for \(what)" : "Time to go to \(what)", eventID: coming.id)
+    }
+
+    /// What is on now, whichever day it began on, and ends first: "Swimming until 00:30".
+    private static func onNow(_ today: [FamilyEvent], until last: Date, me: String?, now: Date, time: (Date) -> String) -> HomeHeadline? {
+        let on = today.filter { !$0.isAllDay && $0.takesTime && $0.start <= now && $0.end > now && $0.end <= last }
+        guard let first = on.min(by: { ($0.end, $0.id) < ($1.end, $1.id) }) else { return nil }
+        return HomeHeadline("\(capitalised(subject(first, me: me))) until \(time(first.end))", eventID: first.id)
     }
 
     /// With nothing more at a set time.
-    private static func quietDay(_ today: [FamilyEvent]) -> HomeHeadline {
+    private static func quietDay(_ today: [FamilyEvent], until last: Date) -> HomeHeadline {
         let on = today.filter(\.takesTime)
-        if let all = on.first(where: \.isAllDay) { return HomeHeadline(EventRowStyle.shortTitle(all.title), eventID: all.id) }
-        return HomeHeadline(on.isEmpty ? "Nothing on today" : "That's today done")
+        let all = on.filter { $0.isAllDay || $0.end > last }
+        guard let first = all.first else { return HomeHeadline(on.isEmpty ? "Nothing on today" : "That's today done") }
+        if all.count == 1, let job = bins(first.title) {
+            return HomeHeadline("Just the \(job)\(on.count == 1 ? "" : " left") today", eventID: first.id)
+        }
+        return HomeHeadline(EventRowStyle.shortTitle(first.title), eventID: first.id)
+    }
+
+    /// "Recycling goes out" is a job and not what the day is, so it is said as "Just the recycling today".
+    private static func bins(_ title: String) -> String? {
+        let words = Set(EventNeeds.words(title))
+        if words.contains("recycling") { return "recycling" }
+        if words.contains("rubbish") { return "rubbish" }
+        return words.contains("bins") || words.contains("bin") ? "bins" : nil
     }
 
     /// How a day starts, for the evening before and the small hours.
@@ -72,7 +102,10 @@ public struct HomeHeadline: Sendable, Equatable {
                               time: (Date) -> String) -> HomeHeadline {
         let on = events.filter(\.takesTime)
         guard let first = on.filter({ !$0.isAllDay && $0.start >= day }).min(by: { ($0.start, $0.id) < ($1.start, $1.id) }) else {
-            guard let all = on.first else { return HomeHeadline("Nothing on \(name.lowercased())", line: isNight ? "Sleep well." : nil, day: day) }
+            // What only runs on from the night before isn't what the day is.
+            guard let all = on.first(where: { $0.isAllDay || $0.end > midday(day) }) else {
+                return HomeHeadline("Nothing on \(name.lowercased())", line: isNight ? "Sleep well." : nil, day: day)
+            }
             return HomeHeadline("\(name): \(EventRowStyle.shortTitle(all.title))", eventID: all.id, day: day)
         }
         let who = first.people.isEmpty ? "At \(time(first.start))." : "\(EventRowStyle.list(first.people)) at \(time(first.start))."

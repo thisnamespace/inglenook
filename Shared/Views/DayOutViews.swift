@@ -219,17 +219,33 @@ struct RoutineSection: View {
     }
 }
 
-/// On Home, the evening before and that morning: what to take, ticked as it goes in the bag.
-struct PackForTheDaySection: View {
+/// On Home, the evening before and that morning: where to, when to leave and how much is still to go in. The list opens.
+struct HomePackingCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
+    let now: Date
+
+    var body: some View {
+        if let outing = model.outingToPack(now: now), let pack = outing.pack {
+            let left = pack.count { !$0.isIn }
+            let leave = outing.leaveAt.map { [HomeNoteLine(words: "Leave at \(CheckInText.clock($0))")] } ?? []
+            HomeNote(card, title: "To take to \(outing.place.name)",
+                     lines: leave + [HomeNoteLine(words: left == 0 ? "Everything is in the bag." : "\(left) still to go in")],
+                     identifier: "home-packing", open: { door.page = .packing })
+        }
+    }
+}
+
+/// What to take, ticked as it goes in the bag.
+struct PackingPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let outing = model.outingToPack(), let pack = outing.pack {
-            Section {
-                if let leave = outing.leaveAt { Text("Leave at \(CheckInText.clock(leave))").font(.headline) }
-                if pack.allSatisfy(\.isIn) {
-                    Text("Everything is in the bag.")
-                } else {
+        List {
+            if let outing = model.outingToPack(now: HomeClock.now), let pack = outing.pack {
+                Section {
+                    if let leave = outing.leaveAt { Text("Leave at \(CheckInText.clock(leave))").font(.headline) }
                     ForEach(pack) { item in
                         Button { model.update { $0.outings.pack(item.id, !item.isIn, for: outing.id) } } label: {
                             Label {
@@ -244,12 +260,16 @@ struct PackForTheDaySection: View {
                         .accessibilityLabel(item.name)
                         .accessibilityValue(item.isIn ? "In the bag" : "Not in the bag")
                     }
+                } header: {
+                    SectionHeader("To take to \(outing.place.name)")
                 }
-            } header: {
-                SectionHeader("To take to \(outing.place.name)")
+                .lookRows()
+            } else {
+                Section { Text("There is nothing to pack.") }.lookRows()
             }
-            .lookRows()
         }
+        .pushedTitle("What to take")
+        .lookPage()
     }
 }
 

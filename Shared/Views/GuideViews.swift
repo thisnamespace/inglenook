@@ -54,6 +54,21 @@ struct HiddenCalendarsNote: View {
     }
 }
 
+/// The same on Home, with Undo in its menu.
+struct HomeHiddenCalendarsCard: View {
+    @Environment(AppModel.self) private var model
+    let card: HomeCard?
+
+    var body: some View {
+        if let note = model.hiddenCalendarsNote {
+            HomeNote(card, title: "The same calendar twice", lines: [HomeNoteLine(words: note)],
+                     also: [HomeNoteChoice("Undo", "arrow.uturn.backward") { Task { await model.undoHiddenCalendars() } }]) {
+                Button("OK") { model.hiddenCalendarsTold() }
+            }
+        }
+    }
+}
+
 /// A link under a question in Ask to the screen of Inglenook's own that does what it asks for.
 /// Plain code picks it from the question's words, so it shows whichever brain answers.
 struct AskShortcutRow: View {

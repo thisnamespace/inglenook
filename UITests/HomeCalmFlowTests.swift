@@ -16,7 +16,9 @@ extension FlowTests {
         try launch(arguments: Self.calm + ["day"] + Self.fullDay)
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         XCTAssertTrue(app.buttons["home-clash"].firstMatch.exists, "A clash today isn't first.")
-        XCTAssertTrue(app.buttons["home-event"].firstMatch.exists, "The day has no rows.")
+        let day = app.buttons["home-event"].firstMatch
+        XCTAssertTrue(day.exists, "The day has no rows.")
+        XCTAssertGreaterThan(app.buttons["home-visit"].firstMatch.frame.minY, day.frame.minY, "A visitor who comes tomorrow is over the day.")
         snap("A full day, calmer")
         XCTAssertTrue(find(toDos, swipes: 6), "What is due today isn't on Home.")
         XCTAssertTrue(find(moreLine, swipes: 6), "There is no line for the rest.")
@@ -33,11 +35,59 @@ extension FlowTests {
         XCTAssertTrue(bills.waitForNonExistence(timeout: 5), "Show less leaves the rest open.")
     }
 
+    /// Someone coming tomorrow: who and when, what they can't have, and one button. The rest is in the menu a touch and
+    /// hold opens, and on the page.
+    @MainActor
+    func testAVisitorIsOneSmallCard() throws {
+        try launch(arguments: Self.calm + ["day", "-InglenookSeedBoard", "-InglenookSeedExtras"])
+        let card = app.buttons["home-visit"].firstMatch
+        XCTAssertTrue(find(card), "Nobody is coming.")
+        for words in ["Auntie Ottilie", "Tomorrow at 14:00", "Allergic to nuts"] { XCTAssertTrue(card.label.contains(words), "The card doesn't say \(words): \(card.label)") }
+        let add = app.buttons["home-visit-add"].firstMatch
+        XCTAssertEqual(add.label, "Add oat milk and ginger beer to the shopping list")
+        for gone in ["Look and change first", "Not now"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) is on the card.") }
+        snap("Someone coming tomorrow")
+        hold(card, choosing: "Look and change first")
+        XCTAssertTrue(app.navigationBars["Auntie Ottilie, tomorrow"].waitForExistence(timeout: 5), "The menu doesn't open the page.")
+        snap("Looking first")
+        goBack()
+        reach(add)
+        XCTAssertTrue(text(containing: "Added 2 things to the shopping list.").waitForExistence(timeout: 5), "It doesn't say what it did.")
+        snap("Both on the list")
+    }
+
+    /// With a source nobody has been asked about, one short line opens the list of ticks: on Home, Calendar and To do.
+    @MainActor
+    func testWhatIsOffIsOneLineToTheTicks() throws {
+        try launch(arguments: Self.calm + ["day"])
+        let line = app.buttons["tick-what-it-may-use"].firstMatch
+        for place in ["Home", "Today", "To do"] {
+            open(place)
+            XCTAssertTrue(find(line), "\(place) has no way to the ticks.")
+            XCTAssertFalse(app.buttons["Read and write"].exists, "\(place) has the long choices.")
+            snap("Off, on \(place)")
+            line.tap()
+            XCTAssertTrue(app.buttons["connect-switch-on"].firstMatch.waitForExistence(timeout: 5) || text(containing: "Let it add things too").exists,
+                          "\(place) doesn't open the list.")
+            goBack()
+        }
+    }
+
     @MainActor
     func testEveningsShowLessAndThenOneLine() throws {
         try launch(arguments: Self.calm + ["evening"] + Self.fullDay)
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open.")
         snap("An evening")
+        app.terminate()
+
+        // The day is done: tomorrow in the sentence, and two things under it.
+        try launch(arguments: Self.calm + ["evening", "-InglenookSeedBoard", "-InglenookSeedHomeDay"])
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open.")
+        XCTAssertTrue(homeHeadline.label.contains("Tomorrow starts with the dentist") && homeHeadline.label.contains("Percy at"),
+                      "It doesn't say how tomorrow starts: \(homeHeadline.label)")
+        XCTAssertTrue(text(containing: "Bins out tonight").exists, "The bins aren't there.")
+        XCTAssertTrue(app.buttons["home-saved-emails"].firstMatch.label.contains("2 things from your emails"), "The emails aren't there.")
+        snap("An evening with the day done")
         app.terminate()
 
         try launch(arguments: Self.calm + ["quiet"] + Self.fullDay)
@@ -134,7 +184,7 @@ extension FlowTests {
         let offer = app.buttons["home-what-i-use"].firstMatch
         XCTAssertTrue(find(offer, swipes: 8), "Home doesn't offer it.")
         snap("Offered once")
-        reach(app.buttons["No thanks"].firstMatch)
+        hold(text(containing: "A calmer Home"), choosing: "No thanks")
         XCTAssertTrue(offer.waitForNonExistence(timeout: 5), "No thanks leaves it there.")
     }
 

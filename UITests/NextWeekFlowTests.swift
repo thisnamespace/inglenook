@@ -15,7 +15,8 @@ extension FlowTests {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedNextWeek", "-InglenookSeedNextWeekHelped"])
         XCTAssertTrue(find(text(containing: "Did it help?"), swipes: 10), "It didn't ask about last week.")
         snap("Did it help?")
-        reach(app.buttons["Yes"].firstMatch)
+        reach(app.buttons["home-did-it-help"].firstMatch)
+        app.buttons["Yes"].firstMatch.tap()
         let question = app.buttons["home-next-week"].firstMatch
         XCTAssertTrue(find(question), "This week's question didn't follow.")
         question.tap()

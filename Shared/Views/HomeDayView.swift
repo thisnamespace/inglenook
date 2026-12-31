@@ -9,6 +9,7 @@ import SwiftUI
 /// Today on the stage, before anything is said and whenever you go back to it.
 struct HomeDayView: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,7 +18,7 @@ struct HomeDayView: View {
     @State private var problem: String?
     /// Its own width, not the window's: beside the conversation it has about three fifths of it.
     @State private var width: CGFloat = 0
-    @State private var now = Date()
+    @State private var now = HomeClock.now
     /// Whether what waits under "more" is open.
     @State private var isOpen = HomeShot.startsOpen
     /// How Home stood when it was last drawn, so that what was just dealt with keeps its place.
@@ -33,18 +34,19 @@ struct HomeDayView: View {
         let cards: [HomeCardID: HomeCard]
         let deck: HomeDeck
         let context: HomeCardContext
-        /// The changes waiting for a tap with no row of their own on show.
+        /// The changes waiting for a tap with no row of their own on show. They are the first thing under the day.
         let onTop: [AppModel.PendingAction]
     }
 
     var body: some View {
         let _ = model.tickMoments
+        @Bindable var door = door
         let home = arranged(after: last)
         let scene = model.homeScene(now: now)
         // Tomorrow's line has the place of the weather, and at night there is none.
         let weather = home.today.headline.line == nil && home.deck.moment != .quiet ? model.homeWeather(now: now) : nil
         // The day beside its cards, where there is room for both.
-        let isTwo = isWide && home.deck.moment != .quiet && !home.deck.cards.isEmpty
+        let isTwo = isWide && home.deck.moment != .quiet && hasDay(home) && (!home.deck.cards.isEmpty || !home.onTop.isEmpty)
         let most: CGFloat = isTwo ? 1_100 : isLarge ? 900 : 640
         ScrollView {
             VStack(spacing: 0) {
@@ -52,17 +54,16 @@ struct HomeDayView: View {
                          date: isLarge ? dateWords(home.deck.moment) : nil, width: most, open: opens(home.today.headline))
                 VStack(alignment: .leading, spacing: 12) {
                     HomeCards { SaveProblemSection() }
-                    HomeWaitingCard(items: home.onTop)
+                    // The day comes first. Only what must be seen before the day is over goes above it.
                     cards(home.deck.first, home)
-                    learned
                     if isTwo {
                         HStack(alignment: .top, spacing: 16) {
-                            day(home).frame(maxWidth: .infinity)
-                            VStack(spacing: 12) { cards(home.deck.cards, home) }.frame(maxWidth: .infinity)
+                            VStack(spacing: 12) { day(home) }.frame(maxWidth: .infinity)
+                            VStack(spacing: 12) { underTheDay(home) }.frame(maxWidth: .infinity)
                         }
                     } else {
                         if home.deck.moment != .quiet { day(home) }
-                        cards(home.deck.cards, home)
+                        underTheDay(home)
                     }
                     quietLine(home)
                     if home.deck.moment == .quiet || isOpen || home.deck.moreCount > 0 { moreLine(home) }
@@ -84,10 +85,10 @@ struct HomeDayView: View {
         .modifier(HomeHeader(sky: HomeSky(scene, darkMode: colorScheme == .dark), date: isLarge ? nil : dateWords(home.deck.moment)))
         // Moves what is on now along, and the sentence at the top, while it is on screen.
         .task {
-            now = Date()
+            now = HomeClock.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
-                now = Date()
+                now = HomeClock.now
             }
         }
         // Come back to, it is worked out afresh, with whatever was learned since. From then on what is dealt with keeps
@@ -100,6 +101,7 @@ struct HomeDayView: View {
         }
         .onChange(of: home.deck) { _, deck in last = deck }
         .opensEvents($viewing)
+        .navigationDestination(item: $door.page) { $0.destination }
         .stageProblem($problem)
         .undoesDeletedReminder()
         .undoesTick()
@@ -110,7 +112,7 @@ struct HomeDayView: View {
     private func arranged(after last: HomeDeck?) -> HomeNow {
         let today = model.homeToday(now: now), cards = model.homeCards(today)
         let rows = model.vault.homeLayout.toDoRows(today.toDo)
-        // A change waiting under a to-do is said there, if its row is on show. Any other is over the day, and takes a place.
+        // A change waiting under a to-do is said there, if its row is on show. Any other has a card of its own, and takes a place.
         func waiting(_ deck: HomeDeck) -> StageWaiting {
             let id = HomeCardID.part(.toDos)
             let isShown = deck.shown.contains(id) || (isOpen && deck.rest.contains(id))
@@ -147,24 +149,36 @@ struct HomeDayView: View {
 
     // MARK: The day
 
+    /// Whether the day has anything to draw. With nothing it takes no room, so the gaps stay even.
+    private func hasDay(_ home: HomeNow) -> Bool {
+        !model.homeReadsCalendar || !home.today.rows.isEmpty || home.today.ahead != nil
+    }
+
     @ViewBuilder private func day(_ home: HomeNow) -> some View {
-        VStack(spacing: 12) {
-            if !model.vault.policy.allows(.read, on: .calendar) {
-                VStack(alignment: .leading, spacing: 12) { SourceOffRows(id: .calendar, brief: true) }.homeCard()
-            } else if model.systemRefusesCalendars {
-                VStack(alignment: .leading, spacing: 12) { SystemRefusedRows(id: .calendar, chooseAgain: false) }.homeCard()
-            }
-            if !home.today.rows.isEmpty {
-                HomeDayCard(rows: home.today.rows, day: now, now: now, open: { viewing = $0 }, openDinner: { show(.meals) })
-                    .accessibilityIdentifier("home-day")
-            }
-            // With nothing more at a set time, what comes next.
-            if let ahead = home.today.ahead {
-                HomeDayCard(rows: ahead.events.map { .event($0, needs: [], taking: nil) }, day: ahead.day, now: now,
-                            heading: ahead.kind == .tomorrow ? "Tomorrow" : ahead.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
-                            open: { viewing = $0 }, openDinner: {})
-            }
+        if model.vault.whyOff(.calendar) == .notAsked {
+            SourceOffCard(id: .calendar)
+        } else if !model.vault.policy.allows(.read, on: .calendar) {
+            VStack(alignment: .leading, spacing: 12) { SourceOffRows(id: .calendar, brief: true) }.homeCard()
+        } else if model.systemRefusesCalendars {
+            VStack(alignment: .leading, spacing: 12) { SystemRefusedRows(id: .calendar, chooseAgain: false) }.homeCard()
         }
+        if !home.today.rows.isEmpty {
+            HomeDayCard(rows: home.today.rows, day: now, now: now, open: { viewing = $0 }, openDinner: { show(.meals) })
+                .accessibilityIdentifier("home-day")
+        }
+        // With nothing more at a set time, what comes next.
+        if let ahead = home.today.ahead {
+            HomeDayCard(rows: ahead.events.map { .event($0, needs: [], taking: nil) }, day: ahead.day, now: now,
+                        heading: ahead.kind == .tomorrow ? "Tomorrow" : ahead.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+                        open: { viewing = $0 }, openDinner: {})
+        }
+    }
+
+    /// What waits for a tap, then the few cards, and what Home learned after them.
+    @ViewBuilder private func underTheDay(_ home: HomeNow) -> some View {
+        HomeWaitingCard(items: home.onTop)
+        cards(home.deck.cards, home)
+        learned
     }
 
     /// One warm line, on a day with little on it.
@@ -212,6 +226,8 @@ struct HomeDayView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Its 44 points begin just under the last card, so the words sit as far from it as the cards do from each other.
+        .padding(.vertical, -10)
         .accessibilityHint(isOpen ? "Puts the rest of Home away" : "Shows the rest of Home here")
         .accessibilityIdentifier("home-more-line")
     }
@@ -243,12 +259,12 @@ private struct HomeHeader: ViewModifier {
                 }
                 // "Home" is for Back on the next page. Here the date says enough.
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-                ToolbarItem(placement: .topBarTrailing) { HomeFace() }
+                ToolbarItem(placement: .topBarTrailing) { HomeFace() }.sharedBackgroundVisibility(.hidden)
             }
             #else
             .toolbar {
                 if let date { ToolbarItem(placement: .navigation) { Text(date).font(.headline) } }
-                ToolbarItem(placement: .primaryAction) { HomeFace() }
+                ToolbarItem(placement: .primaryAction) { HomeFace() }.sharedBackgroundVisibility(.hidden)
             }
             #endif
     }

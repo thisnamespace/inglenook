@@ -485,39 +485,79 @@ struct AimForm: View {
 
 // MARK: Home, the Board, What Inglenook knows and Family
 
-/// Home's card: the aims under way, each with its tick, and one you finished for a day or two after.
+/// Home's card: the first aim still to do today with its tick, or the walk Apple Health has to count for one, and how the
+/// rest are going. Every aim is a tap away.
 struct HomeAimsCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
+    let now: Date
     @State private var offer: AimOffer?
-    /// The rest are under All.
+    /// The one just counted, which stays in front, so the card doesn't change under anyone's finger.
+    @State private var counted: FamilyAim.ID?
+    /// The rest are on the page.
     private static let most = 3
 
+    private var today: String { MealDay.stamp(now, calendar: .current) }
+
     var body: some View {
-        let aims = Array(model.aimsShowing().prefix(Self.most))
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                Text("Family aims").homeHeading()
-                NavigationLink { AimsView() } label: { Text("All").homeHeadingButton() }
-                    .accessibilityLabel("All, Family aims")
-            }
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(aims) { aim in
-                    if aim.id != aims.first?.id { Divider() }
-                    NavigationLink { AimView(aimID: aim.id) } label: { AimRow(aim: aim) }
-                        .buttonStyle(.plain)
-                    AimTickRows(aim: aim)
-                    if let offer, offer.aim == aim.id { AimOfferRows(offer: offer) { self.offer = nil } }
+        let aims = model.aimsShowing(now: now), hasSteps = model.hasStepsFromOthers(now: now)
+        let steps = (hasSteps ? model.stepsRows(now: now) : []).map { StepsWords.listing($0, calendar: .current) }
+        VStack(spacing: 0) {
+            if let aim = front(aims) {
+                let asked = offer?.aim == aim.id ? offer : nil
+                let question = asked.map { [$0.question(now: now, calendar: .current)] } ?? []
+                HomeNote(card, title: aim.title, lines: lines([AimWords.line(aim, today: today, calendar: .current)] + question + others(aims, but: aim) + steps),
+                         identifier: "home-aims", open: { door.page = .aims }, also: choices(aim, asked)) {
+                    if let asked {
+                        Button("Yes, count it") { count(aim, on: asked.day) }
+                            .accessibilityLabel("Yes, count it for \(asked.title)")
+                            .accessibilityIdentifier("aim-offer-yes")
+                    } else if mayTick(aim) {
+                        Button("We did it today") { count(aim, on: today) }
+                            .accessibilityLabel("We did it today, \(aim.title)")
+                            .accessibilityIdentifier("aim-tick")
+                    }
                 }
-                if model.hasStepsFromOthers() {
-                    if !aims.isEmpty { Divider() }
-                    Text("Steps today").font(.headline).foregroundStyle(Color.primary)
-                    ForEach(model.stepsRows()) { StepsRowView(row: $0) }
-                }
+            } else {
+                // Only what another adult shared.
+                HomeNote(card, title: "Steps today", lines: lines(steps), identifier: "home-aims", open: { door.page = .aims })
             }
-            .homeCard(padding: 14)
         }
-        .task(id: model.hasStepsFromOthers()) { if model.hasStepsFromOthers() { await model.refreshSteps() } }
-        .task(id: model.vault.aims) { offer = await model.readAimOffer() }
+        .task(id: hasSteps) { if hasSteps { await model.refreshSteps() } }
+        .task(id: model.vault.aims) { offer = await model.readAimOffer(now: now) }
+    }
+
+    private func mayTick(_ aim: FamilyAim) -> Bool { aim.mayCount(today, today: today) }
+
+    private func front(_ aims: [FamilyAim]) -> FamilyAim? {
+        aims.first { $0.id == counted } ?? aims.first { $0.id == offer?.aim } ?? aims.first(where: mayTick) ?? aims.first
+    }
+
+    private func others(_ aims: [FamilyAim], but front: FamilyAim) -> [String] {
+        aims.filter { $0.id != front.id }.map { "\($0.title): \($0.isReached ? AimWords.celebration : AimWords.total($0))" }
+    }
+
+    private func lines(_ words: [String]) -> [HomeNoteLine] { words.prefix(Self.most).map { HomeNoteLine(words: $0) } }
+
+    private func count(_ aim: FamilyAim, on day: String) {
+        model.tickAim(aim.id, on: day)
+        counted = aim.id
+        offer = nil
+        door.done = HomeDone(words: "Counted: \(aim.title)") { [model] in model.untickAim(aim.id, on: day) }
+    }
+
+    /// A no to the walk, or "Give Percy a star" for a child who took part today and collects them.
+    private func choices(_ aim: FamilyAim, _ asked: AimOffer?) -> [HomeNoteChoice] {
+        if let asked {
+            return [HomeNoteChoice("No, don't count it", "xmark") {
+                model.passAimOffer(asked)
+                offer = nil
+            }]
+        }
+        return model.aimStars(aim.id, on: today).map { child in
+            HomeNoteChoice("Give \(child.name) a star", "star") { model.giveAimStar(aim.id, to: child, on: today) }
+        }
     }
 }
 

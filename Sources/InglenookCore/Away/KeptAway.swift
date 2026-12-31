@@ -315,10 +315,10 @@ extension Vault {
 }
 
 extension HomeCard {
-    /// What finished or stopped while the person was away. It waits for them, and never counts as due.
+    /// What finished or stopped while the person was away. It waits for them, so it leads the cards, and never counts as due.
     public static func away(_ results: [AwayResult]) -> HomeCard? {
         guard let newest = results.map(\.endedAt).max() else { return nil }
         let reason = results.contains { $0.stop == nil } ? "Something you started has finished." : "Something you started stopped before it was done."
-        return HomeCard(.aside(.away), .decision, when: .today, reason: reason, since: newest)
+        return HomeCard(.aside(.away), .decision, when: .today, reason: reason, since: newest, leads: true)
     }
 }

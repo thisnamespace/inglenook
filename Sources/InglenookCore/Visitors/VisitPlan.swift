@@ -52,6 +52,27 @@ public struct VisitPlan: Sendable, Hashable, Identifiable {
     /// taken as an all-clear.
     public var nothingFound: Bool { visitor.allergyLine != nil && !meals.isEmpty && serious.isEmpty }
 
+    /// The one warning on home's card: "Allergic to nuts", then the first dish on the plan that isn't safe for them, in
+    /// the check's own words, and how many more there are. Their page has each of them. Nil with nothing to say.
+    public var warning: String? {
+        let found = serious.flatMap { dish in dish.allergies.filter(\.isSerious).map { "\(dish.title). \($0.text)" } }
+        var parts = visitor.allergyLine.map { [$0 + (found.isEmpty ? "" : ".")] } ?? []
+        if let first = found.first { parts.append(first) }
+        if found.count > 1 { parts.append("\(found.count - 1) more to look at.") }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// What the card's button says it does: "Add oat milk and ginger beer", and past two a number. Nil once it is done,
+    /// or with nothing to add.
+    public var addWords: String? {
+        guard !visit.isReady, let first = toAdd.first.map(PantryFood.inSentence) else { return nil }
+        switch toAdd.count {
+        case 1: return "Add \(first)"
+        case 2: return "Add \(first) and \(PantryFood.inSentence(toAdd[1]))"
+        default: return "Add \(first) and \(toAdd.count - 1) more"
+        }
+    }
+
     /// Whether there is anything to show for it.
     public var hasSomething: Bool { !toAdd.isEmpty || !dishes.isEmpty || !meals.isEmpty || visitor.allergyLine != nil }
 

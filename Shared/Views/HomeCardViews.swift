@@ -1,8 +1,9 @@
 import InglenookCore
 import SwiftUI
 
-// The cards on Home: which there are is `HomeJudge`, and how each is drawn is here (30 Dec 2026). Most are sections made
-// for a list, each as a card (`HomeCards`). A card that only leads somewhere is a symbol, its name and one line.
+// The cards on Home: which there are is `HomeJudge`, and how each is drawn is here (30 Dec 2026). Most are one thing, a
+// line or two and one button (`HomeNote`). A list of things to tick is a section made for a list, as a card (`HomeCards`).
+// A card that only leads somewhere is a symbol, its name and one line.
 // Holding any of them says why it is there and lets the person ask for more or less of it.
 
 /// What a card draws from, worked out once for the whole screen.
@@ -47,10 +48,10 @@ struct HomeCardView: View {
             let isWhole = !isNever && model.vault.whatIUse.uses(anyOf: part.areas)
             HomeCards(card: card) { CheckInSection(open: checkIn, only: isWhole ? nil : model.checkInsAskingNow + model.missedMedicines(now: context.now)) }
         // An allergy is said before anything else about anyone who is coming.
-        case .visitors: HomeCards(card: card) { VisitCardSection(warningsOnly: model.visitWarning != nil || isNever) }
-        case .house: if !model.houseNow(now: context.now).isEmpty { HouseCard(now: context.now).homeMenu(card) }
+        case .visitors: HomeVisitCard(card: card, warningsOnly: model.visitWarning != nil || isNever)
+        case .house: HomeHouseCard(card: card, now: context.now)
         case .aims:
-            if !model.aimsShowing(now: context.now).isEmpty || model.hasStepsFromOthers(now: context.now) { HomeAimsCard().homeMenu(card) }
+            if !model.aimsShowing(now: context.now).isEmpty || model.hasStepsFromOthers(now: context.now) { HomeAimsCard(card: card, now: context.now) }
         case .movement: if model.stepsOn || model.standingOn { HomeMovementCard().homeMenu(card) }
         case .support: HomeHardDayButtons(now: context.now).homeMenu(card)
         // In the day.
@@ -84,24 +85,27 @@ struct HomeCardView: View {
     /// Each draws nothing once there is nothing in it.
     @ViewBuilder private func aside(_ aside: HomeAside) -> some View {
         switch aside {
-        case .timer: HomeCards(card: card) { TaskTimerSection(onError: { problem = $0 }) }
-        case .sitter, .goodMorning, .covers, .visitTomorrow, .occasions: HomeCards(card: card) { DaysThatMatterSection(only: aside) }
-        case .packing: HomeCards(card: card) { PackForTheDaySection() }
+        case .timer:
+            HomeCards(card: card, also: [HomeNoteChoice("Stop the timer", "stop") { Task { await model.stopTimer() } }]) {
+                TaskTimerSection(isOnHome: true, onError: { problem = $0 })
+            }
+        case .sitter, .goodMorning, .covers, .visitTomorrow, .occasions: HomeDayMatterCard(card: card, aside: aside, now: context.now)
+        case .packing: HomePackingCard(card: card, now: context.now)
         case .away: HomeAwayCard(card: card)
-        case .whatIUse: HomeCards(card: card) { WhatIUseHomeSection() }
+        case .whatIUse: HomeWhatIUseCard(card: card)
         case .clashes: HomeClashCard(card: card, now: context.now, open: context.open)
-        case .skills: HomeCards(card: card) { SkillResultsSection() }
+        case .skills: HomeSkillCard(card: card)
         case .mailDates: HomeCards(card: card) { MailFoundSection() }
         case .dinnerTonight: if model.offersDinnerTonight { WhatToEatButton { door.sheet = .whatToEat }.homeMenu(card) }
-        case .afterDinner: HomeCards(card: card) { AfterDinnerSection() }
-        case .outing: HomeCards(card: card) { HowWasItSection(alone: true) }
-        case .craft: HomeCards(card: card) { HowWasTheCraftSection() }
-        case .gifts: HomeCards(card: card) { GiftPromptSection() }
-        case .questions, .lookBack: HomeCards(card: card) { FirstsHomeSection(now: context.now, only: aside) }
-        case .nextWeek: HomeCards(card: card) { NextWeekHomeSection(now: context.now) }
-        case .statement: HomeCards(card: card) { StatementReminderSection() }
-        case .hiddenCalendars: HomeCards(card: card) { HiddenCalendarsNote() }
-        case .extraSupport: HomeCards(card: card) { if !model.extraSupport.asked { ExtraSupportQuestion() } }
+        case .afterDinner: HomeAfterDinnerCard(card: card)
+        case .outing: HomeOutingCard(card: card, now: context.now)
+        case .craft: HomeCraftCard(card: card, now: context.now)
+        case .gifts: HomeGiftCard(card: card)
+        case .questions, .lookBack: HomeFirstsCard(card: card, now: context.now, isLookBack: aside == .lookBack)
+        case .nextWeek: HomeNextWeekCard(card: card, now: context.now)
+        case .statement: HomeStatementCard(card: card, now: context.now) { context.show(.bills) }
+        case .hiddenCalendars: HomeHiddenCalendarsCard(card: card)
+        case .extraSupport: HomeExtraSupportCard(card: card)
         }
     }
 
@@ -206,7 +210,7 @@ private struct HomeToDoRow: View {
     private var isTicked: Bool { reminder.isDone || model.ticks.isTicked(reminder.id) }
 
     private var detail: String {
-        [ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current), reminder.person,
+        [ToDoBoardBuilder.dueLabel(for: reminder, now: HomeClock.now, calendar: .current), reminder.person,
          reminder.repeats == .never ? nil : reminder.repeats.label].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -253,7 +257,7 @@ private struct HomeToDoRow: View {
     }
 }
 
-/// Two things at once: what they are and when, and a tap opens the one that can be moved.
+/// Two things at once: what they are and when, and a tap opens the one that can be moved. The soonest, and how many more.
 private struct HomeClashCard: View {
     @Environment(AppModel.self) private var model
     let card: HomeCard?
@@ -261,32 +265,29 @@ private struct HomeClashCard: View {
     let open: (FamilyEvent) -> Void
 
     var body: some View {
-        let clashes = model.homeClashes(now: now).prefix(2)
-        if !clashes.isEmpty {
+        let clashes = model.homeClashes(now: now)
+        if let clash = clashes.first {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(clashes)) { clash in
-                    if clash.id != clashes.first?.id { Divider().padding(.leading, 40) }
-                    Button { open(clash.toOpen { model.canChange($0) }) } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.ember).frame(minWidth: 28).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(EventRowStyle.shortTitle(clash.first.title)) and \(EventRowStyle.shortTitle(clash.second.title)) clash")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(Color.primary)
-                                Text("\(clash.person), \(when(clash))").font(.subheadline).foregroundStyle(Brand.inkMuted)
-                            }
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                Button { open(clash.toOpen { model.canChange($0) }) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.ember).frame(minWidth: 28).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(EventRowStyle.shortTitle(clash.first.title)) and \(EventRowStyle.shortTitle(clash.second.title)) clash")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Color.primary)
+                            Text("\(clash.person), \(when(clash))\(clashes.count == 1 ? "" : ", and \(clashes.count - 1) more")").font(.subheadline).foregroundStyle(Brand.inkMuted)
                         }
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityHint("Opens one of them")
-                    .accessibilityIdentifier("home-clash")
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Opens one of them")
+                .accessibilityIdentifier("home-clash")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 4)
@@ -364,7 +365,7 @@ struct HomeLearnedLine: View {
                 .accessibilityIdentifier("home-learned")
             HStack(spacing: 4) {
                 if asks {
-                    button("Yes") { model.changeHomeHabits { $0.accept(learned, now: Date(), calendar: .current) } }
+                    button("Yes") { model.changeHomeHabits { $0.accept(learned, now: HomeClock.now, calendar: .current) } }
                     button("No thanks") { refuse() }
                 } else {
                     button("Undo") { refuse() }
@@ -384,7 +385,7 @@ struct HomeLearnedLine: View {
         .background(Brand.tileWash, in: .rect(cornerRadius: 16))
     }
 
-    private func refuse() { model.changeHomeHabits { $0.refuse(learned, now: Date(), calendar: .current) } }
+    private func refuse() { model.changeHomeHabits { $0.refuse(learned, now: HomeClock.now, calendar: .current) } }
 
     private func button(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -397,12 +398,14 @@ struct HomeLearnedLine: View {
 
 // MARK: Holding a card
 
-/// What a touch and hold on a card offers. VoiceOver has it as actions. What must be seen only says why it is there.
+/// What a touch and hold on a card offers: what else can be done about it, then what Home shows. VoiceOver has it as
+/// actions. What must be seen only says why it is there.
 private struct HomeCardMenu: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
     /// Nil for what isn't a card, and for one just dealt with: then there is no menu.
     let card: HomeCard?
+    let also: [HomeNoteChoice]
 
     func body(content: Content) -> some View {
         content
@@ -410,14 +413,18 @@ private struct HomeCardMenu: ViewModifier {
             .contentShape(.contextMenuPreview, .rect(cornerRadius: 16))
             #endif
             .contextMenu {
-                if let card { choices(card) }
+                ForEach(also) { choice in Button(choice.title, systemImage: choice.systemImage, action: choice.act) }
+                if let card {
+                    if !also.isEmpty { Divider() }
+                    choices(card)
+                }
             }
     }
 
     @ViewBuilder private func choices(_ card: HomeCard) -> some View {
         let current = model.vault.homeLayout.choice(for: card.id)
         Button("Why is this here?", systemImage: "questionmark.circle") {
-            door.why = HomeWhy(id: card.id, words: model.homeWhy(card, now: Date()))
+            door.why = HomeWhy(id: card.id, words: model.homeWhy(card, now: HomeClock.now))
         }
         if !card.mustShow {
             ForEach(card.id.homePart?.choices ?? HomeChoice.allCases) { choice in
@@ -476,7 +483,8 @@ private struct HomeSays: ViewModifier {
 
 extension View {
     /// A card's menu on Home. The view is the same with none, so what a tap on it said stays when the card is dealt with.
-    func homeMenu(_ card: HomeCard?) -> some View { modifier(HomeCardMenu(card: card)) }
+    /// - Parameter also: what else can be done about it, first in the menu.
+    func homeMenu(_ card: HomeCard?, also: [HomeNoteChoice] = []) -> some View { modifier(HomeCardMenu(card: card, also: also)) }
 
     /// Shows what the last tap on Home did, with Undo.
     func saysWhatHomeDid() -> some View { modifier(HomeSays()) }

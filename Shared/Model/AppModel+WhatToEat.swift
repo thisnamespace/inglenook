@@ -41,7 +41,7 @@ extension AppModel {
     func dinners(for day: String, instead old: Dish? = nil, passed: Set<String> = [], most: Int = 3) -> [DinnerIdea] {
         let evening = evenings([day])
         return DinnerPlanner.choices(for: day, most: most, in: old.map { meals.without($0) } ?? meals, people: mealPeople, room: evening.rooms[day], end: evening.ends[day],
-                                     guests: vault.visitors, passed: passed, now: Date(), calendar: .current)
+                                     guests: vault.visitors, passed: passed, now: HomeClock.now, calendar: .current)
     }
 
     /// One dinner to put on without asking which: never one nobody could check for an allergy.
@@ -53,13 +53,13 @@ extension AppModel {
     var nextDinner: String? {
         #if DEBUG
         // Whatever time a test runs, tonight's dinner is still to choose.
-        if EatSeed.isOn { return meals.nextDinnerToPlan(now: Calendar.current.startOfDay(for: Date()), calendar: .current) }
+        if EatSeed.isOn { return meals.nextDinnerToPlan(now: Calendar.current.startOfDay(for: HomeClock.now), calendar: .current) }
         #endif
-        return meals.nextDinnerToPlan(now: Date(), calendar: .current)
+        return meals.nextDinnerToPlan(now: HomeClock.now, calendar: .current)
     }
 
     /// Home's one button, while tonight has no dinner and there is something to choose from.
-    var offersDinnerTonight: Bool { meals.hasDinners && nextDinner == MealDay.stamp(Date(), calendar: .current) }
+    var offersDinnerTonight: Bool { meals.hasDinners && nextDinner == MealDay.stamp(HomeClock.now, calendar: .current) }
 
     // MARK: Choosing
 

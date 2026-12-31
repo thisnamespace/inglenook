@@ -14,8 +14,8 @@ extension AppModel {
     func weather(on day: Date) -> WeatherDay? {
         #if DEBUG
         if BoardSeed.isOn {
-            if HomeDaySeed.isOn { return Calendar.current.isDateInToday(day) ? HomeDaySeed.weather() : nil }
-            return BoardSeed.hasBills && Calendar.current.isDateInToday(day)
+            if HomeDaySeed.isOn { return Calendar.current.isDate(day, inSameDayAs: HomeClock.now) ? HomeDaySeed.weather(now: HomeClock.now) : nil }
+            return BoardSeed.hasBills && Calendar.current.isDate(day, inSameDayAs: HomeClock.now)
                 ? WeatherDay(date: day, symbol: "cloud.rain", words: "Rain", high: 8, low: 3, rainChance: 0.7) : nil
         }
         #endif

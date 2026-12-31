@@ -375,7 +375,12 @@ import Testing
         let useful = HomeCard(.part(.shopping), .worthKnowing, when: .today, reason: "There is something to buy.")
         let due = HomeCard(.part(.toDos), .due, when: .today, reason: "It is due today.")
         let deck = HomeJudge.choose([useful, card, due], moment: .day, now: Self.now)
-        #expect(deck.cards.prefix(2) == [.part(.toDos), .aside(.away)], "After what is due, before what is only useful")
+        #expect(deck.cards == [.aside(.away), .part(.toDos), .part(.shopping)] && deck.first.isEmpty, "The first card under the day")
+        #expect(HomeJudge.choose([due, card], moment: .evening, now: Self.now).cards.first == .aside(.away))
+        // What they chose for it still counts.
+        var never = HomeLayout.standard
+        never.choose(.never, for: .aside(.away))
+        #expect(HomeJudge.choose([card, due], choices: never, moment: .day, now: Self.now).cards == [.part(.toDos)])
         let stopped = try #require(HomeCard.away([Self.prices(stop: .ended)]))
         #expect(stopped.reason.contains("stopped"))
     }

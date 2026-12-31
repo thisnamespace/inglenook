@@ -413,50 +413,33 @@ private struct LeftoverRows: View {
 // MARK: After dinner
 
 /// Home, after dinner: "Any left of the cottage pie?" One tap, or none: it goes at noon the next day by itself.
-struct AfterDinnerSection: View {
+struct HomeAfterDinnerCard: View {
     @Environment(AppModel.self) private var model
+    let card: HomeCard?
     /// What was just put down, while Freeze it is offered.
     @State private var kept: UUID?
     /// Dinners that will be cooked afresh, since there wasn't enough left.
     @State private var changed: [String] = []
 
     var body: some View {
-        let today = MealDay.stamp(Date(), calendar: .current)
         if !changed.isEmpty {
-            Section {
-                Text("\(changed.formatted(.list(type: .and))) will be cooked afresh. Add what the meals need to the shopping list to buy for it.")
-                    .fixedSize(horizontal: false, vertical: true)
+            HomeNote(card, title: "Not enough left",
+                     lines: [HomeNoteLine(words: "\(changed.formatted(.list(type: .and))) will be cooked afresh. Add what the meals need to the shopping list to buy for it.")],
+                     also: []) {
                 Button("OK") { changed = [] }
-            } header: {
-                SectionHeader("Not enough left")
             }
-            .lookRows()
         } else if let kept, let leftover = model.meals.pantry.leftover(of: kept) {
-            Section {
-                Text(leftover.note(today: today)).fixedSize(horizontal: false, vertical: true)
-                if leftover.frozenOn == nil { LeftoverUseRows(leftover: leftover) }
-                if model.meals.plannedUse(of: kept) == nil, leftover.mayBeFrozen(on: today) {
-                    Button("Freeze it") { model.setMeals { $0.pantry.freeze(kept, today: today) } }
-                }
-                Button("Done") { self.kept = nil }
-            } header: {
-                SectionHeader(leftover.frozenOn == nil ? "In the fridge" : "On the freezer list")
-            }
-            .lookRows()
+            HomeLeftoverCard(card: card, leftover: leftover) { self.kept = nil }
         } else if let eaten = model.dinnerToAsk() {
-            Section {
-                ForEach(AnyLeft.allCases, id: \.self) { left in
-                    Button(left.label) { answer(left, for: eaten) }
-                        .accessibilityIdentifier("any-left-\(left.rawValue)")
+            HomeNote(card, title: "Any left of the \(eaten.name)?", also: []) {
+                HomeAnswers(title: "Say how much", identifier: "any-left") {
+                    ForEach(AnyLeft.allCases, id: \.self) { left in
+                        Button(left.label) { answer(left, for: eaten) }
+                            .accessibilityIdentifier("any-left-\(left.rawValue)")
+                    }
+                    Button("Skip") { model.setMeals { $0.skipAsking(about: eaten) } }
                 }
-                Button("Skip") { model.setMeals { $0.skipAsking(about: eaten) } }
-                    .accessibilityHint("It isn't asked again")
-            } header: {
-                SectionHeader("Any left of the \(eaten.name)?")
-            } footer: {
-                FooterText("So it is eaten or frozen in time, and not cooked twice.")
             }
-            .lookRows()
         }
     }
 

@@ -347,6 +347,16 @@ class FlowTestCase: XCTestCase {
         element.tap()
     }
 
+    /// Touches and holds a card on Home, and picks something from its menu.
+    @MainActor
+    func hold(_ card: XCUIElement, choosing choice: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(find(card, swipes: 10), "Could not find \(card)", file: file, line: line)
+        card.press(forDuration: 1.2)
+        let option = app.buttons[choice].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "Holding the card has no \(choice).", file: file, line: line)
+        option.tap()
+    }
+
     /// Types into a field, tapping it first.
     @MainActor
     func type(_ words: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {

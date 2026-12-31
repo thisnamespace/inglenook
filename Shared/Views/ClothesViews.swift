@@ -416,40 +416,6 @@ struct GrownOutOfRows: View {
     }
 }
 
-/// The one line about clothes on home's card, on a day with nothing else about the house to say.
-struct ClothesCardRows: View {
-    @Environment(AppModel.self) private var model
-    let line: ClothesLine
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            switch line {
-            case .putAway(let thing, let child):
-                text(ClothesSays.waiting(thing, for: child.name))
-                Button("OK") { model.changeClothes { $0.saidWaiting(thing.id, for: child.id) } }
-                    .accessibilityLabel("OK, clothes put away")
-            case .grownOutOf(let old, let child, _):
-                GrownOutOfRows(old: old, child: child)
-            case .shoes(let children):
-                text(ClothesSays.shoes(children.map(\.name)))
-                Button("They fit") { model.changeClothes { $0.shoesFit(children.map(\.id), now: Date(), calendar: .current) } }
-                ForEach(children) { child in
-                    Button("\(child.name)'s are too small") { model.changeClothes { $0.need(WornSize.shoes, sizeUp: true, for: child.id) } }
-                }
-            case .season(let season, let key):
-                text(season.words)
-                Button("OK") { model.changeClothes { $0.putAwaySeason(key) } }
-                    .accessibilityLabel("OK, a look through")
-            }
-        }
-        .buttonStyle(.bordered)
-    }
-
-    private func text(_ words: String) -> some View {
-        Text(words).foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 /// Juno's page, or the look through, for a shot.
 struct FirstClothesScreen: View {
     @Environment(AppModel.self) private var model

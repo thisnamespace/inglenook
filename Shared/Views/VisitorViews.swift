@@ -73,7 +73,7 @@ struct VisitorsView: View {
 /// The words for a visit's days.
 enum VisitText {
     /// "today", "tomorrow", "Saturday", or "Saturday 9 January" from a week away.
-    static func day(_ stamp: String, now: Date = Date()) -> String {
+    static func day(_ stamp: String, now: Date = HomeClock.now) -> String {
         let calendar = Calendar.current
         guard let date = MealDay.date(stamp, calendar: calendar) else { return stamp }
         if calendar.isDate(date, inSameDayAs: now) { return "today" }
@@ -90,11 +90,17 @@ enum VisitText {
 
     /// "coming on Saturday at 14:00, until Monday", or "here until Monday" once they have come.
     static func coming(_ visit: Visit) -> String {
-        if visit.day < MealDay.stamp(Date(), calendar: .current) { return "here until \(day(visit.until))" }
+        if visit.day < MealDay.stamp(HomeClock.now, calendar: .current) { return "here until \(day(visit.until))" }
         var words = "coming \(on(visit.day))"
         if let arrives = visit.arrives { words += " at \(CheckInText.clock(arrives))" }
         if let last = visit.lastDay { words += ", until \(day(last))" }
         return words
+    }
+
+    /// The same under their name: "Tomorrow at 14:00", "Here until Monday".
+    static func when(_ visit: Visit) -> String {
+        let words = coming(visit).replacingOccurrences(of: "coming on ", with: "").replacingOccurrences(of: "coming ", with: "")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     /// "Dinner on Saturday", "Dinner today".
@@ -597,6 +603,13 @@ struct VisitReadyView: View {
                     _ = model.getReady(visitID, adding: (plan.toAdd + plan.alsoLike + extras).filter(chosen.contains), eating: eating)
                     dismiss()
                 }
+                if plan.wantsAttention {
+                    Button("Not now") {
+                        model.update { $0.putAwayVisit(visitID) }
+                        dismiss()
+                    }
+                    .accessibilityHint("Takes it off Home. It's still on their page")
+                }
             } footer: {
                 FooterText("Nothing changes until you tap.")
             }
@@ -679,11 +692,14 @@ struct VisitDishRows: View {
     }
 }
 
-/// The home day's one card about a visit: what to get ready, or an event that may be one.
-struct VisitCardSection: View {
+/// The home day's one card about a visit: who and when, what they can't have, and one tap for what to have in. Or an event
+/// that may be a visit.
+struct HomeVisitCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
     /// For a home with visitors off it: only a visit with an allergy to say.
-    var warningsOnly = false
+    let warningsOnly: Bool
     /// What the last tap did, in the card's place.
     @State private var done: String?
 
@@ -691,43 +707,31 @@ struct VisitCardSection: View {
         switch warningsOnly ? model.visitWarning : model.visitCard {
         case .ready(let plan): ready(plan)
         case .offer(let offer):
-            Section {
-                VisitOfferRows(offer: offer)
-            } header: {
-                SectionHeader("Visitors")
+            HomeNote(card, title: "Is \(offer.name) coming \(VisitText.on(offer.day))?", lines: [HomeNoteLine(words: "Your calendar has \u{201C}\(offer.title)\u{201D}.")],
+                     also: [HomeNoteChoice("No, they're not", "xmark") { model.update { $0.visitors.dismiss(offer) } }]) {
+                Button("Yes, they're coming") { model.update { _ = try? $0.accept(offer, now: HomeClock.now, calendar: .current) } }
             }
-            .lookRows()
         case nil:
-            if let done {
-                Section { NoticeRow(done, kind: .done) } header: { SectionHeader("Visitors") }
-                    .lookRows()
-            }
+            if let done { HomeNote(card, title: done) }
         }
     }
 
     private func ready(_ plan: VisitPlan) -> some View {
-        Section {
-            // Their allergies and any dish that clashes before anything to buy.
-            if let line = plan.visitor.allergyLine { NoticeRow(line, kind: .warning) }
-            ForEach(plan.serious) { VisitDishRows(dish: $0) }
-            if !plan.toAdd.isEmpty, !plan.visit.isReady {
-                Text("To have in: \(plan.toAdd.formatted(.list(type: .and)))")
-                Button(plan.toAdd.count == 1 ? "Add it to the shopping list" : "Add them to the shopping list") {
-                    done = model.getReady(plan.id, adding: plan.toAdd, eating: plan.visit.eating)
-                }
+        // What they can't have before anything to buy.
+        HomeNote(card, title: plan.visitor.name,
+                 lines: [HomeNoteLine(words: VisitText.when(plan.visit))] + (plan.warning.map { [HomeNoteLine(words: $0, warns: true)] } ?? []),
+                 identifier: "home-visit", open: { door.page = .visit(plan.id) },
+                 also: [HomeNoteChoice("Look and change first", "pencil") { door.page = .visit(plan.id) },
+                        HomeNoteChoice("Not now", "clock") {
+                            done = nil
+                            model.update { $0.putAwayVisit(plan.id) }
+                        }]) {
+            if let words = plan.addWords {
+                Button(words) { done = model.getReady(plan.id, adding: plan.toAdd, eating: plan.visit.eating) }
+                    .accessibilityLabel("\(words) to the shopping list")
+                    .accessibilityIdentifier("home-visit-add")
             }
-            NavigationLink { VisitReadyView(visitID: plan.id) } label: {
-                Text(plan.toAdd.isEmpty || plan.visit.isReady ? "See what there is to get ready" : "Look and change first")
-            }
-            Button("Not now") {
-                done = nil
-                model.update { $0.putAwayVisit(plan.id) }
-            }
-            .accessibilityHint("Puts this away. It's still on their page")
-        } header: {
-            SectionHeader("\(plan.visitor.name) is \(VisitText.coming(plan.visit))")
         }
-        .lookRows()
     }
 }
 

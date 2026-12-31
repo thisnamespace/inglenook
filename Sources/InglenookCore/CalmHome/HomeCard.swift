@@ -132,13 +132,15 @@ public struct HomeCard: Sendable, Equatable, Identifiable {
     public var since: Date?
     /// When it stops mattering, and goes.
     public var until: Date?
-    /// It comes first whatever else there is, whatever the hour and whatever was chosen for it. Never learned away.
+    /// It shows whatever else there is, whatever the hour and whatever was chosen for it. Never learned away.
     public var mustShow: Bool
     /// What it is about, such as "event:7" or "reminder:3", so that two cards never say one thing.
     public var says: Set<String>
+    /// The first of the cards that are chosen between, since it waits for an answer to something the person started.
+    public var leads: Bool
 
     public init(_ id: HomeCardID, _ kind: Kind, when: When = .anytime, reason: String, by: Date? = nil, since: Date? = nil,
-                until: Date? = nil, mustShow: Bool = false, says: Set<String> = []) {
+                until: Date? = nil, mustShow: Bool = false, says: Set<String> = [], leads: Bool = false) {
         self.id = id
         self.kind = kind
         self.when = when
@@ -148,6 +150,12 @@ public struct HomeCard: Sendable, Equatable, Identifiable {
         self.until = until
         self.mustShow = mustShow
         self.says = says
+        self.leads = leads
+    }
+
+    /// Only what must be seen, is for today and is still ahead goes over the day itself. The rest is under it.
+    public func goesOverTheDay(now: Date) -> Bool {
+        mustShow && when <= .today && (by.map { $0 > now } ?? true)
     }
 
     /// A part with nothing to say now, there because it was asked for.
@@ -223,9 +231,10 @@ extension HomeCard {
         toBuy == 0 ? nil : HomeCard(.part(.shopping), .canWait, reason: toBuy == 1 ? "There is 1 thing to buy." : "There are \(toBuy) things to buy.")
     }
 
-    /// What the family sees in place of an event of yours. A question about one waits for a tap, so it always shows.
+    /// What the family sees in place of an event of yours. A question about one waits for a tap, so it always shows, under
+    /// the day.
     public static func covers(asking: Int) -> HomeCard {
-        HomeCard(.aside(.covers), asking > 0 ? .decision : .worthKnowing, when: .today, reason: "What the family sees in place of an event of yours has changed.", mustShow: asking > 0)
+        HomeCard(.aside(.covers), asking > 0 ? .decision : .worthKnowing, when: asking > 0 ? .anytime : .today, reason: "What the family sees in place of an event of yours has changed.", mustShow: asking > 0)
     }
 
     /// Bills and renewals, by the soonest from today on. Never an amount. Nil with nothing due within a fortnight: the
@@ -248,6 +257,19 @@ extension HomeCard {
         case .tomorrow: HomeCard(.part(.visitors), isReady ? .worthKnowing : .due, when: .tomorrow, reason: "They come tomorrow.")
         case .anytime: HomeCard(.part(.visitors), .worthKnowing, reason: "They come in a few days.")
         }
+    }
+
+    /// Someone coming, or here, who can't have something: said whatever was chosen for visitors. For today it is still
+    /// ahead until they arrive, and all day when a dish planned for today is one of the things they can't have.
+    public static func allergy(_ plan: VisitPlan, now: Date, calendar: Calendar) -> HomeCard {
+        let isServedToday = plan.serious.contains { $0.day == MealDay.stamp(now, calendar: calendar) }
+        let day = MealDay.date(plan.visit.day, calendar: calendar)
+        let when: When = isServedToday ? .today : day.map { When.on($0, now: now, calendar: calendar) } ?? .anytime
+        var arrival: Date?
+        if !isServedToday, when == .today, let day, let arrives = plan.visit.arrives {
+            arrival = calendar.date(bySettingHour: arrives / 60, minute: arrives % 60, second: 0, of: day)
+        }
+        return HomeCard(.part(.visitors), .due, when: when, reason: "There is an allergy to know about.", by: arrival, mustShow: true)
     }
 
     /// The house: only what can be acted on comes forward.

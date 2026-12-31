@@ -22,7 +22,7 @@ extension AppModel {
 
     /// The dinner to ask "Any left?" about now, or nil.
     func dinnerToAsk() -> EatenDish? {
-        var now = Date()
+        var now = HomeClock.now
         #if DEBUG
         if PantrySeed.isDinnerTime { now = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: now) ?? now }
         #endif
