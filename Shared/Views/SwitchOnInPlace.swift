@@ -44,16 +44,30 @@ private struct SwitchOnChoices: View {
     }
 }
 
-/// Said when iOS or macOS wouldn't let Inglenook read a source the person just chose.
+/// Said when iOS or macOS wouldn't let Inglenook read a source the person just chose, or one that is on. While that is
+/// being checked, just after a launch, it says only that.
 struct SystemRefusedRows: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     let id: ConnectorID
     /// True after a choice was refused, so it has to be made again. False where the source is on
     /// in Inglenook and the permission has since been taken away.
     var chooseAgain = true
 
+    private var isChecking: Bool {
+        !chooseAgain && (id == .reminders ? model.reminderAccess : model.calendarAccess).answer == .checking
+    }
+
     var body: some View {
-        NoticeRow("This device isn't letting Inglenook read your \(id == .reminders ? "reminders" : "calendars"). Allow it in the Settings app\(chooseAgain ? ", then choose again" : " to see them here").",
+        if isChecking {
+            Text("Reading your \(id.things)").foregroundStyle(Brand.inkMuted)
+        } else {
+            refused
+        }
+    }
+
+    @ViewBuilder private var refused: some View {
+        NoticeRow("This device isn't letting Inglenook read your \(id.things). Allow it in the Settings app\(chooseAgain ? ", then choose again" : " to see them here").",
                   kind: .problem)
         #if os(iOS)
         // A link the user taps: it opens Inglenook's page in the Settings app and sends nothing (rule 1).
