@@ -21,18 +21,23 @@ public struct AnswerSource: Sendable, Hashable, Codable, Identifiable {
     }
 }
 
-/// What is shown under an everyday answer. In memory only.
+/// What is shown under an everyday answer, and what Inglenook put into it. In memory only, but for `putBack`, which is
+/// kept with a kept answer (`KeptExchange.putBack`).
 public struct EverydayTurn: Sendable, Equatable {
     public var sources: [AnswerSource]
     /// What Claude searched for, in its words.
     public var searched: [String]
     /// The question could do with the web, and web search is off.
     public var offersWebSearch: Bool
+    /// The details put back into the answer on this device (`ConversationTurn.putBack`). Nil until an AI off the device
+    /// has answered, and for words of Inglenook's own.
+    public var putBack: [String]?
 
-    public init(sources: [AnswerSource] = [], searched: [String] = [], offersWebSearch: Bool = false) {
+    public init(sources: [AnswerSource] = [], searched: [String] = [], offersWebSearch: Bool = false, putBack: [String]? = nil) {
         self.sources = sources
         self.searched = searched
         self.offersWebSearch = offersWebSearch
+        self.putBack = putBack
     }
 
     /// The pages shown before "All sources".
