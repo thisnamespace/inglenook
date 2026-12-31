@@ -1478,7 +1478,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAProfileKeepsAnAllergyAndCanBeDeleted() throws {
         try launch()
-        addProfile("Percy")
+        addProfile("Percy", as: "child")
         let allergy = app.textFields["Add an allergy"].firstMatch
         type("sesame", into: allergy)
         // Return adds it, as the add button does.

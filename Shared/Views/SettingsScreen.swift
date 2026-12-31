@@ -9,7 +9,7 @@ import SwiftUI
 /// - `brain`, `connections` (or `grants`), `skills`
 /// - `sent`, `knows`, `done` (Done without asking), `madebyai`
 /// - `keep` (Privacy, with Keep conversations for), `help`, `device` (Lock), `screens`, `privacy`
-/// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
+/// - `people`, `addperson`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - `healthhome` (Health in Family), `tidyup`, `person` (Percy's page, or the first person's), `yourhealth`
@@ -28,7 +28,7 @@ enum SettingsScreen: Hashable {
     case sent, knows, done, madeByAI
     case keep, help, device, screens, privacy
     case health, tidyUp, person, yourHealth
-    case people, briefing, checkIns, meals, weekNames, travel, support, voice
+    case people, addPerson, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
     /// With "-InglenookSeedHomeLink" and "-InglenookSeedHomeControl", or "-InglenookSeedSpoken" (`HomeLinkSeed`).
@@ -121,6 +121,7 @@ enum SettingsScreen: Hashable {
         case "person": self = .person
         case "yourhealth": self = .yourHealth
         case "people": self = .people
+        case "addperson": self = .addPerson
         case "briefing", "lock": self = .briefing
         case "checkins": self = .checkIns
         case "meals": self = .meals
@@ -299,7 +300,7 @@ enum SettingsScreen: Hashable {
         case .weekNames: .calendar
         case .device, .briefing, .travel, .ways, .way, .newWay, .support, .voice, .look, .editHome, .evenings, .newsHeadlines, .thenPlay,
              .nextWeek, .nextWeekAsk, .nextWeekOffers, .nextWeekHard, .yourHealth: .you
-        case .brain, .connections, .skills, .sent, .knows, .done, .madeByAI, .keep, .help, .screens, .privacy, .people, .source, .visitors, .visitor,
+        case .brain, .connections, .skills, .sent, .knows, .done, .madeByAI, .keep, .help, .screens, .privacy, .people, .addPerson, .source, .visitors, .visitor,
              .onlyMe, .shield, .webSearch, .devices, .family, .familyKey, .dockedBoard, .outsidePlaces, .spending, .spendingLimits, .spendingDay,
              .modelSizes, .sizeCheck, .emails, .emailsFound, .companyLogosSites, .bundledLogos, .whatIUse, .switchOnSeveral, .calendarsAndLists, .homePlace,
              .homeLinkNext, .spokenAtHome, .fromHome, .fromHomeRead, .fromHomeChange, .homePeople,
@@ -331,6 +332,7 @@ enum SettingsScreen: Hashable {
         case .person: FirstPersonScreen()
         case .yourHealth: YourHealthView()
         case .people: PeopleView()
+        case .addPerson: AddPersonView()
         case .briefing: BriefingSettingsView()
         case .checkIns: CheckInsSettingsView()
         case .meals: MealsSettingsView()

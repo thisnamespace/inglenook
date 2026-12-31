@@ -310,6 +310,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("How it went", connected + ["-InglenookOpenSettings", "switchonseveral"], "Not on: Photos"),
             ("People, a full family", board + connected + ["-InglenookOpenSettings", "people"], "Already in your calendars"),
             ("People, nobody yet", ["-InglenookOpenSettings", "people"], "Family"),
+            ("Add someone", ["-InglenookOpenSettings", "addperson"], "Add them as"),
             ("Whose each calendar is", connected + ["-InglenookOpenSettings", "calendarsandlists"], "Percy's school"),
             ("No calendars to show", ["-InglenookOpenSettings", "calendarsandlists"], "Calendars are off"),
             ("Where home is", ["-InglenookOpenSettings", "homeplace"], "Use where I am now")
@@ -639,9 +640,7 @@ final class AccessibilityAuditTests: XCTestCase {
         open("Settings", in: app)
         tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
-        let field = app.textFields["Name"].firstMatch
-        tapWhenVisible(field, in: app)
-        field.typeText("Percy\n")  // Return adds the profile.
+        addPerson("Percy", as: "child", in: app)
         settle(app)
         try auditAtLargeText(app, "People", into: &findings)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch, in: app)
@@ -743,9 +742,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
         for person in ["Percy", "Kit"] {
-            let field = app.textFields["Name"].firstMatch
-            tapWhenVisible(field, in: app)
-            field.typeText("\(person)\n")  // Return adds the profile.
+            addPerson(person, as: "child", in: app)
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", person)).firstMatch.waitForExistence(timeout: 5))
         }
 
@@ -824,9 +821,7 @@ final class AccessibilityAuditTests: XCTestCase {
         open("Settings", in: app)
         tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
-        let person = app.textFields["Name"].firstMatch
-        tapWhenVisible(person, in: app)
-        person.typeText("Percy\n")  // Return adds the profile.
+        addPerson("Percy", as: "child", in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch, in: app)
         settle(app)
         let allergy = app.textFields["Add an allergy"].firstMatch
@@ -879,17 +874,8 @@ final class AccessibilityAuditTests: XCTestCase {
         open("Settings", in: app)
         tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
-        let person = app.textFields["Name"].firstMatch
-        tapWhenVisible(person, in: app)
-        person.typeText("Percy\n")  // Return adds the profile.
-        let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch
-        XCTAssertTrue(profile.waitForExistence(timeout: 5))
-        // Nobody has said which Percy is yet; a parent says a child.
-        tapWhenVisible(profile, in: app)
-        settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Adult or child'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Child"].firstMatch, in: app)
-        settle(app)
+        addPerson("Percy", as: "child", in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch.waitForExistence(timeout: 5))
 
         open("Recipes and choices", in: app)
 
@@ -955,9 +941,7 @@ final class AccessibilityAuditTests: XCTestCase {
         open("Settings", in: app)
         tapWhenVisible(app.buttons["settings-people"].firstMatch, in: app)
         settle(app)
-        let person = app.textFields["Name"].firstMatch
-        tapWhenVisible(person, in: app)
-        person.typeText("Robin\n")  // Return adds the profile.
+        addPerson("Robin", as: "adult", in: app)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch.waitForExistence(timeout: 5))
         // Apple Health follows whoever is you on this device.
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'You are'")).firstMatch, in: app)
@@ -3454,6 +3438,19 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         element.tap()
+    }
+
+    /// Adds someone from the plus on People: their name, then adult or child, which adds them.
+    /// - Parameter stage: "adult" or "child".
+    @MainActor
+    private func addPerson(_ name: String, as stage: String, in app: XCUIApplication) {
+        tapWhenVisible(app.buttons["people-add"].firstMatch, in: app)
+        let field = app.textFields["Name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The plus on People asks for no name.")
+        field.tap()
+        field.typeText(name)
+        tapWhenVisible(app.buttons["add-person-\(stage)"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["people-add"].firstMatch.waitForExistence(timeout: 5), "\(name) wasn't added.")
     }
 
     /// Taps an option in a menu that has just opened. A menu closes on a swipe, so unlike

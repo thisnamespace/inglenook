@@ -29,7 +29,7 @@ struct GuessedStageTests {
         #expect(FamilyProfile(name: "Percy", stage: .child).mayBeChild)
     }
 
-    /// Typed in People with nothing said, they aren't taken for an adult. One tap says which.
+    /// With only a name, they aren't taken for an adult. One tap says which.
     @Test func aNameTypedInPeopleIsAskedAbout() throws {
         var book = ProfileBook()
         let percy = try book.addByName(" Percy ")
@@ -41,13 +41,16 @@ struct GuessedStageTests {
         #expect(opened.profile(percy.id)?.stageSaid == nil)
         book.people[0].stageIsGuessed = nil
         #expect(book.people[0].stageSaid == .adult && !book.people[0].mayBeChild)
-        // The pages where a name is all there is say it that way.
-        for page in ["ProfilesView", "PeopleView"] {
+        // Whoever adds someone says which they are, and a name from a calendar is asked about on People.
+        func source(_ page: String) throws -> String {
             let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent().appending(path: "Shared/Views/\(page).swift")
-            let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(source.contains("book.addByName(name)") && source.contains("StageQuestionRow(personID:") && !source.contains("addProfile("), "\(page)")
+            return try String(contentsOf: file, encoding: .utf8)
         }
+        let people = try source("ProfilesView"), adding = try source("AddPersonView"), calendars = try source("PeopleView")
+        #expect(people.contains("StageQuestionRow(personID:"))
+        #expect(adding.contains("book.addProfile(named: name, stage: stage)") && calendars.contains("book.addProfile(named: name, stage: stage)"))
+        for page in [people, adding, calendars] { #expect(!page.contains("addByName(")) }
     }
 
     @Test func noCalorieOrWeightFigureIsOffered() {
