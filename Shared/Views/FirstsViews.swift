@@ -46,13 +46,17 @@ struct FirstsView: View {
                 } header: {
                     SectionHeader("For the health visitor, nursery or doctor")
                 } footer: {
-                    FooterText("Or say it: \u{201C}Question for the health visitor: is she having enough naps?\u{201D} With Calendars on, Home reminds you in the days before you see them.")
+                    FooterText("Or say it: \u{201C}Question for the health visitor: is she having enough naps?\u{201D}")
                 }
                 .lookRows()
                 Section {
-                    EmptyView()
+                    HowThisWorksLink(paragraphs: [
+                        "With Calendars on, Home reminds you of your questions in the days before you see the health visitor, the nursery or the doctor.",
+                        "All of it is kept in the vault on this device, and nothing is learned from it.",
+                        "It never shows outside Inglenook, on the Board or at home."
+                    ])
                 } footer: {
-                    FooterText("Kept in the vault, for the grown-ups. No AI is shown any of it, nothing is learned from it, and it never shows outside Inglenook, on the Board or at home.")
+                    FooterText("For the grown-ups. No AI is shown any of it, and it never shows outside Inglenook.")
                 }
                 .lookRows()
             }
@@ -261,7 +265,7 @@ struct FirstForm: View {
                         ForEach(FirstKind.allCases) { Text($0.label).tag(FirstKind?.some($0)) }
                     }
                 } footer: {
-                    FooterText("Both can be left. What it's about only helps you find it again.")
+                    FooterText("Both can be left.")
                 }
                 .lookRows()
                 JustMeSection(justMe: $justMe, fromOther: subject.first?.fromOther == true)
@@ -707,7 +711,7 @@ struct FirstsKnownSection: View {
             } header: {
                 SectionHeader("Firsts and questions")
             } footer: {
-                FooterText("What you said or typed, and the day. No AI sees these, nothing is learned from them, and they never show outside Inglenook.")
+                FooterText("What you said or typed, and the day. No AI sees these.")
             }
             .lookRows()
         }
@@ -725,7 +729,7 @@ struct FamilyFirstsChoiceSection: View {
         } header: {
             SectionHeader("Firsts and questions")
         } footer: {
-            FooterText("Each child's firsts, and questions for the health visitor or the nursery, the same on both phones once you both switch it on. Questions for the doctor, anything with a health detail in it and anything marked Just me stay on the phone they were written on. Switched off, nothing more is shared or taken back, so what the other phone has stays there.")
+            FooterText("Each child's firsts, and questions for the health visitor or the nursery, go to the other phone once you both switch it on. Questions for the doctor, anything with a health detail in it and anything marked Just me never go. Switched off, what the other phone has stays there.")
         }
         .lookRows()
     }

@@ -123,7 +123,7 @@ struct SitWithMeView: View {
         } header: {
             SectionHeader("What are you doing?")
         } footer: {
-            TipText("Inglenook counts down beside you, and asks whether it is done at the end.")
+            TipText("Counts down beside you, and asks whether it is done at the end.")
         }
         .lookRows()
 
@@ -295,7 +295,7 @@ struct SitWithMeView: View {
         } footer: {
             FooterText(model.brainAvailable(for: .sitWithMe)
                 ? whereItGoes + " Nothing said here is kept."
-                : "\u{201C}I'm stuck\u{201D} needs an AI, chosen in Settings, AI. The countdown and the spoken lines carry on without one.")
+                : "\u{201C}I'm stuck\u{201D} needs an AI, chosen in Settings, AI.")
         }
         .lookRows()
     }
@@ -359,7 +359,7 @@ struct SitWithMeView: View {
             Text("\(session.plan?.task ?? "Your task"). Done?").font(.headline)
             TextField("Anything to note? Optional", text: $note, axis: .vertical)
         } footer: {
-            FooterText("Inglenook keeps the task, the time it took and your note, in the vault on this device. Nothing else from the session is kept.")
+            FooterText("The task, the time it took and your note are kept on this device, and nothing else.")
         }
         .lookRows()
         Section {

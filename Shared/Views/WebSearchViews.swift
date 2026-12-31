@@ -100,7 +100,7 @@ struct PlaceWordsKnownSection: View {
             } header: {
                 SectionHeader("Words that are places")
             } footer: {
-                FooterText("You said each of these is a place when a web search took it for a name. A search may say it. In a question to an AI it is still checked as before. Delete one and a search may ask again.")
+                FooterText("You said each of these is a place, so a search may say it. Delete one and a search may ask again.")
             }
             .lookRows()
         }

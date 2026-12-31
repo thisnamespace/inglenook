@@ -48,13 +48,18 @@ struct StoriesView: View {
                 } header: {
                     SectionHeader("Start one")
                 } footer: {
-                    FooterText("For you, the children in People, or the whole family. One about another grown-up needs their own yes, on their own device, so it isn't here yet.")
+                    FooterText("For you, the children in People, or the whole family.")
                 }
                 .lookRows()
                 Section {
                     NavigationLink("Someone who has died") { RememberedView() }
+                    HowThisWorksLink(paragraphs: [
+                        "Stories are kept in the vault on this device, and nothing is learned from one.",
+                        "They never show outside Inglenook, on the Board or at home.",
+                        "One about another grown-up needs their own yes, on their own device, so it isn't here yet."
+                    ])
                 } footer: {
-                    FooterText("Kept in the vault, for the grown-ups. No AI is shown a story, except Apple's own on this device if you ask it to name a chapter. Nothing is learned from one, and it never shows outside Inglenook, on the Board or at home.")
+                    FooterText("For the grown-ups. No AI is shown a story, except Apple's own on this device if you ask it to name a chapter.")
                 }
                 .lookRows()
             }
@@ -351,7 +356,7 @@ struct StoryForm: View {
         } header: {
             SectionHeader("Who it's about")
         } footer: {
-            FooterText("Anyone else can be in the words. A story about another grown-up needs their own yes, on their own device.")
+            FooterText("A story about another grown-up needs their own yes, on their own device.")
         }
         .lookRows()
     }
@@ -514,7 +519,7 @@ struct StoryMomentForm: View {
                     Toggle("Don't bring this up again", isOn: $isQuiet)
                     if subject.moment?.fromOther != true { Toggle("Just me", isOn: $justMe) }
                 } footer: {
-                    FooterText("Don't bring this up again keeps it in the story, and leaves it out when you play it, look back or print it. Just me keeps it off the other parent's phone, and off paper.")
+                    FooterText("Don't bring this up again leaves it out when you play, look back or print. Just me keeps it off the other parent's phone, and off paper.")
                 }
                 .lookRows()
                 if let moment = subject.moment { place(moment) }
@@ -558,7 +563,7 @@ struct StoryMomentForm: View {
         } header: {
             SectionHeader("Picture")
         } footer: {
-            FooterText("The photo stays in Photos. Inglenook keeps only which one it is, and shows it from there.")
+            FooterText("The photo stays in Photos.")
         }
         .lookRows()
     }
@@ -632,7 +637,7 @@ struct StoryChaptersView: View {
                 AddRow("A chapter's name", text: $newName, addLabel: "Add chapter", add: add)
                 if let problem { NoticeRow(problem, kind: .problem) }
             } footer: {
-                FooterText("Open one to rename it or move it. A moment goes in a chapter on its own screen.")
+                FooterText("Open one to rename it or move it.")
             }
             .lookRows()
         }
@@ -918,7 +923,7 @@ struct StoriesKnownSection: View {
             } header: {
                 SectionHeader("Stories")
             } footer: {
-                FooterText("What you said or typed, when it was, who said it, and which photo goes with it, never the photo. Also what you took out or didn't want in a story, as identifiers, so it isn't suggested again. Nothing is learned from these, and they never show outside Inglenook.")
+                FooterText("What you said or typed, when it was, and which photo goes with it, never the photo.")
             }
             .lookRows()
         }
@@ -954,7 +959,7 @@ struct JustMeAsideKnownSection: View {
             } header: {
                 SectionHeader("Just me")
             } footer: {
-                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People and invites. They show again once \u{201C}You are\u{201D} is the person who wrote them. That, putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
+                FooterText("They show again once \u{201C}You are\u{201D} is the person who wrote them. That, putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
         }
@@ -982,7 +987,7 @@ struct FamilyStoriesChoiceSection: View {
         } header: {
             SectionHeader("Stories")
         } footer: {
-            FooterText("Each child's story, the same on both phones once you both switch it on. Your own and the family's go only when you turn off Just me in them. Pictures never go, and nor does anything marked Just me or with a health detail in it. Switched off, nothing more is shared or taken back, so what the other phone has stays there.")
+            FooterText("Each child's story goes to the other phone once you both switch it on. Your own and the family's go only when you turn off Just me in them. Pictures, and anything marked Just me or with a health detail in it, never go. Switched off, what the other phone has stays there.")
         }
         .lookRows()
     }

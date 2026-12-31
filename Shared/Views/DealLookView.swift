@@ -35,7 +35,7 @@ struct DealLookView: View {
             } header: {
                 SectionHeader("What to look for")
             } footer: {
-                FooterText("Only these words go. Never what you pay, who you're with or anything from a statement: Inglenook sets the prices side by side itself.")
+                FooterText("Only these words go. Never what you pay, who you're with or anything from a statement.")
             }
             .lookRows()
             switch look {

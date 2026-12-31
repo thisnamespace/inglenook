@@ -134,7 +134,7 @@ struct MovementView: View {
         } header: {
             SectionHeader("Standing")
         } footer: {
-            FooterText(figures.hasStandHours ? "Hours of the day with some standing in them, as your Apple Watch counts them."
+            FooterText(figures.hasStandHours ? "Hours of the day with some standing in them."
                        : "Stand hours come from an Apple Watch. " + MovementWords.howToCheck)
         }
         .lookRows()
@@ -157,7 +157,7 @@ struct MovementView: View {
         } header: {
             SectionHeader("Your goal")
         } footer: {
-            FooterText("Yours to choose and change. It is kept on this device only.")
+            FooterText("Kept on this device only.")
         }
         .lookRows()
     }
@@ -171,7 +171,7 @@ struct MovementView: View {
             }
             if settings.walkNudge { NudgeProblemRows() }
         } footer: {
-            FooterText("\u{201C}Fancy a walk?\u{201D}, once a day at most, and never with a figure. It leaves out a time when your calendar has something on, and a day when Inglenook has seen you reach your goal.")
+            FooterText("\u{201C}Fancy a walk?\u{201D}, once a day at most, and never with a figure.")
         }
         .lookRows()
     }
@@ -199,8 +199,8 @@ struct MovementView: View {
             }
         } footer: {
             FooterText(model.movement.figures?.hasStandHours == true
-                       ? "Your Apple Watch can already remind you to stand, so Inglenook leaves this off unless you turn it on."
-                       : "By the clock, at the times you choose. Inglenook can't tell whether you're sitting. It leaves out a time when your calendar has something on.")
+                       ? "Your Apple Watch can already remind you to stand."
+                       : "By the clock, at the times you choose. Inglenook can't tell whether you're sitting.")
         }
         .lookRows()
     }
@@ -302,7 +302,7 @@ struct MovementSourceSection: View {
             if let note = model.movement.note { NoticeRow(note, kind: .warning) }
             if isOn { NavigationLink("Steps and standing") { MovementView() } }
         } footer: {
-            FooterText("Shows on Home and in the conversation while it is on. Only Apple's on-device AI can be shown it, when you ask. No other AI ever sees it.")
+            FooterText("Only Apple's on-device AI can be shown it, when you ask. No other AI ever sees it.")
         }
         .lookRows()
     }
@@ -324,7 +324,7 @@ struct MovementKnownSection: View {
             } header: {
                 SectionHeader("Steps and standing")
             } footer: {
-                FooterText("What you chose, on this device only. Your steps and stand hours are read from Apple Health when you look, and never kept.")
+                FooterText("What you chose, on this device only. Apple Health is read when you look, and never kept.")
             }
             .lookRows()
         }

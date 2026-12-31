@@ -42,7 +42,7 @@ struct EmailsThatMatterView: View {
         let watch = model.vault.emailWatch
         List {
             Section { status(watch) } footer: {
-                FooterText("Any email with something in it comes here by itself: appointments, bookings, tickets, travel, school and clubs, bills, renewals, trials ending and refunds. Any account in Apple's Mail app works, with no sign-in and nothing sent.")
+                FooterText("Appointments, bookings, school, bills and refunds come here by themselves, from any account in Apple's Mail app. No sign-in, and nothing sent.")
             }
             .lookRows()
             if model.captureOn {
@@ -143,7 +143,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("Who matters")
         } footer: {
-            FooterText("The bank, the surgery, the school. Use the exact address they write from.")
+            FooterText("Use the exact address they write from.")
         }
         .lookRows()
     }
@@ -177,7 +177,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("2. The quick way")
         } footer: {
-            FooterText("Check these three things in Shortcuts, in this order, before you leave it to run.")
+            FooterText("Check these in Shortcuts, in this order, before you leave it to run.")
         }
         .lookRows()
     }
@@ -209,7 +209,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("Or step by step")
         } footer: {
-            FooterText("Come back as often as you like: this page opens again when you unlock Inglenook.")
+            FooterText("This page opens again when you unlock Inglenook.")
         }
         .lookRows()
     }
@@ -236,7 +236,7 @@ struct EmailsThatMatterView: View {
         } header: {
             SectionHeader("3. Try it")
         } footer: {
-            FooterText("It can take a few minutes. The top of this page says when it came.")
+            FooterText("It can take a few minutes.")
         }
         .lookRows()
     }
@@ -273,7 +273,7 @@ struct SimplerThanGmailSection: View {
         } header: {
             SectionHeader("A simpler way first")
         } footer: {
-            FooterText("Have the emails that matter come here by themselves. It works with Gmail and every other account in Apple's Mail app, with no sign-in and nothing sent.")
+            FooterText("The emails that matter come here by themselves, from any account in Apple's Mail app. No sign-in, and nothing sent.")
         }
         .lookRows()
         #endif
@@ -359,7 +359,7 @@ struct EmailWatchKnownSection: View {
             } header: {
                 SectionHeader("Emails that matter")
             } footer: {
-                FooterText("The senders you listed, to copy into Shortcuts, and when the last email came. Never what one says. No AI sees these.")
+                FooterText("The senders you listed, and when the last email came. Never what one says.")
             }
             .lookRows()
         }

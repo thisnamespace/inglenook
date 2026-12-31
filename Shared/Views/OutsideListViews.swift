@@ -75,8 +75,8 @@ private struct RemindersListSection: View {
             SectionHeader("Reminders")
         } footer: {
             FooterText(entry == nil
-                ? "Pick a list of its own for shopping, such as Groceries. Then say \"Siri, add milk to the Groceries list\" on an iPhone, a Watch or a HomePod."
-                : "Say \"Siri, add milk to the \(entry?.name ?? "Groceries") list\". It appears here the next time Inglenook is open. Its items stay off To do.")
+                ? "Pick a list of its own for shopping, then say \"Siri, add milk to the Groceries list\"."
+                : "Say \"Siri, add milk to the \(entry?.name ?? "Groceries") list\". It appears here the next time Inglenook is open.")
         }
         .task { lists = model.sources.writableReminderLists() }
         .lookRows()
@@ -168,7 +168,7 @@ private struct HomeAssistantListSection: View {
         } footer: {
             FooterText(ready
                 ? "Say \"Alexa, add milk to my shopping list\", and it appears here the next time Inglenook can reach your Home Assistant."
-                : "For Echo devices, with your Home Assistant's address and a token. Inglenook talks only to your Home Assistant, never to Amazon.")
+                : "For Echo devices. Inglenook talks only to your Home Assistant, never to Amazon.")
         }
         .task { if ready { await loadLists() } }
         .confirmationDialog("Disconnect Home Assistant?", isPresented: $confirmingDisconnect, titleVisibility: .visible) {

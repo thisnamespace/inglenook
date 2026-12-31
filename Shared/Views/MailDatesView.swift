@@ -63,7 +63,7 @@ struct MailDatesView: View {
             }
             SourceSettingsLink(id: .gmail) { Text("Senders to look out for") }
         } footer: {
-            FooterText("Add opens the form filled in, and nothing is added until you save it. Inglenook reads email on this device and keeps none of it.")
+            FooterText("Nothing is added until you save it. Email is read on this device, and none of it is kept.")
         }
         .lookRows()
     }
@@ -76,7 +76,7 @@ struct MailDatesView: View {
             Button("Yes, look at their email") { model.acceptOfferedMailSender() }
             Button("Not now") { mail.offered = nil }
         } footer: {
-            FooterText("Adds them to your list of senders, which is in Settings, Connections, Gmail. To stop Inglenook asking, set Email to Off in What Inglenook knows.")
+            FooterText("Adds them to your list of senders, in Settings, Connections, Gmail.")
         }
         .lookRows()
     }

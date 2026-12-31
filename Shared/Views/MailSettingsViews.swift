@@ -25,7 +25,7 @@ struct MailSourceSections: View {
                     NavigationLink { MailDatesView() } label: { ValueRow("Dates in your email", value: mail.finds.isEmpty ? "None" : String(mail.finds.count)) }
                     NavigationLink("Clean up email") { MailCleanUpView() }
                 } footer: {
-                    FooterText("Inglenook looks for dates when you open it. Clean up looks only when you open that screen.")
+                    FooterText("Inglenook looks for dates when you open it.")
                 }
                 .lookRows()
             }
@@ -83,7 +83,7 @@ struct MailSourceSections: View {
         } header: {
             SectionHeader("Senders to look out for")
         } footer: {
-            FooterText("Such as Riverside School, office@riverside-school.example.com. Every email from them is looked at for a date, and one that only pretends to be from them gets a warning. From anyone else, only emails with words such as match or appointment.")
+            FooterText("Such as Riverside School, office@riverside-school.example.com. Every email from them is looked at for a date, and one that only pretends to be from them gets a warning.")
         }
         .lookRows()
     }
@@ -153,7 +153,7 @@ struct MailKnownSection: View {
             } header: {
                 SectionHeader("Email")
             } footer: {
-                FooterText("The sign-in, the senders you listed, and a number Gmail gives each email you dealt with, so it isn't offered again. Never what an email says or who sent it.")
+                FooterText("The sign-in, the senders you listed, and a number for each email you dealt with. Never what an email says or who sent it.")
             }
             .lookRows()
         }

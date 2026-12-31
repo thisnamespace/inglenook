@@ -91,7 +91,7 @@ struct PhotoCleanupView: View {
             } header: {
                 header("Extra shots in bursts: \(findings.burstExtras.count)", ids: findings.burstExtras.map(\.id))
             } footer: {
-                FooterText("Select all, then untick the shots you want to keep. One from each burst always stays, and so do favourites.")
+                FooterText("One from each burst always stays, and so do favourites.")
             }
             .lookRows()
         }

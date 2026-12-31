@@ -23,7 +23,7 @@ struct MoneyLockView: View {
                 } header: {
                     SectionHeader("Set aside")
                 } footer: {
-                    FooterText("The locked prices are still on this device, and nobody can read them. Bring the lock back if you remember the PIN or find the recovery code. To set up a new lock, bring this one back or delete it first.")
+                    FooterText("The locked prices are still on this device, and nobody can read them. Bring the lock back if you remember the PIN or find the recovery code.")
                 }
                 .lookRows()
             } else if !model.moneyLockIsOn {
@@ -210,7 +210,7 @@ private struct MoneyUnlockSheet: View {
                                 .font(.body.monospaced())
                             Button("Open with the code", action: openWithCode).disabled(code.isEmpty)
                         } footer: {
-                            FooterText("25 letters and numbers, in fives. Dashes and spaces don't matter. You'll choose a new PIN or password next.")
+                            FooterText("25 letters and numbers, in fives. You'll choose a new PIN or password next.")
                         }
                         .lookRows()
                         Section {

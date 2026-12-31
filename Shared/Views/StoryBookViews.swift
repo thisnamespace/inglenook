@@ -183,7 +183,7 @@ struct StoryLeaveView: View {
                 } header: {
                     SectionHeader("Pictures to put in it")
                 } footer: {
-                    FooterText("Drawn again for this, with nothing of where they were taken. One that isn't on this device is left out, and the words stay.")
+                    FooterText("Drawn again, with nothing of where they were taken. One that isn't on this device is left out.")
                 }
                 .lookRows()
             }
@@ -197,7 +197,7 @@ struct StoryLeaveView: View {
                 if isWorking { NoticeRow("Making it") }
                 if let result { NoticeRow(result.words, kind: result.worked ? .done : .problem) }
             } footer: {
-                FooterText("Either file opens without Inglenook, so it can be theirs one day. Anything marked Just me, or not to be brought up, is left out.")
+                FooterText("Anything marked Just me, or not to be brought up, is left out.")
             }
             .disabled(isWorking || parts.isEmpty)
             .lookRows()

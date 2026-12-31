@@ -30,8 +30,6 @@ struct HealthHomeView: View {
                     PlaceRow("Food photos", value: model.foodPhotosOn ? "On" : "Off", systemImage: "camera")
                 }
                 .accessibilityIdentifier("health-food-photos")
-            } footer: {
-                FooterText("What is on your plate, from a photo.")
             }
             .lookRows()
 
@@ -47,7 +45,7 @@ struct HealthHomeView: View {
                 }
                 .accessibilityIdentifier("health-tracking")
             } footer: {
-                FooterText("Variety, vitamins or figures, from the meals you plan. Off for everyone until switched on.")
+                FooterText("Variety, vitamins or figures, from the meals you plan.")
             }
             .lookRows()
         }

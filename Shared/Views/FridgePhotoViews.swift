@@ -161,8 +161,7 @@ private struct FridgePhotoSheet: View {
             }
         } footer: {
             FooterText("Up to \(FridgeFinds.mostPhotos) photos, looked at on this device and never kept. "
-                + (model.fridgePhotosOn ? "One goes to Claude only when you look at it and tap Send. " : "None is ever sent. ")
-                + "They go when you tap Done or Cancel, or Inglenook locks.")
+                + (model.fridgePhotosOn ? "One goes to Claude only when you look at it and tap Send." : "None is ever sent."))
         }
         .lookRows()
     }

@@ -275,7 +275,7 @@ struct CollectionItemView: View {
             } header: {
                 SectionHeader("Last price seen")
             } footer: {
-                FooterText("What a shop asked on the day it was looked up, not what you paid. It only changes when you ask.")
+                FooterText("What a shop asked on the day, not what you paid.")
             }
             .lookRows()
             Section {
@@ -302,7 +302,7 @@ struct CollectionItemView: View {
             } header: {
                 SectionHeader("Picture")
             } footer: {
-                FooterText("A small copy is kept encrypted on this device, without where or when a photo was taken. No AI is sent it, it is never shared, and it goes when you delete this.")
+                FooterText("Kept encrypted on this device, without where or when it was taken. No AI is sent it, and it is never shared.")
             }
             .lookRows()
             Section {

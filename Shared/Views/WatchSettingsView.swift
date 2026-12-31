@@ -43,13 +43,13 @@ struct WatchSettingsView: View {
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
-                        SettingsRow("Notifications", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
+                        SettingsRow("Notifications", value: level.label, systemImage: "bell", tint: .accentColor)
                     }
                 }
             } header: {
                 SectionHeader("What shows there")
             } footer: {
-                FooterText("The same as the widget, at the level you chose in Notifications. The watch keeps today and tomorrow at most, and can't open anything else in Inglenook.")
+                FooterText("The same as the widget, at the level you chose in Notifications.")
             }
             .lookRows()
 
@@ -79,7 +79,7 @@ struct WatchSettingsView: View {
             } header: {
                 SectionHeader("Talking to it")
             } footer: {
-                FooterText("The watch's own dictation turns what you say into words, as in any app on it. Inglenook gets only the words, and only while this iPhone is near.")
+                FooterText("The watch turns what you say into words. Inglenook gets only the words.")
             }
             .lookRows()
 

@@ -38,7 +38,7 @@ struct HealthPlatesSection: View {
         } header: {
             SectionHeader("Plates for \(dish.title)")
         } footer: {
-            FooterText("Everyone has the same dish, and children's portions never change. The shopping list allows for this, without saying why. Only this device shows it.")
+            FooterText("Children's portions never change. Only this device shows it.")
         }
         .lookRows()
     }
@@ -94,7 +94,7 @@ struct HealthPlanMealsSection: View {
         } header: {
             SectionHeader("Meals")
         } footer: {
-            FooterText("Everyone has the same dish. Only an adult's own plate changes, never a child's. You'll find it on each meal, on this device.")
+            FooterText("Only an adult's own plate changes, never a child's.")
         }
         .lookRows()
 
@@ -149,7 +149,7 @@ private struct OtherAdultView: View {
                 }
                 .tint(Brand.inkMuted)
             } footer: {
-                FooterText("Only add this if they're happy for you to. It stays on this device, and there is nowhere to put their weight.")
+                FooterText("Only add this if they're happy for you to. It stays on this device.")
             }
             .lookRows()
 
@@ -161,7 +161,7 @@ private struct OtherAdultView: View {
                         save(next)
                     }))
                 } footer: {
-                    FooterText("Only while Use my goal in meal plans is on, and never by name. Leave it off if you haven't asked them.")
+                    FooterText("Never by name. Leave it off if you haven't asked them.")
                 }
                 .lookRows()
             }
@@ -199,7 +199,7 @@ private struct FittingMealsView: View {
                 .tint(Brand.inkMuted)
                 DatePicker("Day", selection: $day, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
             } footer: {
-                FooterText(forEveryone ? "The same dish for everyone, with your own plate worked out from it." : "Yours alone, in place of anything you were down for then. Nobody else's meal changes.")
+                FooterText(forEveryone ? "The same dish for everyone, with your own plate worked out from it." : "Yours alone. Nobody else's meal changes.")
             }
             .lookRows()
 

@@ -82,7 +82,7 @@ struct FamilyChatsView: View {
                         .accessibilityIdentifier("family-chat-start")
                     if let problem { NoticeRow(problem, kind: .problem) }
                 } footer: {
-                    FooterText("Such as \u{201C}We need a new hoover\u{201D}. Inglenook joins in only when one of you asks it.")
+                    FooterText("Inglenook joins in only when one of you asks it.")
                 }
                 .lookRows()
                 if chats.isEmpty {
@@ -172,7 +172,7 @@ struct FamilyChatsKnownSection: View {
             Section {
                 NavigationLink { FamilyChatsView() } label: { ValueRow("Family chats", value: String(model.familyChats.count)) }
             } footer: {
-                FooterText("What you and the other adults wrote, the options you put down and what each of you thought of them. Each chat says how long it is kept. Open one to change that, or to delete it from every phone. They aren't in an encrypted copy.")
+                FooterText("Each chat says how long it is kept. Open one to change that, or to delete it from every phone. They aren't in an encrypted copy.")
             }
             .lookRows()
         }
@@ -607,7 +607,7 @@ struct FamilyChatOptionForm: View {
                         #endif
                     if let problem { NoticeRow(problem, kind: .problem) }
                 } footer: {
-                    FooterText("You can type one in the chat too: \u{201C}option: the red one, £120\u{201D}. Inglenook never opens the link itself.")
+                    FooterText("You can type one in the chat too: \u{201C}option: the red one, £120\u{201D}.")
                 }
                 .lookRows()
             }
@@ -647,7 +647,7 @@ struct FamilyChatDetailsView: View {
                 } header: {
                     SectionHeader("In this chat")
                 } footer: {
-                    FooterText("The adults in your family when it was started. Someone who joins later isn't shown it.")
+                    FooterText("Someone who joins later isn't shown it.")
                 }
                 .lookRows()
                 Section {
@@ -734,7 +734,7 @@ struct StartFamilyChatView: View {
                 Text(check.summary(to: model.familyOtherAdults))
                 ForEach(check.findings) { Text($0.sentence) }
             } footer: {
-                FooterText("The questions and answers go into a chat you both write in. Your own conversation stays as it is.")
+                FooterText("The questions and answers go into a chat you both write in.")
             }
             .lookRows()
             Section {

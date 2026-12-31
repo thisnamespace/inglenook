@@ -28,7 +28,7 @@ struct EatsElsewhereView: View {
                             }
                     }
                 } footer: {
-                    FooterText("They start off the family's dishes on those days. To have them at home after all, open the dish and switch them on.")
+                    FooterText("They start off the family's dishes on those days.")
                 }
                 .lookRows()
             }
@@ -181,7 +181,7 @@ struct EatsElsewhereEditor: View {
             } header: {
                 SectionHeader("Meals they have there")
             } footer: {
-                FooterText("Meals already planned from today on are changed to match. A dish only they are having stays.")
+                FooterText("Meals planned from today on are changed to match.")
             }
             .lookRows()
         }

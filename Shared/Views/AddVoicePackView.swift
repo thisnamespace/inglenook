@@ -20,7 +20,7 @@ struct AddVoicePackView: View {
                         AnswerSpeaker.shared.hear(VoiceSettingsSection.sample, by: voice, fallback: model.vault.voice.identifier)
                     }
                 } footer: {
-                    FooterText("Spoken on this device from the numbers in the file. There is no recording in it, and nothing leaves the device.")
+                    FooterText("Spoken on this device from the numbers in the file. Nothing leaves the device.")
                 }
                 .lookRows()
 
@@ -31,7 +31,7 @@ struct AddVoicePackView: View {
                     } header: {
                         SectionHeader("What it may say")
                     } footer: {
-                        FooterText("With some answers, and never with health, bad news or a change waiting for you. The answer itself is always said word for word.")
+                        FooterText("With some answers, and never with health or bad news.")
                     }
                     .lookRows()
                 }
@@ -42,7 +42,7 @@ struct AddVoicePackView: View {
                 } header: {
                     SectionHeader("Whose voice it is")
                 } footer: {
-                    FooterText("Kept in the vault with the date you agreed. Delete the voice in Look and voice, under your face on Home, to take it back.")
+                    FooterText("Kept with the date you agreed. To take it back, delete the voice in Look and voice.")
                 }
                 .lookRows()
             }

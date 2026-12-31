@@ -22,7 +22,7 @@ struct QuietInboxSection: View {
         } header: {
             SectionHeader("Save for Inglenook")
         } footer: {
-            FooterText("For a shortcut that runs by itself. What it saves is sealed so only Inglenook can open it, and read once you unlock. Once a day at most, a notification says how many are waiting and nothing else.")
+            FooterText("What a shortcut saves is sealed so only Inglenook can open it, and read once you unlock.")
         }
         .onAppear { limits = model.quietInbox?.limits() ?? .standard }
         .onChange(of: limits) { old, new in

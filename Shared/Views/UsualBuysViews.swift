@@ -87,7 +87,7 @@ struct UsualBuysView: View {
                         model.setMeals { book in gone.forEach { book.removeUsual($0) } }
                     }
             } footer: {
-                FooterText("Offered on the shopping list whenever they aren't on it. Nothing is added until you tap. Swipe to remove one.")
+                FooterText("Offered whenever they aren't on the list. Swipe to remove one.")
             }
             .lookRows()
         }

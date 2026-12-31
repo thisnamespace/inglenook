@@ -177,7 +177,7 @@ struct OwnDevicesView: View {
         } header: {
             SectionHeader("Sync")
         } footer: {
-            FooterText("While Inglenook is open, a change goes to your other devices within a few seconds, and it looks for theirs about every 20 seconds, or every minute when it's quiet. It never syncs while it's locked, so a change waits until you next open Inglenook. Everything sent is listed in the Sent log, with its size.")
+            FooterText("A change goes to your other devices within seconds while Inglenook is open, and waits while it's locked. Everything sent is in the Sent log.")
         }
         .lookRows()
     }

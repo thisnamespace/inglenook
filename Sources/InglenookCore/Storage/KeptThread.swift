@@ -55,13 +55,21 @@ public enum ConversationKeep: String, Codable, Sendable, CaseIterable, Identifia
     public var footer: String {
         switch self {
         case .untilLock:
-            "The conversation, and any change waiting for your tap, is cleared every time Inglenook locks. Nothing of it is saved, and there are no past conversations."
+            "Cleared every time Inglenook locks, with any change waiting for your tap."
         case .oneHour, .oneDay, .oneWeek, .thirtyDays:
-            "The conversation, and any change waiting for your tap, is still there after a lock, for \(label) after its last message. Starting a new one puts it under Past conversations for the rest of that time. They are kept in the vault on this device, where replies can quote your calendar and reminders. Pin one to keep it longer."
+            "Kept on this device for \(label) after its last message, then deleted."
         case .forever:
-            "Conversations are kept until you delete them, up to \(ConversationShelf.most), under Past conversations. They are in the vault on this device, where replies can quote your calendar and reminders."
+            "Kept on this device until you delete them, up to \(ConversationShelf.most)."
         }
     }
+
+    /// The rest of it, behind How this works in Settings, Privacy.
+    public static let howItWorks = [
+        "A conversation, and any change waiting for your tap, is still there after a lock for the time you chose.",
+        "Starting a new one puts it under Past conversations for the rest of that time. Pin one to keep it longer.",
+        "They are kept in the vault on this device, where replies can quote your calendar and reminders.",
+        "With Until Inglenook locks, nothing of them is saved, and there are no past conversations."
+    ]
 
     /// True once a thread last touched at `touchedAt` has had its time. A date well in the future,
     /// which only a wrong clock gives, counts as expired. "Until Inglenook locks" and "For ever" have

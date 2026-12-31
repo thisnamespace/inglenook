@@ -20,7 +20,7 @@ struct HomeAbilitiesSwitchSection: View {
                     .accessibilityIdentifier("from-your-home")
             }
         } footer: {
-            FooterText("What to watch, what's coming up, downloads, photos and whatever else your home offers this phone. Your home holds the services, and Inglenook only asks it.")
+            FooterText("What to watch, what's coming up, photos and whatever else your home offers this phone.")
         }
         .lookRows()
     }
@@ -93,7 +93,7 @@ struct HomeAbilitiesView: View {
             Button(session.reading ? "Asking your home" : "Look again") { Task { await model.readAbilities() } }
                 .disabled(session.reading)
         } footer: {
-            FooterText("You can type or say it in the conversation too, such as \u{201C}what shall we watch\u{201D}.")
+            FooterText("You can say it in the conversation too, such as \u{201C}what shall we watch\u{201D}.")
         }
         .lookRows()
     }
@@ -146,7 +146,7 @@ struct HomeAbilitiesView: View {
         Section {
             NavigationLink("Who is who at home") { HomePeopleView() }
         } footer: {
-            FooterText("Nothing is shown that somebody watched until you've said whose it is. You see your own and the children's, and never another adult's.")
+            FooterText("You see your own and the children's, and never another adult's.")
         }
         .lookRows()
     }
@@ -170,7 +170,7 @@ struct HomePeopleView: View {
                     }
                 }
             } footer: {
-                FooterText("The names are the ones on the services your home holds. What you choose stays on this phone.")
+                FooterText("What you choose stays on this phone.")
             }
             .lookRows()
         }
@@ -571,7 +571,7 @@ struct HomeAbilitiesKnownSections: View {
             } header: {
                 SectionHeader("Learning from your home")
             } footer: {
-                FooterText("Ask me offers a fact, one at a time, and keeps it on your tap. To offer a routine it counts how many weeks running you asked for something at the same time, and forgets that when a week is missed.")
+                FooterText("Ask me offers a fact, one at a time, and keeps it on your tap.")
             }
             .lookRows()
 

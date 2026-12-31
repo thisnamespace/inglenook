@@ -14,7 +14,7 @@ struct FamilyMealsChoiceSection: View {
         } header: {
             SectionHeader("Meals")
         } footer: {
-            FooterText("The week's meals, recipes and who eats elsewhere, the same on both phones once you both switch it on. Allergies, portions and prices stay on each phone, and each phone checks a dish against the allergies it knows.")
+            FooterText("Meals, recipes and who eats elsewhere go to both phones once you both switch it on. Allergies stay on each phone, which checks a dish against the ones it knows.")
         }
         .lookRows()
     }
@@ -34,7 +34,7 @@ struct FamilyHeldMealsSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Share with your family") { Task { await model.shareHeldFamilyMeals() } }
             } footer: {
-                FooterText("Your family sees them once you tap Share. Until then they're only on this phone.")
+                FooterText("Your family sees them once you tap Share.")
             }
             .lookRows()
         }

@@ -58,7 +58,7 @@ struct StarsSettingsView: View {
                     set: { on in model.setStars { $0.on = on } }))
                 FamilySettingNote(.starChildren)
             } footer: {
-                FooterText("Ticking a chore in To do earns its stars, once a day. Stars stay on this phone and the family's other devices. No AI sees them.")
+                FooterText("Ticking a chore in To do earns its stars, once a day. No AI sees them.")
             }
             .lookRows()
 
@@ -98,7 +98,7 @@ struct StarsSettingsView: View {
                     } header: {
                         SectionHeader("Their lists")
                     } footer: {
-                        FooterText("Each child's chores, stars and rewards on one screen. Their page in Family opens it too.")
+                        FooterText("Each child's chores, stars and rewards on one screen.")
                     }
                     .lookRows()
                 }
@@ -169,7 +169,7 @@ struct StarsSettingsView: View {
         } header: {
             SectionHeader("Rewards")
         } footer: {
-            FooterText("What stars can be traded for, such as choosing the film. A child picks one, and you agree with Face ID or your passcode.")
+            FooterText("A child picks one, and you agree with Face ID or your passcode.")
         }
         .lookRows()
     }

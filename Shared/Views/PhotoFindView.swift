@@ -36,7 +36,7 @@ struct PhotoFindView: View {
                 Button("Find", action: start)
                     .disabled(line.trimmingCharacters(in: .whitespaces).isEmpty)
             } footer: {
-                FooterText("Dates, screenshots, selfies and favourites are found across your photos. Things in photos, like a dog or a beach, and words in them are looked for on this device, over the dates you type or else the range above. Inglenook doesn't recognise faces or look up places.")
+                FooterText("Looked for on this device. Inglenook doesn't recognise faces or look up places.")
             }
             .lookRows()
 
@@ -258,7 +258,7 @@ private struct FoundPhotoView: View {
                     dismiss()
                 }
             } footer: {
-                FooterText("Near means within a kilometre of where this photo was taken. The place stays on this device and is never shown or sent.")
+                FooterText("Within a kilometre of where this photo was taken. The place is never shown or sent.")
             }
             .lookRows()
         }

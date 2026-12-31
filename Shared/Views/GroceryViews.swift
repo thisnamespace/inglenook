@@ -133,7 +133,7 @@ struct GroceryListView: View {
                 }
                 UsualBuysLink()
             } footer: {
-                FooterText("Staples you always keep, such as salt and oil, are never put on the list by the meals. What you usually buy is offered here when it isn't on the list.")
+                FooterText("Staples you always keep, such as salt and oil, are never put on the list by the meals.")
             }
             .lookRows()
 
@@ -143,7 +143,7 @@ struct GroceryListView: View {
                 Section {
                     NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(model.meals.pantry)) }
                 } footer: {
-                    TipText("What you tick off here is taken to be in, and the meals leave it off the list.")
+                    TipText("What you tick off is taken to be in, so the meals leave it off.")
                 }
                 .lookRows()
             }
@@ -352,7 +352,7 @@ struct GroceryBuildView: View {
                 } header: {
                     SectionHeader("To remove")
                 } footer: {
-                    FooterText("No longer needed by the meals on those days. Anything you added yourself stays.")
+                    FooterText("Anything you added yourself stays.")
                 }
                 .lookRows()
             }
@@ -375,7 +375,7 @@ struct GroceryBuildView: View {
                 } header: {
                     SectionHeader("Not counted")
                 } footer: {
-                    FooterText("These meals' recipes have been deleted, so there is nothing to buy for them.")
+                    FooterText("Their recipes have been deleted, so there is nothing to buy.")
                 }
                 .lookRows()
             }
@@ -459,7 +459,7 @@ struct PortionsSection: View {
             } header: {
                 SectionHeader("Portions")
             } footer: {
-                TipText("How much of a recipe's adult portion each person eats. It sets how much the meals put on the list.")
+                TipText("How much of an adult's portion each person eats.")
             }
             .lookRows()
         }

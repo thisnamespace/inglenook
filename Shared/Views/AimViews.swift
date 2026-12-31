@@ -71,7 +71,7 @@ struct AimsView: View {
         } header: {
             SectionHeader("Start one")
         } footer: {
-            FooterText("There is one total for the whole family, and each day counts once, whoever ticks it.")
+            FooterText("Each day counts once for the whole family, whoever ticks it.")
         }
         .lookRows()
     }
@@ -81,7 +81,7 @@ struct AimsView: View {
         Section {
             Toggle("Show in Calendar, Everyone", isOn: Binding(get: { aims.onBoard }, set: { on in model.changeAims { $0.onBoard = on } }))
         } footer: {
-            FooterText("One line on this device's Board: what you're doing and the family's total.")
+            FooterText("What you're doing, and the family's total.")
         }
         .lookRows()
         #if os(iOS)
@@ -96,7 +96,7 @@ struct AimsView: View {
                     }
                 }
             } footer: {
-                FooterText("When you're taking part and Apple Health has a walk, run, ride or swim of yours that fits, it asks whether to count it. It is read on this device when you look. Nothing counts until you tap, and only the day is kept. A child's is never read.")
+                FooterText("When Apple Health has a walk, run, ride or swim of yours that fits, it asks whether to count it. A child's is never read.")
             }
             .lookRows()
         }
@@ -235,7 +235,7 @@ struct AimView: View {
                 } header: {
                     SectionHeader("From your day")
                 } footer: {
-                    FooterText("From Apple Health, on this device. A yes keeps the day and nothing else.")
+                    FooterText("A yes keeps the day and nothing else.")
                 }
                 .lookRows()
             }
@@ -328,7 +328,7 @@ struct AimView: View {
                 planning = EditorSeed(draft: EventDraft(title: aim.title, start: start, end: start.addingTimeInterval(60 * 60)))
             }
         } footer: {
-            FooterText("Opens a new event with this name. Nothing is added until you save it.")
+            FooterText("Nothing is added until you save it.")
         }
         .lookRows()
     }
@@ -433,7 +433,7 @@ struct AimForm: View {
                     Section {
                         Toggle("Offer a chore star", isOn: $givesStars)
                     } footer: {
-                        FooterText("After a tick, you can give \(Recipients.list(children.map(\.name))) a star for taking part. It is always your tap.")
+                        FooterText("After a tick, you can give \(Recipients.list(children.map(\.name))) a star.")
                     }
                     .lookRows()
                 }
@@ -562,7 +562,7 @@ struct AimsKnownSection: View {
             } header: {
                 SectionHeader("Family aims")
             } footer: {
-                FooterText("What you made, and the days it was done. Not who did it, and nothing from Apple Health. No AI sees these.")
+                FooterText("What you made and the days it was done, not who did it. No AI sees these.")
             }
             .lookRows()
         }
@@ -580,7 +580,7 @@ struct FamilyAimsChoiceSection: View {
         } header: {
             SectionHeader("Family aims")
         } footer: {
-            FooterText("Each aim, who is taking part and the days you did it, the same on both phones once you both switch it on. A day ticked on both counts once. Nothing from Apple Health goes.")
+            FooterText("Each aim, who is taking part and the days you did it go to the other phone once you both switch it on. Nothing from Apple Health goes.")
         }
         .lookRows()
     }

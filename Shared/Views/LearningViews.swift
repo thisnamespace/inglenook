@@ -63,12 +63,12 @@ struct CheckInNoticed: View {
     }
 
     private func footer(offer: Bool, canAsk: Bool) -> String {
-        var text = "Counted on this device from this check-in's history."
+        var text = "Counted on this device."
         text += offer
-            ? " Nothing changes unless you choose it. A trial shows the counts before and after. Not now keeps the offer away for a month."
+            ? " Nothing changes unless you choose it. Not now keeps the offer away for a month."
             : " Nothing changes by itself."
         if canAsk {
-            text += " Ask for a suggestion asks \(model.brain(for: .checkInSuggestions).kind.noun), which sees this check-in as far as Settings, Connections allows. Anything it suggests waits here for your tap."
+            text += " Ask for a suggestion asks \(model.brain(for: .checkInSuggestions).kind.noun), which sees this check-in as far as Settings, Connections allows."
         } else if model.brainAvailable(for: .checkInSuggestions), !model.vault.policy.allows(.write, on: .checkIns) {
             text += " To ask your AI as well, set Check-ins to Read and write in Settings, Connections."
         }
@@ -99,8 +99,8 @@ struct CheckInTrialSection: View {
                 SectionHeader(over ? "Trial ended" : "On a 7 day trial")
             } footer: {
                 FooterText(trial.provenance + ". " + (over
-                    ? "Both weeks are counted the same way, from this check-in's history."
-                    : "When the 7 days are up, Inglenook shows the counts before and after, and you choose."))
+                    ? "Both weeks are counted the same way."
+                    : "After 7 days you see the counts before and after, and choose."))
             }
             .lookRows()
         }
@@ -153,7 +153,7 @@ struct CheckInDayEditor: View {
                     } header: {
                         SectionHeader("Note")
                     } footer: {
-                        FooterText("Your own words, kept in the vault and listed in Settings, Privacy, What Inglenook knows. An AI sees notes only if you set Check-ins to Everything in Settings, Connections.")
+                        FooterText("Your own words. An AI sees notes only if you set Check-ins to Everything in Settings, Connections.")
                     }
                     .lookRows()
                 }
@@ -175,7 +175,7 @@ struct CheckInDayEditor: View {
                             dismiss()
                         }
                     } footer: {
-                        FooterText("Deletes its time, asks, note and planned length. Every due day keeps one line, so it stays as Not marked.")
+                        FooterText("Deletes its time, asks, note and planned length. The day stays as Not marked.")
                     }
                     .lookRows()
                 }
@@ -237,7 +237,7 @@ struct CheckInsKnownSection: View {
             } header: {
                 SectionHeader("Check-ins")
             } footer: {
-                FooterText("Each day a check-in was due: what was answered and when, and any note or planned length. Tap one to see, change or delete them.")
+                FooterText("Each day a check-in was due. Tap one to see, change or delete it.")
             }
             .lookRows()
         }
@@ -274,7 +274,7 @@ struct CheckInKnownView: View {
                         } header: {
                             SectionHeader("Patterns")
                         } footer: {
-                            FooterText("Counted from the days below each time they are shown, and never stored. Deleting days changes them. Learning from check-ins set to Off stops the counting.")
+                            FooterText("Counted from the days below, and never stored.")
                         }
                         .lookRows()
                     }
@@ -308,7 +308,7 @@ struct CheckInKnownView: View {
                 } header: {
                     SectionHeader("Days")
                 } footer: {
-                    FooterText("Tap a day to add a note, correct it or delete it. A deleted day stays as Not marked, since every due day has one line. Today's answer is taken back with Undo on Home.")
+                    FooterText("Tap a day to add a note, correct it or delete it. A deleted day stays as Not marked.")
                 }
                 .lookRows()
 

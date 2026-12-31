@@ -56,8 +56,8 @@ struct HealthWeekSection: View {
                     SectionHeader("\(person.name)'s meals today")
                 } footer: {
                     FooterText(access == .readWrite
-                               ? "I ate this writes the meal's figures to Apple Health, marked as Inglenook's. If your diet app logs the same meal, Health will hold it twice."
-                               : "Copy puts the meal's figures on the clipboard as text, to paste into a diet app.")
+                               ? "I ate this writes the meal's figures to Apple Health. If your diet app logs the same meal, Health will hold it twice."
+                               : "Copies the meal's figures as text, to paste into a diet app.")
                 }
                 .lookRows()
             }
@@ -80,7 +80,7 @@ struct HealthWeekSection: View {
                 } header: {
                     SectionHeader("Planned and eaten")
                 } footer: {
-                    FooterText("Eaten comes from Apple Health, from any app that logs food there. It is read when you look and never kept. If you didn't let Inglenook read a figure, it shows as nothing logged.")
+                    FooterText("Read from Apple Health when you look, and never kept. A figure you didn't allow shows as nothing logged.")
                 }
                 .task(id: days + book.eaten.map(\.uuidString)) {
                     var found: [String: [TrackPick: HealthEaten]] = [:]
@@ -138,7 +138,7 @@ struct HealthSourceSection: View {
                     }
                 }
         } footer: {
-            FooterText("Read only shows what you ate beside what you planned. No AI sees any of it.")
+            FooterText("Read only shows what you ate beside what you planned.")
         }
         .lookRows()
     }

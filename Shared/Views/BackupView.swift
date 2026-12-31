@@ -126,7 +126,7 @@ struct BackupView: View {
             } header: {
                 SectionHeader("Make a copy")
             } footer: {
-                FooterText("Sealed with your passphrase and saved where you choose. Inglenook keeps no copy of the file or the passphrase, and sends it nowhere.")
+                FooterText("Sealed with your passphrase and saved where you choose. Inglenook sends it nowhere and keeps no copy of either.")
             }
             .lookRows()
 
@@ -145,7 +145,7 @@ struct BackupView: View {
             } header: {
                 SectionHeader("Restore from a copy")
             } footer: {
-                FooterText("Restoring replaces what Inglenook has stored on this device with what the copy holds. This device's AI keys and logs stay as they are. iOS asks again for calendars, reminders and photos, because its permissions don't travel.")
+                FooterText("Restoring replaces what Inglenook has stored on this device. Your AI keys and logs stay as they are, and iOS asks again for calendars, reminders and photos.")
             }
             .lookRows()
         }

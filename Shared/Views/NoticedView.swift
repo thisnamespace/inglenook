@@ -39,7 +39,7 @@ struct NoticedView: View {
                 } header: {
                     SectionHeader("Exactly what goes")
                 } footer: {
-                    FooterText("With instructions to find patterns and treat this as data. It goes to the address above with your key, and the send is in the Sent log.")
+                    FooterText("It goes to the address above with your key, and the send is in the Sent log.")
                 }
                 .lookRows()
                 Section {
@@ -47,7 +47,7 @@ struct NoticedView: View {
                 } header: {
                     SectionHeader("Who is who")
                 } footer: {
-                    FooterText("Stays on this device. The numbers are dealt again each time.")
+                    FooterText("Stays on this device.")
                 }
                 .lookRows()
                 Section {
@@ -74,7 +74,7 @@ struct NoticedView: View {
                 } header: {
                     SectionHeader("What it noticed")
                 } footer: {
-                    FooterText("Only what you keep is remembered, in What Inglenook knows, to change or delete.")
+                    FooterText("Only what you keep is remembered.")
                 }
                 .lookRows()
             }
@@ -106,7 +106,7 @@ struct NoticedView: View {
             } header: {
                 SectionHeader("On this device")
             } footer: {
-                FooterText("From how each person liked each day out. Worked out on this device, and no AI sees it.")
+                FooterText("Worked out on this device, and no AI sees it.")
             }
             .lookRows()
         }

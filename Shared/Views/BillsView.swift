@@ -92,6 +92,11 @@ struct BillsView: View {
                     .accessibilityIdentifier("bills-months")
                 NavigationLink { MoneySavingsView() } label: { Label("Where you could save", systemImage: "magnifyingglass") }
                     .accessibilityIdentifier("bills-savings")
+                HowThisWorksLink(paragraphs: [
+                    "Inglenook knows only what you add here, or what it reads on this device from a letter, your phone's list of subscriptions or a statement you share.",
+                    "Dates are kept in a Reminders list called \(DueList.renewals.title), which you can share.",
+                    "Prices stay in Inglenook, and no AI sees them."
+                ])
             }
             .lookRows()
         }
@@ -185,7 +190,7 @@ struct BillsView: View {
             } header: {
                 SectionHeader("Say them all at once")
             } footer: {
-                FooterText("Type or dictate as many as you like. They are read on this device, without AI, and you check them before any is added.")
+                FooterText("Read on this device, without AI. You check them before any is added.")
             }
             .lookRows()
         }
@@ -222,9 +227,7 @@ struct BillsView: View {
             // for it to be unlocked first.
             ReadStatementRows(what: "Reading a statement, a letter or a screenshot") { readingStatement = true }
         } footer: {
-            FooterText("Inglenook isn't connected to your bank, so it only knows what you add here"
-                + (model.captureOn ? ", or what it reads on this device from a letter, your phone's list of subscriptions or a statement you share." : ".")
-                + " Dates are kept in a Reminders list called \(DueList.renewals.title), which you can share. Prices stay in Inglenook, and no AI sees them.")
+            FooterText("Inglenook isn't connected to your bank: it knows only what you add. No AI sees a price.")
         }
         .lookRows()
     }
@@ -433,8 +436,8 @@ struct BillForm: View {
                         SectionHeader("On your statement")
                     } footer: {
                         FooterText(found.isVague
-                            ? "Type what this one is, such as iCloud storage. Your receipts, or Subscriptions in your phone's Settings, will say."
-                            : "Change the name to whatever you call it.")
+                            ? "Type what this one is. Your receipts, or Subscriptions in your phone's Settings, will say."
+                            : "Call it whatever you like.")
                     }
                     .lookRows()
                 }
@@ -500,7 +503,7 @@ struct BillForm: View {
                         set: { fields.compareFirst = $0 == (fields.kind == .insurance) ? nil : $0 }))
                 } footer: {
                     FooterText("It shows on Home and in Calendar from then. "
-                        + (model.vault.nudges.bills ? "A notification comes that morning." : "For a notification too, turn on Bills and renewals in Notifications, under your face on Home."))
+                        + (model.vault.nudges.bills ? "A notification comes that morning." : "For a notification too, turn on Bills and renewals in Notifications."))
                 }
                 .lookRows()
 
@@ -615,8 +618,8 @@ private struct FoundBillsView: View {
                         }
                     }
                 } footer: {
-                    FooterText(typed ? "Check each date and price. You can change them once they're added."
-                        : "Check each date and price against the picture. You can change them once they're added. The picture was read on this device and isn't kept.")
+                    FooterText(typed ? "Check each date and price."
+                        : "Check each date and price against the picture, which isn't kept.")
                 }
                 .lookRows()
                 if let error {
@@ -683,7 +686,7 @@ struct BillsKnownSection: View {
                 SectionHeader("Bills and renewals")
             } footer: {
                 FooterText((model.moneyIsLocked ? "Prices are behind the money lock. Unlock it in Bills and renewals to see them. " : "")
-                    + "The kind, price, notice and who it's for. Names and dates stay in Reminders. No AI sees these. Deleting one here clears its price and leaves the reminder.")
+                    + "The kind, price, notice and who it's for. No AI sees these. Deleting one here clears its price and leaves the reminder.")
             }
             .lookRows()
         }

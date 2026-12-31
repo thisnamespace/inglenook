@@ -37,7 +37,7 @@ struct HomePhotosView: View {
         } header: {
             SectionHeader("Look for photos")
         } footer: {
-            FooterText("Such as \u{201C}Gran at the beach last summer\u{201D}. Or say it in the conversation, starting with \u{201C}photos of\u{201D}.")
+            FooterText("Such as \u{201C}Gran at the beach last summer\u{201D}.")
         }
         .lookRows()
     }
@@ -88,7 +88,7 @@ private struct HomePhotosCard: View {
                     .accessibilityIdentifier("home-photos-yes")
             }
         } footer: {
-            FooterText("Only albums you both share, and never screenshots, documents or hidden photos. Pictures aren't kept on this phone, and no AI off it ever sees one or hears about it. Words you give a photo are saved with it at home. Anything that changes a photo or an album waits for your tap.")
+            FooterText("Only albums you both share, and never screenshots, documents or hidden photos. No AI off this phone ever sees one. Anything that changes a photo or an album waits for your tap.")
         }
         .lookRows()
     }
@@ -258,7 +258,7 @@ struct HomeAlbumsView: View {
                 .accessibilityLabel("Make the album \(name.wrappedValue)")
             if !model.vault.policy.allows(.write, on: .homeAbilities) { NoticeRow("Switch on Let it change things, in From your home, to make one.") }
         } footer: {
-            FooterText("The name comes from your days out, birthdays and visits, worked out on this phone. Your home is sent only the name you tap.")
+            FooterText("Your home is sent only the name you tap.")
         }
         .lookRows()
     }
@@ -338,7 +338,7 @@ struct HomeRememberView: View {
                 .disabled(session.isAsking)
                 .accessibilityHint("Stops asking about whoever is in this, and leaves them out unless you look for them")
         } footer: {
-            FooterText("Your words are saved with the photo at home, just as you said them, for both of you to see. Nothing is kept on this phone unless you tap to keep it.")
+            FooterText("Your words are saved with the photo at home, for both of you to see.")
         }
         .lookRows()
     }

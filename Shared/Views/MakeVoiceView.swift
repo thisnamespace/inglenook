@@ -93,7 +93,7 @@ struct MadeVoicesSection: View {
     }
 
     private var footer: String {
-        var kept = "Each voice is spoken on this device, from voices that come with Inglenook. Nothing is recorded, and nothing it says leaves the device. A voice you choose or make is kept in the vault; swipe one to change or delete it."
+        var kept = "Spoken on this device. Nothing is recorded, and nothing it says leaves the device."
         if !KokoroSpeechEngine.privateVoicesFound.isEmpty {
             kept += " The family voices were made outside Inglenook, with the agreement of the people they came from, and are only in this copy."
         }
@@ -218,7 +218,7 @@ struct MakeVoiceView: View {
                     }
                     .onChange(of: starter) { _, chosen in start(from: chosen) }
                 } footer: {
-                    FooterText("Each starter is somewhere to begin. Change anything below.")
+                    FooterText("Change anything below.")
                 }
                 .lookRows()
             }
@@ -271,7 +271,7 @@ struct MakeVoiceView: View {
             } header: {
                 SectionHeader("How it speaks")
             } footer: {
-                FooterText("The accent decides how words are said, whatever voices are in the mix. The way of speaking adds a short phrase to some answers, such as Now then. The answer is always said word for word, and the screen stays plain.")
+                FooterText("The accent decides how words are said. The way of speaking adds a short phrase to some answers, such as Now then.")
             }
             .lookRows()
 
@@ -283,7 +283,7 @@ struct MakeVoiceView: View {
             } header: {
                 SectionHeader("Name")
             } footer: {
-                FooterText("Name it for how it sounds, such as Bright and brisk. Not after a real person or a character.")
+                FooterText("Such as Bright and brisk. Not after a real person or a character.")
             }
             .lookRows()
 

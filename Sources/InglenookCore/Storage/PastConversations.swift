@@ -124,8 +124,8 @@ public enum TidyMode: String, Codable, Sendable, CaseIterable, Identifiable {
     public var footer: String {
         switch self {
         case .off: "Inglenook won't suggest old conversations to clear away."
-        case .askMe: "Inglenook suggests old conversations to clear away, at most once a week. They go to Recently deleted for 30 days."
-        case .learn: "Inglenook suggests at first. Once you've agreed to a kind \(ConversationTidying.enough) times, it clears that kind away by itself and tells you. They go to Recently deleted for 30 days, and putting one back makes it ask again."
+        case .askMe: "Inglenook suggests old ones to clear away, at most once a week. They go to Recently deleted for 30 days."
+        case .learn: "Once you've agreed to a kind \(ConversationTidying.enough) times, Inglenook clears that kind away by itself and tells you. They go to Recently deleted for 30 days."
         }
     }
 }

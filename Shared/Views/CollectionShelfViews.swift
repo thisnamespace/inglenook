@@ -316,7 +316,7 @@ struct CollectionTypeView: View {
                     if let added { NoticeRow(added, kind: .done) }
                     if let problem { NoticeRow(problem, kind: .warning) }
                 } footer: {
-                    FooterText("The code is optional: the number on the box, or on the thing itself. If it is on the list already, that one is changed.")
+                    FooterText("The code is optional: the number on the box, or on the thing itself.")
                 }
                 .lookRows()
             }

@@ -19,7 +19,7 @@ struct RecipeFiguresSection: View {
             } header: {
                 SectionHeader("In one adult portion")
             } footer: {
-                FooterText("Worked out on this device \(figures.coverage ?? "from every ingredient"). A guide, not advice. Shown because you track these in Family, Health.")
+                FooterText("Worked out on this device \(figures.coverage ?? "from every ingredient"). A guide, not advice.")
             }
             .lookRows()
         }

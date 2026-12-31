@@ -195,7 +195,7 @@ struct CheckInSheet: View {
                     NavigationLink("History") { CheckInHistoryView(checkIn: checkIn) }
                 } footer: {
                     if model.finishedTrials.contains(where: { $0.checkInID == checkIn.id }) {
-                        FooterText("A 7 day trial has ended. History shows the counts before and after, to keep the change or go back.")
+                        FooterText("A 7 day trial has ended. History has the counts, to keep the change or go back.")
                     }
                 }
                 .lookRows()
@@ -268,7 +268,7 @@ struct CheckInsSettingsView: View {
                     Task { for checkIn in gone { await model.deleteCheckIn(checkIn) } }
                 }
             } footer: {
-                FooterText("Kept in the vault on this device. Deleting a check-in deletes its history. Inglenook plans the asks for the next \(CheckInScheduler.daysAhead) days each time you open it, so open it before the last one.")
+                FooterText("Open Inglenook at least every \(CheckInScheduler.daysAhead) days, so it can plan the asks. Deleting a check-in deletes its history.")
             }
             .lookRows()
             Section {
@@ -278,7 +278,7 @@ struct CheckInsSettingsView: View {
                     ForEach(CheckInHistoryLength.allCases) { Text($0.label).tag($0) }
                 }
             } footer: {
-                FooterText("Older days are deleted. Choosing a shorter time deletes them straight away.")
+                FooterText("Older days are deleted, straight away when you choose a shorter time.")
             }
             .lookRows()
         }
@@ -434,8 +434,8 @@ struct CheckInEditor: View {
                     }
                 } footer: {
                     FooterText(afterLastEvent
-                        ? "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean. It first asks when the last event in your calendar ends that day, or at the first ask time on a day with none. Inglenook plans this each time you open it, so open it after the calendar changes."
-                        : "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
+                        ? "With no answer by the last ask, it is Not marked. It first asks when your last event ends, so open Inglenook after the calendar changes."
+                        : "With no answer by the last ask, it is Not marked.")
                 }
                 .lookRows()
 
@@ -461,7 +461,7 @@ struct CheckInEditor: View {
                             "With the briefing off there is no clip, only the sound. It is deleted with the check-in."
                         ])
                     } footer: {
-                        FooterText("Said aloud, the ask is a short clip made on this device, and says no more than your briefing level allows.")
+                        FooterText("The clip says no more than Notifications allows.")
                     }
                     .lookRows()
                     #if os(iOS)
@@ -479,7 +479,7 @@ struct CheckInEditor: View {
                     } header: {
                         SectionHeader("Steps")
                     } footer: {
-                        TipText("Optional. A routine, such as Medication, Breakfast, Teeth, shows one step at a time and is done when the last one is.")
+                        TipText("Optional. A routine, such as Medication, Breakfast, Teeth, shows one step at a time.")
                     }
                     .lookRows()
                 }
@@ -490,7 +490,7 @@ struct CheckInEditor: View {
                         Stepper(planned == 0 ? "No planned length" : "Planned: \(planned) minutes", value: $planned,
                                 in: 0...CheckInEntry.longestPlanned, step: 5)
                     } footer: {
-                        TipText("Optional. Each day records the length planned, and you can change it on that day in History.")
+                        TipText("Optional. You can change it for one day in History.")
                     }
                     .lookRows()
                 }
@@ -508,7 +508,7 @@ struct CheckInEditor: View {
                             Text("All my devices").tag(CheckIn.everyDevice)
                         }
                     } footer: {
-                        FooterText("It shows on all of them, and an answer on one reaches the others when they're next in step. Until then, another can still ask. The device you choose has to be opened now and then to keep the asks coming.")
+                        FooterText("An answer on one reaches the others when they're next in step. Open the device you choose now and then, to keep the asks coming.")
                     }
                     .lookRows()
                 }
@@ -550,7 +550,7 @@ struct CheckInEditor: View {
             if alarm, Self.minutes(last) <= Self.minutes(start) { NoticeRow(CheckInText.alarmNeedsRoom, kind: .warning) }
             if let alarmProblem { NoticeRow(alarmProblem, kind: .warning) }
         } footer: {
-            FooterText("If you answer none of the asks, an alarm rings on this device, through silent mode and a Focus, no later than the last ask. Stopping it doesn't mark the check-in done. If you lock or hide Inglenook with iOS's own setting, the alarm can fail to ring and nothing will tell you.")
+            FooterText("If you answer none of the asks, an alarm rings through silent mode and a Focus. Stopping it doesn't mark the check-in done. If you lock or hide Inglenook with iOS's own setting, the alarm can fail to ring and nothing will tell you.")
         }
         .lookRows()
         .onAppear { if alarm { alarmProblem = model.checkInAlarmProblem } }
@@ -681,7 +681,7 @@ struct CheckInHistoryView: View {
             } header: {
                 SectionHeader("Last \(CheckInPatterns.recentDays) due days")
             } footer: {
-                FooterText("The share button exports this history as a CSV file. It leaves Inglenook only if you share it.")
+                FooterText("Exports this history as a CSV file. It leaves Inglenook only if you share it.")
             }
             .lookRows()
         }

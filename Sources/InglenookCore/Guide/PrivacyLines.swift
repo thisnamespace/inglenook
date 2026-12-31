@@ -134,13 +134,13 @@ public enum PrivacyLines {
         }
         switch manifest.id {
         case .memory:
-            return "Off hides your facts from every AI, Apple's on-device AI too, and no AI can add one. Inglenook still keeps them, and you can see, change and delete them in What Inglenook knows."
+            return "Off hides your facts from every AI, Apple's on-device AI too. Inglenook still keeps them, in What Inglenook knows."
         case .meals:
-            return "Off hides your meals and recipes from every AI, Apple's on-device AI too, so no AI offers meal ideas or adds to them. The plan, recipes and shopping list still work, and are still kept."
+            return "Off hides your meals and recipes from every AI, Apple's on-device AI too. The plan, recipes and shopping list still work, and are still kept."
         case .profiles:
-            return "Off hides the profiles from every AI, Apple's on-device AI too, and no AI can add to them. Inglenook still keeps them, and you can see, change and delete them in Settings, People and invites."
+            return "Off hides the profiles from every AI, Apple's on-device AI too. Inglenook still keeps them, in Settings, People and invites."
         case .checkIns:
-            return "Off hides your check-ins from every AI, Apple's on-device AI too, and no AI can propose a change to them. Your check-ins still ask, and their history is still kept."
+            return "Off hides your check-ins from every AI, Apple's on-device AI too. Your check-ins still ask, and their history is still kept."
         case .myBooks:
             return "Off hides your books from every AI, Apple's on-device AI too. My books still works, and is still kept."
         default:
@@ -185,13 +185,17 @@ public enum PrivacyLines {
     /// proposals wait too, so they are named with the kind they sit beside. A person built by AI
     /// waits as well (Michael's default for question 72, 27 Dec 2026). A change to an event or a reminder the person
     /// asked for themselves may have their yes in place of the tap (`SpokenYes`, 30 Dec 2026).
-    public static let alwaysWaits =
-        "Whatever you choose, four kinds of change always wait for your tap. "
-        + "Anything that deletes. A change that writes over what is there waits too, for your tap or, when you asked for it in your own words, your yes. "
-        + "Anything that leaves this device, such as a message, an email, an invite or a Shortcut. "
-        + "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes. "
-        + "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks. "
-        + "A person AI drafts for People waits too, since a wrong allergy matters, and so do a visit AI puts down and a family aim it suggests."
+    public static let whatAlwaysWaits = [
+        "Whatever you choose, four kinds of change always wait for your tap.",
+        "Anything that deletes. A change that writes over what is there waits too, for your tap or, when you asked for it in your own words, your yes.",
+        "Anything that leaves this device, such as a message, an email, an invite or a Shortcut.",
+        "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes.",
+        "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks.",
+        "A person AI drafts for People waits too, since a wrong allergy matters, and so do a visit AI puts down and a family aim it suggests."
+    ]
+
+    /// All of it, as one text.
+    public static var alwaysWaits: String { whatAlwaysWaits.joined(separator: " ") }
 
     /// The same for controlling the home, said on its own screen only (Michael's decision, 30 Dec 2026).
     public static let homeAlwaysWaits =

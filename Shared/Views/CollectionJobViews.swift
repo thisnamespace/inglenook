@@ -511,7 +511,7 @@ struct ProductPicturesView: View {
             } header: {
                 SectionHeader("Sites it may ask")
             } footer: {
-                FooterText("Switch one off and it isn't asked again. Swipe to forget one, and you're asked about it next time. Pictures and prices you kept stay.")
+                FooterText("Switch one off and it isn't asked again. Swipe to forget one.")
             }
             .lookRows()
         }

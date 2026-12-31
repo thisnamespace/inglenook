@@ -40,7 +40,7 @@ struct ShopsSettingsView: View {
             } header: {
                 SectionHeader("Your shops")
             } footer: {
-                FooterText("Inglenook can open a search for an item at most of these. The Co-op and shops you add yourself have none, and M&S opens Ocado, which sells its food.")
+                FooterText("Inglenook can open a search for an item at most of these.")
             }
             .lookRows()
 
@@ -54,7 +54,7 @@ struct ShopsSettingsView: View {
                 } header: {
                     SectionHeader("Where things come from")
                 } footer: {
-                    FooterText("The most particular rule wins: an item you moved, then name brands, then its aisle, then everything else. Cheapest needs prices. Until some have been checked it uses the first of your shops.")
+                    FooterText("The most particular rule wins. Cheapest needs prices.")
                 }
                 .lookRows()
             }
@@ -75,7 +75,7 @@ struct ShopsSettingsView: View {
                 } header: {
                     SectionHeader("Items you moved")
                 } footer: {
-                    TipText("Made when you choose a shop for one item. Swipe to remove one.")
+                    TipText("Swipe to remove one.")
                 }
                 .lookRows()
             }
@@ -96,7 +96,7 @@ struct ShopsSettingsView: View {
                 } header: {
                     SectionHeader("Prices seen")
                 } footer: {
-                    FooterText("Kept on your devices for a week, then dropped. Swipe to forget one.")
+                    FooterText("Kept for a week. Swipe to forget one.")
                 }
                 .lookRows()
             }
@@ -215,9 +215,9 @@ struct ShopListsSection: View {
             } footer: {
                 if let first = small.first, let shop = first.shop {
                     let count = first.items.filter { !$0.ticked }.count
-                    FooterText("Only \(count == 1 ? "1 item is" : "\(count) items are") at \(shop.name). A separate trip may cost more than it saves: open an item there to move it.")
+                    FooterText("Only \(count == 1 ? "1 item is" : "\(count) items are") at \(shop.name). A separate trip may cost more than it saves.")
                 } else {
-                    FooterText("Each item is on one shop's list, by the rules in Family, Shopping list, Shops.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen, and every price is about." : "")")
+                    FooterText("Each item is on one shop's list.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen." : "")")
                 }
             }
             .lookRows()
@@ -241,7 +241,7 @@ struct ShopListView: View {
                 Section {
                     ValueRow("Items with a price seen", value: "About \(PriceSeen.pounds(total))")
                 } footer: {
-                    FooterText("A rough total. Loyalty prices and multibuys aren't seen, and items with no price aren't counted.")
+                    FooterText("A rough total. Loyalty prices and multibuys aren't seen.")
                 }
                 .lookRows()
             }
@@ -385,7 +385,7 @@ struct GroceryItemView: View {
                             Text("Prices not checked, so this is the first of your shops").foregroundStyle(Brand.inkMuted)
                         }
                     } footer: {
-                        TipText("Choosing a shop here is remembered for this item from now on.")
+                        TipText("Choosing a shop here is remembered for this item.")
                     }
                     .lookRows()
                 }

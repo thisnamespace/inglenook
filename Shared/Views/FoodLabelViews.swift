@@ -61,7 +61,7 @@ struct FoodLabelsView: View {
             } header: {
                 SectionHeader("A product")
             } footer: {
-                FooterText("The camera reads the barcode on this device. No picture is kept or sent.")
+                FooterText("Read on this device. No picture is kept or sent.")
             }
             .lookRows()
 
@@ -88,7 +88,7 @@ struct FoodLabelsView: View {
                 } header: {
                     SectionHeader("Labels kept")
                 } footer: {
-                    FooterText("A label used for an ingredient has its allergens checked and its figures counted, in place of a guess from the name. Swipe to delete one.")
+                    FooterText("Its allergens are checked and its figures counted. Swipe to delete one.")
                 }
                 .lookRows()
             }

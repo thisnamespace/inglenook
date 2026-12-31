@@ -32,7 +32,7 @@ struct SettingsView: View {
                 } header: {
                     SectionHeader("How your household is set up")
                 } footer: {
-                    FooterText("What only changes things for you is under your face on Home. Search in Family to find any setting.")
+                    FooterText("Search in Family to find any setting. What only changes things for you is under your face on Home.")
                 }
                 .lookRows()
             }
@@ -161,7 +161,7 @@ struct ScreensSettingsView: View {
                     }
                 }
             } footer: {
-                FooterText("Widgets, and buttons for Control Centre, the Lock Screen and the Action button. How much they say is in Notifications, under your face on Home.")
+                FooterText("How much they say is in Notifications, under your face on Home.")
             }
             .lookRows()
         }
@@ -252,6 +252,8 @@ struct PrivacySettingsView: View {
                 .lookRows()
             }
 
+            Section { HowThisWorksLink(paragraphs: ConversationKeep.howItWorks) }.lookRows()
+
             // Alone, and last. Text only: a list button with a symbol is reported as clipped by the audit.
             Section {
                 Button("Erase all Inglenook data", role: .destructive) { confirmErase = true }
@@ -283,7 +285,7 @@ struct HelpSettingsView: View {
     var body: some View {
         Form {
             Section { WhatIUseSettingsRow() } footer: {
-                FooterText("What you want a hand with. The rest is off Home, and still in Family.")
+                FooterText("The rest is off Home, and still in Family.")
             }
             .lookRows()
             Section {
@@ -294,7 +296,7 @@ struct HelpSettingsView: View {
                 // The version, and the notices for the voice model and its dictionaries.
                 NavigationLink("About") { AboutView() }
             } footer: {
-                FooterText("To find a setting, search in Family. Ordinary words work, such as quiet or bills.")
+                FooterText("To find a setting, search in Family.")
             }
             .lookRows()
         }

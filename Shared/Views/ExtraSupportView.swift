@@ -13,8 +13,8 @@ struct ExtraSupportView: View {
                     get: { model.extraSupport.isOn },
                     set: { on in Task { await model.setExtraSupport(on: on) } }))
             } footer: {
-                FooterText("Extra help with remembering and starting things. Designed with ADHD in mind, and free. "
-                    + "Inglenook never asks about a diagnosis and keeps none: it only remembers which of these are switched on, in the vault on this device.")
+                FooterText("Designed with ADHD in mind, and free. "
+                    + "Inglenook never asks about a diagnosis and keeps none.")
             }
             .lookRows()
 
@@ -46,7 +46,7 @@ struct ExtraSupportQuestion: View {
             Button("Yes, switch it on") { Task { await model.setExtraSupport(on: true) } }
             Button("Not now") { Task { await model.setExtraSupport(on: false) } }
         } footer: {
-            FooterText("Extra support is designed with ADHD in mind. You can change this in What Home shows, under your face on Home.")
+            FooterText("Change this in What Home shows, under your face on Home.")
         }
         .lookRows()
     }

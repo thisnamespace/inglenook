@@ -24,7 +24,7 @@ struct SpendingLinkSection: View {
                 }
                 .accessibilityIdentifier("spending-link")
             } footer: {
-                FooterText("What your own keys have used, and a limit for the month. Every question, search and photo sent to them counts.")
+                FooterText("What your own keys have used, and a limit for the month.")
             }
             .lookRows()
         }
@@ -330,7 +330,7 @@ struct SpendingLimitsView: View {
                 } header: {
                     SectionHeader("Asks first above")
                 } footer: {
-                    FooterText("Something that will probably cost more than a question, such as fixing a long collection, says roughly how much first. A conversation costs more as it grows, because the whole of it is sent each time.")
+                    FooterText("Something that will probably cost more than a question says roughly how much first. A conversation costs more as it grows.")
                 }
                 .lookRows()
             }
@@ -367,7 +367,7 @@ struct SpendingLimitsView: View {
         } header: {
             SectionHeader("The month's amount")
         } footer: {
-            FooterText("In US dollars, as \(PriceCheck.provider(kind) ?? kind.name) bills it, before tax. At the limit Inglenook stops and asks. It never cuts off an answer that is under way.")
+            FooterText("In US dollars, as \(PriceCheck.provider(kind) ?? kind.name) bills it, before tax. At the limit Inglenook stops and asks.")
         }
         .lookRows()
     }
@@ -380,7 +380,7 @@ struct SpendingLimitsView: View {
             .tint(Brand.inkMuted)
             .accessibilityIdentifier("limit-start")
         } footer: {
-            FooterText("The day of the month your credits renew. In a shorter month it starts on the last day.")
+            FooterText("The day of the month your credits renew.")
         }
         .lookRows()
     }
@@ -614,7 +614,7 @@ struct CostsKnownSection: View {
             } header: {
                 SectionHeader("What your keys have used")
             } footer: {
-                FooterText("The time, what it was for, the model, the tokens and the cost, never a word of a question. Single uses go after \(CostBook.useDays) days and daily totals after \(CostBook.months) months. Your own devices share the daily totals and the limits when they are kept in step, and Clear reaches them too. No AI sees any of it.")
+                FooterText("What each use was for and cost, never a word of a question. Single uses go after \(CostBook.useDays) days and daily totals after \(CostBook.months) months.")
             }
             .lookRows()
         }

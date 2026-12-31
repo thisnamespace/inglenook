@@ -22,7 +22,7 @@ struct HomePinsView: View {
                         .accessibilityIdentifier("home-pin-new")
                     if pins.isFull { NoticeRow("Your home has as many up as it can show. Take one down first.") }
                 } footer: {
-                    FooterText("A flyer, a school note or a drawing. You look at it before it goes, and anyone in the room can see it once it's up.")
+                    FooterText("You look at it before it goes, and anyone in the room can see it once it's up.")
                 }
                 .lookRows()
                 up(pins)
@@ -54,7 +54,7 @@ struct HomePinsView: View {
         } header: {
             SectionHeader("Up now")
         } footer: {
-            FooterText("Read from your home as you look. This phone keeps no copy, and no AI is told what is here.")
+            FooterText("Read from your home as you look. This phone keeps no copy.")
         }
         .lookRows()
     }
@@ -223,7 +223,7 @@ struct HomePinSheet: View {
             }
             if let note = model.homePins.note { NoticeRow(note, kind: .warning) }
         } footer: {
-            FooterText("You see exactly what goes before it does. A photo you take here isn't added to your library.")
+            FooterText("You see exactly what goes before it does.")
         }
         .lookRows()
     }
@@ -321,7 +321,7 @@ struct HomePinSheet: View {
             } header: {
                 SectionHeader("Also on it")
             } footer: {
-                FooterText("Add opens the form filled in, and nothing is added until you save it.")
+                FooterText("Nothing is added until you save it.")
             }
             .lookRows()
         }

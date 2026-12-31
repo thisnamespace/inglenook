@@ -47,7 +47,7 @@ struct ContinueInClaudeSection: View {
                 Label("Clean text for Claude", systemImage: "checkmark.shield")
             }
         } footer: {
-            FooterText("Continue in Claude shows you what it would share, then opens the share sheet for the Claude app. Only what you share with cloud AI goes.")
+            FooterText("You see what it would share first. Only what you share with cloud AI goes.")
         }
         .disabled(disabled)
         .alert("Nothing to share", isPresented: Binding(get: { stopped != nil }, set: { if !$0 { stopped = nil } })) {
@@ -165,7 +165,7 @@ struct PasteAnswerSheet: View {
                         Task { @MainActor in text = strings.joined(separator: "\n") }
                     }
                 } footer: {
-                    FooterText("Copy Claude's whole answer in the Claude app and paste it here. Inglenook reads it on this device without AI. Any change it suggests waits under Waiting for you until you tap Confirm.")
+                    FooterText("Copy Claude's whole answer and paste it here. It is read on this device, and any change waits for your Confirm.")
                 }
                 .lookRows()
             }

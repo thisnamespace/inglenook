@@ -97,7 +97,7 @@ private struct FamilyStartSection: View {
                 } header: {
                     SectionHeader("You've been invited")
                 } footer: {
-                    FooterText("Joining asks the family's phones to let this one in. You'll both see a code to compare before anything is shared.")
+                    FooterText("You'll both see a code to compare before anything is shared.")
                 }
                 .lookRows()
             } else {
@@ -283,7 +283,7 @@ private struct FamilyMemberSections: View {
             } header: {
                 SectionHeader("Asked by your family")
             } footer: {
-                FooterText("Nothing is added until you tap Add, whatever your choices for changes say.")
+                FooterText("Nothing is added until you tap Add.")
             }
             .lookRows()
         }
@@ -332,7 +332,7 @@ private struct FamilyMemberSections: View {
         } header: {
             SectionHeader("People")
         } footer: {
-            FooterText("Children have no phone in the family. They show on every adult's phone.")
+            FooterText("They show on every adult's phone.")
         }
         .lookRows()
         .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),

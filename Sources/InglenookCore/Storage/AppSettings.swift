@@ -44,9 +44,9 @@ public enum LockDelay: String, Codable, Sendable, CaseIterable, Identifiable {
     public var footer: String {
         switch self {
         case .atOnce:
-            "Inglenook locks every time you leave it, and asks for Face ID, Touch ID or your passcode when you come back."
+            "Asks for Face ID, Touch ID or your passcode every time you come back."
         case .oneMinute, .fiveMinutes:
-            "If you come back within \(self == .oneMinute ? "1 minute" : "5 minutes"), Inglenook is as you left it, with no Face ID. Until then its key stays in this device's memory. It locks sooner if the phone locks while Inglenook is still running, and it is always hidden in the app switcher."
+            "If you come back within \(self == .oneMinute ? "1 minute" : "5 minutes"), it opens with no Face ID. Until then its key stays in this device's memory."
         }
     }
 }

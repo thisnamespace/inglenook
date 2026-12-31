@@ -36,7 +36,7 @@ struct GiftsView: View {
                 let whereKept = model.vault.ownDevices == nil
                     ? "Only on this device and only for you."
                     : "Only for you, on this device and your others that keep in step."
-                FooterText("Write it as you'd say it, such as \u{201C}Mum said she'd like a blue scarf\u{201D}. \(whereKept) No AI sees them, and they're never shared with your family or shown outside the lock.")
+                FooterText("Such as \u{201C}Mum said she'd like a blue scarf\u{201D}. \(whereKept) No AI sees them.")
             }
             .lookRows()
             Section {
@@ -326,7 +326,7 @@ struct GiftPersonView: View {
             SectionHeader("What could I get?")
         } footer: {
             if !typed {
-                FooterText("Type an amount to see what fits it, from their ideas, their collections and what they like.")
+                FooterText("Type an amount to see what fits it.")
             }
         }
         .lookRows()
@@ -368,7 +368,7 @@ struct GiftPersonView: View {
                 }
             }
         } footer: {
-            FooterText("Home reminds you 3 weeks before a birthday, and from the middle of November for Christmas. Nothing shows outside Inglenook. Birthdays in your calendar count too.")
+            FooterText("Home reminds you 3 weeks before a birthday, and from the middle of November for Christmas.")
         }
         .lookRows()
     }

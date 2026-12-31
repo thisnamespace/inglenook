@@ -29,13 +29,13 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
     public var detail: String {
         switch self {
         case .keepAsking: "A check-in can ask again every few minutes until you answer, up to its last ask."
-        case .ladder: "From the second ask, a check-in can say its words aloud in place of the sound, then say them twice and ask more often. On iPhone and iPad it can finish with an alarm, which you switch on for each check-in."
+        case .ladder: "From the second ask, a check-in can say its words aloud and ask more often. On iPhone and iPad it can finish with an alarm, which you switch on for each check-in."
         case .routines: "A check-in can be a list of steps, such as Medication, Breakfast, Teeth, shown one at a time."
         case .nowView: "A button on Home: only what is on, the one thing to do, and what is next."
         case .roughDay: "A button on Home that offers to move what can wait to tomorrow."
-        case .learning: "From five entries up, Inglenook shows what it has counted, such as how long a task usually takes, and may offer one change to when a check-in asks. You choose."
-        case .breakDown: "Press and hold a to-do to break it into small steps. What's on my mind, in To do, sorts everything you type into tasks. An AI you have chosen can draft them too. Nothing is added until you tap."
-        case .sitWithMe: "A timed session for one task. Inglenook counts down, can speak at the points you choose, and asks whether it is done at the end. With an AI chosen, \u{201C}I'm stuck\u{201D} asks it for the next small step."
+        case .learning: "Inglenook shows what it has counted, such as how long a task usually takes, and may offer one change. You choose."
+        case .breakDown: "Press and hold a to-do to break it into small steps. Nothing is added until you tap."
+        case .sitWithMe: "A timed session for one task. Inglenook counts down, and asks whether it is done at the end."
         }
     }
 }

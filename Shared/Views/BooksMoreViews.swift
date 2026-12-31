@@ -62,7 +62,7 @@ struct BooksImportView: View {
         } header: {
             SectionHeader("From Goodreads or StoryGraph")
         } footer: {
-            FooterText("On the Goodreads website: My Books, Import and export, Export library. In StoryGraph: Manage account, Export. Then choose the file here. Quarter stars become the nearest half.")
+            FooterText("On the Goodreads website: My Books, Import and export, Export library. In StoryGraph: Manage account, Export.")
         }
         .lookRows()
         Section {
@@ -88,7 +88,7 @@ struct BooksImportView: View {
         } header: {
             SectionHeader("A shelf or a pile")
         } footer: {
-            FooterText("The words on the spines are read on this device. The photo isn't kept or sent.")
+            FooterText("Read on this device. The photo isn't kept or sent.")
         }
         .lookRows()
     }
@@ -110,8 +110,8 @@ struct BooksImportView: View {
                 .accessibilityIdentifier("books-add")
             Button("Start again", role: .destructive) { found = nil }
         } footer: {
-            FooterText(books.from == .photo ? "A spine doesn't say which line is the title. Untick what isn't one, and touch and hold a line to join it to the one above."
-                       : "Untick any you don't want. One that's here already gets only what it was missing.")
+            FooterText(books.from == .photo ? "Untick what isn't a title. Touch and hold a line to join it to the one above."
+                       : "Untick any you don't want.")
         }
         .lookRows()
         Section {
@@ -249,7 +249,7 @@ struct BooksSettingsView: View {
             } header: {
                 SectionHeader("Who can see them")
             } footer: {
-                FooterText("With Only me on, no AI off this device sees any of them, whatever you allow. Nobody in the family sees them either way, until you send a list yourself. You can choose for one book on its own page.")
+                FooterText("With Only me on, no AI off this device sees any of them, and nor does the family until you send a list yourself.")
             }
             .lookRows()
 
@@ -267,7 +267,7 @@ struct BooksSettingsView: View {
             } header: {
                 SectionHeader("A goal for \(String(year)), if you want one")
             } footer: {
-                FooterText("Leave it empty and nothing is counted. Inglenook never reminds you about it.")
+                FooterText("Leave it empty and nothing is counted.")
             }
             .lookRows()
 
@@ -278,7 +278,7 @@ struct BooksSettingsView: View {
                 } header: {
                     SectionHeader("Take them out")
                 } footer: {
-                    FooterText("Everything you've kept, your opinions too, wherever you send it. The spreadsheet can come back in here.")
+                    FooterText("Everything you've kept, your opinions too, wherever you send it.")
                 }
                 .lookRows()
             }
@@ -369,7 +369,7 @@ struct BooksKnownSection: View {
             } header: {
                 SectionHeader("Books")
             } footer: {
-                FooterText("What you read, when, and what you thought of it, as you said it. Yours alone. An AI sees them only for a question about your books, and only if you allow it in Connections.")
+                FooterText("Yours alone. An AI sees them only for a question about your books, and only if you allow it in Connections.")
             }
             .lookRows()
         }

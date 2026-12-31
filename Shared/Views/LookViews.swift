@@ -145,7 +145,7 @@ struct LookSettingsView: View {
                     ValueRow("Reading voice", value: voiceName)
                 }
             } footer: {
-                FooterText("Automatic follows this device. Any voice works with any look: one of Inglenook's, one you make, or one of Apple's.")
+                FooterText("Automatic follows this device.")
             }
             .lookRows()
             ForEach(Look.allCases) { look in
@@ -191,7 +191,7 @@ struct LookSettingsView: View {
         .lookPage()
     }
 
-    static let footer = "Only this device changes, and the widget keeps the standard look. The words are the same in every look, and Increase Contrast and Reduce Transparency still apply."
+    static let footer = "Only this device changes. The widget keeps the standard look."
 
     /// Hear it: a menu of the woman's and the man's voice when the look has both here, and one
     /// button otherwise.

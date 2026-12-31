@@ -77,7 +77,7 @@ struct CleanForClaudeView: View {
                 Task { @MainActor in text = strings.joined(separator: "\n") }
             }
         } footer: {
-            FooterText("Paste a message, an email or notes. Inglenook swaps names, contact details and the like for labels on this device. Nothing is sent, and the text isn't kept.")
+            FooterText("Names and contact details become labels on this device. Nothing is sent, and the text isn't kept.")
         }
         .lookRows()
     }
@@ -88,7 +88,7 @@ struct CleanForClaudeView: View {
         } header: {
             SectionHeader("Cleaned text")
         } footer: {
-            FooterText("Read it before you share it. Inglenook can miss a detail it doesn't know. Settings, AI, What is taken out holds the list, with room for words of your own.")
+            FooterText("Read it before you share it: Inglenook can miss a detail it doesn't know.")
         }
         .lookRows()
         let swaps = shown(result.clean)
@@ -130,7 +130,7 @@ struct CleanForClaudeView: View {
         } header: {
             SectionHeader("Claude's answer")
         } footer: {
-            FooterText("Paste it here to have the names and details put back, on this device. The labels are forgotten when this closes or Inglenook locks.")
+            FooterText("Paste it here to put the names back, on this device.")
         }
         .lookRows()
     }

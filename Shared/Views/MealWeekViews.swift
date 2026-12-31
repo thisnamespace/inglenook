@@ -535,7 +535,7 @@ struct MealSlotEditor: View {
                 }
                 Button(dishes.isEmpty ? "Add a dish" : "Add another dish") { adding = true }
             } footer: {
-                TipText("One dish for a meal everyone shares. Add another when someone is having something different, and choose who.")
+                TipText("Add another when someone is having something different, and choose who.")
             }
             .lookRows()
 
@@ -626,8 +626,8 @@ struct DishEditor: View {
                     .accessibilityLabel("Dish name")
             } footer: {
                 FooterText(recipes.isEmpty
-                    ? "A note buys nothing. Add recipes in Family, Meals, Recipes to have their ingredients put on the list."
-                    : "A dish from a recipe puts its ingredients on the list. A note, such as Takeaway, buys nothing.")
+                    ? "A note buys nothing. Add recipes in Family, Meals, Recipes."
+                    : "A note, such as Takeaway, buys nothing.")
             }
             .lookRows()
 
@@ -651,8 +651,8 @@ struct DishEditor: View {
                 SectionHeader("Who's eating")
             } footer: {
                 FooterText(people.isEmpty
-                    ? "Add the family in Settings, People and invites to say who is eating. Until then a recipe is bought as it stands."
-                    : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere on their page in Family. A child counts as half a portion.")
+                    ? "Add the family in Settings, People and invites to say who is eating."
+                    : "Leave someone off when they're out. A child counts as half a portion.")
             }
             .lookRows()
 
@@ -665,7 +665,7 @@ struct DishEditor: View {
                            isOn: Binding(get: { insteadOfOthers }, set: { instead = $0 }))
                         .accessibilityIdentifier("dish-instead")
                 } footer: {
-                    FooterText("On when they're having this and not the other. Off when it goes with it, such as a side or a pudding.")
+                    FooterText("On when they're having this and not the other.")
                 }
                 .lookRows()
             }
@@ -683,7 +683,7 @@ struct DishEditor: View {
                         }
                     }
                 } footer: {
-                    TipText("Leftovers buy nothing of their own. The earlier dish is cooked bigger to cover them.")
+                    TipText("The earlier dish is cooked bigger to cover them.")
                 }
                 .lookRows()
                 LunchNotesSection(day: day, slot: slot, dishes: [draft])
@@ -695,7 +695,7 @@ struct DishEditor: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Cook it afresh instead") { draft.madeFrom = nil }
                 } footer: {
-                    FooterText("The earlier dish is cooked bigger for it, and that part isn't bought again.")
+                    FooterText("The earlier dish is cooked bigger for it.")
                 }
                 .lookRows()
             }
@@ -721,7 +721,7 @@ struct DishEditor: View {
             } header: {
                 SectionHeader("Swaps")
             } footer: {
-                TipText("For someone having a different version, such as veggie sausages with the same mash.")
+                TipText("Such as veggie sausages with the same mash.")
             }
             .lookRows()
 
@@ -887,7 +887,7 @@ struct SwapEditor: View {
                 TextField("Leaves out, such as sausages", text: $without)
                     .accessibilityLabel("Ingredients they leave out, separated by commas")
             } footer: {
-                TipText("Ingredients of the recipe they don't have, separated by commas, so less is bought.")
+                TipText("Ingredients they don't have, separated by commas.")
             }
             .lookRows()
 

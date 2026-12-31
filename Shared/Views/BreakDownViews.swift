@@ -38,7 +38,7 @@ private struct TaskPicks: View {
         } header: {
             SectionHeader(title)
         } footer: {
-            FooterText("Switch off any you don't want. Nothing is added until you tap.")
+            FooterText("Nothing is added until you tap.")
         }
         .lookRows()
     }
@@ -95,7 +95,7 @@ struct BreakDownSheet: View {
                 } header: {
                     SectionHeader("Your own steps")
                 } footer: {
-                    FooterText("One on each line. A step that takes 15 minutes or less is easier to start.")
+                    FooterText("One on each line. A short step is easier to start.")
                 }
                 .lookRows()
                 if !steps.isEmpty {
@@ -161,7 +161,7 @@ struct BrainDumpSheet: View {
                     }
                     InlineAskRows(ask: ask)
                 } footer: {
-                    FooterText("In any order, as it comes. Sort into tasks happens on this device, and nothing typed here is kept.")
+                    FooterText("Sorted on this device. Nothing typed here is kept.")
                 }
                 .lookRows()
                 if !tasks.isEmpty {

@@ -189,5 +189,8 @@ struct KeptThreadTests {
         #expect(ConversationKeep.allCases.map(\.label) == ["Until Inglenook locks", "1 hour", "1 day", "1 week", "30 days", "For ever"])
         #expect(ConversationKeep.untilLock.seconds == nil)
         #expect(ConversationKeep.oneDay.footer.contains("for 1 day after its last message"))
+        // One short line under the choice. The rest is behind How this works.
+        for keep in ConversationKeep.allCases { #expect(keep.footer.count < 90, "\(keep)") }
+        #expect(ConversationKeep.howItWorks.joined().contains("Past conversations"))
     }
 }

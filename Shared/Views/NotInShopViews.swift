@@ -85,7 +85,7 @@ struct DishPortionsSection: View {
             } header: {
                 SectionHeader("Portions of this dish")
             } footer: {
-                TipText("For this dish only, and the list buys to match. Usual sizes are in Meals, Recipes and choices.")
+                TipText("For this dish only, and the list buys to match.")
             }
             .lookRows()
         }

@@ -121,7 +121,7 @@ struct BooksView: View {
                 Button("Add it") { model.keepBookHabit(habit.like) }
                 Button("No thanks") { model.changeBooks { $0.passOver(habit.author) } }
             } footer: {
-                FooterText("Your likes are in Settings, People and invites, for you to change. An AI sees them only as far as Profiles allows.")
+                FooterText("Your likes are in Settings, People and invites, for you to change.")
             }
             .lookRows()
         }
@@ -250,7 +250,7 @@ struct BookShelfView: View {
                     }
                     if let notice { NoticeRow(notice, kind: .done) }
                 } footer: {
-                    FooterText("Only titles and authors, and only where you send it. What you thought and your stars stay here, and so does any book you've marked Only me.")
+                    FooterText("Only titles and authors, and only where you send it.")
                 }
                 .lookRows()
             }
@@ -469,7 +469,7 @@ struct BookForm: View {
                 } header: {
                     SectionHeader("What you thought")
                 } footer: {
-                    TipText("Use the microphone on the keyboard to say it. It's kept word for word.")
+                    TipText("Use the microphone on the keyboard to say it.")
                 }
                 .lookRows()
 
@@ -501,7 +501,7 @@ struct BookForm: View {
                 Section {
                     Toggle("Only me", isOn: Binding(get: { model.vault.books.isOnlyMe(draft) }, set: { draft.onlyMe = $0 }))
                 } footer: {
-                    FooterText("Only me keeps it out of any list you show someone, and from every AI off this device.")
+                    FooterText("Only me keeps it out of any list you show, and from every AI off this device.")
                 }
                 .lookRows()
             }
