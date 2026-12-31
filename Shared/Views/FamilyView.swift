@@ -51,7 +51,7 @@ struct FamilyView: View {
             if let gone = family?.spaceGoneNotice {
                 Section {
                     NoticeRow(gone, kind: .warning)
-                    Button("Clear it now", role: .destructive) { clearingGone = true }
+                    DangerButton("Clear it now") { clearingGone = true }
                 }
                 .lookRows()
                 .confirmationDialog("Clear what the family shared?", isPresented: $clearingGone, titleVisibility: .visible) {
@@ -166,7 +166,7 @@ private struct FamilyJoiningSection: View {
                 Button("Try again") { Task { await model.syncFamily() } }
                     .disabled(model.familyActivity.syncing)
             }
-            Button("Stop joining", role: .destructive) { confirmingStop = true }
+            DangerButton("Stop joining") { confirmingStop = true }
                 .disabled(model.familyActivity.syncing)
         } header: {
             SectionHeader("Compare the code")
@@ -484,7 +484,7 @@ private struct FamilyMemberSections: View {
     @ViewBuilder private var leave: some View {
         let organiser = model.vault.family?.isOrganiser == true
         Section {
-            Button(organiser ? "Stop the family" : "Leave the family", role: .destructive) { confirmingLeave = true }
+            DangerButton(organiser ? "Stop the family" : "Leave the family") { confirmingLeave = true }
         }
         .lookRows()
         .confirmationDialog(organiser ? "Stop the family?" : "Leave the family?", isPresented: $confirmingLeave, titleVisibility: .visible) {
@@ -528,7 +528,7 @@ private struct FamilyApproveSection: View {
                 Task { show(await model.approveFamilyJoin(join, as: approval, typed: digits)) }
             }
             .disabled(!TypedCode.isComplete(typed))
-            Button("Turn down", role: .destructive) { Task { problem = await model.declineFamilyJoin(join) } }
+            DangerButton("Turn down") { Task { problem = await model.declineFamilyJoin(join) } }
         } header: {
             SectionHeader(join.title)
         } footer: {

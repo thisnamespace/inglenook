@@ -96,7 +96,7 @@ struct PlaceWordsKnownSection: View {
                     let gone = offsets.compactMap { words.indices.contains($0) ? words[$0] : nil }
                     model.update { vault in gone.forEach { vault.placeWords.remove($0) } }
                 }
-                Button("Delete all the places", role: .destructive) { model.update { $0.placeWords = .none } }
+                DangerButton("Delete all the places") { model.update { $0.placeWords = .none } }
             } header: {
                 SectionHeader("Words that are places")
             } footer: {
@@ -172,7 +172,7 @@ struct WebSearchSettingsView: View {
             if forAsk {
                 Section {
                     Label("On, with \(WebSearch.searcher(settings.kind) ?? settings.kind.name)", systemImage: "checkmark.circle")
-                    Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() }
+                    DangerButton("Switch off web search") { model.switchOffWebSearch() }
                 } footer: {
                     FooterText("Searches go to \(WebSearch.provider(settings.kind) ?? settings.kind.name), charged to your own key. Switching off sends nothing more; the Sent log keeps what went for 30 days.")
                 }
@@ -184,7 +184,7 @@ struct WebSearchSettingsView: View {
                     Text("\(ask.noun.prefix(1).uppercased() + ask.noun.dropFirst()) can't search the web. Claude, ChatGPT and Gemini on your own key can. Choose one for Questions, then come back here.")
                         .fixedSize(horizontal: false, vertical: true)
                     NavigationLink("Choose an AI") { BrainSettingsView() }
-                    if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
+                    if on { DangerButton("Switch off web search") { model.switchOffWebSearch() } }
                 }
                 .lookRows()
             } else {
@@ -208,7 +208,7 @@ struct WebSearchSettingsView: View {
                         model.agreeToWebSearch()
                     }
                     .disabled(model.vault.brainKey(for: ask) == nil)
-                    if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
+                    if on { DangerButton("Switch off web search") { model.switchOffWebSearch() } }
                 } footer: {
                     FooterText(model.vault.brainKey(for: ask) == nil
                                ? "Add your \(WebSearch.searcher(ask) ?? ask.name) key in Settings, AI first."

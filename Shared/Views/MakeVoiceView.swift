@@ -295,7 +295,7 @@ struct MakeVoiceView: View {
                 Button(editing == nil ? "Save" : "Save changes") { save() }
                     .disabled(draft == nil)
                 if editing != nil {
-                    Button("Delete voice", role: .destructive) { confirmDelete = true }
+                    DangerButton("Delete voice") { confirmDelete = true }
                 }
             }
             .lookRows()

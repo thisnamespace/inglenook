@@ -272,7 +272,7 @@ struct FirstForm: View {
                 JustMeSection(justMe: $justMe, fromOther: subject.first?.fromOther == true)
                 if let first = subject.first {
                     Section {
-                        Button("Delete", role: .destructive) { confirmingDelete = true }
+                        DangerButton("Delete") { confirmingDelete = true }
                             .confirmationDialog("Delete this first?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) {
                                     model.changeFirsts { $0.delete(first.id) }
@@ -509,7 +509,7 @@ struct QuestionForm: View {
                     .lookRows()
                     JustMeSection(justMe: $justMe, fromOther: question.fromOther)
                     Section {
-                        Button("Delete", role: .destructive) {
+                        DangerButton("Delete") {
                             model.changeFirsts { $0.delete(question: question.id) }
                             dismiss()
                         }
@@ -687,7 +687,7 @@ struct FirstsKnownSection: View {
                     if !book.questions.isEmpty {
                         NavigationLink { QuestionsView(who: nil) } label: { ValueRow("Questions to ask", value: "\(book.questions.count)") }
                     }
-                    Button("Delete all of it", role: .destructive) { confirmingDelete = true }
+                    DangerButton("Delete all of it") { confirmingDelete = true }
                         .confirmationDialog("Delete every first and question?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) { model.update { $0.firsts.deleteAll() } }
                         } message: {
@@ -696,7 +696,7 @@ struct FirstsKnownSection: View {
                         }
                 } else {
                     Text("Kept for the grown-ups, and out of sight on a child's own device")
-                    Button("Delete all of it", role: .destructive) { model.update { $0.firsts.deleteAll() } }
+                    DangerButton("Delete all of it") { model.update { $0.firsts.deleteAll() } }
                 }
             } header: {
                 SectionHeader("Firsts and questions")

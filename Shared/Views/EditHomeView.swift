@@ -137,14 +137,14 @@ struct HomeLearningSection: View {
             ForEach(habits.learned) { one in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(one.words).fixedSize(horizontal: false, vertical: true)
-                    Button("Delete", role: .destructive) { model.changeHomeHabits { $0.refuse(one, now: Date(), calendar: .current) } }
+                    DangerButton("Delete") { model.changeHomeHabits { $0.refuse(one, now: Date(), calendar: .current) } }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Delete: \(one.words)")
                 }
             }
             if isWhole {
                 ForEach(habits.listings, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Brand.inkMuted) }
-                Button("Clear what Home learned", role: .destructive) { model.update { $0.homeHabits = .empty } }
+                DangerButton("Clear what Home learned") { model.update { $0.homeHabits = .empty } }
                     .accessibilityHint("Deletes every count and change")
                     .accessibilityIdentifier("home-habits-clear")
             }
@@ -169,7 +169,7 @@ struct HomeLayoutKnownSection: View {
             Section {
                 ForEach(layout.listings, id: \.self) { Text($0) }
                 NavigationLink("What Home shows") { EditHomeView() }
-                Button("Delete", role: .destructive) { model.update { $0.homeLayout = .standard } }
+                DangerButton("Delete") { model.update { $0.homeLayout = .standard } }
                     .accessibilityHint("Takes back every choice you made for Home")
             } header: {
                 SectionHeader("Home")

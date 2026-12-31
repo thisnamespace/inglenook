@@ -131,7 +131,7 @@ struct PlaceLookPicker: View {
                 .disabled(isWorking)
                 .accessibilityIdentifier("place-look-photo")
                 if kept?.photo != nil {
-                    Button("Remove the photo", role: .destructive, action: removePhoto)
+                    DangerButton("Remove the photo", action: removePhoto)
                         .accessibilityIdentifier("place-look-remove-photo")
                 }
             }

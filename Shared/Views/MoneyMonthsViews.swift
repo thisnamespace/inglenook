@@ -270,7 +270,7 @@ struct MoneyMonthsView: View {
 
     private func deleting(_ month: MoneyMonth) -> some View {
         Section {
-            Button("Delete \(month.label)", role: .destructive) { confirmingDelete = true }
+            DangerButton("Delete \(month.label)") { confirmingDelete = true }
                 .confirmationDialog("Delete \(month.label)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) {
                         do {
@@ -463,7 +463,7 @@ struct MoneyMonthsKnownSection: View {
                     }
                     if let book = model.keptPayments, !book.payments.isEmpty {
                         ValueRow("Payments kept", value: "\(book.payments.count)")
-                        Button("Delete every payment, and keep the totals", role: .destructive) {
+                        DangerButton("Delete every payment, and keep the totals") {
                             do { try model.deleteKeptPayments() } catch { problem = error.localizedDescription }
                         }
                     }
@@ -486,7 +486,7 @@ struct MoneyMonthsKnownSection: View {
                 }
                 if let kept, !kept.isEmpty {
                     ShareLink("Export as a spreadsheet", item: kept.exportCSV(today: StatementDay(Date(), calendar: .current)))
-                    Button("Delete every month and budget", role: .destructive) { confirming = true }
+                    DangerButton("Delete every month and budget") { confirming = true }
                         .confirmationDialog("Delete every month and budget?", isPresented: $confirming, titleVisibility: .visible) {
                             Button("Delete all", role: .destructive) {
                                 change { $0 = .empty }

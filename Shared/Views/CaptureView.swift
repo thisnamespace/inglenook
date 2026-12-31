@@ -610,9 +610,8 @@ struct CaptureDraftRow: View {
                             onAddReminder: draft.kind == .reminder ? onReminder : nil, onOpen: onOpen, onSkip: onSkip)
             // Fields that Siri gave don't say which it is.
             if draft.handedOver == true, draft.kind == .event {
-                Button("Add as a reminder", action: onReminder)
+                Button(action: onReminder) { Text("Add as a reminder").tapHeight() }
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
             }
         }
         .padding(.vertical, 6)

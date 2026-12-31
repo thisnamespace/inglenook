@@ -148,7 +148,7 @@ private struct HomeAssistantListSection: View {
                     }
                 }
                 Button("Find lists again") { Task { await loadLists() } }
-                Button("Disconnect Home Assistant", role: .destructive) { confirmingDisconnect = true }
+                DangerButton("Disconnect Home Assistant") { confirmingDisconnect = true }
             }
             if let problem {
                 NoticeRow(problem, kind: .problem)

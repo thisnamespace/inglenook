@@ -264,7 +264,7 @@ struct SizesKnownSection: View {
                 ForEach(JobKind.allCases.filter { sizing.biggerJobs.contains($0) }, id: \.self) { job in
                     ValueRow(job.name, value: "Starts one size up")
                 }
-                Button("Clear", role: .destructive) { confirming = true }
+                DangerButton("Clear") { confirming = true }
                     .accessibilityLabel("Clear what is kept about choosing a model")
                     .confirmationDialog("Clear every count?", isPresented: $confirming, titleVisibility: .visible) {
                         Button("Clear", role: .destructive) { model.update { $0.sizing.clear() } }

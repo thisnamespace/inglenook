@@ -399,7 +399,7 @@ struct HomePlaceView: View {
             Section {
                 if let home {
                     ValueRow("Home", value: home.name)
-                    Button("Delete home", role: .destructive) { Task { await model.deleteHome() } }
+                    DangerButton("Delete home") { Task { await model.deleteHome() } }
                 } else {
                     AddRow("Home address", text: $address, addLabel: "Save home") { saveHome() }
                         #if os(iOS)

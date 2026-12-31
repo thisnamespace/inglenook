@@ -121,9 +121,8 @@ private struct EmailPlainRow: View {
             ConfirmSkipButtons(confirmTitle: thing.kind == .event ? "Add event" : "Add reminder",
                                onConfirm: thing.kind == .event ? onEvent : onReminder, onSkip: onSkip)
             if thing.kind == .event {
-                Button("Add as a reminder", action: onReminder)
+                Button(action: onReminder) { Text("Add as a reminder").tapHeight() }
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
             }
         }
         .padding(.vertical, 6)
@@ -158,9 +157,8 @@ private struct EmailBillRow: View {
             }
             if let match, !match.isSettled {
                 ConfirmSkipButtons(confirmTitle: "Change \(match.item.title)", onConfirm: { change(match) }, onSkip: onSkip)
-                Button("Add as a new one") { onForm(BillForm.Subject(email: thing)) }
+                Button { onForm(BillForm.Subject(email: thing)) } label: { Text("Add as a new one").tapHeight() }
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
             } else {
                 ConfirmSkipButtons(confirmTitle: match == nil ? "Add to Bills" : "Add as a new one", onConfirm: { onForm(BillForm.Subject(email: thing)) }, onSkip: onSkip)
             }

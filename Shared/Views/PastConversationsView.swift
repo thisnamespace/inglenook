@@ -174,7 +174,7 @@ private struct DeletePastConversationsSection: View {
 
     var body: some View {
         Section {
-            Button("Delete all past conversations", role: .destructive) { confirming = true }
+            DangerButton("Delete all past conversations") { confirming = true }
                 .alert("Delete all past conversations?", isPresented: $confirming) {
                     Button("Cancel", role: .cancel) {}
                     Button("Delete all", role: .destructive) { model.forgetPastConversations() }
@@ -349,7 +349,7 @@ struct DeletedConversationsView: View {
             .lookRows()
             if !deleted.isEmpty {
                 Section {
-                    Button("Delete all now", role: .destructive) { confirming = true }
+                    DangerButton("Delete all now") { confirming = true }
                 }
                 .lookRows()
             }

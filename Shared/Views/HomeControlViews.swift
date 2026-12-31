@@ -309,7 +309,7 @@ struct HomeAutomationsView: View {
                             Text(automation.sentence(in: home)).fixedSize(horizontal: false, vertical: true)
                             Toggle("Running", isOn: Binding(get: { !automation.paused },
                                                             set: { on in Task { await model.pauseAutomation(automation, !on) } }))
-                            Button("Delete", role: .destructive) { deleting = automation }
+                            DangerButton("Delete") { deleting = automation }
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel("Delete: \(automation.sentence(in: home))")
                         }

@@ -362,9 +362,7 @@ struct WhatIUseKnownSection: View {
             Section {
                 ForEach(lines, id: \.self) { Text($0) }
                 WhatIUseSettingsRow()
-                Button(role: .destructive) { model.update { $0.whatIUse = .everything; $0.whatIUse.skip() } } label: {
-                    Text("Show everything").foregroundStyle(Brand.danger)
-                }
+                DangerButton("Show everything") { model.update { $0.whatIUse = .everything; $0.whatIUse.skip() } }
                     .accessibilityHint("Forgets what you chose, and puts everything back in sight")
             } header: {
                 SectionHeader("What you use")

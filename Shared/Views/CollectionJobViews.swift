@@ -346,7 +346,7 @@ private struct CollectionReviewView: View {
                 }
                 if !review.without.isEmpty { CollectionWithoutSection(job: job, rows: review.without) }
                 if review.rows.contains(where: \.hasChange) || !review.toChoose.isEmpty {
-                    Button("Don't add any of it", role: .destructive) { model.discardCollectionJob() }
+                    DangerButton("Don't add any of it") { model.discardCollectionJob() }
                         .frame(minHeight: 44)
                         .disabled(job.stage == .adding)
                 }

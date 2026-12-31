@@ -462,7 +462,7 @@ struct HomePresentsView: View {
                                 lines.move(fromOffsets: IndexSet(integer: index), toOffset: 0)
                             }
                         }
-                        Button("Remove", role: .destructive) { lines.removeAll { $0.id == line.id } }
+                        DangerButton("Remove") { lines.removeAll { $0.id == line.id } }
                             .accessibilityLabel("Remove \(line.present.name)")
                     } header: {
                         SectionHeader(line.id == lines.first?.id ? "Saving for now" : "After that")
@@ -519,7 +519,7 @@ struct HomeOwnStickersView: View {
                             HomeStickerPicture(name: sticker.id).frame(width: 52, height: 52)
                             Text(sticker.name).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
-                            Button("Remove", role: .destructive) { removing = sticker }
+                            DangerButton("Remove") { removing = sticker }
                                 .buttonStyle(.borderless)
                                 .disabled(session.busy)
                                 .accessibilityLabel("Remove \(sticker.name)")

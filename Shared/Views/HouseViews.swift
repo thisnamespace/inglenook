@@ -226,7 +226,7 @@ struct RunningLowView: View {
                 }
                 .lookRows()
                 Section {
-                    Button("Delete \(item.name)", role: .destructive) {
+                    DangerButton("Delete \(item.name)") {
                         model.changeHouse { $0.stopTelling(itemID) }
                         dismiss()
                     }
@@ -342,7 +342,7 @@ struct ReplaceForm: View {
                 .lookRows()
                 if let item {
                     Section {
-                        Button("Delete", role: .destructive) {
+                        DangerButton("Delete") {
                             model.changeHouse { $0.deleteReplacing(item.id) }
                             dismiss()
                         }
@@ -427,7 +427,7 @@ struct LaundryView: View {
             }
             if plan != LaundryPlan.none {
                 Section {
-                    Button("Clear the washing", role: .destructive) { model.changeHouse { $0.setLaundry(LaundryPlan.none) } }
+                    DangerButton("Clear the washing") { model.changeHouse { $0.setLaundry(LaundryPlan.none) } }
                 }
                 .lookRows()
             }
@@ -461,7 +461,7 @@ struct DryingPlaceView: View {
                 }
                 .lookRows()
                 Section {
-                    Button("Delete \(place.name)", role: .destructive) {
+                    DangerButton("Delete \(place.name)") {
                         var plan = model.vault.house.laundry
                         plan.places.removeAll { $0.id == placeID }
                         model.changeHouse { $0.setLaundry(plan) }
@@ -755,7 +755,7 @@ struct HouseKnownSection: View {
                         VStack(alignment: .leading, spacing: 4) {
                             // The title is read live, and never kept.
                             Text("\(title(key)): \(turns.words(now: Date(), calendar: .current))")
-                            Button("Stop taking turns", role: .destructive) { model.stopTurns(key) }
+                            DangerButton("Stop taking turns") { model.stopTurns(key) }
                                 .buttonStyle(.borderless)
                                 .accessibilityHint("The chore stays in Reminders")
                         }
@@ -764,7 +764,7 @@ struct HouseKnownSection: View {
                 }
                 ForEach(Array(house.clothes.listings(profiles: model.vault.profiles).enumerated()), id: \.offset) { Text($0.element) }
                 NavigationLink("Change") { HouseView() }
-                Button("Delete all of it", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete all of it") { confirmingDelete = true }
                     .confirmationDialog("Delete what is kept about the house?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) {
                             model.changeHouse { $0 = .empty }

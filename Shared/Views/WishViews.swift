@@ -197,7 +197,7 @@ struct WishView: View {
                 }
                 Button("Keep it as a gift idea too") { keepAsGift(wish) }
                 if let notice { NoticeRow(notice, kind: .done) }
-                Button("Delete", role: .destructive) {
+                DangerButton("Delete") {
                     model.update { $0.wishes.delete(wishID) }
                     dismiss()
                 }

@@ -271,7 +271,7 @@ struct CollectionItemView: View {
                 }
                 Button(item.lastPrice == nil ? "Look up its price" : "Check the price now", systemImage: "sterlingsign") { pricing = true }
                     .accessibilityIdentifier("collection-item-check-price")
-                if item.prices != nil { Button("Remove the prices", role: .destructive) { change { $0.prices = nil } } }
+                if item.prices != nil { DangerButton("Remove the prices") { change { $0.prices = nil } } }
             } header: {
                 SectionHeader("Last price seen")
             } footer: {
@@ -296,7 +296,7 @@ struct CollectionItemView: View {
                     Text(picture.savedWords()).foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("collection-item-saved")
                     if picture.from == .openProductsFacts { PictureCredit(picture: picture) }
-                    Button("Remove the picture", role: .destructive) { model.removePicture(from: itemID, in: collectionID) }
+                    DangerButton("Remove the picture") { model.removePicture(from: itemID, in: collectionID) }
                 }
                 if let problem { NoticeRow(problem, kind: .problem) }
             } header: {
@@ -306,7 +306,7 @@ struct CollectionItemView: View {
             }
             .lookRows()
             Section {
-                Button("Delete this", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete this") { confirmingDelete = true }
             }
             .lookRows()
         }

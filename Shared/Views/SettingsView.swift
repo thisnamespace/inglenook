@@ -565,7 +565,7 @@ struct BrainKeySection: View {
                 "What it costs is added up in Settings, AI, AI costs, where you can set a limit for the month."
             ])
             if saved {
-                Button("Remove key", role: .destructive) {
+                DangerButton("Remove key") {
                     model.setBrainKey(nil, for: kind)
                     checkResult = nil
                 }
@@ -1320,7 +1320,7 @@ struct KnowsView: View {
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
                     }
-                    Button("Clear", role: .destructive) { model.forgetKeptPlace() }
+                    DangerButton("Clear") { model.forgetKeptPlace() }
                 } header: {
                     SectionHeader("Where you were")
                 } footer: {
@@ -1342,7 +1342,7 @@ struct KnowsView: View {
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
                     }
-                    Button("Clear", role: .destructive) { model.forgetKeptThread() }
+                    DangerButton("Clear") { model.forgetKeptThread() }
                 } header: {
                     Text("Conversation")
                 } footer: {
@@ -1436,7 +1436,7 @@ struct EventOwnersKnownSection: View {
                             set: { model.changeEventOwner(row.id, to: $0) })) {
                             ForEach(model.vault.profiles.people) { Text($0.name).tag($0.id) }
                         }
-                        Button("Delete", role: .destructive) { model.removeEventOwner(row.id) }
+                        DangerButton("Delete") { model.removeEventOwner(row.id) }
                             .buttonStyle(.borderless)
                             .accessibilityHint("The event is for no one in particular again")
                     }
@@ -1476,7 +1476,7 @@ struct FactEditor: View {
             }
             .lookRows()
             Section {
-                Button("Delete", role: .destructive) {
+                DangerButton("Delete") {
                     model.update { $0.memory.removeAll { $0.id == item.id } }
                     dismiss()
                 }

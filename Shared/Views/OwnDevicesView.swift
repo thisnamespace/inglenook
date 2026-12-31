@@ -114,7 +114,7 @@ struct OwnDevicesView: View {
         .lookRows()
 
         Section {
-            Button("Start again from this device", role: .destructive) { confirmStartOver = true }
+            DangerButton("Start again from this device") { confirmStartOver = true }
                 .disabled(busy)
         } header: {
             SectionHeader("Lost your other devices?")
@@ -154,7 +154,7 @@ struct OwnDevicesView: View {
                 HStack {
                     Text(device.name)
                     Spacer(minLength: 16)
-                    Button("Remove", role: .destructive) { removing = device }
+                    DangerButton("Remove") { removing = device }
                         .buttonStyle(.borderless)
                         .disabled(busy)
                         .accessibilityLabel("Remove \(device.name)")
@@ -229,7 +229,7 @@ private struct OwnDeviceJoinRow: View {
                     .disabled(busy || !TypedCode.isComplete(typed))
                     .accessibilityLabel("Approve \(join.name)")
             }
-            Button("Decline", role: .destructive) { model.declineOwnDevice(join) }
+            DangerButton("Decline") { model.declineOwnDevice(join) }
                 .disabled(busy)
                 .accessibilityLabel("Decline \(join.name)")
         }

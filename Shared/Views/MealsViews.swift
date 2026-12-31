@@ -283,7 +283,7 @@ struct RecipeEditor: View {
 
             if saved != nil {
                 Section {
-                    Button("Delete recipe", role: .destructive) { confirmingDelete = true }
+                    DangerButton("Delete recipe") { confirmingDelete = true }
                 } footer: {
                     FooterText("Meals planned from it stay on the plan, with nothing to buy.")
                 }

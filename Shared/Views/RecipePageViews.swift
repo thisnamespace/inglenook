@@ -95,6 +95,7 @@ struct RecipePagesButton: View {
 struct RecipePagesSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chosen: [PhotosPickerItem] = []
     @State private var scanning = false
     @State private var leaving = false
@@ -184,6 +185,7 @@ struct RecipePagesSheet: View {
 
     private var takeSection: some View {
         let session = model.recipePages, known = model.meals.cookeryBooks.prefix(3)
+        let choose = session.isEmpty ? "Choose photos" : "Choose more photos", isLarge = typeSize.isAccessibilitySize
         return Section {
             if session.pages.room > 0 {
                 #if os(iOS)
@@ -193,17 +195,18 @@ struct RecipePagesSheet: View {
                 }
                 #endif
                 PhotosPicker(selection: $chosen, maxSelectionCount: session.pages.room, matching: .images) {
-                    Label(session.isEmpty ? "Choose photos" : "Choose more photos", systemImage: "photo.on.rectangle")
+                    // Words only at the largest text sizes, where the symbol takes the room they need.
+                    if isLarge { Text(choose).fixedSize(horizontal: false, vertical: true) } else { Label(choose, systemImage: "photo.on.rectangle") }
                 }
                 .disabled(session.reading != nil)
             }
-            TextField("The book's name, if you like", text: Binding(get: { session.book }, set: { session.book = $0 }))
-                .accessibilityLabel("The book's name")
+            // Short, so it isn't cut off at the largest text sizes: the footer says it can be left out.
+            TextField("Book name", text: Binding(get: { session.book }, set: { session.book = $0 }))
             if session.book.isEmpty {
                 ForEach(Array(known), id: \.self) { name in Button(name) { session.book = name }.accessibilityHint("Uses this book's name") }
             }
         } footer: {
-            FooterText("Up to \(RecipePages.most) pages at a time, read on this device. The pictures are never kept or sent.")
+            FooterText("Up to \(RecipePages.most) pages at a time, read on this device. The pictures are never kept or sent. You can leave the book's name out.")
         }
         .lookRows()
     }

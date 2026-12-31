@@ -363,7 +363,7 @@ struct SpendingLimitsView: View {
             }
             .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             if let problem { NoticeRow(problem, kind: .problem) }
-            if limits.month != nil { Button("Take the limit off", role: .destructive) { set(nil) } }
+            if limits.month != nil { DangerButton("Take the limit off") { set(nil) } }
         } header: {
             SectionHeader("The month's amount")
         } footer: {
@@ -447,7 +447,7 @@ struct ModelPriceView: View {
                     .disabled(read.isEmpty || wrote.isEmpty)
                 if let problem { NoticeRow(problem, kind: .problem) }
                 if model.vault.costs.typedPrice(name, kind: kind) != nil {
-                    Button("Forget this price", role: .destructive) {
+                    DangerButton("Forget this price") {
                         model.update { $0.costs.setPrice(nil, for: name, kind: kind) }
                         dismiss()
                     }
@@ -603,7 +603,7 @@ struct CostsKnownSection: View {
                 }
                 ValueRow("Single uses kept", value: "\(costs.uses.count)")
                 if costs.hasCounted {
-                    Button("Clear", role: .destructive) { confirming = true }
+                    DangerButton("Clear") { confirming = true }
                         .accessibilityLabel("Clear what has been counted")
                         .confirmationDialog("Clear every use and total?", isPresented: $confirming, titleVisibility: .visible) {
                             Button("Clear", role: .destructive) { model.clearCosts() }

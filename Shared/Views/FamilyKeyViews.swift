@@ -300,7 +300,7 @@ private struct FamilyKeyDeleteButton: View {
     @State private var confirming = false
 
     var body: some View {
-        Button(key.isMine ? "Delete the family's key" : "Delete it from this phone", role: .destructive) { confirming = true }
+        DangerButton(key.isMine ? "Delete the family's key" : "Delete it from this phone") { confirming = true }
             .accessibilityIdentifier("family-key-delete")
             .confirmationDialog(key.isMine ? "Delete it for the family?" : "Delete it from this phone?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Delete", role: .destructive, action: delete)

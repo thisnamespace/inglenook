@@ -366,7 +366,7 @@ struct SitWithMeView: View {
         Section {
             Button("Yes, done") { Task { await model.concludeSitting(done: true, note: note) } }
             Button("Not finished") { Task { await model.concludeSitting(done: false, note: note) } }
-            Button("Don't keep this", role: .destructive) { session.cancel() }
+            DangerButton("Don't keep this") { session.cancel() }
         }
         .lookRows()
     }

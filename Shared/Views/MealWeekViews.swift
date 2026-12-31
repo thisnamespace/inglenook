@@ -731,7 +731,7 @@ struct DishEditor: View {
 
             if saved != nil {
                 Section {
-                    Button("Take off the plan", role: .destructive) {
+                    DangerButton("Take off the plan") {
                         if let dishID { model.setMeals { $0.plan.remove(dish: dishID) } }
                         dismiss()
                     }

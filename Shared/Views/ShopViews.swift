@@ -90,7 +90,7 @@ struct ShopsSettingsView: View {
                         let gone = offsets.compactMap { prices.indices.contains($0) ? prices[$0] : nil }
                         model.setMeals { book in book.prices.removeAll { gone.contains($0) } }
                     }
-                    Button("Forget every price", role: .destructive) {
+                    DangerButton("Forget every price") {
                         model.setMeals { $0.prices = [] }
                     }
                 } header: {
@@ -415,7 +415,7 @@ struct GroceryItemView: View {
                 .lookRows()
 
                 Section {
-                    Button("Remove from the list", role: .destructive) {
+                    DangerButton("Remove from the list") {
                         model.setMeals { $0.list.remove(itemID) }
                         dismiss()
                     }

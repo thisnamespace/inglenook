@@ -116,7 +116,7 @@ struct GroceryListView: View {
                     ForEach(bought) { item in
                         GroceryRow(item: item)
                     }
-                    Button("Clear what's bought", role: .destructive) {
+                    DangerButton("Clear what's bought") {
                         model.setMeals { $0.list.finishShop() }
                     }
                 } header: {

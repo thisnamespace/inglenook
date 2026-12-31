@@ -79,7 +79,7 @@ struct ChildClothesView: View {
             .lookRows()
             if clothes != ChildClothes.none(childID) {
                 Section {
-                    Button("Delete \(child.name)'s clothes", role: .destructive) { confirmingDelete = true }
+                    DangerButton("Delete \(child.name)'s clothes") { confirmingDelete = true }
                         .confirmationDialog("Delete what is kept about \(child.name)'s clothes?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) { model.changeClothes { $0.forget(childID) } }
                         } message: {
@@ -212,7 +212,7 @@ struct SizeForm: View {
                 }
                 .lookRows()
                 if !named.isEmpty, model.clothes.child(child.id).size(named) != nil {
-                    Section { Button("Take this size off", role: .destructive) { save("") } }
+                    Section { DangerButton("Take this size off") { save("") } }
                         .lookRows()
                 }
             }
@@ -372,7 +372,7 @@ struct StoredClothesForm: View {
                 .lookRows()
                 if let thing {
                     Section {
-                        Button("Delete", role: .destructive) {
+                        DangerButton("Delete") {
                             model.changeClothes { $0.deleteStored(thing.id) }
                             dismiss()
                         }

@@ -196,7 +196,7 @@ struct WayForm: View {
             }
             if let existing {
                 Section {
-                    Button("Delete this way", role: .destructive) {
+                    DangerButton("Delete this way") {
                         model.deleteWay(existing.id)
                         dismiss()
                     }
@@ -338,7 +338,7 @@ struct WaysKnownSection: View {
                 if book.railKey != nil {
                     SourceSettingsLink(id: .nationalRail) { ValueRow("National Rail key", value: "Saved") }
                 }
-                if !book.ways.isEmpty { Button("Delete every way", role: .destructive) { model.deleteAllWays() } }
+                if !book.ways.isEmpty { DangerButton("Delete every way") { model.deleteAllWays() } }
             } header: {
                 SectionHeader("How we get there")
             } footer: {
@@ -399,7 +399,7 @@ struct WaySourceView: View {
         Section {
             if model.vault.ways.railKey != nil {
                 ValueRow("Your key", value: "Saved")
-                Button("Delete the key", role: .destructive) { _ = model.saveRailKey(nil) }
+                DangerButton("Delete the key") { _ = model.saveRailKey(nil) }
             } else {
                 SecureField("Consumer key", text: $key)
                     .plainInput()

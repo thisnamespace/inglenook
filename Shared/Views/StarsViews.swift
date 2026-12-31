@@ -236,7 +236,7 @@ struct RewardForm: View {
                 .lookRows()
                 if let reward = subject.reward {
                     Section {
-                        Button("Delete reward", role: .destructive) {
+                        DangerButton("Delete reward") {
                             model.setStars { $0.deleteReward(reward.id) }
                             dismiss()
                         }
@@ -588,7 +588,7 @@ struct StarsHistoryView: View {
             }
             if !days.isEmpty || !model.vault.stars.trades.isEmpty {
                 Section {
-                    Button("Reset all stars", role: .destructive) { confirmingReset = true }
+                    DangerButton("Reset all stars") { confirmingReset = true }
                 }
                 .lookRows()
             }

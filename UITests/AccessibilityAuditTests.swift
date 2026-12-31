@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Runs Apple's automated accessibility audit on every tab: the iOS counterpart to the axe checks
@@ -253,6 +254,7 @@ final class AccessibilityAuditTests: XCTestCase {
             app.swipeUp()
             swipes += 1
         }
+        clearOfTheFoot(element, in: app)
         element.tap()
     }
 
@@ -710,7 +712,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(token, in: app)
         token.typeText("invented-token\n")
         tapWhenVisible(app.buttons["Connect"].firstMatch, in: app)
-        XCTAssertTrue(app.buttons["Disconnect Home Assistant"].waitForExistence(timeout: 5), "Connecting switches the source on")
+        // Below the address, the list and Find lists again, so past the fold at this size.
+        XCTAssertTrue(reveal(app.buttons["Disconnect Home Assistant"].firstMatch, in: app, below: true), "Connecting switches the source on")
         settle(app)
         // Seen whole in the audit's own screenshot on an iPhone 17 Pro at this size (27 Dec 2026): the audit
         // steps the text size and calls it clipped before its row catches up.
@@ -1397,10 +1400,15 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["any-left"].firstMatch, in: app, reach: 20)
         pickFromMenu(app.buttons["Enough for another meal"].firstMatch)
         settle(app)
-        XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'lunch be heated there?'")).firstMatch, in: app))
-        tapWhenVisible(app.buttons["lunch-place"].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Eats at home"].firstMatch, in: app)
-        settle(app)
+        // Everyone who ate it is asked about once, one after another, and only then is there a lunch to say yes to.
+        for person in ["Sam", "Ella", "Percy"] {
+            let question = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "\(person)'s lunch be heated there?")).firstMatch
+            XCTAssertTrue(reveal(question, in: app), "Nothing asks where \(person) has lunch.")
+            tapWhenVisible(app.buttons["lunch-place"].firstMatch, in: app)
+            pickFromMenu(app.buttons["Eats at home"].firstMatch)
+            settle(app)
+        }
+        XCTAssertTrue(bring(app.buttons["use-leftover-lunch"].firstMatch, in: app), "Once everyone is asked about, no lunch is offered.")
         try auditAtLargeText(app, "Home, with a lunch to plan", into: &findings)
         tapWhenVisible(app.buttons["use-leftover-lunch"].firstMatch, in: app)
         settle(app)
@@ -1802,19 +1810,31 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// One control for talking (30 Dec 2026): every tab while an answer is read, and To do inside one, the offer to split a long conversation, and a look through the calendar, at both sizes.
+    /// One control for talking (30 Dec 2026): every tab while an answer is read, and To do inside one, at both sizes.
     @MainActor
-    func testOneBarAndConversationsPassTheAudit() throws {
-        var findings: [String] = []
+    func testOneBarPassesTheAudit() throws {
         let home = ["-InglenookSeedBoard", "-InglenookSeedSpeaking"]
-        let ask = ["-InglenookOpenTab", "Ask"]
-        let screens: [(name: String, arguments: [String])] = [
+        try auditWithABrain([
             ("Home while it speaks", home), ("To do while it speaks", home + ["-InglenookOpenTab", "To do"]),
-            ("Everyone while it speaks", home + ["-InglenookOpenTab", "Everyone"]), ("Family while it speaks", home + ["-InglenookOpenTab", "Family"]), ("Settings while it speaks", home + ["-InglenookOpenTab", "Settings"]),
+            ("Everyone while it speaks", home + ["-InglenookOpenTab", "Everyone"]), ("Family while it speaks", home + ["-InglenookOpenTab", "Family"]), ("Settings while it speaks", home + ["-InglenookOpenTab", "Settings"])
+        ])
+    }
+
+    /// The offer to split a long conversation, and a look through the calendar, at both sizes.
+    @MainActor
+    func testLongConversationsPassTheAudit() throws {
+        let ask = ["-InglenookOpenTab", "Ask"]
+        try auditWithABrain([
             ("The offer to split", ["-InglenookSeedLongThread"] + ask),
             ("A look through the calendar", ["-InglenookSeedCalendarCheck", "-InglenookSaysToTalk", "Can you fix my calendar?"] + ask),
             ("A tidy calendar", ["-InglenookSeedCalendarCheck", "-InglenookSeedQuiet", "-InglenookSaysToTalk", "Any clashes?"] + ask)
-        ]
+        ])
+    }
+
+    /// Each screen as its arguments open it, with a brain that answers from a script, at both sizes.
+    @MainActor
+    private func auditWithABrain(_ screens: [(name: String, arguments: [String])]) throws {
+        var findings: [String] = []
         for screen in screens {
             for large in [false, true] {
                 let app = XCUIApplication()
@@ -2218,12 +2238,11 @@ final class AccessibilityAuditTests: XCTestCase {
             closeSidebarOverContent(app)
             settle(app)
             try auditAtLargeText(app, "Days out" + suffix, into: &findings)
-            let find = app.buttons["Find ideas"].firstMatch
-            for _ in 0..<8 where !(find.exists && find.isHittable) { app.swipeUp() }
-            find.tap()
+            tapWhenVisible(app.buttons["Find ideas"].firstMatch, in: app)
+            // Under the day it goes with, which is a card of its own and past the fold, where the list hasn't made it yet.
             let go = app.buttons["day-out-go"].firstMatch
-            XCTAssertTrue(go.waitForExistence(timeout: 15), "No whole day was found.")
-            for _ in 0..<6 where !go.isHittable { app.swipeUp() }
+            XCTAssertTrue(reveal(go, in: app, below: true, reach: 10), "No whole day was found.")
+            XCTAssertTrue(bring(go, in: app), "There is no way to go with the day.")
             settle(app)
             try auditAtLargeText(app, "A whole day out" + suffix, into: &findings)
             app.terminate()
@@ -2730,7 +2749,8 @@ final class AccessibilityAuditTests: XCTestCase {
                 closeSidebarOverContent(app)
                 if seed.contains("-InglenookSeedHomeOffer") {
                     tapWhenVisible(app.buttons["Use this code"].firstMatch, in: app)
-                    XCTAssertTrue(app.buttons["home-link-yes"].firstMatch.waitForExistence(timeout: 5), "The code wasn't read.")
+                    // Past the home's name and its two addresses, so below the fold at the large size.
+                    XCTAssertTrue(reveal(app.buttons["home-link-yes"].firstMatch, in: app, below: true), "The code wasn't read.")
                 }
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
@@ -3006,7 +3026,8 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Skills' brain", into: &findings)
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Skills sends to OpenAI.'")).firstMatch.waitForExistence(timeout: 5),
+        // Under the features, which are open, so below the fold at this size.
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Skills sends to OpenAI.'")).firstMatch, in: app, below: true),
                       "The footer doesn't say which features leave the device.")
         try auditAtLargeText(app, "Brain, Skills on ChatGPT", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
@@ -3098,7 +3119,15 @@ final class AccessibilityAuditTests: XCTestCase {
         ("One collection", "Search by name or code", 20), ("One collection, large text", "Search by name or code", 46),
         ("Has Percy got it?", "A name or a code to look up", 20),
         // iOS's own small title, once the page is scrolled. The whole of it is the large title at the top of the page.
-        ("A fridge photo, before a send", "Send to Claude?", 20),
+        ("A fridge photo, before a send", "Send to Claude?", 20), ("Food photos, before a send", "Send to Claude?", 20),
+        // What is chosen, beside "Which emails": 193 points wide, which is what its words need.
+        ("Emails that matter", "Only senders you choose", 20),
+        // One word in a field as wide as the screen.
+        ("My books, large text", "Search", 90),
+        // On a sheet over half the screen, which iOS draws a little smaller, so its lines are 21 and 46 points.
+        ("At today's share", "You've used today's", 20), ("At today's share, large text", "You've used today's", 136),
+        ("At today's share", "At this rate, the month's", 41), ("At today's share, large text", "At this rate, the month's", 136),
+        ("Family while it speaks, large text", "Add someone", 46),
     ]
 
     /// Words the audit reads too low a contrast for, whose colours pass. `LookTests` holds each ink to 4.5 to 1 on the page,
@@ -3107,11 +3136,34 @@ final class AccessibilityAuditTests: XCTestCase {
         // Black on the page, under a disc in the person's pale colour. The 64 points are the disc, a gap and the name, so
         // the audit measures the disc against the page. A name measured by itself still counts.
         ("Family, with some of it in use", "Sam", 60), ("Family, with some of it in use", "Ella", 60), ("Family, with some of it in use", "Percy", 60),
+        ("Family while it speaks", "Sam", 60), ("Family while it speaks", "Ella", 60), ("Family while it speaks", "Percy", 60),
+        // The same faces, to pick who is going.
+        ("Days out", "Sam", 60), ("Days out", "Ella", 60), ("Days out", "Percy", 60), ("Days out", "Juno", 60),
+        // Black on a card, on a sheet that is over a page with a card of its own. At the usual size it passes.
+        ("At today's share, large text", "You've used today's", 136),
         // Each on an iPad, and none of them on an iPhone: ember ink on a card, black on the wash, and muted ink on the page.
         ("A chosen home on a full day, large text", "Clashes with Call the plumber", 40),
         ("An answer", "You asked: Is there anything to buy", 60),
         ("Brain, with a model chosen", "Your key", 40),
     ]
+
+    /// Whether a text the audit calls clipped has the room for all its words, measured here.
+    ///
+    /// Most of these are a `Label`: words beside a symbol, in a row such as Add a book or in a `NoticeRow`. On 31 Dec 2026 it
+    /// was 24 of 34 on an iPhone. iOS gives such a text the frame of the two together: "Start it" was 92 points wide and needs
+    /// 53. So this takes the symbol's share off (32 points at least) and measures the words in body text, in as many lines as
+    /// the frame has. One cut short has a frame its words don't fit in, so it is still reported, and so is any text whose
+    /// lines aren't as tall as body text's.
+    @MainActor
+    private static func hasRoomForItsWords(_ element: XCUIElement, isLarge: Bool) -> Bool {
+        guard element.elementType == .staticText else { return false }
+        // Body text and its line, as iOS draws them at the two sizes the audit runs at.
+        let size: CGFloat = isLarge ? 40 : 17, line: CGFloat = isLarge ? 48 : 22
+        let frame = element.frame, lines = (frame.height / line).rounded()
+        guard lines >= 1, abs(frame.height - lines * line) <= 2 else { return false }
+        let words = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width
+        return lines * frame.width - 32 >= words
+    }
 
     /// Whether a finding is one of those, on that screen and as tall as it should be.
     @MainActor
@@ -3131,7 +3183,25 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func auditOnce(_ app: XCUIApplication, _ screen: String, for types: XCUIAccessibilityAuditType,
                            only: ((String) -> Bool)?) throws -> [String] {
+        do {
+            return try auditOnceThrough(app, screen, for: types, only: only)
+        } catch let error as NSError where error.code == Self.outOfTime {
+            // "Audit failed to complete in time": Apple's audit has 15 seconds of its own, whatever the machine is doing. It
+            // happened on a list of two things to buy and on a conversation of four questions, neither of them a heavy
+            // screen (31 Dec 2026). Once more from the start, with nothing let off, and a second time is a failure.
+            Thread.sleep(forTimeInterval: 3)
+            return try auditOnceThrough(app, screen, for: types, only: only)
+        }
+    }
+
+    /// The code of the audit's own "failed to complete in time".
+    private static let outOfTime = -56
+
+    @MainActor
+    private func auditOnceThrough(_ app: XCUIApplication, _ screen: String, for types: XCUIAccessibilityAuditType,
+                                  only: ((String) -> Bool)?) throws -> [String] {
         var found: [String] = []
+        let isLarge = app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXL")
         try app.performAccessibilityAudit(for: types) { issue in
             // A list can reflow while the audit runs, so the element an issue points at may be gone.
             // Reading its frame or label then fails the test outright, as it did on "Done 5 of the
@@ -3145,8 +3215,9 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
             // testCheckInScreensPassTheAudit.
+            // Any bar, since a sheet that covers half the screen has its own and the page behind keeps the first.
             if let element = issue.element, element.elementType == .button,
-               app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
+               app.navigationBars.allElementsBoundByIndex.contains(where: { $0.exists && $0.frame.contains(element.frame) }) {
                 return true
             }
             if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
@@ -3164,6 +3235,9 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .contrast, let element = issue.element {
                 let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
                 if bars.contains(where: { $0.frame.intersects(element.frame) }) { return true }
+                // Nor one that has gone on up past the navigation bar, under the clock: "People" in What Inglenook knows,
+                // its top 2 points from the top of the screen (31 Dec 2026).
+                if app.navigationBars.allElementsBoundByIndex.contains(where: { $0.exists && (1..<120).contains($0.frame.minY) && element.frame.maxY <= $0.frame.minY }) { return true }
                 // And the bar with Talk at the foot of home, To do and the Board.
                 if self.underAskBar(element, in: app) || self.underFootBar(element, in: app) { return true }
             }
@@ -3187,6 +3261,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 return true
             }
             if Self.isKnownToPass(issue, on: screen) { return true }
+            if issue.auditType == .textClipped, let element = issue.element, Self.hasRoomForItsWords(element, isLarge: isLarge) { return true }
             // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
@@ -3495,7 +3570,10 @@ final class AccessibilityAuditTests: XCTestCase {
     @discardableResult
     private func bring(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         for step in 0..<12 {
-            if element.waitForExistence(timeout: 1), Self.canTap(element) { return true }
+            if element.waitForExistence(timeout: 1), Self.canTap(element) {
+                clearOfTheFoot(element, in: app)
+                return true
+            }
             if step < 5 { app.swipeUp() } else { app.swipeDown() }
         }
         return element.exists && Self.canTap(element)
@@ -3529,7 +3607,39 @@ final class AccessibilityAuditTests: XCTestCase {
             if swipes < reach { app.swipeUp() } else { app.swipeDown() }
             swipes += 1
         }
+        clearOfTheFoot(element, in: app)
         element.tap()
+    }
+
+    /// Whether the bar with Talk, or the keyboard, covers where a tap on this row would land. iOS calls the row hittable
+    /// all the same, and the tap goes to the bar: "Add a meal" opened no menu, and Connect connected nothing (31 Dec 2026).
+    /// `FlowTestCase` looks for the same.
+    @MainActor
+    private func isUnderTheFoot(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        if ["home-talk", "home-conversation"].contains(element.identifier) { return false }
+        let frame = element.frame, keyboard = app.keyboards.firstMatch, bar = app.buttons["home-conversation"].firstMatch
+        let edge: CGFloat
+        if keyboard.exists {
+            edge = keyboard.frame.minY
+        } else if bar.exists, Self.canTap(bar) {
+            // The bar starts a little over the words in it.
+            edge = bar.frame.minY - 10
+        } else {
+            return false
+        }
+        // A row taller than the space above the bar is never wholly clear of it, so then its middle is what counts.
+        return frame.midY > edge || (frame.height < 160 && frame.maxY > edge)
+    }
+
+    /// Brings a row out from under the bar at the foot, a short way at a time, up the list's own margin.
+    @MainActor
+    private func clearOfTheFoot(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 where element.exists && isUnderTheFoot(element, in: app) {
+            let start: CGFloat = app.keyboards.firstMatch.exists ? 0.45 : 0.7
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start - 0.25)))
+            Thread.sleep(forTimeInterval: 0.5)
+        }
     }
 
     /// Adds someone from the plus on People: their name, then adult or child, which adds them.

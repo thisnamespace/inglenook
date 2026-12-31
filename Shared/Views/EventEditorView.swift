@@ -273,7 +273,7 @@ struct EventEditorView: View {
                         if let onDelete {
                             // The second tap a delete always takes is asked by the screen behind,
                             // once this form has closed (rule 4).
-                            Button("Delete event", role: .destructive) {
+                            DangerButton("Delete event") {
                                 dismiss()
                                 onDelete()
                             }

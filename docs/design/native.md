@@ -17,7 +17,7 @@ Do not make colour sets for the surfaces or the text. Use the system's:
 | `ink-muted` | `Brand.inkMuted`, the `InkMuted` colour set. `FooterText`, `SectionHeader` and `ValueRow` use it |
 | `hairline` | `.separator`. Lists draw their own |
 | `tile` | `Color.accentColor`, or nothing at all on a system control |
-| destructive actions | `role: .destructive`, which brings the system's red |
+| destructive actions | `role: .destructive`, which brings the system's red; in a list or a form `DangerButton`, in `danger` |
 
 Type is the system's text styles, so Dynamic Type works without extra code:
 

@@ -19,7 +19,7 @@ struct MoneyLockView: View {
             if model.moneyIsSetAside {
                 Section {
                     Button("Bring it back", systemImage: "lock") { model.bringLockedMoneyBack() }
-                    Button("Delete for good", role: .destructive) { deleting = true }
+                    DangerButton("Delete for good") { deleting = true }
                 } header: {
                     SectionHeader("Set aside")
                 } footer: {

@@ -144,7 +144,7 @@ struct SpentAsksSections: View {
                         Marked(PlaceFace(payee: one.placeName)) { Text("\(one.amountText) at \(one.placeName), \(MoneyText.day(one.day))") }
                         Button("Keep it") { attempt { try model.changePayments { $0.keep(one.id) } } }
                             .accessibilityHint(one.placeName)
-                        Button("Remove it", role: .destructive) { attempt { try model.changePayments { $0.remove(one.id) } } }
+                        DangerButton("Remove it") { attempt { try model.changePayments { $0.remove(one.id) } } }
                             .accessibilityHint(one.placeName)
                     }
                 } header: {
@@ -264,7 +264,7 @@ struct SpentPaymentsView: View {
                 .lookRows()
                 if !spent.isEmpty {
                     Section {
-                        Button("Delete all of these", role: .destructive) { confirming = true }
+                        DangerButton("Delete all of these") { confirming = true }
                             .confirmationDialog("Delete all of these?", isPresented: $confirming, titleVisibility: .visible) {
                                 Button("Delete all", role: .destructive) { attempt { try model.changePayments { $0.removeSpent() } } }
                             } message: {
@@ -350,7 +350,7 @@ struct SpentPaymentView: View {
                 }
                 .lookRows()
                 Section {
-                    Button("Delete this payment", role: .destructive) {
+                    DangerButton("Delete this payment") {
                         attempt {
                             try model.changePayments { $0.remove(paymentID) }
                             dismiss()
@@ -403,7 +403,7 @@ struct SpentKnownSection: View {
                 }
                 if waiting > 0 {
                     ValueRow("Waiting for money to be unlocked", value: "\(waiting)")
-                    Button("Delete those unread", role: .destructive) { model.deletePaymentsWaiting() }
+                    DangerButton("Delete those unread") { model.deletePaymentsWaiting() }
                 }
             } header: {
                 SectionHeader("Payments as you spend")

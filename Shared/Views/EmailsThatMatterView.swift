@@ -118,15 +118,20 @@ struct EmailsThatMatterView: View {
         Section {
             ForEach(watch.senders) { sender in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(sender.name)
-                    HostRow(host: sender.address).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    // Read together, so an address is never heard with nobody's name to it.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(sender.name)
+                        HostRow(host: sender.address).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    }
+                    .accessibilityElement(children: .combine)
                     // Words only: a list button with a symbol fails the audit at large sizes.
-                    Button(copied == sender.id ? "Copied" : "Copy address") {
+                    Button {
                         Clipboard.copy(sender.address, for: 600)
                         copied = sender.id
+                    } label: {
+                        Text(copied == sender.id ? "Copied" : "Copy address").tapHeight()
                     }
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
                     .accessibilityLabel(copied == sender.id ? "Copied \(sender.name)" : "Copy \(sender.name)'s address")
                 }
                 .padding(.vertical, 2)
@@ -354,7 +359,7 @@ struct EmailWatchKnownSection: View {
                     ValueRow("Last email came", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
                 EmailsThatMatterLink()
-                Button("Clear", role: .destructive) { model.update { $0.emailWatch = .none } }
+                DangerButton("Clear") { model.update { $0.emailWatch = .none } }
                     .accessibilityLabel("Clear the senders")
             } header: {
                 SectionHeader("Emails that matter")

@@ -89,7 +89,7 @@ private struct FamilySettingSection: View {
             NoticeRow("This phone uses it.")
             if model.vault.keepsOwnSetting(key) {
                 Button("Go back to this phone's own") { model.useOwnSetting(key) }
-                Button("Forget this phone's own", role: .destructive) { model.forgetOwnSetting(key) }
+                DangerButton("Forget this phone's own") { model.forgetOwnSetting(key) }
             }
         case .yours:
             NoticeRow("This phone has its own.")

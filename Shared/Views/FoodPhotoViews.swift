@@ -504,12 +504,12 @@ struct FoodPhotosKnownSection: View {
                                 model.update { vault in gone.forEach { vault.foodLog.forgetMonth($0) } }
                             }
                     }
-                    Button("Delete the monthly counts", role: .destructive) {
+                    DangerButton("Delete the monthly counts") {
                         model.update { $0.foodLog.forgetAllMonths(now: Date(), calendar: .current) }
                     }
                 }
                 if let note { NoticeRow(note, kind: .problem) }
-                Button("Delete them all", role: .destructive) { Task { note = await model.forgetFoodPhotos() } }
+                DangerButton("Delete them all") { Task { note = await model.forgetFoodPhotos() } }
             } header: {
                 SectionHeader("Food photos")
             } footer: {

@@ -132,7 +132,7 @@ struct FavouriteEditor: View {
                 }
                 .lookRows()
                 Section {
-                    Button("Take off the favourites", role: .destructive) {
+                    DangerButton("Take off the favourites") {
                         model.setMeals { $0.removeFavourites([favourite.id]) }
                         dismiss()
                     }
