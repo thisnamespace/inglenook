@@ -383,7 +383,8 @@ class FlowTestCase: XCTestCase {
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists, element.frame.maxY > keyboard.frame.minY { return false }
             let box = app.otherElements["ask-box"].firstMatch
-            if box.exists, element.elementType == .button, element.frame.intersects(box.frame),
+            // A box behind a sheet covers nothing in the sheet, as with the tab bar above.
+            if box.exists, box.isHittable, element.elementType == .button, element.frame.intersects(box.frame),
                element.identifier.isEmpty || !box.buttons.matching(identifier: element.identifier).firstMatch.exists {
                 return false
             }
