@@ -114,7 +114,8 @@ extension FlowTests {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stayed up after Send.")
     }
 
-    /// A form half filled in as the phone locked comes back over Home's day, on what was typed, and still asks.
+    /// A form half filled in as the phone locked comes back on what was typed, and still asks. With no tab kept, it is over
+    /// Home's day.
     @MainActor
     func testWhatWasTypedComesBackAfterALock() throws {
         try launch(arguments: Self.home + ["-InglenookComeBack", "nextweek"])
@@ -126,6 +127,45 @@ extension FlowTests {
         discardForm()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
         XCTAssertTrue(homeHeadline.exists, "It didn't come back over the day.")
+    }
+
+    /// An event being added from Calendar comes back over Calendar, once.
+    @MainActor
+    func testAFormComesBackOverItsOwnTab() throws {
+        try launch(arguments: Self.home + ["-InglenookComeBack", "event", "-InglenookComeBackTo", "Calendar"])
+        let bar = app.navigationBars["New event"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "The form didn't come back.")
+        let typed = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "Swimming gala")).firstMatch
+        XCTAssertTrue(typed.waitForExistence(timeout: 5), "What was typed didn't come back.")
+        snap("Put back over Calendar")
+        discardForm()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["calendar-menu"].firstMatch.waitForExistence(timeout: 5), "It didn't come back over Calendar.")
+        XCTAssertTrue(app.tab("Calendar").isSelected, "Calendar isn't the tab in front.")
+        XCTAssertFalse(bar.waitForExistence(timeout: 2), "The form opened a second time.")
+    }
+
+    /// The shopping list comes back on Family's own pages: Back leads to Family, its title is the size it is when it is
+    /// opened by hand, and Home has none.
+    @MainActor
+    func testTheShoppingListComesBackInFamily() throws {
+        try launch(arguments: Self.home + ["-InglenookComeBack", "shopping", "-InglenookComeBackTo", "Family"])
+        let bar = app.navigationBars["Shopping list"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "The shopping list didn't come back.")
+        XCTAssertTrue(app.tab("Family").isSelected, "Family isn't the tab in front.")
+        Thread.sleep(forTimeInterval: 1)
+        let height = bar.frame.height
+        snap("The shopping list, put back in Family")
+        goBack()
+        XCTAssertTrue(app.buttons["family-toDo"].firstMatch.waitForExistence(timeout: 5), "Back doesn't lead to Family.")
+        XCTAssertFalse(bar.exists, "The shopping list opened twice.")
+        open("Shopping list")
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(bar.frame.height, height, accuracy: 1, "Its title isn't the size it is when opened by hand.")
+        openTab("Home")
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 5), "Home isn't on the day.")
+        XCTAssertFalse(bar.exists, "The shopping list is on Home too.")
     }
 
     /// Something typed is never dropped without a word, and Save says what is missing.

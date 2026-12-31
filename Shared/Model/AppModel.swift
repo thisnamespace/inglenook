@@ -349,6 +349,12 @@ final class AppModel {
     let cleanup: CleanupSession
     /// After Face ID, the screen whose place was put back: the tab it was on opens it again.
     var reopenScreen: ReopenedScreen?
+    /// The tab whose own pages `reopenScreen` opens on.
+    var reopenTab = AppTab.today
+    /// The tab to go to for what was put back, until a window has gone there.
+    var tabToShow: AppTab?
+    /// Something was handed over since Inglenook was unlocked, and it chose the tab (`HandedOver`).
+    @ObservationIgnored var tookHandedOver = false
     /// After Face ID, the form whose place was put back, opened again as a sheet.
     var reopenSheet: ReopenedSheet?
     /// After Face ID, the Capture sheet with its drafts put back, and the form that was open over it.
@@ -522,8 +528,8 @@ final class AppModel {
     var openedPreviousVault = false
     /// Why the last save to the vault failed, or nil. Today shows it until a save works.
     private(set) var saveProblem: String?
-    /// The tab last in front. In memory only, and kept through a lock, so unlocking returns to it.
-    /// Which tab was open says nothing about the family.
+    /// The tab last in front. In memory only, and Home again after a lock. The tab of something that opens again after
+    /// one is kept with it (`KeptPlace.tab`).
     var selectedTab = AppTab.today
     /// Test mode only: the place inside a tab a launch asked to begin on, until the window has it.
     @ObservationIgnored var startingPlace: StartingPlace?
@@ -1107,10 +1113,7 @@ final class AppModel {
         homeControl.clear()
         dayDesk.clear()
         askDraft = ""
-        reopenScreen = nil
-        reopenSheet = nil
-        reopenCapture = nil
-        sheetTurns = SheetTurns()
+        forgetReopened()
         connecting = ConnectingDesk()
         forgetTravel()
         forgetWeather()

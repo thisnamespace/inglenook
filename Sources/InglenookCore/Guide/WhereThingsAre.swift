@@ -5,7 +5,7 @@ import Foundation
 // feature is on that feature's own page, and the search in Family and in Settings finds every one.
 
 /// One of the four tabs, and You.
-public enum MainPlace: String, CaseIterable, Sendable, Hashable {
+public enum MainPlace: String, Codable, CaseIterable, Sendable, Hashable {
     case home, calendar, family, settings, you
 
     public var title: String {

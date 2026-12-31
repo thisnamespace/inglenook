@@ -17,7 +17,8 @@ extension AppModel {
 
     /// Runs once the tabs are on screen.
     /// - "-InglenookComeBack event" or "reminder": as after Face ID, with that form part-way
-    ///   through when Inglenook locked. It goes through `restoreKeptPlace`, as an unlock does.
+    ///   through when Inglenook locked, and "shopping" with the shopping list in front. It goes through
+    ///   `restoreKeptPlace`, as an unlock does. "-InglenookComeBackTo Calendar" is the tab it was on. Without it, none was kept.
     /// - "-InglenookShowConsent": the sheet before the first send to a cloud brain. Use with
     ///   "-InglenookSeedCloudBrain -InglenookOpenTab Ask".
     /// - "-InglenookSeedSpeaking" and "-InglenookSaysToTalk": what a simulator with no voice and no microphone can't do.
@@ -52,7 +53,11 @@ extension AppModel {
                 : .event(KeptEvent(existingID: nil, title: "Swimming gala", location: "Leisure centre",
                                    isAllDay: false, start: soon, end: soon.addingTimeInterval(60 * 60),
                                    person: "Ella", calendarID: "")))
-            update { $0.keptPlace = KeptPlace(savedAt: Date(), form: form) }
+            let named = arguments.firstIndex(of: "-InglenookComeBackTo").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            let tab = named.flatMap { StartingPlace(named: $0)?.place }
+            let place = arguments[flag + 1] == "shopping" ? KeptPlace(savedAt: Date(), shoppingAt: Date(), tab: tab)
+                : KeptPlace(savedAt: Date(), form: form, tab: tab)
+            update { $0.keptPlace = place }
             await restoreKeptPlace()
         }
         if arguments.contains("-InglenookShowConsent") {

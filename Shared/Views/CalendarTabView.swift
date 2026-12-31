@@ -87,6 +87,7 @@ struct CalendarTabView: View {
             }
             // Test mode only: "-InglenookOpenSettings weeknames" opens that page here, for a screenshot.
             .opensAskedScreen(in: .calendar)
+            .reopensKeptPlace()
         }
     }
 

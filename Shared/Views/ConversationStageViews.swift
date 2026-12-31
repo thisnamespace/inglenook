@@ -41,7 +41,7 @@ struct StagePane<Foot: View>: View {
                     }
                 }
                 .settingsWithinReach()
-                // After a lock, what was half done opens again, over the day.
+                // After a lock, what was half done on Home opens again, over the day.
                 .reopensKeptPlace()
         }
     }

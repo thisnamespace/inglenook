@@ -359,21 +359,24 @@ enum AppTab: Hashable, CaseIterable {
         }
     }
 
-    var title: String {
+    var place: MainPlace {
         switch self {
-        case .today: MainPlace.home.title
-        case .calendar: MainPlace.calendar.title
-        case .family: MainPlace.family.title
-        case .settings: MainPlace.settings.title
+        case .today: .home
+        case .calendar: .calendar
+        case .family: .family
+        case .settings: .settings
         }
     }
+
+    var title: String { place.title }
 }
 
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        // A window opens on the tab the model has: Home after a lock (`packKeptPlace`), and in a second
+        // A window opens on the tab the model has: Home after a lock (`packKeptPlace`), from where it goes to the
+        // tab of anything that opens again (`reopensKeptForm`), and in a second
         // window the one last in front. Read here, once a window's tabs are made.
         WindowTabs(opening: model.selectedTab, start: model.startingPlace)
     }
@@ -402,24 +405,31 @@ private struct WindowTabs: View {
         if IntentInbox.shared.pendingAsk == nil { IntentInbox.shared.pendingAsk = .onlyOpens }
     }
 
+    /// Something was handed over from outside, and shows on this tab. What was put back after a lock leaves the tab alone.
+    private func comeHome() {
+        model.tookHandedOver = true
+        window.show(.today)
+    }
+
     /// A tab bar on iPhone; a sidebar on iPad and Mac. One bar to ask or tell Inglenook sits above the tabs on
     /// every one of them, and on the pages inside them (`asksFromHere`). Home has it from the same place.
     private var tabs: some View {
         TabView(selection: selection) {
             Tab(AppTab.today.title, systemImage: "house", value: AppTab.today) {
                 ConversationHomeView().onDisappear { model.homeControl.stopFollowing() }
+                    .environment(\.ownTab, AppTab.today)
             }
             // The changes waiting for a tap, so every tab says something waits. Inside the app only: nothing
             // shows while locked (rule 10).
             .badge(model.pending.count)
             Tab(AppTab.calendar.title, systemImage: "calendar", value: AppTab.calendar) {
-                CalendarTabView(shows: Bindable(window).calendarShows).asksFromHere()
+                CalendarTabView(shows: Bindable(window).calendarShows).asksFromHere().environment(\.ownTab, AppTab.calendar)
             }
             Tab(AppTab.family.title, systemImage: "person.2", value: AppTab.family) {
-                FamilyTabView(stop: window.familyStop).id(window.familyVisit).asksFromHere()
+                FamilyTabView(stop: window.familyStop).id(window.familyVisit).asksFromHere().environment(\.ownTab, AppTab.family)
             }
             Tab(AppTab.settings.title, systemImage: "gearshape", value: AppTab.settings) {
-                SettingsView().asksFromHere()
+                SettingsView().asksFromHere().environment(\.ownTab, AppTab.settings)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -434,9 +444,9 @@ private struct WindowTabs: View {
 
     var body: some View {
         tabs
-        // The model keeps the tab last in front, for after a lock and for the kept place.
+        // The model keeps the tab last in front, for a second window and for the kept place.
         .onChange(of: window.selected, initial: true) { before, tab in
-            if before != tab { model.putAwayReopenedScreen() }
+            if before != tab, before == model.reopenTab { model.putAwayReopenedScreen() }
             if model.selectedTab != tab { model.selectedTab = tab }
         }
         // Find in To do: Family, on To do, with its search open.
@@ -452,8 +462,9 @@ private struct WindowTabs: View {
         #endif
         // Everything was erased: every window goes back to Home, where the welcome opens.
         .onChange(of: model.erasures) { window.show(.today) }
-        // After a lock, the event or reminder form you were filling in opens again (Michael's decision, 23 Dec 2026).
-        .reopensKeptForm()
+        // After a lock, the event or reminder form you were filling in opens again, over the tab it
+        // was on (Michael's decision, 23 Dec 2026).
+        .reopensKeptForm(in: window)
         .focusedSceneValue(\.selectedTab, selection)
         .focusedSceneValue(\.findRequest, $findRequest)
         // The speaking mark, on a screen with no bar of its own to say how a conversation stands.
@@ -466,24 +477,26 @@ private struct WindowTabs: View {
         #endif
         // Siri handed over an event to add: show Home, whose conversation picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
-            if phrase != nil { window.show(.today) }
+            if phrase != nil { comeHome() }
         }
         // "Break this down" on a to-do: show Home, whose conversation asks it.
         .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
-            if ask != nil { window.show(.today) }
+            if ask != nil { comeHome() }
         }
         // "Talk to Inglenook": show Home, where the mic starts listening.
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
-            if talk { window.show(.today) }
+            if talk { comeHome() }
         }
         // Siri handed over a chore: show To do in Family, which opens the form.
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
-            if chore != nil { window.open(.place(.toDo)) }
+            guard chore != nil else { return }
+            model.tookHandedOver = true
+            window.open(.place(.toDo))
         }
         // A check-in's notification was tapped: show Home and record the button pressed.
         .onChange(of: NotificationResponder.shared.pendingCheckIn, initial: true) { _, response in
             guard response != nil else { return }
-            window.show(.today)
+            comeHome()
             Task { await model.takeCheckInResponse() }
         }
         // Done was pressed on a check-in's notification without opening Inglenook: take it in now
@@ -494,12 +507,12 @@ private struct WindowTabs: View {
         #if os(iOS)
         // A control was pressed: Home, which opens what it asked for.
         .onChange(of: ControlDoor.shared.wanted, initial: true) { _, place in
-            if place != nil { window.show(.today) }
+            if place != nil { comeHome() }
         }
         #endif
         // "Read this in Inglenook" handed something over: show Home, which opens Capture.
         .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
-            if pending { window.show(.today) }
+            if pending { comeHome() }
         }
     }
 }

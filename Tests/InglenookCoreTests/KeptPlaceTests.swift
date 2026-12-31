@@ -33,7 +33,7 @@ struct KeptPlaceTests {
     }
 
     /// With nothing ticked and no look through the photos going, Clean up has nothing to lose, so a lock leads to
-    /// Home's day and nothing opens over it.
+    /// Home's day and nothing opens.
     @Test func cleanUpIsKeptOnlyForSomethingUnsaved() {
         #expect(!CleanUpPlace.isWorthKeeping(chosen: 0, isLooking: false))
         #expect(CleanUpPlace.isWorthKeeping(chosen: 1, isLooking: false))
@@ -158,6 +158,52 @@ struct KeptPlaceTests {
         #expect(kept?.savedAt == Self.saved)
         let typed = KeptPlace(savedAt: now, askDraft: "Is there milk", shoppingAt: now).withoutPrivateChat()
         #expect(typed.askDraft == nil && typed.bringsBackShopping(now: now))
+    }
+
+    /// What opens again does so on the tab it was on, kept as that tab's plain name.
+    @Test func theTabItWasOnIsKeptWithIt() throws {
+        for tab in [MainPlace.home, .calendar, .family, .settings] {
+            var vault = Vault()
+            vault.keptPlace = KeptPlace(savedAt: Self.saved, form: .event(Self.event), tab: tab)
+            let back = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+            #expect(back.keptPlace == vault.keptPlace && back.keptPlace?.tab == tab)
+        }
+        let place = KeptPlace(savedAt: Self.saved, shoppingAt: Self.saved, tab: .family)
+        let data = try JSONEncoder().encode(place)
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["tab"] as? String == "family" && Set(json.keys) == ["savedAt", "shoppingAt", "tab"])
+        #expect(place.listings == ["The shopping list was open", "On the Family tab"])
+    }
+
+    /// One kept before the tab was, or with a tab this build doesn't have, opens over Home as it did.
+    @Test func aPlaceWithNoTabStillOpens() throws {
+        let data = try JSONEncoder().encode(KeptPlace(savedAt: Self.saved, form: .event(Self.event), tab: .calendar))
+        var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for tab in [nil, "garden", 4] as [Any?] {
+            json["tab"] = tab
+            let back = try JSONDecoder().decode(KeptPlace.self, from: JSONSerialization.data(withJSONObject: json))
+            #expect(back.tab == nil && back.form == .event(Self.event) && back.savedAt == Self.saved)
+        }
+    }
+
+    /// A tab alone is no place, and a question not sent goes back in its box on Home.
+    @Test func aTabAloneOpensNothing() {
+        let tab = KeptPlace(savedAt: Self.saved, tab: .calendar)
+        #expect(tab.isEmpty && !tab.opensAgain && tab.listings.isEmpty)
+        #expect(tab.keeping(nil, now: Self.saved) == nil)
+        #expect(!KeptPlace(savedAt: Self.saved, askDraft: "When is").opensAgain)
+        #expect(Self.place.opensAgain && Self.everything.opensAgain)
+    }
+
+    @Test func theNewerTabIsKept() {
+        var waiting = Self.place
+        waiting.tab = .family
+        let form = KeptPlace(savedAt: Self.saved, form: .event(Self.event), tab: .calendar).keeping(waiting, now: Self.saved)
+        #expect(form?.tab == .calendar && form?.cleanUp == waiting.cleanUp)
+        let list = KeptPlace(savedAt: Self.saved, shoppingAt: Self.saved, tab: .home).keeping(waiting, now: Self.saved)
+        #expect(list?.tab == .home)
+        // Nothing new leaves it as it was.
+        #expect(KeptPlace(savedAt: Self.saved).keeping(waiting, now: Self.saved) == waiting)
     }
 
     @Test func aPlaceKeptByTheFirstVersionStillOpens() throws {

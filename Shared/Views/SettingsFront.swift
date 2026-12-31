@@ -23,6 +23,7 @@ struct SettingsView: View {
             #endif
             // Test mode only: "-InglenookOpenSettings sent" opens that screen for a screenshot.
             .opensAskedScreen(in: .settings)
+            .reopensKeptPlace()
             .navigationTitle(MainPlace.settings.title)
             #if os(iOS)
             // Large, in the bar itself. Nothing else is in it, so a title under it left an empty band above.

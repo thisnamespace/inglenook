@@ -72,6 +72,8 @@ private struct FamilyFrontView: View {
         }
         // Test mode only: "-InglenookOpenSettings gifts" opens that page here, for a screenshot.
         .opensAskedScreen(in: .family)
+        // Asked for something else since the lock, it opens on that alone.
+        .reopensKeptPlace(stop == nil)
         .lookPage()
     }
 
