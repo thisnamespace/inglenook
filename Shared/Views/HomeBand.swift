@@ -5,41 +5,27 @@ import SwiftUI
 // and a small house on a hill in the morning, the day, the evening or the night. Flat, in the brand's own colours, with
 // no gradient. Nothing in it moves, so it is the same with Reduce Motion on.
 
-/// The colours of the picture, for one part of the day in light or dark. Every one is from the brand's own families.
+/// The colours of the picture as SwiftUI has them. What they are, and that the words on them can be read, is `HomeSkyColours`
+/// in InglenookCore.
 struct HomeSky {
     let sky, orb, far, near, wall, roof, door: Color
     /// Light words go on it.
     let isDark: Bool
 
     init(_ scene: HomeScene, darkMode: Bool) {
-        isDark = darkMode || scene.isDark
-        wall = Self.rgb(0xF4F2ED)
-        roof = Self.rgb(isDark ? 0x06282B : 0x0E5A61)
-        switch scene {
-        case .morning, .day:
-            sky = Self.rgb(darkMode ? 0x143A3D : scene == .morning ? 0xCFE6E4 : 0xD8EAE8)
-            orb = scene == .morning ? Self.rgb(darkMode ? 0xFF8656 : 0xFFB38F) : Self.rgb(0xE0B43C)
-            far = Self.rgb(darkMode ? 0x1D4A4C : 0x9CCBC7)
-            near = Self.rgb(darkMode ? 0x0E5A61 : 0x6FAFAB)
-            door = Self.rgb(darkMode ? 0xFF8656 : 0xC9481C)
-        case .evening:
-            sky = Self.rgb(0x0B2A2E)
-            orb = Self.rgb(0xF4F2ED)
-            far = Self.rgb(0x123D42)
-            near = Self.rgb(0x0E5A61)
-            // Someone is in.
-            door = Self.rgb(0xFF8656)
-        case .night:
-            sky = Self.rgb(0x06282B)
-            orb = Self.rgb(0xF4F2ED)
-            far = Self.rgb(0x0E3438)
-            near = Self.rgb(0x143A3D)
-            door = Self.rgb(0x123D42)
-        }
+        let picture = HomeSkyColours(scene, darkMode: darkMode)
+        isDark = picture.isDark
+        sky = Self.colour(picture.sky)
+        orb = Self.colour(picture.orb)
+        far = Self.colour(picture.far)
+        near = Self.colour(picture.near)
+        wall = Self.colour(picture.wall)
+        roof = Self.colour(picture.roof)
+        door = Self.colour(picture.door)
     }
 
-    private static func rgb(_ hex: UInt32) -> Color {
-        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    private static func colour(_ colour: LookColour) -> Color {
+        Color(red: Double(colour.red) / 255, green: Double(colour.green) / 255, blue: Double(colour.blue) / 255)
     }
 }
 
