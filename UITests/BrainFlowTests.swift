@@ -210,7 +210,7 @@ final class BrainFlowTests: FlowTestCase {
         openSettings("ai")
         choose("Claude (Anthropic)", for: "Brain")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
-        app.buttons["Save key"].firstMatch.tap()
+        reach(app.buttons["Save key"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
 
         // Saving the key lets go of the field, so the keyboard no longer covers the tab bar.
@@ -477,7 +477,7 @@ final class BrainFlowTests: FlowTestCase {
         // A key for Claude under Other keys, with Standard left on this device.
         reach(button(startingWith: "Claude (Anthropic)"))
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
-        app.buttons["Save key"].firstMatch.tap()
+        reach(app.buttons["Save key"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         goBack()
 
