@@ -131,6 +131,9 @@ final class AppModel {
         var usage: AnswerUsage?
         /// A small model said it needs a bigger one, before writing anything (`HandUp`).
         var needsBigger = false
+        /// Asked as an everyday question, an AI other than Claude said it needs the family's own things
+        /// (`EverydayHandBack.word`). Nothing else is in the result.
+        var needsFamily = false
 
         /// Notes a change `ActionValidator` refused, with the source to change if a grant is why.
         mutating func refuse(_ reason: String, changeIn source: ConnectorID?) {
@@ -2306,12 +2309,13 @@ final class AppModel {
         // Something the family's own home can tell or do, such as what to watch or a photo: matched here, and no brain off
         // this phone is asked or told. One about steps or their books isn't for the home.
         if feature == .ask, brain == nil, !aboutHealth, !aboutBooks, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
-        // Anything that isn't about the family goes to Claude's everyday lane, which is told nothing of theirs
-        // (`AppModel+Everyday.swift`).
-        // One asked again of Claude, such as of a stronger model, is in the lane it was in.
-        let mayBeEveryday = feature == .ask && (brain == nil || brain?.kind == .claude) && !aboutHealth && !aboutBooks
+        // Anything that isn't about the family goes to the everyday lane, which is told nothing of theirs and can propose
+        // nothing, whichever AI answers (`AppModel+Everyday.swift`). Claude's own has the web as well.
+        // One asked again, such as of another AI after a failure or of a stronger model, is in the lane it was in.
+        let mayBeEveryday = feature == .ask && !aboutHealth && !aboutBooks
         if mayBeEveryday, answerWhatEverydaySent(asked, exchange: exchange.id, spoken: spoken) { return }
-        let isEveryday = mayBeEveryday && goesEveryday(asked, settings: settings, exchange: exchange.id, from: way, handedOver: handedOver)
+        let inEverydayLane = mayBeEveryday && isEverydayQuestion(asked, exchange: exchange.id, from: way, handedOver: handedOver)
+        let isEveryday = inEverydayLane && hasClaudesEveryday(settings)
         // A game, an app or a whole book: the Claude app's kind of job. Nothing is sent.
         if isEveryday, brain == nil, let big = EverydayTooBig.read(asked) {
             answer(exchange.id, reply: big.words, web: nil, plainly: true)
@@ -2323,9 +2327,11 @@ final class AppModel {
         if mayBeEveryday, brain == nil, !isEveryday,
            await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A spending limit, looked at before anything goes. The question waits in the thread with the ways on.
-        let history = aboutBooks ? [] : isEveryday ? everydayHistory(before: exchange.id, brain: settings.kind)
-            : conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
-        if isEveryday { setEveryday(EverydayTurn(), for: exchange.id) }
+        let saidBefore = inEverydayLane ? everydayTold(before: exchange.id, brain: settings.kind) : nil
+        let history = aboutBooks ? [] : saidBefore.map {
+            EverydayHistory.latest($0.turns, limit: settings.kind == .onDevice ? Conversation.maxOnDeviceTurns : EverydayRequest.maxHistoryTurns)
+        } ?? conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
+        if inEverydayLane { setEveryday(EverydayTurn(), for: exchange.id) }
         let guess = CostEstimate.question(characters: asked.count + history.reduce(0) { $0 + $1.text.count })
         // Choose the model for me: another model of the same company at most, so who is asked and what it sees are as they were.
         let sized = await sizedBrain(for: asked, feature: feature, tapped: brain, history: history, guess: guess, handedOver: handedOver)
@@ -2352,13 +2358,24 @@ final class AppModel {
                 var told = history
                 var spentAlready = CostSum()
                 if isEveryday {
-                    let everyday = try await askEveryday(asked, using: settings, exchange: exchange.id, history: history, spoken: spoken,
+                    let everyday = try await askEveryday(asked, using: settings, exchange: exchange.id, told: saidBefore ?? EverydayHistory.Told(), spoken: spoken,
                                                          handedOver: handedOver, sendMark: mark, away: away, handsUp: handsUp,
                                                          progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: spoken) })
                     guard everyday.handedBack else { return everyday.result }
                     // It needs the family's own things, so the family's lane answers, once.
                     told = conversation.history(brain: settings.kind, policy: policy)
                     spentAlready = everyday.result.spent
+                } else if inEverydayLane {
+                    // Another AI's everyday lane: the same question with nothing of the family's, and only words back.
+                    let everyday = try await ask(handedOver ? ScreenWords.tidied(asked) : asked, feature: feature, using: settings,
+                                                 history: history, consentFrom: .ask, mustConfirm: handedOver, typed: !handedOver,
+                                                 everyday: saidBefore, sendMark: mark, away: away, handsUp: handsUp,
+                                                 progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: spoken) })
+                    guard everyday.needsFamily else { return everyday }
+                    // It needs the family's own things, so the family's lane answers, once.
+                    setEveryday(nil, for: exchange.id)
+                    told = conversation.history(brain: settings.kind, policy: policy)
+                    spentAlready = everyday.spent
                 }
                 var answered = try await ask(asked, feature: feature, using: settings,
                               history: told,
@@ -3010,6 +3027,8 @@ final class AppModel {
     /// - Parameter aboutBooks: the question is about this person's own books. A brain they allowed for it is shown those
     ///   and nothing else, and its answer is words only (`BookBrief`).
     /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
+    /// - Parameter everyday: an everyday question, with what was said before it. Nothing of the family's is read or
+    ///   shown for it, whichever AI is asked, and its answer is words only: it can propose nothing.
     /// - Parameter what: what its cost is counted under, when that isn't the feature's own name. The caller looks
     ///   at the limits first (`agreeCost`, `holdsForCost`): this only counts.
     /// - Parameter away: the question goes on if the person leaves, and its answer is sealed as it comes.
@@ -3020,7 +3039,7 @@ final class AppModel {
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, withMealGoal: Bool = false, everyday: EverydayHistory.Told? = nil, sendMark: SendMark? = nil,
              away: AwayQuestion? = nil, handsUp: Bool = false, costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
@@ -3038,7 +3057,10 @@ final class AppModel {
         // brain that was agreed to (`MealGoalNote`).
         let goalNote = withMealGoal && feature == .mealIdeas && skill == nil ? await mealGoalNote(for: settings) : nil
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        let (read, seen) = await context(for: question)
+        // An everyday question is given nothing of the family's, so nothing is read for it.
+        let isEveryday = everyday != nil && skill == nil
+        var read: [ContextItem] = [], seen: [DateInterval] = []
+        if !isEveryday { (read, seen) = await context(for: question) }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // Asked again here of the brain that answers, whatever the caller said.
         let showsHealth = aboutHealth && kind == .onDevice
@@ -3074,8 +3096,14 @@ final class AppModel {
         var shielded: CloudShielded?
         if let shield = vault.cloudShield(for: kind) {
             if ownThreadSawOthers == nil, skill == nil { doing(.checkingWords) }
-            shielded = try await shield.clean(CloudWords(question: question, items: visible, history: history,
-                                                         questionTyped: typed && skill == nil), model: shieldStep)
+            let toClean = CloudWords(question: question, items: visible, history: history, questionTyped: typed && skill == nil)
+            if isEveryday {
+                // An ordinary one passes plain code and goes, for every AI as for Claude (`EverydayRisk`).
+                let risk = EverydayRisk.found(question: question, history: history, names: vault.everydayNames, pasted: !typed)
+                shielded = try await shield.cleanEveryday(toClean, risk: risk, model: shieldStep)
+            } else {
+                shielded = try await shield.clean(toClean, model: shieldStep)
+            }
             guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         }
         if ownThreadSawOthers == nil, skill == nil { doing(.asking(kind.name)) }
@@ -3090,10 +3118,14 @@ final class AppModel {
         let looksForPhotos = AskedForChange.looksForPhotos(question) && vault.policy.allows(.read, on: .photos)
 
         let guided = kind.runsOnAppleModels
-        let instructions = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
-                                                guided: guided, seen: seen, assistant: vault.app.assistantName,
-                                                lessons: vault.madeByAI.lessons(vault.policy.learning.mode(for: .reviews)),
-                                                only: asksInWords && !looksForPhotos ? [] : nil, proposes: !asksInWords)
+        // An everyday question's instructions name nobody in the family, offer no action and carry nothing learned.
+        let instructions = isEveryday
+            ? PromptBuilder.system(policy: vault.policy, people: [], now: Date(), timeZone: .current, guided: guided,
+                                   assistant: vault.app.assistantName, only: [], proposes: false)
+            : PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
+                                   guided: guided, seen: seen, assistant: vault.app.assistantName,
+                                   lessons: vault.madeByAI.lessons(vault.policy.learning.mode(for: .reviews)),
+                                   only: asksInWords && !looksForPhotos ? [] : nil, proposes: !asksInWords)
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let asked = PromptBuilder.user(question: words.question, context: words.items,
                                        history: kind.runsOnAppleModels ? words.history : [])
@@ -3102,11 +3134,14 @@ final class AppModel {
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
                                      visitors: vault.visitors.people.map(\.name))
         let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil,
-                      showsBooks ? BookBrief.manner : nil, chat == nil ? nil : PrivateChatWords.manner, handsUp ? HandUp.note : nil]
+                      showsBooks ? BookBrief.manner : nil, isEveryday ? EverydayHandBack.elsewhere : nil, isEveryday ? everyday?.note : nil,
+                      chat == nil ? nil : PrivateChatWords.manner, handsUp ? HandUp.note : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
+        // Two of the person's own messages in a row, such as one that got no answer and this one, go as one.
+        var sentHistory = words.history
+        let saidJustBefore = isEveryday && !kind.runsOnAppleModels && sentHistory.last?.role == .user ? sentHistory.removeLast().text : nil
         // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
-        let user = [mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
-        let sentHistory = words.history
+        let user = [saidJustBefore, mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
 
         var result = AskResult(reply: "")
         result.removed = shielded?.removed ?? []
@@ -3124,19 +3159,21 @@ final class AppModel {
                 guard !safe.isEmpty else { return }
                 let said = BrainReply(reply: safe).unmasking(labels).readable(shown: shownToBrain)
                 guard !said.isEmpty, said != BrainReply.unreadable else { return }
+                // The one word that hands an everyday question back to the family's lane is never shown.
+                if isEveryday, EverydayHandBack.mayBeWord(said) { return }
                 progress(shownToBrain.contains(where: { $0.source == .profiles })
                     ? self.vault.profiles.labels.restoringNames(in: said, people: self.vault.profiles.people) : said)
             }
         }
         if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
-            reply = try await OnDeviceBrain.reply(system: system, user: user, wordsOnly: asksInWords && !looksForPhotos, progress: show.map { show in
+            reply = try await OnDeviceBrain.reply(system: system, user: user, wordsOnly: isEveryday || asksInWords && !looksForPhotos, progress: show.map { show in
                 { show(PartialReply(words: $0, finished: false)) }
             })
             // Its last answer again, to a different question: asked once more without the earlier turns it copied from.
             if isOwnWords, stillOpen(mark), isSameChat(), SameAnswer.isRepeat(reply.reply, to: question, after: words.history) {
                 reply = try await OnDeviceBrain.reply(system: system, user: PromptBuilder.user(question: words.question, context: words.items),
-                                                      wordsOnly: asksInWords && !looksForPhotos)
+                                                      wordsOnly: isEveryday || asksInWords && !looksForPhotos)
             }
         } else if kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
@@ -3214,8 +3251,8 @@ final class AppModel {
             result.sentSources = sources
         }
         // Locked while the brain answered a question that goes on: sealed as it came, and read once Inglenook is open.
-        if let away, !stillOpen(mark), !result.needsBigger {
-            fileAway(AwayAnswer(question: question, reply: reply, labels: labels?.labels ?? [:], brain: settings, sentTo: result.sentTo,
+        if let away, !stillOpen(mark), !result.needsBigger, !(isEveryday && EverydayHandBack.saysWord(reply.reply)) {
+            fileAway(AwayAnswer(question: question, reply: isEveryday ? reply.wordsOnly : reply, labels: labels?.labels ?? [:], brain: settings, sentTo: result.sentTo,
                                 sources: ContextGate.sources(of: visible), isCutOff: cutOff), for: away)
         }
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
@@ -3224,6 +3261,15 @@ final class AppModel {
         // Nothing was written, so there is nothing to show, propose or remember.
         if result.needsBigger { return result }
         reply = reply.unmasking(labels)
+        if isEveryday {
+            // It says the question needs the family's own things: the caller asks the family's lane instead.
+            if EverydayHandBack.saysWord(reply.reply) {
+                result.needsFamily = true
+                return result
+            }
+            // Whatever it wrote, an everyday answer is words: nothing is added, changed, remembered or kept as a skill.
+            reply = reply.wordsOnly
+        }
         if showsHealth {
             // Nothing with a Health figure in it goes into an event, a reminder, a message or a fact kept (rule 6).
             result.sawHealth = true
@@ -3260,7 +3306,7 @@ final class AppModel {
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)
         if skill == nil, ownThreadSawOthers == nil {
-            if history.isEmpty && !mustConfirm { threadSawOthers = false }
+            if history.isEmpty && !mustConfirm && !isEveryday { threadSawOthers = false }
             if result.sawOthers { threadSawOthers = true }
         }
         let earlierSawOthers = skill == nil && (ownThreadSawOthers ?? threadSawOthers)
