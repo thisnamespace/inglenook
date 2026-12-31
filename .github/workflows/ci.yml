@@ -377,6 +377,7 @@ jobs:
             xcodebuild test-without-building -xctestrun "$XCTESTRUN" \
               -destination "platform=iOS Simulator,id=$SIM_ID" \
               -resultBundlePath TestResults.xcresult \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 1200 -maximum-test-execution-time-allowance 1200 \
               "$@" CODE_SIGNING_ALLOWED=NO 2>&1 | tee tests.log
           }
           # Says where the app is when it stops answering a test.
@@ -425,6 +426,19 @@ jobs:
           for report in ~/Library/Logs/DiagnosticReports/Inglenook*; do
             [ -f "$report" ] && head -120 "$report"
           done || true
+      # Last, so the end of the log says what failed. Also on the run's summary page.
+      - name: Say what failed
+        if: failure()
+        run: |
+          [ -f tests.log ] || exit 0
+          {
+            echo "### ${{ matrix.name }}"
+            echo '```'
+            grep -E "error: -\[|Restarting after unexpected exit|exceeded execution time allowance" tests.log \
+              | sed -E 's|^.*/([^/]+\.swift:[0-9]+): error: |\1 |' | cut -c1-600 | awk 'NR <= 60' || true
+            awk -F"'" '/^Test Case .* started/ { open[$2] = 1 } /^Test Case .* (passed|failed|skipped)/ { delete open[$2] } END { for (t in open) print "Started and never finished: " t }' tests.log
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The one check the ruleset on main requires, so auto-merge waits for everything. It passes when
   # each job above passed, or was skipped because the pull request can't affect it, so a docs-only
