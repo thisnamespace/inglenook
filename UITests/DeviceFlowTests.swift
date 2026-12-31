@@ -192,8 +192,13 @@ final class DeviceFlowTests: FlowTestCase {
         let listed = app.staticTexts[name].firstMatch
         // A busy Mac can lose a key pressed on its own. Pressed again only while the name is still waiting in the field.
         if !listed.waitForExistence(timeout: 5), field.value as? String == name { field.typeText("\n") }
-        XCTAssertTrue(listed.waitForExistence(timeout: 5), "The Shortcut isn't on the list. In the field: \(field.value ?? "nothing")")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stayed up after Return.")
+        // The list is lazy, so a row scrolled out of view isn't there to find: look up and down for it. The field and
+        // the keyboard are read first, since looking moves both.
+        let left = field.value ?? "nothing"
+        let keyboardWent = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
+        XCTAssertTrue(listed.waitForExistence(timeout: 5) || findAbove(listed, swipes: 2) || find(listed),
+                      "The Shortcut isn't on the list. In the field: \(left). Keyboard gone: \(keyboardWent)")
+        XCTAssertTrue(keyboardWent, "The keyboard stayed up after Return.")
         snap("Shortcut on the list")
 
         // The brain said "Turning them off.", which isn't shown: nothing was run.
