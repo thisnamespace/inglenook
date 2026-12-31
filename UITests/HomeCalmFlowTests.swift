@@ -48,6 +48,39 @@ extension FlowTests {
         XCTAssertEqual(toDos.frame.minY, place, accuracy: 2, "Opening the rest moves the page.")
     }
 
+    /// Home is as you left it after a page opened from it, and after the conversation. Only its own tab starts it again. To
+    /// do is the same page as in Family.
+    @MainActor
+    func testHomeIsAsYouLeftIt() throws {
+        try launch(arguments: Self.calm + ["day"] + Self.fullDay)
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open on the day.")
+        reach(toDos)
+        XCTAssertTrue(app.navigationBars["To do"].waitForExistence(timeout: 5), "To do doesn't open.")
+        XCTAssertTrue(app.buttons["Add reminder"].firstMatch.waitForExistence(timeout: 5), "To do from Home has no Add.")
+        snap("To do, from Home")
+        app.buttons["way-out"].firstMatch.tap()
+
+        XCTAssertTrue(find(moreLine, swipes: 6), "There is no line for the rest.")
+        moreLine.tap()
+        let bills = app.buttons["home-card-bills"].firstMatch
+        reach(bills)
+        XCTAssertTrue(app.staticTexts["Bills and renewals"].firstMatch.waitForExistence(timeout: 5), "Bills from Home doesn't say its name.")
+        snap("Bills, from Home")
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(bills.waitForExistence(timeout: 5) && bills.isHittable, "Back from Bills, Home isn't where it was left.")
+
+        // An iPad has the conversation beside the day.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.buttons["home-conversation"].firstMatch.tap()
+            XCTAssertTrue(bills.waitForNonExistence(timeout: 5), "The conversation didn't open.")
+            app.buttons["way-out"].firstMatch.tap()
+            XCTAssertTrue(bills.waitForExistence(timeout: 5) && bills.isHittable, "Back from the conversation, Home isn't where it was left.")
+        }
+        app.tab("Home").tap()
+        XCTAssertTrue(bills.waitForNonExistence(timeout: 5), "Home's tab leaves the rest open.")
+        XCTAssertTrue(homeHeadline.isHittable, "Home's tab doesn't go back to the top.")
+    }
+
     /// Someone coming tomorrow: who and when, what they can't have, and one button. The rest is in the menu a touch and
     /// hold opens, and on the page.
     @MainActor

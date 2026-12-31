@@ -132,6 +132,7 @@ struct WeekStepper: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("week-stepper-title")
     }
 
     private var previous: some View {

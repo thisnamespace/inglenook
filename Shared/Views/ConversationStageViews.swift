@@ -97,7 +97,8 @@ struct StageContent: View {
 
     var body: some View {
         // Home's header is the colour of its picture, which it sets itself.
-        if view == .today { HomeDayView(show: show) } else { others.solidHeader() }
+        // The other pages say their names in the bar, beside the way back.
+        if view == .today { HomeDayView(show: show) } else { others.environment(\.titlesStayInBar, true).solidHeader() }
     }
 
     @ViewBuilder private var others: some View {
@@ -120,7 +121,8 @@ struct StageContent: View {
                 }
             }
         case .toDos:
-            StageToDoList()
+            // Family's own page, so what can be done to a to-do is the same wherever it is opened.
+            StageWaitingAbove { ToDoView() }
         case .meals:
             StageWaitingAbove { MealWeekView() }
         case .shoppingList:
@@ -301,6 +303,7 @@ struct StageEventLine: View {
 /// One day: its events, what is due, and its meals. A change to one of its events waits under it.
 private struct StageDayList: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
     let day: Date
     /// The events of a day outside the week Inglenook holds, read live as it comes on show and
     /// dropped as it goes (rule 6), as Today reads a week paged to.
@@ -340,7 +343,7 @@ private struct StageDayList: View {
             if !due.isEmpty {
                 Section {
                     ForEach(due) { reminder in
-                        ReminderRow(reminder: reminder, onError: { problem = $0 })
+                        ReminderRow(reminder: reminder, onEdit: { door.sheet = .reminder(ReminderSeed(existing: reminder)) }, onError: { problem = $0 })
                         StageRowWaiting(items: waiting.under(.reminder(reminder.id)))
                     }
                 } header: {
@@ -368,54 +371,10 @@ private struct StageDayList: View {
     }
 }
 
-/// To do, as on its tab: overdue, today, the next seven days and the rest. A change to a to-do
-/// waits under it.
-private struct StageToDoList: View {
-    @Environment(AppModel.self) private var model
-    @State private var problem: String?
-
-    var body: some View {
-        let _ = model.tickMoments
-        let board = model.toDoBoard()
-        let sections = board.sections.filter { $0.kind != .done && !$0.items.isEmpty }
-        let rows = Set(sections.flatMap(\.items).map { StagePlacement.Anchor.reminder($0.id) })
-        let waiting = StageWaiting(pending: model.pending, rows: rows)
-        List {
-            StageWaitingSection(items: waiting.onTop)
-            if !model.remindersOn {
-                Section { SourceOffRows(id: .reminders) }.lookRows()
-            } else if model.systemRefusesReminders {
-                Section { SystemRefusedRows(id: .reminders, chooseAgain: false) }.lookRows()
-            } else if sections.isEmpty {
-                Section {
-                    EmptyState(title: "Nothing to do", systemImage: "checklist", message: "Add one in To do, or ask.")
-                }
-                .lookRows()
-            }
-            // Over the list, since a tap on Home that couldn't tick one off leads here.
-            if model.remindersOn, !model.systemRefusesReminders, !model.canWriteReminders {
-                Section { AllowWritingRows(id: .reminders) }.lookRows()
-            }
-            ForEach(sections) { section in
-                Section {
-                    ForEach(model.ticks.listed(section.items, now: Date())) { reminder in
-                        ReminderRow(reminder: reminder, onError: { problem = $0 })
-                        StageRowWaiting(items: waiting.under(.reminder(reminder.id)))
-                    }
-                } header: {
-                    SectionHeader(section.kind.title)
-                }
-                .lookRows()
-            }
-        }
-        .lookPage()
-        .stageProblem($problem)
-    }
-}
-
 /// One person: their week's events and their to-dos, with their own page a tap away.
 private struct StagePersonList: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
     let profile: FamilyProfile
     @State private var viewing: FamilyEvent?
     @State private var problem: String?
@@ -447,7 +406,8 @@ private struct StagePersonList: View {
             if !toDo.isEmpty {
                 Section {
                     ForEach(toDo.prefix(8)) { reminder in
-                        ReminderRow(reminder: reminder, showsPerson: false, onError: { problem = $0 })
+                        ReminderRow(reminder: reminder, showsPerson: false, onEdit: { door.sheet = .reminder(ReminderSeed(existing: reminder)) },
+                                    onError: { problem = $0 })
                     }
                 } header: {
                     SectionHeader("To do")

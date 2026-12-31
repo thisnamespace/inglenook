@@ -10,7 +10,7 @@ struct TidyUpView: View {
         Form {
             section([.findPhotos, .cleanUpPhotos], "Photos", footer: "Nothing is deleted without your tap.")
             section([.tidy], "Calendars and lists", footer: "The same event or reminder twice, side by side.")
-            // Not offered in a build with no way to sign in to Gmail.
+            // A build with no way to sign in to Gmail has nothing to switch on.
             if model.mailState != .notSetUp {
                 section([.mailDates, .cleanUpMail], "Email", footer: "Nothing is archived without your tap.")
             }

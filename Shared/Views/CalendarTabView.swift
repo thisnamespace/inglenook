@@ -22,7 +22,7 @@ private enum CalendarSheet: Identifiable {
 struct CalendarTabView: View {
     @Environment(AppModel.self) private var model
     @Binding var shows: CalendarShow
-    /// The day on show in Day. Nil for today. In memory only.
+    /// The day on show, which Day, Week and Everyone share. Nil for today. In memory only.
     @State private var day: Date?
     @State private var sheet: CalendarSheet?
     @State private var namingWeeks = false
@@ -36,10 +36,12 @@ struct CalendarTabView: View {
             Group {
                 switch shows {
                 case .day: CalendarDayView(chosenDay: $day, goToDate: { sheet = .goToDate })
-                case .week: CalendarWeekView().navigationTitle("Calendar")
-                case .everyone: EveryoneView().navigationTitle("Calendar")
+                case .week: CalendarWeekView(day: $day)
+                case .everyone: EveryoneView(chosenDay: $day)
                 }
             }
+            // One title on all three, and each says its day or week on its own page, so the control under the bar stays put.
+            .navigationTitle(MainPlace.calendar.title)
             .safeAreaInset(edge: .top, spacing: 0) { CalendarShowPicker(shows: $shows) }
             // The same ground as the lists on the other tabs, with the cards raised on it.
             .background(Surface.page)
@@ -54,12 +56,20 @@ struct CalendarTabView: View {
             .solidHeader()
             .settingsWithinReach()
             .toolbar {
+                // The way back from another day, in words, only while one is on show.
+                if calendarOn, let day, !Calendar.current.isDateInToday(day) {
+                    ToolbarItem(placement: .navigation) {
+                        Button("Today") { self.day = nil }
+                            .accessibilityIdentifier("today.back")
+                            .accessibilityHint("Goes back to today")
+                    }
+                }
                 ToolbarItemGroup(placement: .primaryAction) {
                     menu
                     if calendarOn {
                         Button {
                             // On the day on show, so an event for Saturday starts on Saturday.
-                            sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: shows == .day ? day ?? Date() : Date())))
+                            sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: day ?? Date())))
                         } label: {
                             Label("Add event", systemImage: "plus")
                         }
@@ -72,7 +82,7 @@ struct CalendarTabView: View {
                 Group {
                     switch sheet {
                     case .newEvent(let seed):
-                        // Day moves to the one the event is on, so it is there to see.
+                        // The day moves to the one the event is on, so it is there to see.
                         EventEditorView(seed: seed, onSaved: { show($0) })
                     case .goToDate:
                         GoToDateSheet(day: day ?? Date()) { picked in
@@ -92,7 +102,7 @@ struct CalendarTabView: View {
     }
 
     private func show(_ picked: Date) {
-        day = Calendar.current.isDateInToday(picked) ? nil : Calendar.current.startOfDay(for: picked)
+        day = WeekStrip.kept(picked, now: Date(), calendar: .current)
     }
 
     private var menu: some View {
@@ -166,15 +176,25 @@ private struct CalendarShowPicker: View {
 /// The week, a day under a day on an iPhone and seven columns where there is room. A tap on an event opens it.
 private struct CalendarWeekView: View {
     @Environment(AppModel.self) private var model
+    @Binding var day: Date?
     @State private var viewing: FamilyEvent?
 
     var body: some View {
         GeometryReader { proxy in
-            ScrollView {
-                WeekBoardView(width: max(proxy.size.width - 32, 0), now: Date(), open: { viewing = $0 })
-                    .padding()
+            ScrollViewReader { reader in
+                ScrollView {
+                    WeekBoardView(width: max(proxy.size.width - 32, 0), now: Date(), open: { viewing = $0 }, day: $day)
+                        .padding()
+                }
+                .refreshable { await model.refresh() }
+                // A day picked in Day or Everyone is in view here too, once the week has its events.
+                .task {
+                    guard let day else { return }
+                    try? await Task.sleep(for: .milliseconds(100))
+                    // Only as far as it takes, so a week that shows it already stays at its top.
+                    reader.scrollTo(day)
+                }
             }
-            .refreshable { await model.refresh() }
         }
         .opensEvents($viewing)
     }

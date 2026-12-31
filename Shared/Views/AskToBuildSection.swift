@@ -34,13 +34,13 @@ struct AskToBuildSection: View {
                         .onChange(of: ask.isWorking) { _, working in
                             if !working, !ask.waiting(in: model).isEmpty { words = "" }
                         }
-                    if !ask.isWorking {
+                    // Only once there is something to build from: turned off, it looked the same as on.
+                    if !ask.isWorking, build.prompt(words) != nil {
                         Button("Build it", systemImage: "sparkles") {
                             guard let prompt = build.prompt(words) else { return }
                             typing = false
                             ask.start(prompt, for: feature, model: model)
                         }
-                        .disabled(build.prompt(words) == nil)
                         .accessibilityIdentifier("ask-to-build")
                     }
                     InlineAskRows(ask: ask)

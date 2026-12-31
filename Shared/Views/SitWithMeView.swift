@@ -71,6 +71,8 @@ struct SitWithMeView: View {
             }
             .cloudConsentSheet(for: .sitWithMe, model: model)
         }
+        // Page-sized on an iPad: with the keyboard up a form sheet left Start over the last row.
+        .presentationSizing(.page)
         .sheet(item: $distressCard) { card in DistressCardView(carryOn: card.carryOn) }
         // Held words stay in memory only, and not past a lock.
         .onChange(of: model.state) { _, state in
@@ -412,7 +414,7 @@ struct SitWithMeButton: View {
 
     var body: some View {
         Button(action: open) {
-            Text(words).foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+            Text(words).foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
         }
         .accessibilityHint(session.phase == .idle ? "A timed session for one task, with Inglenook counting down beside you" : "Opens it, to finish or stop")
         .accessibilityIdentifier("sit-with-me")

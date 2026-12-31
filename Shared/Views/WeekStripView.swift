@@ -4,7 +4,7 @@ import SwiftUI
 /// The week at the top of Today: seven days, starting with today and the six after it, as in
 /// Calendar. A tap shows that day, and a swipe across goes a week back or on, keeping the weekday.
 /// The swipe has ways round it: Previous week and Next week are actions on each day for VoiceOver
-/// and in the title's menu for a keyboard or a pointer. Today has a ring, the day on show is
+/// and arrows over it in Day for a keyboard or a pointer. Today has a ring, the day on show is
 /// filled, and a dot says a day has something on. The shape says which is which, and VoiceOver
 /// hears it in words.
 struct WeekStripView: View {

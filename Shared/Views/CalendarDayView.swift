@@ -6,7 +6,7 @@ import SwiftUI
 struct CalendarDayView: View {
     @Environment(AppModel.self) private var model
     /// The day picked in the week strip or with Go to date. Nil for today, so the day follows the date over
-    /// midnight. Calendar holds it, in memory only: after a lock it is today.
+    /// midnight. Calendar holds it for Week and Everyone too, in memory only: after a lock it is today.
     @Binding var chosenDay: Date?
     /// Calendar's own sheet, for any day at all.
     let goToDate: () -> Void
@@ -16,7 +16,6 @@ struct CalendarDayView: View {
     @State private var message: String?
     /// Whether `message` is a refusal or a failure, for the banner's symbol.
     @State private var messageIsProblem = false
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditorSeed?
     @State private var now = Date()
     /// The event waiting for its delete to be confirmed.
@@ -54,27 +53,6 @@ struct CalendarDayView: View {
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
-    /// The day on show, said once, as the title: "Friday 25 December" on today. Another day is
-    /// "Sat 9 Jan", or "Sat 9 Jan 2027" in another year: the bar has Today beside it then, and a
-    /// longer title folded Add event away into a menu. At the largest text sizes the bar would cut
-    /// the long form short ("Thursday 24 Dece…"), so there today is short too.
-    private var title: String {
-        let sameYear = Calendar.current.isDate(selectedDay, equalTo: now, toGranularity: .year)
-        if typeSize.isAccessibilitySize || !showsToday {
-            return sameYear
-                ? selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                : selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
-        }
-        // The day in full and the month short: "Wednesday 30 December" left no room for the
-        // buttons beside it, and iOS moved them into the bar's overflow menu (26 Dec 2026).
-        return sameYear
-            ? selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
-            : selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).year())
-    }
-
-    /// The week's name under the title, on today and on the first day of each week: "Week A".
-    private var subtitle: String { weekName(selectedDay) ?? "" }
-
     /// Shows the same weekday a number of weeks back or on.
     private func move(weeks: Int) {
         show(WeekStrip.moved(selectedDay, weeks: weeks, calendar: .current))
@@ -82,7 +60,7 @@ struct CalendarDayView: View {
 
     /// Shows a day. Today is kept as nil, so it still follows the date over midnight.
     private func show(_ day: Date) {
-        chosenDay = Calendar.current.isDate(day, inSameDayAs: now) ? nil : Calendar.current.startOfDay(for: day)
+        chosenDay = WeekStrip.kept(day, now: now, calendar: .current)
         loadWeek(showing: day)
     }
 
@@ -116,15 +94,23 @@ struct CalendarDayView: View {
             // day's events and clashes (marked `.readingColumn(.first)`) beside the rest: to do and
             // meals, in the order they have here.
             ReadingList(split: .marked) {
-                // The week first, as in Calendar: a tap on a day shows that day.
+                // The day on show, the one place its date is said, with its week under it: a tap on a day shows that day.
                 if calendarOn {
                     Section {
-                        WeekStripView(days: weekDays, selected: selectedDay, now: now,
-                                      count: { WeekStrip.events(shownEvents, on: $0, calendar: .current).count },
-                                      onSelect: { show($0) },
-                                      onMove: { move(weeks: $0) })
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                        VStack(spacing: 4) {
+                            // As Week's heading, with its arrows, for a keyboard, a pointer and VoiceOver.
+                            WeekStepper(title: selectedDay.asHeading(now: now), offset: Binding(get: { 0 }, set: { move(weeks: $0) }))
+                            // "Week A", on today and on the first day of each week.
+                            if let week = weekName(selectedDay) {
+                                Text(week).font(.subheadline).foregroundStyle(Brand.inkMuted)
+                            }
+                            WeekStripView(days: weekDays, selected: selectedDay, now: now,
+                                          count: { WeekStrip.events(shownEvents, on: $0, calendar: .current).count },
+                                          onSelect: { show($0) },
+                                          onMove: { move(weeks: $0) })
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                     }
                     .readingColumn(.first)
                     .lookRows()
@@ -148,14 +134,6 @@ struct CalendarDayView: View {
             // The week straight under the title, with no empty band above it.
             .contentMargins(.top, 0, for: .scrollContent)
             #endif
-            // The day on show, the one place its date is said.
-            .navigationTitle(title)
-            #if os(iOS)
-            // In the bar's own row, so the week and the first event sit high on the screen, as in
-            // Apple's Calendar. A large title took a quarter of the screen before the first event.
-            .toolbarTitleDisplayMode(.inline)
-            #endif
-            .navigationSubtitle(subtitle)
             .navigationDestination(isPresented: $showingMeals) { MealWeekView() }
             .navigationDestination(isPresented: $showingBills) { BillsView() }
             // Moves the now line and the countdowns along while the day is on screen.
@@ -166,17 +144,6 @@ struct CalendarDayView: View {
                     now = Date()
                 }
             }
-            .toolbar {
-                // The way back from another day, in words, only while one is on show.
-                ToolbarItem(placement: .navigation) {
-                    if !showsToday {
-                        Button("Today") { show(now) }
-                            .accessibilityIdentifier("today.back")
-                            .accessibilityHint("Goes back to today")
-                    }
-                }
-            }
-            .toolbar { dayMenu }
             .sheet(item: $editor, onDismiss: {
                 if let event = deleteAfterEditing {
                     deleteAfterEditing = nil
@@ -246,38 +213,6 @@ struct CalendarDayView: View {
             .resultBanner($message, problem: messageIsProblem)
             .undoesDeletedReminder()
             .undoesTick()
-        }
-    }
-
-    /// Moving about the days, on the title.
-    @ToolbarContentBuilder private var dayMenu: some ToolbarContent {
-        // Moving about the days, on the title, as in Apple's apps: what the swipe on the
-        // strip does, for a keyboard, a pointer and VoiceOver, and any date at all.
-        if calendarOn {
-            ToolbarTitleMenu {
-                Button {
-                    goToDate()
-                } label: {
-                    Label("Go to date", systemImage: "calendar")
-                }
-                if !showsToday {
-                    Button {
-                        show(now)
-                    } label: {
-                        Label("Go to today", systemImage: "arrow.uturn.backward")
-                    }
-                }
-                Button {
-                    move(weeks: -1)
-                } label: {
-                    Label("Previous week", systemImage: "chevron.backward")
-                }
-                Button {
-                    move(weeks: 1)
-                } label: {
-                    Label("Next week", systemImage: "chevron.forward")
-                }
-            }
         }
     }
 
@@ -434,7 +369,7 @@ struct CalendarDayView: View {
     @ViewBuilder
     private func daySection(_ day: Date) -> some View {
         let relative = WeekStrip.relative(day, now: now, calendar: .current)
-        // No header: the title says the day.
+        // No header: the heading over the week says the day.
         Section {
             let list = WeekStrip.events(shownEvents, on: day, calendar: .current)
             if model.systemRefusesCalendars {
@@ -469,7 +404,7 @@ struct CalendarDayView: View {
         case .today: "Nothing on today"
         case .tomorrow: "Nothing on tomorrow"
         case .yesterday: "Nothing was on yesterday"
-        // The title says which day, so the date isn't said twice.
+        // The heading says which day, so the date isn't said twice.
         case .earlier: "Nothing was on that day"
         case .later: "Nothing on that day"
         }
@@ -740,4 +675,13 @@ struct WaitingForYouLabel: View {
 struct ConfirmFeedback: Equatable {
     let id = UUID()
     let refused: Bool
+}
+
+extension Date {
+    /// "Thursday 31 December": a day as a heading, written the one way all over Calendar. The year is only there for a day a
+    /// long way off (`WeekStrip.saysYear`).
+    func asHeading(now: Date) -> String {
+        let style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+        return formatted(WeekStrip.saysYear(self, now: now, calendar: .current) ? style.year() : style)
+    }
 }

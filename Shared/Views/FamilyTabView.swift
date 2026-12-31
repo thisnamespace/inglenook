@@ -58,6 +58,8 @@ private struct FamilyFrontView: View {
         // was 108 points tall or 160 (31 Dec 2026). Small, it has one height.
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        // The faces went up behind the search and showed through it.
+        .solidHeader()
         .settingsWithinReach()
         .navigationDestination(item: $opened) { stop in
             switch stop {

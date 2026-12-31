@@ -49,6 +49,22 @@ final class HomeDoor {
     var done: HomeDone?
     /// The card asked "Why is this here?", and the answer.
     var why: HomeWhy?
+
+    // Where Home was left, for as long as Inglenook stays unlocked. Another page or the conversation takes Home's place and
+    // not a place over it, so it is drawn afresh as it comes back.
+
+    /// Whether what waits under "more" is open.
+    var isOpen = HomeShot.startsOpen
+    /// How far down it was (`PagePlace`).
+    @ObservationIgnored var through = 0.0
+    /// Goes up as Home's own tab is tapped, which is the one thing that starts Home again from its top.
+    private(set) var starts = 0
+
+    func startAgain() {
+        isOpen = HomeShot.startsOpen
+        through = 0
+        starts += 1
+    }
 }
 
 /// What a tap on Home did, in a few words, and how to take it back.
@@ -100,10 +116,11 @@ struct HomeSheets: ViewModifier {
                 // A conversation carries on under any of these.
                 .talksInFront()
             }
-            // The set-up, once, on the first run. Putting it away any way counts as seen.
+            // The set-up, once, on the first run. Putting it away any way counts as seen. Only while unlocked: as Inglenook
+            // locks, the vault in memory is a fresh one, and this opened over the lock screen for someone long set up.
             .sheet(isPresented: Binding(
-                get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
-                set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
+                get: { model.vault.app.opensSetUp(unlocked: model.state == .unlocked) },
+                set: { if !$0, model.state == .unlocked { model.update { $0.app.welcomeSeen = true } } }
             )) { WhatIUseView().talksInFront() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: capturesNow, initial: true) { _, pending in

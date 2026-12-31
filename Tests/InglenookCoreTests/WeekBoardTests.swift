@@ -72,6 +72,9 @@ struct WeekBoardTests {
     @Test func theSummaryCountsWhatIsStillToCome() {
         // Monday's assembly has gone.
         #expect(Self.board().summary == ["4 events still to come, 1 clash.", "Thursday is the busiest, with 3."])
+        // Something all day is in the number, as it is on the day itself.
+        let inset = FamilyEvent(id: "inset", title: "Inset day", start: Self.at(7, 0), end: Self.at(8, 0), isAllDay: true, calendarID: "c")
+        #expect(Self.board(Self.events + [inset]).summary.last == "Thursday is the busiest, with 4.")
         let tax = BillsTests.item("Council tax", .bill, Self.at(8, 0), price: Price(pence: 18_250, period: .monthly))
         let mot = BillsTests.item("MOT", .mot, Self.at(9, 0))
         #expect(Self.board([], due: [tax]).summary == ["Nothing else on this week.", "Council tax: Friday."])

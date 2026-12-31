@@ -43,6 +43,8 @@ struct EmptyState: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
+        // In a list iOS starts a row's line under its first words, which are in the middle here, so it was half a line.
+        .listRowSeparator(.hidden)
         .accessibilityElement(children: .combine)
     }
 }
@@ -507,18 +509,25 @@ extension View {
 
 /// A pushed screen's title. A large title doesn't wrap, so at the accessibility text sizes one of
 /// more than about 12 letters was cut short ("Bills and ren"). There it goes inline, as
-/// `BrainKeyView` does, and stays large at every other size.
+/// `BrainKeyView` does, and so it does on an iPad, where a large one sat at the window's edge, away from the column
+/// its page is in. On an iPhone it stays large at every other size.
 struct PushedTitle: ViewModifier {
     let title: Text
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pushesLargeTitles) private var pushesLargeTitles
+    @Environment(\.titlesStayInBar) private var titlesStayInBar
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    private var isSmall: Bool { typeSize.isAccessibilitySize || titlesStayInBar || widthClass == .regular }
+    #endif
 
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
             #if os(iOS)
-            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : pushesLargeTitles ? .large : .automatic)
+            .navigationBarTitleDisplayMode(isSmall ? .inline : pushesLargeTitles ? .large : .automatic)
             #endif
+            .solidHeader()
     }
 }
 
@@ -527,6 +536,8 @@ extension EnvironmentValues {
     /// takes its title's place from the page before it, which may not have its own yet when the two come together, as after
     /// a lock. These keep their own, under Back.
     @Entry var pushesLargeTitles = false
+    /// Set round the pages Home shows in its own place. A large title there went under the header.
+    @Entry var titlesStayInBar = false
 }
 
 extension View {

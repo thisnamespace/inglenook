@@ -48,11 +48,31 @@ import Testing
         #expect(next && afterAFinger)
     }
 
+    /// Left and come back to, Home is where it was: its top, its end or between, and at its top once all of it fits.
+    @Test func homeIsPutBackWhereItWasLeft() {
+        func through(_ offset: Double, page: Double = 1_600, bottom: Double = 0) -> Double {
+            PagePlace.through(offset: offset, page: page, top: 116, bottom: bottom, screen: 720)
+        }
+        #expect(through(-116) == 0 && through(880) == 1)
+        #expect(abs(through(382) - 0.5) < 0.001)
+        // Pulled past either end it is still that end.
+        #expect(through(-240) == 0 && through(950) == 1)
+        #expect(through(0, page: 400) == 0)
+    }
+
     /// Asked of the reader once, and not through a position that is held: Home would then stay at its end as it grew.
     @Test func homeIsBroughtBackOnceAndNotHeldThere() throws {
         let home = try OutsideClearingSourceTests.source("Shared/Views/HomeDayView.swift")
         #expect(home.contains("PageStanding.of(") && home.contains("goesBack(from:"))
         #expect(!home.contains("ScrollPosition("))
+    }
+
+    /// To do is one page: Home shows Family's own, and only Home's tab starts Home again.
+    @Test func homeHasNoPagesOfItsOwnForWhatFamilyHas() throws {
+        let stage = try OutsideClearingSourceTests.source("Shared/Views/ConversationStageViews.swift")
+        #expect(stage.contains("StageWaitingAbove { ToDoView() }") && !stage.contains("struct StageToDoList"))
+        let home = try OutsideClearingSourceTests.source("Shared/Views/ConversationHome.swift")
+        #expect(home.components(separatedBy: "door.startAgain()").count == 2)
     }
 
     /// A large title over a search that is always in view has two heights, and iOS goes between them. And a page pushed as

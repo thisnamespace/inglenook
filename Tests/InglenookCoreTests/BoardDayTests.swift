@@ -80,7 +80,11 @@ struct BoardDayTests {
     @Test func nothingOnIsEmpty() {
         let day = board([])
         #expect(!day.hasEvents)
-        #expect(day.people.isEmpty)
+        // The family is still there, with nothing on.
+        #expect(day.people.map(\.name) == ["Ella", "Percy", "Sam"])
+        #expect(day.people.allSatisfy { $0.next == nil && $0.reminders.isEmpty })
+        let nobody = BoardDay.build(now: now, events: [], reminders: [], people: [], calendar: utc)
+        #expect(nobody.people.isEmpty)
     }
 
     @Test func eachPersonHasTheirNextThingThenEveryone() {
@@ -89,14 +93,15 @@ struct BoardDayTests {
         #expect(day.people.map { $0.next?.id } == ["choir", "swim", "dentist", "film"])
     }
 
-    @Test func aPersonWithNothingToShowIsLeftOut() {
+    @Test func everyoneInTheFamilyIsThereWithNothingOnToo() {
         let day = board([event("swim", "2026-12-10T16:30:00Z", "2026-12-10T17:30:00Z", who: "Percy")])
-        #expect(day.people.map(\.name) == ["Percy"])
+        #expect(day.people.map(\.name) == ["Ella", "Percy", "Sam"])
+        #expect(day.people.map { $0.next?.id } == [nil, "swim", nil])
     }
 
     @Test func someoneNotAmongThePeopleStillShows() {
         let day = board([event("visit", "2026-12-10T18:00:00Z", "2026-12-10T19:00:00Z", who: "Robin")])
-        #expect(day.people.map(\.name) == ["Robin"])
+        #expect(day.people.map(\.name) == ["Ella", "Percy", "Sam", "Robin"])
     }
 
     @Test func openRemindersGoToTheirPersonSoonestFirst() {
@@ -108,17 +113,25 @@ struct BoardDayTests {
             reminder("milk")
         ]
         let day = board([], reminders: reminders)
-        #expect(day.people.map(\.name) == ["Percy", nil])
-        #expect(day.people[0].reminders.map(\.id) == ["overdue", "today", "undated"])
-        #expect(day.people[0].moreReminders == 0)
-        #expect(day.people[1].reminders.map(\.id) == ["milk"])
+        #expect(day.people.map(\.name) == ["Ella", "Percy", "Sam", nil])
+        #expect(day.people[1].reminders.map(\.id) == ["overdue", "today", "undated"])
+        #expect(day.people[1].moreReminders == 0)
+        #expect(day.people[3].reminders.map(\.id) == ["milk"])
     }
 
     @Test func aLongListSaysHowManyMore() {
         let reminders = (1...7).map { reminder("chore \($0)", who: "Sam") }
-        let strip = board([], reminders: reminders).people[0]
+        let strip = board([], reminders: reminders).people[2]
         #expect(strip.reminders.count == BoardDay.remindersShown)
         #expect(strip.moreReminders == 3)
+    }
+
+    /// Everyone shows any day: built from its start, the whole of it is there and the day after it.
+    @Test func anotherDayIsWholeFromItsStart() {
+        let day = board(at: date("2026-12-11T00:00:00Z"))
+        #expect(day.today.map(\.id) == ["market", "run"])
+        #expect(day.tomorrow.map(\.id) == ["later"])
+        #expect(day.people.map { $0.next?.id } == ["run", nil, "later", "market"])
     }
 
     @Test func nextHeadingCountsDown() {

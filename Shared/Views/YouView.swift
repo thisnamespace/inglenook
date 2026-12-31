@@ -33,7 +33,7 @@ struct YouView: View {
                 if let owner {
                     Section {
                         // Opened here, so Close goes back to the tab you were on.
-                        NavigationLink { PersonPage(personID: owner.id, title: Self.yourPage) } label: { PlaceRow(Self.yourPage, systemImage: "person.crop.circle") }
+                        NavigationLink { PersonPage(personID: owner.id, title: Self.yourPage).wayOut(nil, holdsSwipe: true) } label: { PlaceRow(Self.yourPage, systemImage: "person.crop.circle") }
                             .accessibilityIdentifier("you-page")
                     } footer: {
                         FooterText("Food, presents and stories.")
@@ -48,6 +48,7 @@ struct YouView: View {
             #endif
             // The name is large on the page itself, or You while there is none.
             .toolbar(removing: .title)
+            .solidHeader()
             .toolbar {
                 if let owner {
                     ToolbarItem(placement: .primaryAction) {
@@ -61,6 +62,8 @@ struct YouView: View {
             // Test mode only: "-InglenookOpenSettings look" opens that page here, for a screenshot.
             .opensAskedScreen(in: .you)
         }
+        // Page-sized on an iPad: as a form sheet its last row was cut, on a screen with room to spare.
+        .presentationSizing(.page)
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
         #endif
@@ -84,8 +87,9 @@ struct YouView: View {
         .accessibilityIdentifier("you-header")
     }
 
-    private func row(_ title: String, value: String? = nil, systemImage: String, id: String, @ViewBuilder page: () -> some View) -> some View {
-        NavigationLink(destination: page) { PlaceRow(title, value: value, systemImage: systemImage) }
+    private func row(_ title: String, value: String? = nil, systemImage: String, id: String, @ViewBuilder page: @escaping () -> some View) -> some View {
+        // On a page of it a drag down only scrolls. It closed all of You, and Back was the way meant.
+        NavigationLink { page().wayOut(nil, holdsSwipe: true) } label: { PlaceRow(title, value: value, systemImage: systemImage) }
             .accessibilityIdentifier("you-\(id)")
     }
 

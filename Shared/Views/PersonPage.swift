@@ -65,6 +65,7 @@ struct PersonPage: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .solidHeader()
         // The name is large on the page itself, beside the face.
         .toolbar(removing: .title)
         .toolbar {

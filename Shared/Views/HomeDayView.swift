@@ -19,11 +19,11 @@ struct HomeDayView: View {
     /// Its own width, not the window's: beside the conversation it has about three fifths of it.
     @State private var width: CGFloat = 0
     @State private var now = HomeClock.now
-    /// Whether what waits under "more" is open.
-    @State private var isOpen = HomeShot.startsOpen
     /// How Home stood when it was last drawn, so that what was just dealt with keeps its place.
     @State private var last: HomeDeck?
 
+    /// Whether what waits under "more" is open. The door has it, so it is as it was on the way back.
+    private var isOpen: Bool { door.isOpen }
     private var isLarge: Bool { typeSize.isAccessibilitySize }
     /// Two columns, each still wider than a phone's.
     private var isWide: Bool { !isLarge && width >= 760 }
@@ -220,7 +220,7 @@ struct HomeDayView: View {
     /// One quiet line for everything else, which opens it in place.
     private func moreLine(_ home: HomeNow) -> some View {
         Button {
-            withAnimation(reduceMotion ? nil : .snappy) { isOpen.toggle() }
+            withAnimation(reduceMotion ? nil : .snappy) { door.isOpen.toggle() }
         } label: {
             Text(isOpen ? "Show less" : home.deck.moment == .quiet ? "The rest of Home" : HomeDeck.moreLine(home.deck.moreCount))
                 .font(.subheadline)
@@ -242,9 +242,13 @@ struct HomeDayView: View {
 /// On something that scrolls and can get shorter under you, such as when "Show less" is tapped at its foot: it goes back
 /// to its end, where it stayed past it with nothing on screen (Michael's iPhone, 31 Dec 2026). When it does is
 /// `PageStanding`. What is on it is named `page`, to scroll to. It is asked of the reader, once: a `ScrollPosition` at the
-/// end is a place to keep, and Home growing again could be held there.
+/// end is a place to keep, and Home growing again could be held there. The reader also puts Home back where it was left, and
+/// at its top when its own tab is tapped (`HomeDoor`).
 private struct StaysOnWhatThereIs: ViewModifier {
     static let page = "home-page"
+    @Environment(HomeDoor.self) private var door
+    /// Nothing is remembered until Home is back where it was, or its first moment at the top would be.
+    @State private var isBack = false
     @State private var isStill = true
     @State private var standing = PageStanding.onIt
     @State private var back = PageReturn()
@@ -266,6 +270,21 @@ private struct StaysOnWhatThereIs: ViewModifier {
                 } action: { _, now in
                     standing = now
                 }
+                .onScrollGeometryChange(for: Double.self) { shape in
+                    PagePlace.through(offset: Double(shape.contentOffset.y), page: Double(shape.contentSize.height),
+                                      top: Double(shape.contentInsets.top), bottom: Double(shape.contentInsets.bottom),
+                                      screen: Double(shape.containerSize.height))
+                } action: { _, now in
+                    if isBack { door.through = now }
+                }
+                .task {
+                    // Drawn first, since the reader can only go to what is there.
+                    let through = door.through
+                    if through > 0 { proxy.scrollTo(Self.page, anchor: UnitPoint(x: 0.5, y: through)) }
+                    try? await Task.sleep(for: .milliseconds(200))
+                    isBack = true
+                }
+                .onChange(of: door.starts) { proxy.scrollTo(Self.page, anchor: .top) }
                 .onChange(of: resting) { _, resting in
                     guard back.goesBack(from: resting) else { return }
                     proxy.scrollTo(Self.page, anchor: resting == .pastItsEnd ? .bottom : .top)
@@ -310,6 +329,8 @@ private struct HomeHeader: ViewModifier {
                     ToolbarItem(placement: .topBarLeading) {
                         Text(date).font(.subheadline.weight(.semibold)).fixedSize().accessibilityAddTraits(.isHeader)
                             .foregroundStyle(Color.primary).environment(\.colorScheme, scheme)
+                            // An iPad's bar begins nearer the edge than the words under it do.
+                            .padding(.leading, drawsSky ? 6 : 0)
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }

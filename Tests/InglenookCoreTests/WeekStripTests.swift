@@ -29,6 +29,9 @@ struct WeekStripTests {
     @Test func aChosenDayHoldsAndNothingChosenIsToday() {
         let saturday = date("2026-12-12T15:00:00Z")
         #expect(WeekStrip.selected(saturday, now: now, calendar: utc) == date("2026-12-12T00:00:00Z"))
+        // Day, Week and Everyone keep the one day between them, and today as none.
+        #expect(WeekStrip.kept(saturday, now: now, calendar: utc) == date("2026-12-12T00:00:00Z"))
+        #expect(WeekStrip.kept(now, now: now, calendar: utc) == nil)
         #expect(WeekStrip.selected(nil, now: now, calendar: utc) == date("2026-12-10T00:00:00Z"))
     }
 
@@ -184,6 +187,14 @@ struct WeekStripTests {
             FamilyReminder(id: "other", title: "Post the card", due: date("2026-12-13T00:00:00Z"), listID: "l")
         ]
         #expect(WeekStrip.reminders(reminders, on: date("2026-12-12T00:00:00Z"), calendar: utc).map(\.id) == ["kit", "bins"])
+    }
+
+    @Test func aHeadingSaysTheYearOnlyFarFromNow() {
+        let newYearsEve = date("2026-12-31T09:00:00Z")
+        #expect(!WeekStrip.saysYear(date("2027-01-01T00:00:00Z"), now: newYearsEve, calendar: utc))
+        #expect(!WeekStrip.saysYear(date("2026-01-02T00:00:00Z"), now: newYearsEve, calendar: utc))
+        #expect(WeekStrip.saysYear(date("2027-08-14T00:00:00Z"), now: newYearsEve, calendar: utc))
+        #expect(WeekStrip.saysYear(date("2025-12-31T00:00:00Z"), now: newYearsEve, calendar: utc))
     }
 
     @Test func countsAreSaidInWords() {

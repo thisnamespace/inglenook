@@ -568,8 +568,9 @@ struct LockView: View {
                     .foregroundStyle(Brand.inkMuted)
                     .multilineTextAlignment(.center)
             }
+            // Only once something has really failed (`UnlockEnding`). A passcode screen put away is nothing to say.
             if case .failed(let message) = model.state {
-                Label(message, systemImage: "exclamationmark.octagon")
+                Label(message, systemImage: model.vaultFailure == nil ? "info.circle" : "exclamationmark.octagon")
                     .multilineTextAlignment(.center)
             }
             if let more = whatToDo {
@@ -607,8 +608,9 @@ struct LockView: View {
             .buttonStyle(.bordered)
             .controlSize(.large)
         }
+        // Never turned off, which greyed it under white words: a second tap while it asks does nothing (`unlock`).
         Button {
-            Task { await model.unlock() }
+            Task { await model.unlock(byTap: true) }
         } label: {
             Text(model.state == .unlocking ? "Unlocking…" : model.vaultFailure == nil ? "Unlock" : "Try again")
                 .frame(maxWidth: .infinity)
@@ -618,6 +620,5 @@ struct LockView: View {
         .buttonBorderShape(.capsule)
         .foregroundStyle(Brand.onTile)
         .controlSize(.large)
-        .disabled(model.state == .unlocking)
     }
 }

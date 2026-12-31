@@ -56,7 +56,8 @@ struct HomeBand: View {
             }
             .accessibilityIdentifier("home-headline")
             .frame(maxWidth: width, alignment: .leading)
-            .padding(.horizontal, 20)
+            // In line with the cards under it.
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity)
             HomeScenery(scene: scene, sky: sky)
         }

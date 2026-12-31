@@ -591,8 +591,8 @@ final class AppModel {
     @ObservationIgnored private var looking: Task<Void, Never>?
     /// Several sources being switched on together, and how it went (`AppModel+Connections.swift`). In memory only.
     var connecting = ConnectingDesk()
-    /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
-    /// ask for Face ID at once and open again.
+    /// True after Lock now, and after Face ID was put away or didn't match, until Inglenook is left or Unlock is tapped, so
+    /// the lock screen doesn't ask for Face ID at once and open again.
     var staysLocked = false
     /// Set while the Board is up as a screen on an iPad, which is only ever while Inglenook is locked
     /// (`AppModel+DockedBoard.swift`).
@@ -638,7 +638,8 @@ final class AppModel {
 
     // MARK: Lock
 
-    func unlock() async {
+    /// - Parameter byTap: Unlock was tapped. Otherwise the lock screen asked by itself, and says nothing of a miss.
+    func unlock(byTap: Bool = false) async {
         // A UI test has no key to ask for: its lock screen is there to be looked at.
         guard !isUITest else { return }
         guard state != .unlocking else { return }
@@ -710,8 +711,22 @@ final class AppModel {
             await fillTestHouseholdIfAsked()
             #endif
         } catch {
-            state = .failed(error.localizedDescription)
+            let ending = (error as? KeyVaultError)?.ending ?? .failed(error.localizedDescription)
+            // A vault that couldn't be opened a moment ago is still what there is to say.
+            if let line = ending.line(byTap: byTap) ?? vaultFailure?.localizedDescription {
+                state = .failed(line)
+            } else {
+                // Nothing went wrong: locked, and waiting for a tap.
+                staysLocked = true
+                state = .locked
+            }
         }
+    }
+
+    /// The lock screen has asked already, or was asked not to, so the next time is a tap.
+    var waitsForUnlockTap: Bool {
+        if case .failed = state { return true }
+        return state == .locked && staysLocked
     }
 
     /// Called when the app goes to the background: the key and all decrypted data leave memory.

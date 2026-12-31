@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Board's week (Michael, 26 Dec 2026): Monday to Sunday, everyone's events by day, with the
+/// Calendar's week (Michael, 26 Dec 2026): the same seven days as Day's strip (`WeekStrip`), everyone's events by day, with the
 /// evening's meal, what is due and what to pack. Worked out each time from what was read live;
 /// nothing is kept (rule 6). Plain code, no brain (rule 12).
 public struct WeekBoard: Sendable, Equatable {
@@ -76,11 +76,11 @@ public struct WeekBoard: Sendable, Equatable {
             sentences.append(line + ".")
         }
 
-        // Only a day that stands out: two level days say nothing, nor does one of all-day events. The number is all that is
-        // on it, as the strip of days counts.
-        let counts = ahead.map { (day: $0, count: $0.events.count) }.sorted { $0.count > $1.count }
-        if counts.count > 1, counts[0].count > counts[1].count, counts[0].day.events.filter({ !$0.isAllDay }).count >= 3 {
-            sentences.append("\(weekday(counts[0].day.date, calendar)) is the busiest, with \(counts[0].count).")
+        // Only a day that stands out: two level days say nothing. What takes all day doesn't make it busy, and is counted in the
+        // number, which is then the one the day itself shows.
+        let counts = ahead.map { (day: $0, count: $0.events.filter { !$0.isAllDay }.count) }.sorted { $0.count > $1.count }
+        if counts.count > 1, counts[0].count >= 3, counts[0].count > counts[1].count {
+            sentences.append("\(weekday(counts[0].day.date, calendar)) is the busiest, with \(counts[0].day.events.count).")
         }
 
         let due = ahead.flatMap { day in day.due.map { (title: $0, day: day.date) } }

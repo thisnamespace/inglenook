@@ -167,7 +167,8 @@ private struct HomeToDoCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(context.rows) { reminder in
                     if reminder.id != context.rows.first?.id { Divider().padding(.leading, 44) }
-                    HomeToDoRow(reminder: reminder, openToDo: { context.show(.toDos) }, offerWriting: { offersWriting = true }, onError: { problem = $0 })
+                    HomeToDoRow(reminder: reminder, openToDo: { context.show(.toDos) }, edit: { door.sheet = .reminder(ReminderSeed(existing: reminder)) },
+                                offerWriting: { offersWriting = true }, onError: { problem = $0 })
                     StageRowWaiting(items: context.waiting.under(.reminder(reminder.id)))
                 }
                 if offersWriting, !model.canWriteReminders {
@@ -201,18 +202,22 @@ private struct HomeToDoCard: View {
     }
 }
 
-private struct HomeToDoRow: View {
+/// One to-do on a card, on Home and for each person in Calendar, Everyone: its circle ticks it off and its words open it.
+struct HomeToDoRow: View {
     @Environment(AppModel.self) private var model
-    @Environment(HomeDoor.self) private var door
     let reminder: FamilyReminder
+    /// False under a name that says whose it is.
+    var showsPerson = true
     let openToDo: () -> Void
+    let edit: () -> Void
     let offerWriting: () -> Void
     let onError: (String) -> Void
 
     private var isTicked: Bool { reminder.isDone || model.ticks.isTicked(reminder.id) }
 
     private var detail: String {
-        [ToDoBoardBuilder.dueLabel(for: reminder, now: HomeClock.now, calendar: .current, time: CheckInText.time), reminder.person,
+        [ToDoBoardBuilder.dueLabel(for: reminder, now: HomeClock.now, calendar: .current, time: CheckInText.time),
+         showsPerson ? reminder.person : nil,
          reminder.repeats == .never ? nil : reminder.repeats.label].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -231,7 +236,7 @@ private struct HomeToDoRow: View {
             .accessibilityLabel(isTicked ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")
             .accessibilityHint(model.canWriteReminders ? "" : "Shows how to let Inglenook tick it off")
             Button {
-                if wordsOpen == .edit { door.sheet = .reminder(ReminderSeed(existing: reminder)) } else { openToDo() }
+                if wordsOpen == .edit { edit() } else { openToDo() }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reminder.title).fontWeight(.semibold).strikethrough(reminder.isDone).foregroundStyle(Color.primary)
@@ -328,18 +333,19 @@ private struct HomeHardDayButtons: View {
                 }
                 if rough {
                     Button { door.sheet = .roughDay(model.roughDayProposal()) } label: {
-                        Text("Rough day?").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                        Text("Rough day?").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
                     }
                     .accessibilityHint("Moves what can wait to tomorrow")
                 }
                 if shows {
                     Button { door.sheet = .now } label: {
-                        Text("Now").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                        Text("Now").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
                     }
                     .accessibilityHint("Shows only what is on now and what is next")
                     .accessibilityIdentifier("home-now")
                 }
             }
+            // Their words in the app's colour: in plain ink on iOS's grey they looked turned off.
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .controlSize(.large)

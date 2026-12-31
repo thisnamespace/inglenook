@@ -8,6 +8,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
     @State private var typed = ""
 
     var body: some View {
@@ -26,9 +29,11 @@ struct SettingsView: View {
             .reopensKeptPlace()
             .navigationTitle(MainPlace.settings.title)
             #if os(iOS)
-            // Large, in the bar itself. Nothing else is in it, so a title under it left an empty band above.
-            .toolbarTitleDisplayMode(.inlineLarge)
+            // Large, in the bar itself. Nothing else is in it, so a title under it left an empty band above. An iPad has
+            // its tabs there, and a large one sat at the window's edge, away from the rows.
+            .toolbarTitleDisplayMode(widthClass == .regular ? .inline : .inlineLarge)
             #endif
+            .solidHeader()
         }
         .environment(\.pushesLargeTitles, true)
     }
