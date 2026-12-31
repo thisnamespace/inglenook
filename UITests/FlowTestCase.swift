@@ -315,7 +315,7 @@ class FlowTestCase: XCTestCase {
     private func distanceToReach(_ element: XCUIElement) -> CGFloat? {
         let frame = element.frame, height = app.frame.height
         guard frame.height > 0 else { return nil }
-        let isAbove = isUnderTheTop(element) || frame.maxY < height * 0.15
+        let isAbove = isUnderTheTop(element) || frame.maxY < height * 0.15 || (frame.midY < Self.topBar && !element.isHittable)
         guard isAbove || isUnderTheFoot(element) || frame.minY >= height else { return nil }
         let distance = frame.midY - height * 0.45
         return abs(distance) < height * 1.3 ? distance : nil
