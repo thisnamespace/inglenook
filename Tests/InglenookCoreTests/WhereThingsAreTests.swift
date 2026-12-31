@@ -38,7 +38,7 @@ struct WhereThingsAreTests {
         let family = try OutsideClearingSourceTests.source("Shared/Views/FamilyTabView.swift"), settings = try OutsideClearingSourceTests.source("Shared/Views/SettingsFront.swift")
         for view in [family, settings] { #expect(view.contains("FamilySearchResults(typed: typed)") && view.contains(".searchable(text: $typed")) }
         let you = try OutsideClearingSourceTests.source("Shared/Views/YouView.swift")
-        #expect(you.contains("NavigationLink { PersonPage(personID: owner.id)") && !you.contains("openTab"))
+        #expect(you.contains("NavigationLink { PersonPage(personID: owner.id, title: Self.yourPage)") && !you.contains("openTab"))
     }
 
     /// Two things with a name each: what AI costs isn't the family's money, and your Apple Health isn't the family's Health.
