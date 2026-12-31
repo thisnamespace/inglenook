@@ -2701,6 +2701,16 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Your devices: which setup to keep, then what is left to finish and the way back, at both sizes (`seedSharedSetup`).
+    @MainActor
+    func testSharedSetupPassesTheAudit() throws {
+        try auditSeeded([
+            ("Which setup to keep", ["-InglenookSeedSetup", "choose", "-InglenookOpenSettings", "devices"], true),
+            ("To finish on this device", ["-InglenookSeedSetup", "finish", "-InglenookOpenSettings", "devices"], true),
+            ("Known, with a setup set aside", ["-InglenookSeedSetup", "finish", "-InglenookOpenSettings", "knows"], true)
+        ])
+    }
+
     /// Each screen, opened beside the invented family by its arguments, at the usual and a large text size.
     @MainActor
     private func auditSeeded(_ screens: [(name: String, arguments: [String], inSettings: Bool)]) throws {

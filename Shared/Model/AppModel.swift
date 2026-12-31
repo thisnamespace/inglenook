@@ -829,6 +829,8 @@ final class AppModel {
         vault.settleDeletedOwner()
         // Something found while you were away goes with its source.
         vault.settleAway()
+        // A changed setting is noted with when it was changed, for this person's other devices.
+        vault.noteSetupChange()
         // This device has become a child's: a private chat that was open ends.
         if privateChat != nil, !vault.offersPrivateChats { endPrivateChat() }
         persist()
@@ -1211,7 +1213,7 @@ final class AppModel {
         startNewSessions(for: BrainFeature.allCases.filter { vault.brain(for: $0) != before[$0] })
     }
 
-    private func startNewSessions(for features: [BrainFeature]) {
+    func startNewSessions(for features: [BrainFeature]) {
         if features.contains(where: \.answersInAsk), !exchanges.isEmpty { newConversation() }
         if features.contains(.sitWithMe) { SitWithMeSession.shared.forgetConversation() }
     }

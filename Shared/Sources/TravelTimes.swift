@@ -93,6 +93,9 @@ final class LocationFinder: NSObject, CLLocationManagerDelegate {
     }
 
     /// iOS's one question about where this device is, the first time. Finds nothing by itself.
+    /// Whether where this device is may be read, without asking.
+    var isAllowed: Bool { Self.allowed(manager.authorizationStatus) }
+
     func allow() async -> Bool {
         if manager.authorizationStatus == .notDetermined {
             await PermissionPrompt.shared.ask(willShow: true) {

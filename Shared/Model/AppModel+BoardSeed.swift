@@ -72,6 +72,11 @@ enum BoardSeed {
         if CollectionJobSeed.isOn { vault = CollectionJobSeed.vault(vault, now: now) }
         if StepsSeed.isOn { vault = StepsSeed.vault(vault, now: now) }
         if FamilyKeySeed.isOn { vault = FamilyKeySeed.vault(vault, now: now) }
+        // "-InglenookSeedSetup choose" or "finish": Your devices, with a setup to choose or to finish.
+        if let flag = ProcessInfo.processInfo.arguments.firstIndex(of: "-InglenookSeedSetup") {
+            MultiDevice.debugOverride = true
+            vault.seedSharedSetup(choosing: ProcessInfo.processInfo.arguments.dropFirst(flag + 1).first != "finish", now: now)
+        }
         if FirstsSeed.isOn { vault = FirstsSeed.vault(vault, now: now) }
         if BooksSeed.isOn { vault = BooksSeed.vault(vault, now: now) }
         if StorySeed.isOn { vault = StorySeed.vault(vault, now: now) }

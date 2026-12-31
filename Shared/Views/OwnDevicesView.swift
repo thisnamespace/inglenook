@@ -10,6 +10,8 @@ struct OwnDevicesView: View {
     @State private var confirmOff = false
     @State private var confirmStartOver = false
     @State private var removing: OwnDevice?
+    /// A device was removed while keys are shared: say what that leaves.
+    @State private var removedWithKeys = false
     @State private var notice: String?
     @State private var noticeKind: NoticeRow.Kind = .note
 
@@ -42,7 +44,10 @@ struct OwnDevicesView: View {
                 case .joining:
                     joiningSection(own)
                 case .member:
+                    if let choice = model.vault.setupChoice() { SetupChoiceSection(choice: choice) }
+                    if removedWithKeys { SetupRemovedSection() }
                     memberSections(own)
+                    if !own.isChoosingSetup { SetupMemberSections() }
                 case .stopped(let words):
                     Section {
                         NoticeRow(words, kind: .warning)
@@ -50,6 +55,7 @@ struct OwnDevicesView: View {
                     .lookRows()
                 }
             }
+            SetupAsideSection()
         }
         // What was said while joining ("Thanks… once one of them approves it") is out of date once
         // another device has approved this one: it stayed after that (two-device test, 28 Dec 2026).
@@ -59,13 +65,13 @@ struct OwnDevicesView: View {
             Button("Keep in step") { model.switchOnOwnDevices() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("If another of your devices is in step already, what the two hold is combined. Something changed on both keeps what the other device has.")
+            Text("If another of your devices is in step already, people, meals and the rest are put together. If both are set up, you choose whose settings to keep.")
         }
-        .confirmationDialog("Stop keeping this device in step?", isPresented: $confirmOff, titleVisibility: .visible) {
+        .confirmationDialog("Stop syncing on this device?", isPresented: $confirmOff, titleVisibility: .visible) {
             Button("Stop", role: .destructive) { Task { await model.switchOffOwnDevices() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("What this device holds stays here. Your other devices stop seeing its changes, and change their key.")
+            Text("This device keeps what it has, settings and AI keys too. Your other devices stop seeing its changes, and change their key.")
         }
         .confirmationDialog("Start again from this device?", isPresented: $confirmStartOver, titleVisibility: .visible) {
             Button("Start again", role: .destructive) { run { try model.startOwnDevicesOver() } }
@@ -77,12 +83,19 @@ struct OwnDevicesView: View {
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         ), titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
-                if let device = removing { run { try model.removeOwnDevice(device.id) } }
+                if let device = removing {
+                    let hasKeys = model.vault.setupHere.shareKeys
+                        && [BrainKind.claude, .openAI, .gemini].contains { model.vault.ownBrainKey(for: $0) != nil }
+                    run {
+                        try model.removeOwnDevice(device.id)
+                        removedWithKeys = hasKeys
+                    }
+                }
                 removing = nil
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It stops getting changes, and your devices change their key so it can't open anything new. What it holds stays on it.")
+            Text("It stops getting changes, and your devices change their key so it can't open anything new. What it holds stays on it, your AI keys too. Make new ones on their websites if it's lost.")
         }
         .lookPage()
     }
@@ -205,7 +218,7 @@ struct OwnDevicesView: View {
         noticeKind = kind
     }
 
-    static let whatTravels = "Your settings, people, skills, check-ins, meals, gifts, wish lists and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. Your AI keys, grants, the Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here. Each check-in asks on one device, chosen on its own screen, and an answer on any of them counts once they're in step. With Money lock on, prices stay on that device. Pictures in collections don't travel yet."
+    static let whatTravels = "Your settings, AI keys, people, skills, check-ins, meals, gifts, wish lists and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. The Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here. Each check-in asks on one device, chosen on its own screen, and an answer on any of them counts once they're in step. With Money lock on, prices stay on that device. Pictures in collections don't travel yet."
 }
 
 /// "Sam's iPad wants to keep in step": six groups to compare, the last two to type, then approve.

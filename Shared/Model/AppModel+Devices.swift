@@ -13,6 +13,7 @@ extension AppModel {
         if UserDefaults.standard.bool(forKey: "InglenookMultiDevice") { MultiDevice.debugOverride = true }
         #endif
         guard !isUITest, state == .unlocked else { return }
+        if vault.setupHere.aside?.isExpired(at: Date()) == true { update { $0.expireSetupAside() } }
         syncOwnDevicesIfOn()
         syncFamilyIfOn()
         syncStepsIfOn()

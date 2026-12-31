@@ -699,6 +699,12 @@ struct ConnectorView: View {
         // Gmail can't be switched on in a build with no Google client id, or twice at once.
         let ready = manifest.isSwitchable && (manifest.id != .gmail || (model.mailState != .notSetUp && !model.mail.signingIn))
         Form {
+            if model.vault.setupToFinish.contains(manifest.id) {
+                Section {
+                    NoticeRow("Needs you on this \(AppModel.familyDeviceKind). It is on for your other devices.", kind: .note)
+                }
+                .lookRows()
+            }
             Section {
                 Picker("Inglenook may", selection: Binding(
                     get: { grant.access },
@@ -1276,6 +1282,7 @@ struct KnowsView: View {
             MovementKnownSection()
             HomeLayoutKnownSection()
             WhatIUseKnownSection()
+            SetupKnownSection()
             FoodPhotosKnownSection()
             MailKnownSection()
             EmailWatchKnownSection()
