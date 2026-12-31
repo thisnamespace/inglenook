@@ -210,7 +210,11 @@ struct BrainRoutingTests {
         let onDevice = BrainSettings(kind: .onDevice)
         #expect(BrainRouting.reason(Spoken(), brain: onDevice) == "The model is still arriving.")
         let numbered = NSError(domain: "ModelManagerServices.ModelManagerError", code: 1019)
-        let errors: [Error] = [Silent(), numbered]
+        // The system's line for one, handed over as if it were what the error says.
+        let line = "The operation couldn\u{2019}t be completed. (ModelManagerServices.ModelManagerError error 1019.)"
+        struct Numbered: LocalizedError { let errorDescription: String? }
+        let worded = NSError(domain: "Example", code: 1, userInfo: [NSLocalizedDescriptionKey: line])
+        let errors: [Error] = [Silent(), numbered, Numbered(errorDescription: line), worded]
         for error in errors {
             #expect(BrainRouting.reason(error, brain: onDevice) == "\(BrainKind.onDevice.noun) couldn't answer. Try again in a moment.")
         }
