@@ -240,7 +240,7 @@ struct DishListSheet: View {
         .safeAreaInset(edge: .bottom) {
             if lines.isEmpty, text.contains(where: \.isLetter) {
                 Button("Read it") { read() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tile)
                     .controlSize(.large)
                     .padding()
                     .accessibilityIdentifier("dish-list-read")

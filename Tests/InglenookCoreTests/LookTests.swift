@@ -52,6 +52,113 @@ struct LookTests {
         }
     }
 
+    /// `colour` over `ground`, as a see-through fill draws it.
+    private static func blend(_ colour: LookColour, _ amount: Double, over ground: LookColour) -> LookColour {
+        func channel(_ top: Int, _ under: Int) -> Int { Int((Double(top) * amount + Double(under) * (1 - amount)).rounded()) }
+        var mixed = ground
+        mixed.red = channel(colour.red, ground.red)
+        mixed.green = channel(colour.green, ground.green)
+        mixed.blue = channel(colour.blue, ground.blue)
+        return mixed
+    }
+
+    /// A person's disc holds their letter, and in dark stands out on a card. The bar beside an event is the deeper of their
+    /// two colours in light and dark.
+    @Test(arguments: Look.allCases)
+    func aPersonsColourShowsOnACard(_ look: Look) {
+        #expect(LookInk.people.count == 6)
+        for (slot, person) in LookInk.people.enumerated() {
+            for dark in [false, true] {
+                let card = look.colours.card.colour(dark: dark)
+                let letter = LookInk.ink.colour(dark: dark).contrast(with: person.colour(dark: dark))
+                #expect(letter >= 4.5, "\(look.name), person \(slot + 1): the letter is \(letter)")
+                let bar = person.dark.contrast(with: card)
+                #expect(bar >= 3, "\(look.name), person \(slot + 1): the bar on a card is \(bar)")
+            }
+        }
+    }
+
+    /// The symbol of a row in Settings and Connections, on its quiet square in dark and in white on its colour in light.
+    @Test(arguments: Look.allCases)
+    func aRowsSymbolShowsOnItsSquare(_ look: Look) {
+        // The system's grey, for the device's own apps.
+        let tints = [("tint", look.colours.accent), ("brass", LookInk.brass), ("grey", LookPair("#8E8E93", "#8E8E93"))]
+        let card = look.colours.card
+        for (name, tint) in tints {
+            let square = Self.blend(tint.dark, LookInk.squareInDark, over: card.dark)
+            let dark = tint.dark.contrast(with: square), light = card.light.contrast(with: tint.light)
+            #expect(dark >= 3, "\(look.name), dark: \(name) on its square is \(dark)")
+            #expect(light >= 3, "\(look.name), light: the symbol on \(name) is \(light)")
+        }
+    }
+
+    /// A button that can't be used yet still says what it is, in muted ink on the grey the system fills it with.
+    @Test(arguments: Look.allCases)
+    func aButtonThatIsOffIsStillRead(_ look: Look) {
+        for dark in [false, true] {
+            for ground in [look.colours.page, look.colours.card] {
+                let fill = Self.blend(LookColour("#767680"), dark ? 0.24 : 0.12, over: ground.colour(dark: dark))
+                let ratio = LookInk.inkMuted.colour(dark: dark).contrast(with: fill)
+                #expect(ratio >= 4.5, "\(look.name), \(dark ? "dark" : "light"): \(ratio)")
+            }
+        }
+    }
+
+    /// The bar with Undo is on the accent wash: its words and Undo are checked with every pair, and this is the mark of a
+    /// problem.
+    @Test(arguments: Look.allCases)
+    func aProblemShowsOnTheUndoBar(_ look: Look) {
+        for dark in [false, true] {
+            let ratio = LookInk.danger.colour(dark: dark).contrast(with: look.colours.accentWash.colour(dark: dark))
+            #expect(ratio >= 3, "\(look.name), \(dark ? "dark" : "light"): \(ratio)")
+        }
+    }
+
+    /// The colour sets the apps draw with are the colours checked here.
+    @Test func theColourSetsAreTheOnesChecked() throws {
+        struct ColourSet: Decodable {
+            struct Entry: Decodable {
+                struct Appearance: Decodable { let value: String }
+                struct Colour: Decodable { let components: [String: String] }
+                let appearances: [Appearance]?
+                let color: Colour
+            }
+            let colors: [Entry]
+        }
+        let tile = Look.standard.colours
+        var sets: [(String, LookPair)] = [
+            ("AccentColor", tile.accent), ("TileInk", tile.accentInk), ("OnTile", tile.onAccent), ("TileWash", tile.accentWash),
+            ("InkMuted", LookInk.inkMuted), ("Ember", LookInk.ember), ("EmberInk", LookInk.emberInk),
+            ("Brass", LookInk.brass), ("BrassInk", LookInk.brassInk), ("Danger", LookInk.danger)
+        ]
+        for (slot, person) in LookInk.people.enumerated() { sets.append(("Person\(slot + 1)", person)) }
+        for catalogue in ["iOS", "macOS", "Widget"] {
+            for (name, pair) in sets {
+                let file = RepositoryRulesTests.repo.appendingPathComponent("Assets/\(catalogue)/Assets.xcassets/\(name).colorset/Contents.json")
+                let read = try JSONDecoder().decode(ColourSet.self, from: Data(contentsOf: file))
+                func hex(_ appearances: [String]) -> String? {
+                    let entry = read.colors.first { ($0.appearances ?? []).map(\.value) == appearances }
+                    guard let parts = entry?.color.components else { return nil }
+                    let digits = ["red", "green", "blue"].compactMap { parts[$0]?.dropFirst(2) }
+                    return "#" + digits.joined()
+                }
+                let light = hex([]), dark = hex(["dark"])
+                #expect(light == pair.light.hex, "\(catalogue), \(name), light")
+                #expect(dark == pair.dark.hex, "\(catalogue), \(name), dark")
+            }
+        }
+    }
+
+    /// Every prominent button in the tint is `.tile`, whose label is read on and off. The red Stop on a dark screen is not
+    /// in the tint.
+    @Test func prominentButtonsShareOneStyle() throws {
+        let own = ["Shared/Views/TileButtonStyle.swift", "Shared/Views/DarkScreen.swift"]
+        for file in try RepositoryRulesTests.swiftFiles(in: ["Shared"]) where !own.contains(where: { file.path.hasSuffix($0) }) {
+            let plain = file.source.contains(".buttonStyle(.borderedProminent)")
+            #expect(!plain, "Use .buttonStyle(.tile) in \(file.path)")
+        }
+    }
+
     /// The accent is the only colour a look may change, and it never takes a meaning's hue.
     @Test func theAccentKeepsClearOfTheFourMeanings() throws {
         for look in Look.allCases {

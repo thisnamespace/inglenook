@@ -1,6 +1,6 @@
 # Button
 
-The system's button, tinted `tile`, with a verb in sentence case. Inglenook has no button style of its own.
+The system's button, tinted `tile`, with a verb in sentence case. Inglenook has no shape or fill of its own.
 
 - **Prominent** (`tile` fill, `on-tile` label): the one action that lets something happen. Confirm, Add, Approve, Unlock. One on a screen at most.
 - **Bordered** (the system's fill, label in the tint): everything else that does something. Add event, Skip, Open Connections.
@@ -15,4 +15,4 @@ You provide the label and the action. Labels say what happens: "Add event", not 
 - The round add button is a toolbar item. The system gives it its shape and material.
 - The preview imitates the current iOS look for mockups. On a device, the system's rendering is the right one.
 
-SwiftUI: `.buttonStyle(.borderedProminent)`, `.bordered` and `.borderless`, with `.controlSize(.large)` for Confirm and Skip, and `role: .destructive` or `role: .cancel` where they apply. Compose: `Button`, `FilledTonalButton`, `TextButton`.
+SwiftUI: `.buttonStyle(.tile)`, which is the system's `.borderedProminent` with its label in `on-tile`, or in `ink-muted` while it is off, `.bordered` and `.borderless`, with `.controlSize(.large)` for Confirm and Skip, and `role: .destructive` or `role: .cancel` where they apply. Compose: `Button`, `FilledTonalButton`, `TextButton`.

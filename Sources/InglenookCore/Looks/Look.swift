@@ -109,6 +109,17 @@ public enum LookInk {
     /// The clash marker is ember, beside its word.
     public static let clash = ember
 
+    /// A family member's six, for a disc with their letter on it. The dark one is mid-toned: it stands out on a card of
+    /// any look and still holds a white letter, so it is also the bar beside an event, in light and in dark.
+    public static let people = [
+        LookPair("#CFE6E4", "#377E81"), LookPair("#F6D9CB", "#AC5F3F"), LookPair("#EFE0B0", "#897123"),
+        LookPair("#E3D6EC", "#8367A5"), LookPair("#D7E4C4", "#5D7D3B"), LookPair("#D5DCE6", "#5F7594")
+    ]
+
+    /// How much of its own colour the square behind a row's symbol has in dark, where the symbol takes the colour. A full
+    /// one for each row was a column of bright squares.
+    public static let squareInDark = 0.2
+
     /// The four meanings' fills, by name, for the hue test.
     public static let meanings: [(name: String, colour: LookPair)] = [
         ("waiting for you", ember), ("leaves this device", brass), ("delete or denied", danger), ("clash", clash)

@@ -34,12 +34,12 @@ Surfaces, text and separators (`plaster`, `plaster-raised`, `plaster-sunk`, `ink
 | `mark-arch` | `#F4F2ED` | `#F4F2ED` | The arch on mark-ground. The same in both themes. |
 | `mark-ember` | `#FF8656` | `#FF8656` | The ember on mark-ground: the part of the speaking mark that moves with the voice. The same in both themes. 3:1 on mark-ground. |
 | `mark-ring` | `#0E5A61` | `#8E8E93` | A 1px ring round the speaking mark. It matches the ground in the light theme and shows in the dark theme, where mark-ground alone is under 3:1 against the page. |
-| `person-1` | `#CFE6E4` | `#1D4A4C` | Family member colour 1 (peacock): avatar disc, on Home and on the Board. Text on it is ink. A colour read from the person's calendar wins where iOS gives one. |
-| `person-2` | `#F6D9CB` | `#5A2F1D` | Family member colour 2 (clay). Text on it is ink. |
-| `person-3` | `#EFE0B0` | `#4D3F10` | Family member colour 3 (straw). Text on it is ink. |
-| `person-4` | `#E3D6EC` | `#44325A` | Family member colour 4 (plum). Text on it is ink. |
-| `person-5` | `#D7E4C4` | `#34481F` | Family member colour 5 (moss). Text on it is ink. |
-| `person-6` | `#D5DCE6` | `#2F3B4D` | Family member colour 6 (slate), and Everyone. Text on it is ink. |
+| `person-1` | `#CFE6E4` | `#377E81` | Family member colour 1 (peacock): avatar disc, on Home and on the Board. Text on it is ink. A colour read from the person's calendar wins where iOS gives one. |
+| `person-2` | `#F6D9CB` | `#AC5F3F` | Family member colour 2 (clay). Text on it is ink. |
+| `person-3` | `#EFE0B0` | `#897123` | Family member colour 3 (straw). Text on it is ink. |
+| `person-4` | `#E3D6EC` | `#8367A5` | Family member colour 4 (plum). Text on it is ink. |
+| `person-5` | `#D7E4C4` | `#5D7D3B` | Family member colour 5 (moss). Text on it is ink. |
+| `person-6` | `#D5DCE6` | `#5F7594` | Family member colour 6 (slate), and Everyone. Text on it is ink. |
 
 ## Type
 

@@ -95,16 +95,11 @@ private struct HomeChoiceRow: View {
 
     var body: some View {
         // One this card no longer offers, as an older version could leave it, reads as nothing chosen.
-        Picker(selection: Binding(get: { model.vault.homeLayout.choice(for: id).flatMap { choices.contains($0) ? $0 : nil } },
-                                  set: { choice in model.update { $0.homeLayout.choose(choice, for: id) } })) {
-            Text("When it helps").tag(HomeChoice?.none)
-            ForEach(choices) { Text($0.value).tag(HomeChoice?.some($0)) }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(id.title).foregroundStyle(Color.primary)
-                if let note { Text(note).font(.footnote).foregroundStyle(Brand.inkMuted) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
+        let chosen = Binding<HomeChoice?>(
+            get: { model.vault.homeLayout.choice(for: id).flatMap { choices.contains($0) ? $0 : nil } },
+            set: { choice in model.update { $0.homeLayout.choose(choice, for: id) } })
+        ChoiceMenuRow(title: id.title, note: note, choices: [HomeChoice?.none] + choices.map { HomeChoice?.some($0) }, chosen: chosen) {
+            $0?.value ?? "When it helps"
         }
         .accessibilityIdentifier("home-shows-\(id.id)")
     }

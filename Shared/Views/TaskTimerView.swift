@@ -75,8 +75,7 @@ private struct TaskTimerRow: View {
                     } label: {
                         Text("Done").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(Brand.onTile)
+                    .buttonStyle(.tile)
                     .accessibilityLabel("Done: \(title ?? "the to-do")")
                 }
                 if !isOnHome || !hasDone {

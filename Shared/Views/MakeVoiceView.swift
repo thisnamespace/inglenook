@@ -128,6 +128,8 @@ private struct VoiceRow: View {
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
                     }
+                    // A button's words are in the middle otherwise, once they take two lines.
+                    .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Image(systemName: "checkmark")
                         .foregroundStyle(Color.accentColor)

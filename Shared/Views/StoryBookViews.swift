@@ -125,7 +125,7 @@ struct StoryPlayView: View {
             Button { if player.isReading { player.stop() } else { player.play(from: player.index == count - 1 ? 0 : nil) } } label: {
                 Text(player.isReading ? "Stop" : "Play").frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.tile)
             .accessibilityIdentifier("story-stop")
             Button { player.step(1) } label: { Text("Next").frame(maxWidth: .infinity, minHeight: 32) }
                 .disabled(player.index >= count - 1)

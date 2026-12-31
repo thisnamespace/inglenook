@@ -181,7 +181,7 @@ struct SitWithMeView: View {
             Text("Start").frame(maxWidth: .infinity)
         }
         // Solid, not glass: a label on glass fails the contrast audit.
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.tile)
         .controlSize(.large)
         .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .padding(.horizontal, 20)
@@ -216,8 +216,7 @@ struct SitWithMeView: View {
                         } label: {
                             Text("I've finished").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(Brand.onTile)
+                        .buttonStyle(.tile)
                         Button {
                             session.cancel()
                         } label: {

@@ -144,9 +144,8 @@ struct CheckInSheet: View {
                             Text(model.checkInStepLine(checkIn).map { "Done: \($0)" } ?? "Done")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.tile)
                         .controlSize(.large)
-                        .foregroundStyle(Brand.onTile)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                     }

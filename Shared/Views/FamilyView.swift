@@ -274,7 +274,7 @@ private struct FamilyMemberSections: View {
                                     problem = result.refused ? result.message : nil
                                 }
                             }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.tile)
                             Button("Decline") { Task { problem = await model.declineFamilyRequest(request.id) } }
                                 .buttonStyle(.bordered)
                         }
