@@ -351,6 +351,8 @@ final class AppModel {
     var reopenScreen: ReopenedScreen?
     /// The tab whose own pages `reopenScreen` opens on.
     var reopenTab = AppTab.today
+    /// When the shopping list was last in use, while it is back after a lock and nothing in it has changed since.
+    @ObservationIgnored var shoppingSince: Date?
     /// The tab to go to for what was put back, until a window has gone there.
     var tabToShow: AppTab?
     /// Something was handed over since Inglenook was unlocked, and it chose the tab (`HandedOver`).

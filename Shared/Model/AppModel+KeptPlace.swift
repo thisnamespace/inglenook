@@ -135,6 +135,7 @@ extension AppModel {
             place.scanKey = packed.scanKey
         }
         placeKeeper.pack(into: &place)
+        shoppingSince = nil
         if place.form == nil, let waiting, !(waiting.isMoney && moneyLockIsOn) { place.form = waiting }
         if place.capture == nil { place.capture = waitingCapture }
         // What isn't on a tab, such as a form put back over them, is on the one in front.
@@ -239,6 +240,7 @@ extension AppModel {
         if kept.cleanUp == nil { kept.scanKey = nil }
         // Anything unsaved comes first, and the list is a tap away.
         if reopenScreen == nil, kept.bringsBackShopping(now: Date()) {
+            shoppingSince = kept.shoppingAt
             reopenScreen = .shopping
             goToReopened(tab)
         }

@@ -53,7 +53,21 @@ extension View {
     /// all the time. It is the one place kept with nothing unsaved in it (Michael's decision, 30 Dec 2026), and all that is
     /// kept is when it was in front.
     func comesBackInTheShop() -> some View {
-        self.keepsPlaceOnLock { place in place.shoppingAt = Date() }
+        modifier(ComesBackInTheShop())
+    }
+}
+
+/// Coming back doesn't start the two hours again, or the list would be there after every lock for good. Ticking or
+/// adding something does, as you are still shopping, and so does opening the list yourself.
+private struct ComesBackInTheShop: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .keepsPlaceOnLock { place in place.shoppingAt = model.shoppingSince ?? Date() }
+            .onChange(of: model.meals.list) { model.shoppingSince = nil }
+            // Going while locked is the lock itself.
+            .onDisappear { if model.state == .unlocked { model.shoppingSince = nil } }
     }
 }
 
