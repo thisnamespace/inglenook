@@ -83,7 +83,7 @@ struct HomeDayView: View {
         .staysOnWhatThereIs()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Brand.page.ignoresSafeArea())
-        .modifier(HomeHeader(sky: HomeSky(scene, darkMode: colorScheme == .dark), date: isLarge ? nil : dateWords(home.deck.moment)))
+        .modifier(HomeHeader(sky: HomeSky(scene, darkMode: colorScheme == .dark, look: model.vault.app.look), date: isLarge ? nil : dateWords(home.deck.moment)))
         // Moves what is on now along, and the sentence at the top, while it is on screen.
         .task {
             now = HomeClock.now

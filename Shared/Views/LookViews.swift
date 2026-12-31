@@ -17,11 +17,7 @@ extension Color {
     /// A look's colour, light or dark with the system's appearance.
     init(look pair: LookPair) {
         #if os(iOS)
-        self.init(uiColor: UIColor { traits in
-            let colour = pair.colour(dark: traits.userInterfaceStyle == .dark)
-            return UIColor(red: CGFloat(colour.red) / 255, green: CGFloat(colour.green) / 255,
-                           blue: CGFloat(colour.blue) / 255, alpha: 1)
-        })
+        self.init(uiColor: UIColor(look: pair))
         #else
         self.init(nsColor: NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
@@ -32,6 +28,39 @@ extension Color {
         #endif
     }
 }
+
+#if os(iOS)
+private extension UIColor {
+    convenience init(look pair: LookPair) {
+        self.init { traits in
+            let colour = pair.colour(dark: traits.userInterfaceStyle == .dark)
+            return UIColor(red: CGFloat(colour.red) / 255, green: CGFloat(colour.green) / 255,
+                           blue: CGFloat(colour.blue) / 255, alpha: 1)
+        }
+    }
+}
+
+/// Gives the window itself a look's tint. An iPad's tab bar takes the window's, and kept the tile for the tab you are on.
+private struct WindowTint: UIViewRepresentable {
+    /// Nil for the app's own.
+    let colour: UIColor?
+
+    func makeUIView(context: Context) -> Holder { Holder() }
+
+    func updateUIView(_ view: Holder, context: Context) { view.colour = colour }
+
+    final class Holder: UIView {
+        var colour: UIColor? {
+            didSet { window?.tintColor = colour }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            window?.tintColor = colour
+        }
+    }
+}
+#endif
 
 extension BrandLook {
     /// Sets the colours and titles of a look. Standard clears them all, so nothing is overridden.
@@ -48,7 +77,8 @@ extension BrandLook {
 
 /// The page behind a Form or List. With Standard it sets no colour; with another look it hides the
 /// system's page and puts the look's behind it. Rows take the look's card through `lookRows()`. In a wide
-/// window it keeps the rows to a width that reads well, in every look (`keptToReadingWidth`).
+/// window it keeps the rows to a width that reads well, in every look (`keptToReadingWidth`). The header over it is solid,
+/// so no row shows through the title.
 private struct LookPage: ViewModifier {
     func body(content: Content) -> some View {
         let setsPage = BrandLook.shared.page != nil
@@ -63,6 +93,7 @@ private struct LookPage: ViewModifier {
             .disclosureGroupStyle(OpensInPlace())
             #endif
             .keptToReadingWidth()
+            .solidHeader()
     }
 }
 
@@ -95,6 +126,14 @@ private struct LookRoot: ViewModifier {
     func body(content: Content) -> some View {
         content
             .tint(BrandLook.shared.accent)
+            // `Color.accentColor` as well, which the tint alone leaves as the tile.
+            .accentColor(BrandLook.shared.accent)
+            #if os(iOS)
+            .background {
+                let look = model.vault.app.look
+                WindowTint(colour: look.setsAccent ? UIColor(look: look.colours.accent) : nil).accessibilityHidden(true)
+            }
+            #endif
             .preferredColorScheme(scheme)
             .onChange(of: model.vault.app.look, initial: true) { _, look in
                 BrandLook.shared.apply(look)
@@ -173,28 +212,6 @@ struct LookSettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(look == chosen ? .isSelected : [])
-                    // On the look tapped: on the page, an iPad opened it at the foot of the screen, far from it.
-                    .confirmationDialog("Use its voice too?", isPresented: Binding(
-                        get: { asking == look },
-                        set: { if !$0 { asking = nil } }), titleVisibility: .visible) {
-                        let offer = offers(for: look)
-                        if let woman = offer.woman.changes {
-                            Button("The woman's voice, \(woman.name)") {
-                                use(look)
-                                useVoice(woman)
-                            }
-                        }
-                        if let man = offer.man.changes {
-                            Button("The man's voice, \(man.name)") {
-                                use(look)
-                                useVoice(man)
-                            }
-                        }
-                        Button("Just the look, and keep my voice") { use(look) }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("Any look works with any voice, and you can change it in Look and voice, under your face on Home.")
-                    }
                     hearIt(look)
                 } footer: {
                     if look == Look.allCases.last {
@@ -205,6 +222,27 @@ struct LookSettingsView: View {
             }
         }
         .pushedTitle(SettingsPlace.look.title)
+        // An alert, in the middle of the sheet. A dialog opened beside the look on an iPad, and past the sheet's edge.
+        .alert("Use its voice too?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
+               presenting: asking) { look in
+            let offer = offers(for: look)
+            if let woman = offer.woman.changes {
+                Button("The woman's voice, \(woman.name)") {
+                    use(look)
+                    useVoice(woman)
+                }
+            }
+            if let man = offer.man.changes {
+                Button("The man's voice, \(man.name)") {
+                    use(look)
+                    useVoice(man)
+                }
+            }
+            Button("Just the look, and keep my voice") { use(look) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Any look works with any voice, and you can change it in Look and voice, under your face on Home.")
+        }
         .lookPage()
     }
 

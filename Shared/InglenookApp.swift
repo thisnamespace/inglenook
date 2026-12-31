@@ -618,9 +618,8 @@ struct LockView: View {
                 .frame(maxWidth: .infinity)
         }
         // Solid, not glass: a label on glass fails the contrast audit.
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.tile)
         .buttonBorderShape(.capsule)
-        .foregroundStyle(Brand.onTile)
         .controlSize(.large)
     }
 }

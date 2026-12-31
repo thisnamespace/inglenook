@@ -392,7 +392,7 @@ struct HomeTurnRows: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(waiting.sentence).fixedSize(horizontal: false, vertical: true)
             Button("Do it") { Task { await model.confirmAbility(turnID) } }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tile)
                 .accessibilityLabel("Do it: \(waiting.sentence)")
                 .accessibilityIdentifier("home-ability-do")
             Button("Not now") { model.homeAbilitySession.close(turnID) }.buttonStyle(.borderless)

@@ -744,19 +744,14 @@ struct ConnectorView: View {
             if grant.access == .readWrite && !writeTools.isEmpty {
                 Section {
                     ForEach(writeTools) { tool in
-                        Picker(tool.summary, selection: Binding(
+                        // Deletes and anything that leaves the house always ask (rule 4).
+                        ChoiceMenuRow(title: tool.summary, choices: tool.mayRunWithoutAsking ? Approval.allCases : [.ask, .never], chosen: Binding(
                             get: { grant.approval(for: tool.id) },
                             set: { choice in
                                 var next = grant
                                 next.approvals[tool.id] = choice == .ask ? nil : choice
                                 Task { await model.setGrant(next, for: manifest.id) }
-                            })) {
-                            // Deletes and anything that leaves the house always ask (rule 4).
-                            ForEach(tool.mayRunWithoutAsking ? Approval.allCases : [.ask, .never], id: \.self) {
-                                Text($0.label).tag($0)
-                            }
-                        }
-                        .tint(Brand.inkMuted)
+                            })) { $0.label }
                     }
                     if writeTools.contains(where: { grant.approval(for: $0.id) == .allowAndTell }) {
                         Toggle("Cloud AI may too", isOn: Binding(

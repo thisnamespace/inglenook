@@ -1,3 +1,4 @@
+import InglenookCore
 import SwiftUI
 
 /// Used instead of ContentUnavailableView, whose title doesn't fully follow Dynamic Type
@@ -172,14 +173,13 @@ struct HostRow: View {
     }
 }
 
-/// A label and an address, such as a Home Assistant's. Side by side they are on one line, with a long
+/// A label and an address, such as a Home Assistant's. On an iPhone the address is under the label, whole, at every text
+/// size. Where there is room they are side by side on one line, with a very long
 /// address shortened in the middle: iOS hyphenated one like a word when it wrapped
 /// ("homeassistant.loc-al:8123"), which reads as a different address (Michael, 27 Dec 2026: never
-/// split a word with a hyphen). At the largest text sizes it wraps at a dot instead, whole, since
-/// little was left of one cut in the middle (30 Dec 2026). VoiceOver hears it whole, and the row
+/// split a word with a hyphen). Under the label it wraps at a dot instead. VoiceOver hears it whole, and the row
 /// leads to a screen with all of it.
 struct AddressRow: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
     let label: String
     let address: String
@@ -193,8 +193,8 @@ struct AddressRow: View {
             AddressScreen(title: label, address: address)
         } label: {
             Group {
-                // Stacked where a narrow row has too little room beside the label, as `ValueRow` is.
-                if typeSize.isAccessibilitySize, widthClass == .compact {
+                // Every one alike, so two in a list don't differ by how long they are.
+                if widthClass == .compact {
                     VStack(alignment: .leading) {
                         Text(label)
                         Text(address.addressesKeptWhole)
@@ -336,6 +336,7 @@ struct SettingsRow: View {
 
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 29
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         // The square stops growing at 44 points, so the words keep the room at the largest sizes.
@@ -343,12 +344,12 @@ struct SettingsRow: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: side * 0.55, weight: .medium))
-                // White on the tile in light, dark on it in dark, where the tile's colour is the
-                // lighter one: white there is hard to see.
-                .foregroundStyle(Surface.card)
+                // White on the colour in light. In dark the symbol has the colour and the square is quiet: the colours
+                // are bright there, and a square of one for every row glared.
+                .foregroundStyle(colorScheme == .dark ? tint : Surface.card)
                 .frame(width: side, height: side)
                 // A flat fill: the brand uses no gradients (docs/design/brand.md).
-                .background(tint, in: RoundedRectangle(cornerRadius: side * 0.24))
+                .background(tint.opacity(colorScheme == .dark ? LookInk.squareInDark : 1), in: RoundedRectangle(cornerRadius: side * 0.24))
                 .accessibilityHidden(true)
             if typeSize.isAccessibilitySize {
                 // No room for the value beside the name: it goes underneath, and neither breaks mid-word.

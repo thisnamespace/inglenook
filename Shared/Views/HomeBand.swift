@@ -12,8 +12,8 @@ struct HomeSky {
     /// Light words go on it.
     let isDark: Bool
 
-    init(_ scene: HomeScene, darkMode: Bool) {
-        let picture = HomeSkyColours(scene, darkMode: darkMode)
+    init(_ scene: HomeScene, darkMode: Bool, look: Look) {
+        let picture = HomeSkyColours(scene, darkMode: darkMode, look: look)
         isDark = picture.isDark
         sky = Self.colour(picture.sky)
         orb = Self.colour(picture.orb)
@@ -30,6 +30,7 @@ struct HomeSky {
 }
 
 struct HomeBand: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     let scene: HomeScene
     let headline: HomeHeadline
@@ -43,7 +44,7 @@ struct HomeBand: View {
     let open: (() -> Void)?
 
     var body: some View {
-        let sky = HomeSky(scene, darkMode: colorScheme == .dark)
+        let sky = HomeSky(scene, darkMode: colorScheme == .dark, look: model.vault.app.look)
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let open {

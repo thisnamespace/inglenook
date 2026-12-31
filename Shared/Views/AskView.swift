@@ -417,9 +417,8 @@ struct ConversationThread: View {
                         Label("Sort into tasks", systemImage: "list.bullet")
                     }
                     // Solid, not glass or a tint, for the contrast audit.
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tile)
                     .buttonBorderShape(.capsule)
-                    .foregroundStyle(Brand.onTile)
                     .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
                 }
                 StopReadingButton()

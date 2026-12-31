@@ -6,7 +6,7 @@ import UIKit
 import AppKit
 #endif
 
-// What just happened, floating above the foot of the screen on the system's glass, with Undo where there is one. It
+// What just happened, floating above the foot of the screen, with Undo where there is one. It
 // takes the place of an alert that had to be dismissed before anything else could be done. There is one at a time:
 // a new one takes the place of the last. It goes by itself (`ResultTime`), and what it said then stands.
 
@@ -172,6 +172,7 @@ private struct ResultBar: View {
                         undo()
                     }
                     .buttonStyle(.borderless)
+                    .tint(Brand.tileInk)
                     .frame(minWidth: 44, minHeight: 44)
                 }
                 Button {
@@ -191,7 +192,8 @@ private struct ResultBar: View {
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .padding(.vertical, 4)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        // Solid, and in the look's own tint. On glass, Undo and the words took on the colour of whatever was behind them.
+        .background(Brand.tileWash, in: .rect(cornerRadius: 22))
     }
 }
 

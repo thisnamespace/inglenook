@@ -263,6 +263,7 @@ private struct HomeSecureCard: View {
             .lookPage()
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
         .task(id: watching) {
             guard let watch = watching else { return }
             let ended = await model.watchHome(watch)
@@ -375,6 +376,7 @@ private struct HomeAutomationCard: View {
                 .lookPage()
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
     }
 }
 

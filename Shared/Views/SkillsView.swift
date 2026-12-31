@@ -87,8 +87,7 @@ struct SkillRow: View {
                 switch skill.status {
                 case .proposed, .paused:
                     Button("Approve") { model.setSkillStatus(skill.id, .approved) }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(Brand.onTile)
+                        .buttonStyle(.tile)
                         .disabled(!problems.isEmpty)
                     // Always there on a proposal, so one that can't be approved can still be sent away.
                     // A paused skill is deleted with a swipe or a long press, as before.

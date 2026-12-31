@@ -65,6 +65,51 @@ struct TickRow: View {
     }
 }
 
+/// One of a list of things that each have a choice: its name, the choice under it, and a tap anywhere for the menu. The
+/// system's picker puts a short choice beside the name and a long one under it, so rows of one list differed.
+struct ChoiceMenuRow<Choice: Hashable>: View {
+    let title: String
+    var note: String?
+    let choices: [Choice]
+    @Binding var chosen: Choice
+    /// What a choice is called.
+    let name: (Choice) -> String
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $chosen) {
+                ForEach(choices, id: \.self) { Text(name($0)).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.primary)
+                    if let note { Text(note).font(.footnote).foregroundStyle(Brand.inkMuted) }
+                    Text(name(chosen)).foregroundStyle(Brand.inkMuted)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Brand.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        #if os(macOS)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        #endif
+        .accessibilityLabel(title)
+        .accessibilityValue(name(chosen))
+    }
+}
+
 /// The one prominent button on a page of set-up. Solid, not glass: a label on glass fails the contrast audit.
 struct MainButton: View {
     let title: String
@@ -82,9 +127,8 @@ struct MainButton: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 440)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.tile)
         .buttonBorderShape(.capsule)
-        .foregroundStyle(Brand.onTile)
         .controlSize(.large)
         .frame(maxWidth: .infinity)
     }

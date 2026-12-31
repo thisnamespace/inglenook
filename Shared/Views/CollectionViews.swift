@@ -62,7 +62,7 @@ struct AllCollectionsView: View {
                     EmptyState(title: "No collections yet", systemImage: "square.stack.3d.up",
                                message: "Lego, stickers, records: what someone has, what they'd like and what's still to find.")
                     Button("Start one", systemImage: "plus") { starting = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.tile)
                         .controlSize(.large)
                         .frame(maxWidth: .infinity)
                 } else {

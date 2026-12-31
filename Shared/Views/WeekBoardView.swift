@@ -206,6 +206,8 @@ private struct WeekEventCard: View {
             RoundedRectangle(cornerRadius: 2)
                 .fill(Brand.person(EventRowStyle.colourSlot(for: event.person, among: model.vault.people)))
                 .frame(width: 4)
+                // The deeper of their two colours in light as well: the pale one hardly shows as a bar.
+                .environment(\.colorScheme, .dark)
             VStack(alignment: .leading, spacing: 1) {
                 Text(time).font(.caption.monospacedDigit()).foregroundStyle(Brand.inkMuted)
                 Text(event.title).font(.footnote.weight(.semibold)).lineLimit(4)

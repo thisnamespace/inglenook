@@ -36,7 +36,7 @@ Controls are the system's:
 
 | Component here | SwiftUI |
 | --- | --- |
-| Confirm | `Button` with `.buttonStyle(.borderedProminent)` |
+| Confirm | `Button` with `.buttonStyle(.tile)`: the system's `.borderedProminent`, with a label that reads in dark and while it is off |
 | Skip, Add event | `.buttonStyle(.bordered)` |
 | Cancel, Not now | `.buttonStyle(.borderless)` or `role: .cancel` |
 | Delete | `role: .destructive`, in a swipe action or a context menu |
@@ -65,9 +65,9 @@ House rules that still apply:
 - Keep `EmptyState`, `FooterText`, `SectionHeader` and `ValueRow` in place of the system views that fail the accessibility audit.
 - A result or an error is a `NoticeRow` in the list or the `resultBanner` at the foot of the screen, not an alert. The bar is one for the whole app (`ResultDesk`): it goes by itself, hides while something is typed, and a new line takes the place of the last. A screen with rows or forms that add, tick off or delete has `saysWhatHappened` once. Every screen has one way out, at the top left and never turned off: `wayOut`, with Close on a sheet that only shows something, Cancel on a form, which asks before it drops what was typed, and Back named where iOS draws none. What a form is for is `saveButton`, which stays on and says what is missing. A long explanation goes behind `HowThisWorksLink`, and the footer keeps to a sentence.
 - A row with a label and a value side by side stacks them at the accessibility text sizes (`dynamicTypeSize.isAccessibilitySize`), or the words break letter by letter on an iPhone.
-- Glass comes from the system: `.glassEffect` for a floating control Inglenook draws (the Ask field, the result banner). Nothing else. The one primary button on a full-screen moment is `.borderedProminent`, not `.glassProminent`: a label on glass fails the contrast audit.
+- Glass comes from the system: `.glassEffect` for a floating control Inglenook draws (the Ask field). Nothing else. The result banner is solid, on `tile-wash`, so Undo reads over anything. The one primary button on a full-screen moment is `.tile`, not `.glassProminent`: a label on glass fails the contrast audit.
 - The foot with Talk, on home, To do and the Board, is opaque in the page's colour, so it goes in `.safeAreaInset(edge: .bottom, spacing: 0)`, inside the navigation stack: around the stack, the end of a short screen sits under it.
-- A header painted in the page's colour (`solidHeader`) hides the system's top scroll edge effect. With both, the effect paints on below the bar and covers what is there.
+- A header painted in the page's colour (`solidHeader`) hides the system's top scroll edge effect. Every Form and List has one through `lookPage()`. With both, the effect paints on below the bar and covers what is there.
 - Any other control pinned over a list (the Ask field, Start on Sit with me) goes in `.safeAreaBar(edge: .bottom)`, not `.safeAreaInset`: the list then fades out under it as it does under the tab bar, and nothing reads through.
 
 ## Compose (Android, Material 3)

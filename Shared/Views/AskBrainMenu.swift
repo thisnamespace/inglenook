@@ -35,9 +35,9 @@ struct AskBrainMenu: View {
         let kinds = BrainRouting.configured(in: vault).filter { model.canRun($0) || $0 == current.kind }
         let isChosen = model.choosesModel(current.kind)
         let name = isChosen ? "\(current.kind.name), the model chosen for you" : BrainRouting.label(current, in: vault)
+        // No headings: iOS draws them too faint to read, and every row says what it is.
         Menu {
             Group {
-                Text("Who answers")
                 ForEach(kinds, id: \.self) { kind in
                     let models = BrainRouting.models(for: kind, in: vault)
                     if models.count > 1 || kind.usesYourKey {
@@ -60,11 +60,8 @@ struct AskBrainMenu: View {
                 Button("Add or change an AI", systemImage: "gearshape") { opened = .brains }
             }
             Divider()
-            Group {
-                Text("Looking things up")
-                Button { opened = .web } label: {
-                    Label(webWords, systemImage: "globe")
-                }
+            Button { opened = .web } label: {
+                Label(webWords, systemImage: "globe")
             }
         } label: {
             if symbolOnly {

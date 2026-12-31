@@ -107,7 +107,7 @@ struct SelectionActionBar<Actions: View>: View {
             }
             actions
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.tile)
         .controlSize(.large)
         .padding(.horizontal)
         .padding(.vertical, 8)

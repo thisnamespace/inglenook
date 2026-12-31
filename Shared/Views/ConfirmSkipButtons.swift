@@ -19,8 +19,7 @@ struct ConfirmSkipButtons: View {
             Button(action: onConfirm) {
                 Text(confirmTitle).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .foregroundStyle(Brand.onTile)
+            .buttonStyle(.tile)
 
             Button(action: onSkip) {
                 Text("Skip").frame(maxWidth: .infinity)

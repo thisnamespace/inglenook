@@ -47,6 +47,7 @@ struct RoughDaySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
         .sheet(item: $distressCard) { _ in DistressCardView(carryOn: nil) }
     }
 
