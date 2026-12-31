@@ -199,6 +199,7 @@ struct CheckInDayEditor: View {
             .wayOut(.cancel(hasChanges: hasChanges))
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
     }
 
     /// The picked time on the entry's own day.

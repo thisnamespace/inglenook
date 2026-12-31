@@ -82,7 +82,8 @@ struct OpensInPlace: DisclosureGroupStyle {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Brand.inkMuted)
+                    // As grey as the chevron iOS draws on the rows around it.
+                    .foregroundStyle(Color(uiColor: .tertiaryLabel))
                     .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
                     .accessibilityHidden(true)
             }

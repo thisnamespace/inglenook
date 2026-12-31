@@ -84,6 +84,7 @@ struct DayShareSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .solidSheet()
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 520)
         #endif
