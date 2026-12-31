@@ -53,9 +53,11 @@ public struct VisitPlan: Sendable, Hashable, Identifiable {
     public var nothingFound: Bool { visitor.allergyLine != nil && !meals.isEmpty && serious.isEmpty }
 
     /// The one warning on home's card: "Allergic to nuts", then the first dish on the plan that isn't safe for them, in
-    /// the check's own words, and how many more there are. Their page has each of them. Nil with nothing to say.
+    /// the check's own words, and how many more there are. What is known to be in a dish comes before a dish nobody
+    /// could check, whichever meal is sooner. Their page has each of them. Nil with nothing to say.
     public var warning: String? {
-        let found = serious.flatMap { dish in dish.allergies.filter(\.isSerious).map { "\(dish.title). \($0.text)" } }
+        let all = serious.flatMap { dish in dish.allergies.filter(\.isSerious).map { (known: $0.kind == .allergy, words: "\(dish.title). \($0.text)") } }
+        let found = (all.filter(\.known) + all.filter { !$0.known }).map(\.words)
         var parts = visitor.allergyLine.map { [$0 + (found.isEmpty ? "" : ".")] } ?? []
         if let first = found.first { parts.append(first) }
         if found.count > 1 { parts.append("\(found.count - 1) more to look at.") }

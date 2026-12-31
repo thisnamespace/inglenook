@@ -48,6 +48,7 @@ struct HomeDayMatterCard: View {
                     Section {
                         ForEach(visits.prefix(2)) { visit in NoticeRow(BookedVisits.line(visit, calendar: .current)) }
                     }
+                    .lookRows()
                 }
             }
         default: EmptyView()
