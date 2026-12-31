@@ -16,10 +16,17 @@ struct AnswerBadge: View {
         AskAttribution.hasNoBrain(exchange) ? nil : AskAttribution.written(exchange)
     }
 
+    /// "Claude Sonnet 5.6": all that the badge shows of a brain's answer. Where it went is a tap away.
+    private var short: String? {
+        guard !AskAttribution.hasNoBrain(exchange), let brain = exchange.brain else { return nil }
+        let name = WebSearch.searcher(brain.kind) ?? brain.kind.name
+        return [name, SizeWords.badge(result.usage?.model ?? brain.model, brain.kind)].compactMap { $0 }.joined(separator: " ")
+    }
+
     var body: some View {
         Button(action: open) {
             HStack(spacing: 6) {
-                BoundaryBadge(leavesTo: result.sentTo, by: by)
+                BoundaryBadge(leavesTo: result.sentTo, by: by, showing: short)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Brand.inkMuted)
@@ -69,6 +76,7 @@ extension WhatWasSent {
 
     @MainActor private static func sent(for exchange: AppModel.Exchange, _ result: AppModel.AskResult, isPrivate: Bool) -> WhatWasSent {
         if let sent = exchange.web?.sent, let kind = exchange.web?.searcher { return .webSearch(sent, with: kind, isPrivate: isPrivate) }
+        if let turn = exchange.everyday, result.sentTo != nil { return .everyday(searched: turn.searched, removed: result.removed, isPrivate: isPrivate) }
         if result.sentTo == ConnectorManifest.appleWeatherDestination { return .weather(named: exchange.weather?.named == true) }
         if exchange.weather != nil, result.sentTo != nil { return .placeNotFound }
         if HomeAbilitySession.shared.turns[exchange.id] != nil { return .home }

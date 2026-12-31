@@ -305,6 +305,8 @@ final class AppModel {
         var costNote: String?
         /// The model chosen for it, with Choose the model for me (`AppModel+Sizes.swift`). In memory only.
         var sized: SizedBrain?
+        /// It went to the everyday lane, with what goes under its answer (`AppModel+Everyday.swift`). In memory only.
+        var everyday: EverydayTurn?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -2302,12 +2304,20 @@ final class AppModel {
         // Something the family's own home can tell or do, such as what to watch or a photo: matched here, and no brain off
         // this phone is asked or told. One about steps or their books isn't for the home.
         if feature == .ask, brain == nil, !aboutHealth, !aboutBooks, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // Anything that isn't about the family goes to Claude's everyday lane, which is told nothing of theirs
+        // (`AppModel+Everyday.swift`).
+        // One asked again of Claude, such as of a stronger model, is in the lane it was in.
+        let mayBeEveryday = feature == .ask && (brain == nil || brain?.kind == .claude) && !aboutHealth && !aboutBooks
+        if mayBeEveryday, answerWhatEverydaySent(asked, exchange: exchange.id, spoken: spoken) { return }
+        let isEveryday = mayBeEveryday && goesEveryday(asked, settings: settings, exchange: exchange.id, from: way, handedOver: handedOver)
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
-        if feature == .ask, brain == nil, !aboutHealth, !aboutBooks,
+        if mayBeEveryday, brain == nil, !isEveryday,
            await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A spending limit, looked at before anything goes. The question waits in the thread with the ways on.
-        let history = aboutBooks ? [] : conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
+        let history = aboutBooks ? [] : isEveryday ? everydayHistory(before: exchange.id, brain: settings.kind)
+            : conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
+        if isEveryday { setEveryday(EverydayTurn(), for: exchange.id) }
         let guess = CostEstimate.question(characters: asked.count + history.reduce(0) { $0 + $1.text.count })
         // Choose the model for me: another model of the same company at most, so who is asked and what it sees are as they were.
         let sized = await sizedBrain(for: asked, feature: feature, tapped: brain, history: history, guess: guess, handedOver: handedOver)
@@ -2331,11 +2341,24 @@ final class AppModel {
             // or a screen's such as Break this down, whose price goes as a label (rule 4).
             let answered = try await askSized(sized, settings, turn: exchange.id, guess: guess) { settings, handsUp in
                 awayWork.maySpend(away?.row.id, AwaySpending(settings, for: CostFeature(feature), guess: guess))
-                return try await ask(asked, feature: feature, using: settings,
-                              history: history,
+                var told = history
+                var spentAlready = CostSum()
+                if isEveryday {
+                    let everyday = try await askEveryday(asked, using: settings, exchange: exchange.id, history: history, spoken: spoken,
+                                                         handedOver: handedOver, sendMark: mark, away: away, handsUp: handsUp,
+                                                         progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: spoken) })
+                    guard everyday.handedBack else { return everyday.result }
+                    // It needs the family's own things, so the family's lane answers, once.
+                    told = conversation.history(brain: settings.kind, policy: policy)
+                    spentAlready = everyday.result.spent
+                }
+                var answered = try await ask(asked, feature: feature, using: settings,
+                              history: told,
                               consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
                               aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, away: away, handsUp: handsUp,
                               progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: !waitsForQuestion) })
+                answered.spent.add(spentAlready)
+                return answered
             } holds: { settings in
                 holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: settings, handedOver: handedOver),
                              spoken: spoken)
@@ -2361,7 +2384,9 @@ final class AppModel {
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
             if spoken || vault.readAnswersAloud {
-                AnswerSpeaker.shared.finish(SpokenAnswer.words(result.reply, waiting: result.readBack == nil ? result.proposed.count : 0), of: exchange.id, voice: vault.voice)
+                // An everyday answer may be laid out in lists and headings, which are read as plain words.
+                let said = exchanges[index].everyday == nil ? result.reply : AnswerText.plain(result.reply)
+                AnswerSpeaker.shared.finish(SpokenAnswer.words(said, waiting: result.readBack == nil ? result.proposed.count : 0), of: exchange.id, voice: vault.voice)
             }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
@@ -2425,6 +2450,12 @@ final class AppModel {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].brain = sized.settings
         exchanges[index].sized = sized
+    }
+
+    /// Whether a turn went to the everyday lane, and what goes under its answer (`AppModel+Everyday.swift`).
+    func setEveryday(_ turn: EverydayTurn?, for id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].everyday = turn
     }
 
     /// The dinners under a turn, as they are offered, chosen and taken back.
@@ -2509,8 +2540,9 @@ final class AppModel {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
               exchanges[index].result == nil, exchanges[index].partial != words else { return }
         exchanges[index].partial = words
+        // An everyday answer that wasn't asked aloud may be laid out in lists, so it is read once it is whole.
         // Read out as it comes too, so a spoken question is answered from the first sentence.
-        if aloud, spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
+        if aloud, spoken || (vault.readAnswersAloud && exchanges[index].everyday == nil) { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
     }
 
     /// Says on screen, and on the dimmed call screen, what is being done.
@@ -2810,6 +2842,7 @@ final class AppModel {
                                 sawHealth: result.sawHealth || result.sawMail || result.staysHere, at: exchange.at)
             kept.spent = result.spent
             kept.plainly = exchange.plainly ? true : nil
+            kept.everyday = exchange.everyday != nil ? true : nil
             return kept
         }
         // Kept with labels such as "Child B" in place of names, and the names put back on restore.
@@ -2852,6 +2885,7 @@ final class AppModel {
                                 pasted: turn.pasted, at: turn.at)
             back.wasPutBack = true
             back.plainly = turn.plainly == true
+            if turn.everyday == true { back.everyday = EverydayTurn() }
             return back
         }
         readAgain()
@@ -2942,7 +2976,7 @@ final class AppModel {
     /// True once a turn of this conversation was answered from something another person wrote,
     /// such as an invitation. The brain's own replies go back to it as history, so later turns
     /// are treated the same way until the conversation starts afresh.
-    @ObservationIgnored private var threadSawOthers = false
+    @ObservationIgnored var threadSawOthers = false
 
     /// The last search this conversation sent, after the shield: the only thing a follow-up such
     /// as "what about under £20?" builds on, and all Apple's model sees of the thread when it decides.
