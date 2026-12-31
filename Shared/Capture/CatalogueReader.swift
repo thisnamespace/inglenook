@@ -165,12 +165,13 @@ actor CatalogueReader {
         return Words(text: lines.map(\.text).joined(separator: "\n"), scanned: lines)
     }
 
-    /// Where each letter of a page's words is.
+    /// Where each letter of a page's words is. By selecting it: `characterBounds(at:)` has given the place of
+    /// another letter since iOS 18 (Apple's FB14843671), which ran two captions on one row together.
     private static func letters(on page: PDFPage, _ sheet: Sheet) -> (Int) -> PageBox? {
         let count = page.numberOfCharacters
         return { index in
-            guard index < count else { return nil }
-            let bounds = page.characterBounds(at: index)
+            guard index < count, let letter = page.selection(for: NSRange(location: index, length: 1)) else { return nil }
+            let bounds = letter.bounds(for: page)
             return bounds.isEmpty ? nil : sheet.box(bounds)
         }
     }

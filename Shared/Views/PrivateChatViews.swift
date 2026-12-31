@@ -148,6 +148,7 @@ struct PrivateChatIntro: View {
         Section {
             if model.exchanges.isEmpty {
                 EmptyState(title: PrivateChatWords.title, systemImage: "eye.slash", message: PrivateChatWords.goes)
+                    .id("start")
             }
             ForEach(lines, id: \.self) { line in
                 Text(line)
@@ -162,6 +163,8 @@ struct PrivateChatIntro: View {
 
 /// How the last private chat ended, until it has been read or something else is asked.
 struct PrivateEndedRow: View {
+    /// Its name in the thread, to scroll to.
+    static let top = "private-ended"
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -169,6 +172,7 @@ struct PrivateEndedRow: View {
             Section {
                 NoticeRow(ended.words, kind: .note)
                     .accessibilityIdentifier("private-ended")
+                    .id(Self.top)
                 Button("OK") { model.privateEnded = nil }
                     .accessibilityIdentifier("private-ended-ok")
             }

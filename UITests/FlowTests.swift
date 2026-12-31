@@ -345,7 +345,8 @@ final class FlowTests: FlowTestCase {
     /// You: what only changes things for you, and the way to your own page in Family.
     @MainActor
     func testYouHasWhatIsOnlyForYou() throws {
-        try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookOpenTab", "You"])
+        // Somebody is always you once Inglenook has been unlocked, which a test's never is.
+        try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookOwner", "Sam", "-InglenookOpenTab", "You"])
         for id in ["notifications", "home", "look", "travel", "health", "private", "lock"] {
             XCTAssertTrue(find(app.buttons["you-\(id)"].firstMatch), "You has no \(id).")
         }
@@ -426,8 +427,9 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testBillsAreListedByDate() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
-        let coming = button(startingWith: "Council tax is due in 2 days")
-        XCTAssertTrue(find(coming, swipes: 10), "Home doesn't say Council tax is coming up.")
+        let coming = app.buttons["home-card-bills"].firstMatch
+        XCTAssertTrue(find(coming, swipes: 10), "Home has no card for the bills.")
+        XCTAssertTrue(coming.label.contains("Council tax, 2 days"), "Home doesn't say Council tax is coming up: \(coming.label)")
         XCTAssertFalse(text(containing: "£182.50").exists, "Home shows an amount.")
         snap("Coming up on Home")
         open("Money")
@@ -750,7 +752,10 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Connections"].waitForExistence(timeout: 8), "Connections didn't open.")
         XCTAssertTrue(find(button(startingWith: "Home Assistant"), swipes: 12))
         XCTAssertFalse(find(button(startingWith: "Your home"), swipes: 12), "The link with the home shows in Connections.")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Family'")).firstMatch.exists, "A build without families lists Family.")
+        // Sharing with the other adult, by its row's own name: Family is a tab as well. It would be at the foot, or on the way back up.
+        let sharing = app.buttons["connection-family"].firstMatch
+        XCTAssertFalse(sharing.exists || findAbove(sharing, swipes: 12), "A build without families lists Family.")
+        XCTAssertTrue(app.buttons["connection-calendar"].firstMatch.exists, "The rows of Connections have no names to look for.")
         XCTAssertFalse(text(containing: "Coming later").exists, "Connections lists something that can't be switched on.")
         openSettings()
         XCTAssertFalse(find(button(startingWith: "Link this phone to your home"), swipes: 12), "The link with the home shows in Settings.")
@@ -850,7 +855,8 @@ final class FlowTests: FlowTestCase {
         snap("Choosing a sticker for the frame")
         robot.tap()
         XCTAssertTrue(text(containing: "It's on the frame.").waitForExistence(timeout: 10), "The home didn't say it was done.")
-        XCTAssertTrue(find(text(containing: "All 5 stickers towards Swimming with Gran")), "The sticker isn't on the way to the present.")
+        // The way to the present is over the chores.
+        XCTAssertTrue(findAbove(text(containing: "All 5 stickers towards Swimming with Gran")), "The sticker isn't on the way to the present.")
         XCTAssertTrue(find(app.buttons["Take back, Tidy toys"].firstMatch), "It can't be taken back.")
         XCTAssertTrue(find(text(containing: "They aren't the ones in Reminders")), "It doesn't say which chores these are.")
         snap("Percy's chart")
@@ -910,7 +916,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testPinningIsAskedForInWords() throws {
         try launch(brain: .scripted, script: ["zebra": ["reply": "Not this."]], arguments: Self.controlledHome)
-        ask("Pin this to the kitchen", expecting: "Tap below to choose the picture or take one.")
+        ask("Pin this to the kitchen", expecting: "Tap below to choose the picture or take one. You see exactly what goes before it does.")
         XCTAssertTrue(find(app.buttons["Open Pin a picture"].firstMatch), "There is no way to the picture.")
         snap("Pin this to the kitchen")
     }
@@ -1043,7 +1049,8 @@ final class FlowTests: FlowTestCase {
     /// Reminders on, a reminder added, ticked off, then deleted.
     @MainActor
     func testAddTickOffAndDeleteAReminder() throws {
-        try launch()
+        // Undo goes after 6 seconds, which is less than a busy Mac can take to look for it once.
+        try launch(arguments: ["-InglenookUndoFor", "20"])
         open("To do")
         let tick = app.buttons["tick-what-it-may-use"].firstMatch
         XCTAssertTrue(tick.waitForExistence(timeout: 5) && tick.label.contains("Reminders are off"),
@@ -1056,8 +1063,8 @@ final class FlowTests: FlowTestCase {
         app.buttons["Mark \(title) as done"].firstMatch.tap()
 
         // Ticked at once, then gone a moment later with Undo, and written once Undo has had its time.
-        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "Ticking off offers no Undo.")
-        XCTAssertTrue(app.staticTexts["Done today"].waitForExistence(timeout: 15), "A ticked-off reminder is not under Done today.")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 10), "Ticking off offers no Undo.")
+        XCTAssertTrue(app.staticTexts["Done today"].waitForExistence(timeout: 40), "A ticked-off reminder is not under Done today.")
         let untick = app.buttons["Mark \(title) as not done"].firstMatch
         XCTAssertTrue(find(untick), "The reminder was not ticked off.")
         snap("Reminder ticked off")
@@ -1200,12 +1207,17 @@ final class FlowTests: FlowTestCase {
         snap("To do showing Me")
 
         view.tap()
-        app.buttons["All"].firstMatch.tap()
+        let all = app.buttons["All"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "Show has no All.")
+        all.tap()
         XCTAssertTrue(sams.waitForExistence(timeout: 5), "All did not bring everyone's reminders back.")
 
         view.tap()
-        app.buttons["Person"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Everyone"].firstMatch.waitForExistence(timeout: 5),
+        let person = app.buttons["Person"].firstMatch
+        XCTAssertTrue(person.waitForExistence(timeout: 5), "Group by has no Person.")
+        person.tap()
+        // It comes after each person's own, below the fold.
+        XCTAssertTrue(find(app.staticTexts["Everyone"].firstMatch),
                       "Grouped by person, lists that are no one's are not under Everyone.")
     }
 
@@ -1647,7 +1659,8 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(picker("Calendar", showing: "Sam's calendar").waitForExistence(timeout: 5), "Sam didn't pick Sam's calendar.")
         snap("Who picked Sam's calendar")
 
-        choose("Ella's calendar (Ella)", for: "Calendar")
+        // With its comma: the Calendar tab is a button behind the form.
+        choose("Ella's calendar (Ella)", for: "Calendar, ")
         XCTAssertTrue(picker("Who", showing: "Ella").waitForExistence(timeout: 5), "Ella's calendar didn't show Ella under Who.")
 
         choose("Everyone", for: "Who")

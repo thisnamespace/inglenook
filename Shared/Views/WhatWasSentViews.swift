@@ -6,10 +6,10 @@ import SwiftUI
 
 /// The badge under an answer, which opens what was sent.
 struct AnswerBadge: View {
-    @Environment(AppModel.self) private var model
     let exchange: AppModel.Exchange
     let result: AppModel.AskResult
-    @State private var showing = false
+    /// The sheet hangs from the whole thread (`showsWhatWasSent`). On the badge it went as soon as its row did.
+    let open: () -> Void
 
     /// The brain, unless plain code here or Apple Weather answered: then there is none to name.
     private var by: String? {
@@ -17,7 +17,7 @@ struct AnswerBadge: View {
     }
 
     var body: some View {
-        Button { showing = true } label: {
+        Button(action: open) {
             HStack(spacing: 6) {
                 BoundaryBadge(leavesTo: result.sentTo, by: by)
                 Image(systemName: "chevron.right")
@@ -32,10 +32,30 @@ struct AnswerBadge: View {
         .buttonStyle(.plain)
         .accessibilityHint("Shows what was sent")
         .accessibilityIdentifier("what-was-sent")
-        .sheet(isPresented: $showing) {
-            WhatWasSentSheet(sent: WhatWasSent(exchange, result, asker: model.vault.costAsker, isPrivate: model.privateChat != nil)).talksInFront()
+    }
+}
+
+/// What was sent for one answer, over the thread. It goes with its turn, such as when a private chat ends.
+private struct ShowsWhatWasSent: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var turn: AppModel.Exchange.ID?
+
+    private var exchange: Binding<AppModel.Exchange?> {
+        Binding(get: { model.exchanges.first { $0.id == turn } }, set: { if $0 == nil { turn = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        content.sheet(item: exchange) { exchange in
+            if let result = exchange.result {
+                WhatWasSentSheet(sent: WhatWasSent(exchange, result, asker: model.vault.costAsker, isPrivate: model.privateChat != nil)).talksInFront()
+            }
         }
     }
+}
+
+extension View {
+    /// Opens what was sent for the answer whose badge was tapped.
+    func showsWhatWasSent(for turn: Binding<AppModel.Exchange.ID?>) -> some View { modifier(ShowsWhatWasSent(turn: turn)) }
 }
 
 extension WhatWasSent {

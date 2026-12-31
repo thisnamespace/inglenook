@@ -552,7 +552,7 @@ final class AppModel {
     private(set) var deletedProfile: DeletedProfile?
     /// Reminders and chores just ticked off, shown ticked, then gone with Undo, and written to
     /// Reminders once Undo has had its time (`TickQueue`). In memory only (rule 6).
-    private(set) var ticks = TickQueue()
+    private(set) var ticks = TickQueue(undoLasts: AppModel.undoLasts)
     /// Goes up as a tick's moment passes, so the lists read `ticks` again and the row leaves.
     private(set) var tickMoments = 0
     /// Why a tick couldn't be written, for the line at the foot of To do and Today.
@@ -1574,9 +1574,19 @@ final class AppModel {
         Task {
             try? await Task.sleep(for: .seconds(TickQueue.leaveAfter))
             tickMoments += 1
-            try? await Task.sleep(for: .seconds(TickQueue.undoFor - TickQueue.leaveAfter))
+            try? await Task.sleep(for: .seconds(ticks.undoLasts - TickQueue.leaveAfter))
             await writeTicks()
         }
+    }
+
+    /// "-InglenookUndoFor 20" beside "-InglenookUITestMode" offers Undo for that long.
+    private static var undoLasts: TimeInterval {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-InglenookUITestMode"), let flag = arguments.firstIndex(of: "-InglenookUndoFor"), flag + 1 < arguments.count,
+           let seconds = TimeInterval(arguments[flag + 1]) { return max(seconds, TickQueue.undoFor) }
+        #endif
+        return TickQueue.undoFor
     }
 
     /// Undo, or a second tap before it leaves: nothing was written, so nothing changes.

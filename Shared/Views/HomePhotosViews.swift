@@ -289,6 +289,8 @@ struct HomeRememberView: View {
                 Section { NoticeRow("Asking your home.") }.lookRows()
             }
         }
+        // The next photo starts at the top, with what became of the last over it, and not down where Keep it was.
+        .id(session.question?.id)
         .scrollDismissesKeyboard(.immediately)
         .pushedTitle("Remember this?")
         .lookPage()

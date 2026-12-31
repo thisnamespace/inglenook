@@ -60,6 +60,8 @@ struct FamilyAIKeyView: View {
             }
             if let problem { Section { NoticeRow(problem, kind: .problem) }.lookRows() }
         }
+        // Another page once there is a key, so it opens at its top, with who added it, and not where Add was.
+        .id(model.familyAIKey == nil)
         .numberPadDone()
         .pushedTitle("Family AI key")
         .lookPage()

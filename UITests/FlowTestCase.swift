@@ -91,11 +91,16 @@ class FlowTestCase: XCTestCase {
         let top = topBar.isNull ? window.minY : topBar.maxY
         let bottom = tabGlass.isNull ? window.maxY : tabGlass.minY
         let clear = CGRect(x: window.minX, y: top, width: window.width, height: max(0, bottom - top))
-        try app.performAccessibilityAudit { issue in
-            guard let element = issue.element, issue.auditType != .dynamicType else { return true }
+        // The box you type in floats over the conversation, taller than the edge above, and has an audit of its own.
+        // Not one behind a sheet, which covers nothing in the sheet.
+        let send = app.buttons["ask-send"].firstMatch
+        let box = send.exists && send.isHittable ? app.otherElements["ask-box"].firstMatch.frame.insetBy(dx: 0, dy: -8) : .null
+        let judge: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
+            // A row that went as the list settled can't be read, and asking for its place fails the test.
+            guard let element = issue.element, element.exists else { return true }
             // Sampled through a bar's glass or the scroll edge's blur: where the list is scrolled,
             // not the row's colours.
-            if issue.auditType == .contrast, !clear.contains(element.frame) { return true }
+            if issue.auditType == .contrast, !clear.contains(element.frame) || element.frame.intersects(box) { return true }
             // Text whose colour was measured by hand, which the audit misjudges when it runs to
             // several lines.
             if issue.auditType == .contrast, measured.contains(where: { element.label.hasPrefix($0) }) { return true }
@@ -104,6 +109,10 @@ class FlowTestCase: XCTestCase {
             }
             return true
         }
+        // Colours first and apart. Dynamic Type enlarges the text to look at it, which moves the rows, and a colour
+        // read in the same pass is read against what was there before.
+        try app.performAccessibilityAudit(for: .contrast, judge)
+        try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting([.contrast, .dynamicType]), judge)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on \(screen):\n" + findings.joined(separator: "\n"),
                       file: file, line: line)
     }
@@ -373,10 +382,12 @@ class FlowTestCase: XCTestCase {
         app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
     }
 
-    /// The top-left button of a pushed screen.
+    /// The top-left button of a pushed screen. In a sheet, such as You, the bar of the screen under it comes first in
+    /// the tree and can't be tapped.
     @MainActor
     func goBack() {
-        app.navigationBars.buttons.firstMatch.tap()
+        let tops = app.navigationBars.allElementsBoundByIndex.map { $0.buttons.firstMatch }
+        (tops.first { $0.exists && $0.isHittable } ?? app.navigationBars.buttons.firstMatch).tap()
     }
 
     // MARK: Settings
@@ -425,7 +436,12 @@ class FlowTestCase: XCTestCase {
     func choose(_ choice: String, for picker: String, iOSMayAsk: Bool = false,
                 file: StaticString = #filePath, line: UInt = #line) {
         reach(button(startingWith: picker), file: file, line: line)
-        app.buttons[choice].firstMatch.tap()
+        // The one in the menu: a screen under the form can have a button of the same name, as Calendar has Everyone.
+        let options = app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", choice, choice))
+        let open = Date().addingTimeInterval(3)
+        var option: XCUIElement?
+        repeat { option = options.allElementsBoundByIndex.last { $0.isHittable } } while option == nil && Date() < open
+        (option ?? options.firstMatch).tap()
         let chosen = app.buttons.matching(NSPredicate(
             format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)", picker, choice, choice)).firstMatch
         // iOS asks the first time a source is turned on, unless the simulator was given the

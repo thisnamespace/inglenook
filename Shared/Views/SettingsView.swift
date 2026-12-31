@@ -70,6 +70,7 @@ struct ConnectionsView: View {
                                 SettingsRow(manifest.name, value: status(for: manifest),
                                             systemImage: Self.symbol(for: manifest.id), tint: group.tint)
                             }
+                            .accessibilityIdentifier("connection-\(manifest.id.rawValue)")
                         }
                     } header: {
                         SectionHeader(group.title)
