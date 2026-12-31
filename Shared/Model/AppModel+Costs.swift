@@ -85,7 +85,8 @@ struct CostNotAgreed: LocalizedError {
 /// A question in the conversation that waits at a limit, with nothing sent. In memory only.
 struct CostTurn {
     enum Waiting {
-        case question(String, feature: BrainFeature, brain: BrainSettings?, handedOver: Bool)
+        /// - pastedHere: pasted into the conversation's own box and in the everyday lane, which it stays in when sent.
+        case question(String, feature: BrainFeature, brain: BrainSettings?, handedOver: Bool, pastedHere: Bool)
         case search(String, cleaned: CleanSearch?, brain: BrainKind?, ownWords: Bool)
     }
 
@@ -264,9 +265,9 @@ extension AppModel {
             newConversation()
             await send(nil, turn)
         case .onDevice:
-            guard case .question(let words, let feature, _, let handedOver) = turn.waiting else { return }
+            guard case .question(let words, let feature, _, let handedOver, let pastedHere) = turn.waiting else { return }
             drop(id)
-            await say(words, feature: feature, using: .onDevice, spoken: turn.spoken, handedOver: handedOver, picksUp: false)
+            await say(words, feature: feature, using: .onDevice, spoken: turn.spoken, handedOver: handedOver, picksUp: false, pastedHere: pastedHere)
         }
     }
 
@@ -276,8 +277,8 @@ extension AppModel {
         costs.agreedOnce = agreed
         defer { costs.agreedOnce = false }
         switch turn.waiting {
-        case .question(let words, let feature, let brain, let handedOver):
-            await say(words, feature: feature, using: brain, spoken: turn.spoken, handedOver: handedOver, picksUp: false)
+        case .question(let words, let feature, let brain, let handedOver, let pastedHere):
+            await say(words, feature: feature, using: brain, spoken: turn.spoken, handedOver: handedOver, picksUp: false, pastedHere: pastedHere)
         case .search(let words, let cleaned, let kind, let ownWords):
             let exchange = Exchange(question: words, brain: brain(for: .ask))
             appendExchange(exchange)
