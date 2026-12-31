@@ -40,7 +40,10 @@ private struct ReopensKeptPlace: ViewModifier {
         .onChange(of: model.reopenScreen, initial: true) { _, screen in
             if let screen, isHere { shown = screen }
         }
-        .onAppear { isReady = true }
+        .onAppear {
+            isReady = true
+            if let ownTab { model.placeKeeper.leaveShopping(on: ownTab) }
+        }
     }
 }
 

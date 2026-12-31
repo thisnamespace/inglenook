@@ -83,6 +83,18 @@ final class PlaceKeeper {
         writers.removeAll { $0.id == id }
     }
 
+    /// A tab's first page is on show, so the shopping list isn't over it. One put back after a lock wasn't told that it
+    /// had gone, and came back once more after the next lock (seen on a simulator, 31 Dec 2026). Only the list, which has
+    /// nothing to lose: a swipe back that is let go of brings the first page on for a moment too.
+    func leaveShopping(on tab: AppTab) {
+        writers.removeAll { writer in
+            guard writer.tab == tab else { return false }
+            var place = KeptPlace(savedAt: Date())
+            writer.write(&place)
+            return place.shoppingAt != nil && !place.holdsUnsaved
+        }
+    }
+
     /// Whether a screen on show, or one that went as another tab was chosen, has something unsaved.
     var holdsUnsaved: Bool { leftUnsaved || writers.contains { Self.holdsSomething($0.write) } }
 

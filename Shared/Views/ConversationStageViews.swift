@@ -43,6 +43,10 @@ struct StagePane<Foot: View>: View {
                 .settingsWithinReach()
                 // After a lock, what was half done on Home opens again, over the day.
                 .reopensKeptPlace()
+                // The list shown here in place of the day has gone once something else is.
+                .onChange(of: follower.showing) { before, _ in
+                    if before == .shoppingList { model.placeKeeper.leaveShopping(on: .today) }
+                }
         }
     }
 
