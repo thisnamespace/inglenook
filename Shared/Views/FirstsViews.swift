@@ -71,6 +71,7 @@ struct FirstsView: View {
 /// One child's, the latest first, to look through by words or by what they are about.
 struct ChildFirstsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let childID: FamilyProfile.ID
     @State private var query = ""
     @State private var kind: FirstKind?
@@ -114,7 +115,7 @@ struct ChildFirstsView: View {
                                     isEmpty: FirstsWords.mayLeave(all).isEmpty)
             }
         }
-        .searchable(text: $query, prompt: "Search firsts")
+        .searchable(text: $query, prompt: typeSize.isAccessibilitySize ? "Search" : "Search firsts")
         .sheet(item: $editing) { FirstForm(subject: $0).talksInFront() }
         .pushedTitle(name.map { "\(Possessive.of($0)) firsts" } ?? "Firsts")
         .lookPage()

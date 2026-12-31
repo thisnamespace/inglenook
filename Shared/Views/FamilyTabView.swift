@@ -24,6 +24,7 @@ struct FamilyTabView: View {
 
 private struct FamilyFrontView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let stop: FamilyStop?
     @State private var opened: FamilyStop?
     /// Once for each visit: coming back here isn't being asked again.
@@ -48,7 +49,8 @@ private struct FamilyFrontView: View {
                 FamilySearchResults(typed: typed)
             }
         }
-        .searchable(text: $typed, placement: .alwaysThere, prompt: "Find anything, or a setting")
+        // iOS keeps the prompt to one line, so it is one word at the largest text.
+        .searchable(text: $typed, placement: .alwaysThere, prompt: typeSize.isAccessibilitySize ? "Find" : "Find anything")
         .navigationTitle(MainPlace.family.title)
         #if os(iOS)
         // Large, as Settings has it. With a search always in view iOS makes it small by itself.

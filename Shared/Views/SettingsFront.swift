@@ -7,6 +7,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var typed = ""
 
     var body: some View {
@@ -14,7 +15,7 @@ struct SettingsView: View {
             Form {
                 if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { rows } else { FamilySearchResults(typed: typed) }
             }
-            .searchable(text: $typed, placement: .alwaysThere, prompt: "Find a setting")
+            .searchable(text: $typed, placement: .alwaysThere, prompt: typeSize.isAccessibilitySize ? "Find" : "Find a setting")
             .lookPage()
             #if DEBUG
             // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.

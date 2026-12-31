@@ -5,6 +5,7 @@ import SwiftUI
 /// what tidying suggests clearing away (Michael's decision, 26 Dec 2026). See `ConversationShelf`.
 struct PastConversationsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var choosing: Suggestion?
@@ -96,7 +97,7 @@ struct PastConversationsView: View {
         }
         .lookPage()
         .pushedTitle("Past conversations")
-        .searchable(text: $query, prompt: "Search what was said")
+        .searchable(text: $query, prompt: typeSize.isAccessibilitySize ? "Search" : "Search what was said")
         .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations).talksInFront() }
         .sheet(item: $askingToo) { StartFamilyChatView(starting: $0).talksInFront() }
         .sheet(item: $sharing) { ShareConversationView(id: $0.id, check: $0.check).talksInFront() }
