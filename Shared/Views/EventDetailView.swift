@@ -22,7 +22,7 @@ struct EventDetailView: View {
     @State private var askingOwnerDays = false
 
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
-    private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
+    private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, time: CheckInText.time) } }
     private var place: String? { trimmed(event.location) }
     private var notes: String? { trimmed(event.notes) }
     /// For an event in several calendars, or twice in one: shown once here, and what a change or delete reaches.

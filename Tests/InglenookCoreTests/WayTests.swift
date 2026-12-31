@@ -526,10 +526,13 @@ struct WayNewsTests {
         let again = LeaveByPlanner.lookups(events: [work], estimates: known, mode: .driving, modes: [work.id: .transit], from: home, now: Self.now)
         #expect(again.isEmpty)
         let trouble = WayTrouble(lines: ["The Northern line has severe delays."], extraMinutes: 20, needsAnotherWay: false, findings: [])
-        #expect(WayNews.line(leaveBy: times[work.id], trouble: trouble, calendar: Self.calendar)
+        let clock: (Date) -> String = { BriefingBuilder.time($0, Self.calendar) }
+        #expect(WayNews.line(leaveBy: times[work.id], trouble: trouble, time: clock)
             == "Leave by 08:05, 20 minutes sooner than usual. The Northern line has severe delays.")
-        #expect(WayNews.line(leaveBy: times[work.id], trouble: nil, calendar: Self.calendar) == "Leave by 08:05")
-        #expect(WayNews.line(leaveBy: nil, trouble: nil, calendar: Self.calendar) == nil)
+        #expect(WayNews.line(leaveBy: times[work.id], trouble: nil, time: clock) == "Leave by 08:05")
+        #expect(WayNews.line(leaveBy: nil, trouble: nil, time: clock) == nil)
+        // On a device set to 12 hours.
+        #expect(WayNews.line(leaveBy: times[work.id], trouble: nil, time: { _ in "8:05 AM" }) == "Leave by 8:05 AM")
     }
 
     @Test func theMorningSaysEachProblemOnce() {

@@ -29,7 +29,7 @@ extension AppModel {
 
     /// "Leave by 08:20, 20 minutes sooner than usual. The Northern line has severe delays.", or either part alone.
     func leaveByLine(for event: FamilyEvent) -> String? {
-        WayNews.line(leaveBy: leaveBy(for: event), trouble: wayTrouble(for: event), calendar: .current)
+        WayNews.line(leaveBy: leaveBy(for: event), trouble: wayTrouble(for: event), time: CheckInText.time)
     }
 
     /// How the family gets to each event that wants a travel time, where they have said.

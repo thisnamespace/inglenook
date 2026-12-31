@@ -46,7 +46,7 @@ struct HomeDayMatterCard: View {
             if !visits.isEmpty {
                 HomeCards(card: card) {
                     Section {
-                        ForEach(visits.prefix(2)) { visit in NoticeRow(BookedVisits.line(visit, calendar: .current)) }
+                        ForEach(visits.prefix(2)) { visit in NoticeRow(BookedVisits.line(visit, calendar: .current, time: CheckInText.time)) }
                     }
                     .lookRows()
                 }

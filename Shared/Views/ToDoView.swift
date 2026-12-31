@@ -393,7 +393,7 @@ struct ReminderRow: View {
 
     private var detail: String {
         var parts: [String] = []
-        if let due = ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current) { parts.append(due) }
+        if let due = ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current, time: CheckInText.time) { parts.append(due) }
         if let person = reminder.person {
             if showsPerson { parts.append(person) }
         } else if saysEveryone {

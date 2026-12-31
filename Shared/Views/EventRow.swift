@@ -243,7 +243,7 @@ struct DayEventLine: View {
     /// The clash as the row shows it, each other title cut at its first comma or about 24
     /// characters. VoiceOver says `clash`, whole, and the opened event shows it whole.
     private var shortClash: String? { EventRowStyle.shortClashLine(for: event, in: clashes ?? model.clashes) }
-    private var leave: String? { leaveTime.map { LeaveByPlanner.label($0, calendar: .current) } ?? model.leaveByLine(for: event) }
+    private var leave: String? { leaveTime.map { LeaveByPlanner.label($0, time: CheckInText.time) } ?? model.leaveByLine(for: event) }
     private var place: String? {
         guard showsPlace else { return nil }
         let text = event.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

@@ -302,7 +302,7 @@ private struct BoardEventWords {
     var clash: String? { EventRowStyle.clashLine(for: event, in: clashes) }
     /// What the Board shows: each other title cut at its first comma or about 24 characters.
     var shortClash: String? { EventRowStyle.shortClashLine(for: event, in: clashes) }
-    var leave: String? { leaveBy[event.id].map { LeaveByPlanner.label($0, calendar: .current) } }
+    var leave: String? { leaveBy[event.id].map { LeaveByPlanner.label($0, time: CheckInText.time) } }
     var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
 
     /// "18:15, Dentist, Sam, Clashes with Piano, Leave by 17:50", with "Tomorrow" first on tomorrow's.

@@ -212,7 +212,7 @@ private struct HomeToDoRow: View {
     private var isTicked: Bool { reminder.isDone || model.ticks.isTicked(reminder.id) }
 
     private var detail: String {
-        [ToDoBoardBuilder.dueLabel(for: reminder, now: HomeClock.now, calendar: .current), reminder.person,
+        [ToDoBoardBuilder.dueLabel(for: reminder, now: HomeClock.now, calendar: .current, time: CheckInText.time), reminder.person,
          reminder.repeats == .never ? nil : reminder.repeats.label].compactMap { $0 }.joined(separator: ", ")
     }
 

@@ -185,7 +185,8 @@ public enum ToDoBoardBuilder {
     }
 
     /// "Today", "Today 17:00", "Tomorrow", "Yesterday", or "Fri 11 Dec", with the time when it has one.
-    public static func dueLabel(for reminder: FamilyReminder, now: Date, calendar: Calendar) -> String? {
+    /// - Parameter time: how a time is written, so the device's 12 or 24 hour setting decides.
+    public static func dueLabel(for reminder: FamilyReminder, now: Date, calendar: Calendar, time: (Date) -> String) -> String? {
         guard let due = reminder.due else { return nil }
         let today = calendar.startOfDay(for: now)
         let day = calendar.startOfDay(for: due)
@@ -203,7 +204,7 @@ public enum ToDoBoardBuilder {
             formatter.dateFormat = calendar.component(.year, from: due) == calendar.component(.year, from: now) ? "EEE d MMM" : "EEE d MMM yyyy"
             text = formatter.string(from: due)
         }
-        if reminder.dueHasTime { text += " " + BriefingBuilder.time(due, calendar) }
+        if reminder.dueHasTime { text += " " + time(due) }
         return text
     }
 

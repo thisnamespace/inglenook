@@ -22,9 +22,10 @@ public enum BookedVisits {
 
     /// Inside Inglenook: "Science Museum is tomorrow at 10:00. Be there by 09:45. The time is from an email from
     /// bookings@museum.example.com, 3 December." With no source on it, the calendar it is in.
-    public static func line(_ event: FamilyEvent, calendar: Calendar) -> String {
-        var line = "\(event.title) is tomorrow at \(BriefingBuilder.time(event.start, calendar))."
-        if let by = event.beThereBy(calendar: calendar) { line += " Be there by \(BriefingBuilder.time(by, calendar))." }
+    /// - Parameter time: how a time is written, so the device's 12 or 24 hour setting decides.
+    public static func line(_ event: FamilyEvent, calendar: Calendar, time: (Date) -> String) -> String {
+        var line = "\(event.title) is tomorrow at \(time(event.start))."
+        if let by = event.beThereBy(calendar: calendar) { line += " Be there by \(time(by))." }
         if let source = EventLines.source(in: event.notes) { return line + " The time is from \(source)." }
         return line + " The time is from your \(EventMatcher.calendarName(event).map { $0 + " " } ?? "")calendar."
     }
