@@ -1988,19 +1988,26 @@ final class AppModel {
         guard stillOpen(mark) else { return }
         await syncTaskTimer()
         guard stillOpen(mark) else { return }
-        await runDueSkills()
-        guard stillOpen(mark) else { return }
         await syncTravelTimes()
         guard stillOpen(mark) else { return }
         await syncOutsideLists()
         guard stillOpen(mark) else { return }
         // On its own, so a home that is out of reach never holds up the rest.
         Task { await syncHomeLink() }
-        await checkPricesIfDue()
-        guard stillOpen(mark) else { return }
+        // So is what an AI is asked with nobody tapping for it. After the lists, since prices are looked up for what is on them.
+        Task { await askByItself() }
         await syncWeather()
         guard stillOpen(mark) else { return }
         lookForMailDatesIfDue()
+    }
+
+    /// The skills that are due, and then the price check: one after the other, since each looks at the spending limits
+    /// before it goes. While skills from another refresh are still running, that one looks at the prices after them.
+    private func askByItself() async {
+        let mark = openMark
+        await runDueSkills()
+        guard stillOpen(mark), !runningSkills else { return }
+        await checkPricesIfDue()
     }
 
     /// Something outside Inglenook changed the calendars or reminders: Apple's Calendar, or someone
