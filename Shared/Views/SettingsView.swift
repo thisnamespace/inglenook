@@ -1415,7 +1415,7 @@ struct KnowsView: View {
                 }
                 HowThisWorksLink("How learning works", paragraphs: [
                     "Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in the conversation with Undo.",
-                    "Each starts at Ask me. Three can be set to learn without asking: your questions, your reviews of what AI made, and what you open on Home.",
+                    "Each starts at Ask me, but for what you open on Home, which learns and shows you with Undo. Your questions and your reviews of what AI made can be set to do the same.",
                     "Your questions learn that way only with Apple's on-device AI, unless you let cloud AI too.",
                     "Learning keeps the fact, never the event, email or photo it came from.",
                     "Facts need Memory, and profiles need Profiles, set to Read and write in Settings, Connections."
