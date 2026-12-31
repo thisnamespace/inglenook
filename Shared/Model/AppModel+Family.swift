@@ -170,30 +170,27 @@ extension AppModel {
         return nil
     }
 
-    /// What the Invite button hands to the share sheet, on the organiser's phone only.
-    private var inviting: FamilyCloudKitTransport? {
-        // Inviting makes the zone if it isn't there, so not while the family's own has gone.
-        guard let family = vault.family, family.isOrganiser, family.phase == .member, family.spaceGoneNotice == nil else { return nil }
-        return FamilyCloudKitTransport.make(policy: vault.policy, for: family)
+    /// Whether the family's screen offers Invite an adult. A view's body asks this, so it reads what is here and makes no
+    /// CloudKit container: that waits for the tap.
+    var mayInviteToFamily: Bool {
+        #if DEBUG && os(iOS)
+        if isUITest, FamilyInviteSeed.trouble != nil { return true }
+        #endif
+        return vault.family?.isReadyToInvite == true && FamilyState.mayUseICloud(policy: vault.policy)
     }
 
     #if os(macOS)
-    var familyInvite: FamilyInvite? { inviting.map { FamilyInvite(transport: $0) } }
+    /// What the Invite button hands to the share sheet.
+    var familyInvite: FamilyInvite? { mayInviteToFamily ? FamilyInvite() : nil }
     #else
-    var mayInviteToFamily: Bool {
-        #if DEBUG
-        if isUITest, FamilyInviteSeed.trouble != nil { return true }
-        #endif
-        return inviting != nil
-    }
-
     /// The share, made or found, for iOS's sheet to add people to. Nobody is invited by this alone. It answers within
     /// `FamilyCloudKitTransport.inviteLimit` and a few seconds, with the invite or with why there is none.
     func prepareFamilyInvite() async -> Result<FamilyInvite, FamilyInviteProblem> {
         #if DEBUG
         if isUITest, let trouble = FamilyInviteSeed.trouble { return .failure(FamilyInviteProblem(words: trouble.words)) }
         #endif
-        guard state == .unlocked, let transport = inviting else { return .failure(FamilyInviteProblem(words: FamilyWords.off)) }
+        guard state == .unlocked, mayInviteToFamily,
+              let transport = FamilyCloudKitTransport.make(policy: vault.policy, side: .organiser) else { return .failure(FamilyInviteProblem(words: FamilyWords.off)) }
         let mark = openMark
         do {
             let share = try await transport.prepareShare()

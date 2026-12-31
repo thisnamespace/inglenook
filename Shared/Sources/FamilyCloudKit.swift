@@ -34,7 +34,7 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
     private var database: CKDatabase { zone.database }
     private var zoneID: CKRecordZone.ID { zone.zoneID }
 
-    private init(side: Side) {
+    fileprivate init(side: Side) {
         let container = CKContainer(identifier: Self.containerIdentifier)
         switch side {
         case .organiser:
@@ -47,8 +47,9 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         }
     }
 
-    /// The only way to make one: nothing while Family is off, or while the build has more than one
-    /// device switched off (`MultiDevice`).
+    /// The only way to make one, but for the Mac's invite, which asks the same first (`FamilyInvite`): nothing while
+    /// Family is off, or while the build has more than one device switched off (`MultiDevice`). It makes a container, so
+    /// call it when something is about to be asked of iCloud, and never from a view's body.
     static func make(policy: AccessPolicy, side: Side) -> FamilyCloudKitTransport? {
         guard MultiDevice.allows(.family, switchedOn: policy.allows(.read, on: .family)) else { return nil }
         return FamilyCloudKitTransport(side: side)
@@ -277,7 +278,9 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
 /// picks how to send it, by Messages or Mail. Only the people they send it to can join.
 #if os(macOS)
 struct FamilyInvite: Transferable, Sendable {
-    let transport: FamilyCloudKitTransport
+    /// Made once the organiser picks how to send it. The button is there before that, whenever `AppModel.mayInviteToFamily`
+    /// says so, and showing it makes no container.
+    private var transport: FamilyCloudKitTransport { FamilyCloudKitTransport(side: .organiser) }
 
     static var transferRepresentation: some TransferRepresentation {
         CKShareTransferRepresentation { invite in
