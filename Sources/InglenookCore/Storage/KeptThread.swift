@@ -116,9 +116,12 @@ public struct KeptExchange: Codable, Sendable, Equatable {
     /// True when plain code answered it, so its badge names no brain. Nil for any other answer, and for one kept before
     /// this was added.
     public var plainly: Bool?
+    /// True for an answer from the everyday lane (`EverydayQuestion`), so a follow-up stays in it. Its sources aren't
+    /// kept. Nil for any other answer, and for one kept before this was added.
+    public var everyday: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at, cost, plainly
+        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at, cost, plainly, everyday
     }
 
     /// The same, as a sum.
@@ -165,6 +168,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         at = try? c.decodeIfPresent(Date.self, forKey: .at)
         cost = try? c.decodeIfPresent(String.self, forKey: .cost)
         plainly = try? c.decodeIfPresent(Bool.self, forKey: .plainly)
+        everyday = try? c.decodeIfPresent(Bool.self, forKey: .everyday)
     }
 }
 

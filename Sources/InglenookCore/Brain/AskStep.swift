@@ -11,6 +11,10 @@ public enum AskStep: Sendable, Hashable {
     case checkingWords
     /// "Claude", "ChatGPT" or "Gemini".
     case searching(String)
+    /// The words Claude is searching the web for (`EverydayStream`).
+    case searchingFor(String)
+    /// The site of a page Claude is reading.
+    case reading(String)
     /// The brain's own name.
     case asking(String)
 
@@ -22,6 +26,8 @@ public enum AskStep: Sendable, Hashable {
         case .headlines: "Getting the headlines\u{2026}"
         case .checkingWords: "Taking out personal details\u{2026}"
         case .searching(let name): "\(name) is searching the web\u{2026}"
+        case .searchingFor(let words): "Searching for \(words)\u{2026}"
+        case .reading(let site): "Reading \(site)\u{2026}"
         case .asking(let name): "Asking \(name)\u{2026}"
         }
     }
@@ -32,7 +38,7 @@ public enum AskStep: Sendable, Hashable {
         case .thinking, .checkingWords, .asking: "Let me think."
         case .weather: "Checking the weather."
         case .headlines: "Getting the headlines."
-        case .searching: "I'm searching the web. It can take a few seconds."
+        case .searching, .searchingFor, .reading: "I'm searching the web. It can take a few seconds."
         }
     }
 
