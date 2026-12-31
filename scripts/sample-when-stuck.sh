@@ -18,15 +18,20 @@ while [ "$taken" -lt 3 ]; do
     pid="${line%% *}"
     cpu="${line##* }"
     if [ -n "$pid" ] && [ "$cpu" -ge 80 ]; then busy=$((busy + 1)); else busy=0; fi
-    [ "$busy" -ge 6 ] || continue
+    # Or waiting on something that never comes, which takes no CPU: the test log has had nothing new for five minutes.
+    quiet=0
+    if [ -n "$pid" ] && [ -f tests.log ] && [ $(($(date +%s) - $(stat -f %m tests.log))) -ge 300 ]; then quiet=1; fi
+    [ "$busy" -ge 6 ] || [ "$quiet" -eq 1 ] || continue
     busy=0
     taken=$((taken + 1))
     out="$(mktemp)"
     sample "$pid" 3 -mayDie -file "$out" >/dev/null 2>&1 || { rm -f "$out"; continue; }
-    echo "--- Inglenook has been busy for a minute (${cpu}% CPU). Its main thread, sample $taken:"
+    echo "--- Inglenook seems stuck (${cpu}% CPU, test log quiet: $quiet). Its main thread, sample $taken:"
     awk '/^Call graph:/ { on = 1; next } on && /^    [0-9]+ Thread_/ { n++; if (n > 1) exit } on { print }' "$out" \
         | grep -E 'Inglenook|SwiftUI|UIKit|AttributeGraph' | cut -c1-240 | awk 'NR <= 60 || /in Inglenook/' | head -160
     echo "--- The functions it spent longest in:"
     awk '/^Sort by top of stack/ { on = 1 } on { print } /^Binary Images/ { exit }' "$out" | head -20
     rm -f "$out"
+    # One quiet spell isn't to use all three samples.
+    [ "$quiet" -eq 0 ] || sleep 300
 done
