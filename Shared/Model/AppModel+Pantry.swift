@@ -29,6 +29,17 @@ extension AppModel {
         return meals.dinnerToAsk(now: now, calendar: .current)
     }
 
+    /// What was just put in the fridge from Home, for the card that asks what to do with it. It is here and not in the
+    /// card, which is drawn afresh when an iPad is turned or the text size changes, and forgot what it was asking.
+    var leftoverOnHome: KeptLeftover? { meals.pantry.leftover(of: justKept) }
+
+    /// Home was come back to: a leftover that is on the plan or in the freezer has nothing more to say. One still in
+    /// the fridge is still asked about.
+    func dropSettledLeftover() {
+        guard let justKept else { return }
+        if meals.plannedUse(of: justKept) != nil || leftoverOnHome?.frozenOn != nil || leftoverOnHome == nil { self.justKept = nil }
+    }
+
     /// Notes the answer. Returns the later dishes that will now be cooked afresh, by title.
     func answerAnyLeft(_ left: AnyLeft, for eaten: EatenDish) -> [String] {
         var changed: [String] = []

@@ -1383,7 +1383,8 @@ final class AccessibilityAuditTests: XCTestCase {
         pickFromMenu(app.buttons["Enough for another meal"].firstMatch)
         settle(app)
         try auditAtLargeText(app, "Home, with dinner left over", into: &findings)
-        // What else there is to do about it is in the card's menu. The card is known by the line that says when to eat it
+        // It is still there after the audit, which steps the text through every size, and Home is drawn afresh as it goes in
+        // and out of the largest. What else there is to do about it is in the card's menu. The card is known by the line that says when to eat it
         // by, whatever it asks over that.
         let card = app.descendants(matching: .any).matching(identifier: "home-note").matching(NSPredicate(format: "label CONTAINS 'or freeze it'")).firstMatch
         XCTAssertTrue(bring(card, in: app), "What was just put in the fridge has no card on Home.")
@@ -1550,7 +1551,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
 
-        tapWhenVisible(app.buttons["Add what these meals need to the list"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add what these meals need to the list"].firstMatch, in: app, reach: 20)
         settle(app)
         XCTAssertTrue(app.staticTexts["Mince, 500 g"].waitForExistence(timeout: 5), "With nobody named, the recipe is bought as it stands")
         // "Next week" is whole in the audit's screenshot on an iPad mini at this size (27 Dec 2026): the
@@ -1565,8 +1566,9 @@ final class AccessibilityAuditTests: XCTestCase {
         item.typeText("Loo roll\n")
         let mince = app.buttons["Mince, 500 g. For Cottage pie"].firstMatch
         tapWhenVisible(mince, in: app)
-        XCTAssertTrue(app.buttons["Clear what's bought"].waitForExistence(timeout: 5), "A ticked item moves to Bought")
-        XCTAssertTrue(app.buttons["Loo roll. Added by hand"].exists, "Something added by hand is on the same list")
+        // Bought is under every aisle, so it may be below the fold at this size, and the loo roll above it by then.
+        XCTAssertTrue(reveal(app.buttons["Clear what's bought"].firstMatch, in: app, below: true, reach: 8), "A ticked item moves to Bought")
+        XCTAssertTrue(reveal(app.buttons["Loo roll. Added by hand"].firstMatch, in: app, reach: 8), "Something added by hand is on the same list")
         app.swipeUp()
         try auditAtLargeText(app, "Shopping list, with one bought", into: &findings)
 
@@ -3145,6 +3147,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Emails that matter", "Only senders you choose", 20),
         // One word in a field as wide as the screen.
         ("My books, large text", "Search", 90),
+        ("To do while it speaks", "Search", 42), ("To do while it speaks, large text", "Search", 90),
         // On a sheet over half the screen, which iOS draws a little smaller, so its lines are 21 and 46 points.
         ("At today's share", "You've used today's", 20), ("At today's share, large text", "You've used today's", 136),
         ("At today's share", "At this rate, the month's", 41), ("At today's share, large text", "At this rate, the month's", 136),
@@ -3187,12 +3190,23 @@ final class AccessibilityAuditTests: XCTestCase {
         ("A chosen home on a full day, large text", "Clashes with Call the plumber", 40),
         ("An answer", "You asked: Is there anything to buy", 60),
         ("Brain, with a model chosen", "Your key", 40), ("Brain, with AI costs", "Your key", 40),
+        ("Brain, on the family's key", "Your key", 40),
+        // Two short words in muted ink on a card, in a row 716 points wide.
+        ("Automations", "None yet.", 50),
         // The same row of the same day, on every home it is on.
         ("Home with questions, on a birthday, large text", "Clashes with Call the plumber", 40),
         ("Home with the question, large text", "Clashes with Call the plumber", 40),
         ("Home with the house, large text", "Clashes with Call the plumber", 40),
+        ("Home with emails waiting, large text", "Clashes with Call the plumber", 40),
+        ("Home with details from Siri waiting, large text", "Clashes with Call the plumber", 40),
+        ("Home with aims, large text", "Clashes with Call the plumber", 40),
+        ("Home with steps shared, large text", "Clashes with Call the plumber", 40),
         // A question on the wash, as under An answer, and the first line of what a private chat is, black on a card.
         ("A private chat with an answer", "You asked: How do I tell Ella", 60), ("A private chat with an answer, large text", "You asked: How do I tell Ella", 110),
+        ("The offer to split", "You asked: Ideas for Ella's class picnic?", 50), ("The offer to split", "You asked: How do you clean a fish tank?", 50),
+        ("The offer to split, large text", "You asked: How do you clean a fish tank?", 70),
+        ("A look through the calendar", "You asked: Can you fix my calendar?", 50), ("A look through the calendar, large text", "You asked: Can you fix my calendar?", 70),
+        ("A tidy calendar", "You asked: Any clashes?", 50), ("A tidy calendar, large text", "You asked: Any clashes?", 70),
         ("Shall I keep it?", "You asked: We've run out of glue", 50), ("Shall I keep it?", "Apple's on-device AI answers", 60),
         // Muted ink on a card, over the moment's picture: 201 points for the two.
         ("A story", lastYearsMonth, 190),

@@ -604,6 +604,9 @@ final class AppModel {
     /// What each scheduled skill said when it last ran, or why it couldn't, for Today. In memory
     /// only, since an answer can quote a source, and dropped on lock (rule 6).
     private(set) var skillResults: [SkillRunResult] = []
+    /// The dinner whose leftovers were just put in the fridge from Home, while its card asks what to do with them
+    /// (`AppModel+Pantry.swift`). In memory only, and dropped on lock.
+    var justKept: Dish.ID?
     /// Counts each lock, so work that waits can tell whether Inglenook locked meanwhile (`LockWatch`).
     @ObservationIgnored private var lockWatch = LockWatch()
 
@@ -757,6 +760,7 @@ final class AppModel {
         finishOutbound()
         undone = []
         skillResults = []
+        justKept = nil
         splitDone = nil
         // Nothing of a private chat went into the vault above, and it goes from memory with the rest.
         privateEnded = privateChat == nil ? nil : .byLock
