@@ -129,7 +129,7 @@ struct MailCleanUpTests {
         #expect(ToolDescriptor.all.allSatisfy { $0.connector != .gmail })
         let action = ProposedAction(tool: MailCleanUp.archiveTool, arguments: ["ids": "1"])
         for proposer in [Proposer.onDeviceBrain, .cloudBrain, .skill, .macApp] {
-            #expect(ActionValidator.decide(action, policy: policy, from: proposer) == .denied("Unknown action gmail.archive"))
+            #expect(ActionValidator.decide(action, policy: policy, from: proposer) == .denied("That isn't something Inglenook can do"))
         }
         // The choice is Gmail's alone.
         policy.set(Grant(access: .readWrite, approvals: [MailCleanUp.archiveTool: .never]), for: .calendar)

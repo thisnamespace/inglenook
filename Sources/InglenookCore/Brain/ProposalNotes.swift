@@ -13,14 +13,27 @@ public enum ProposalNotes {
         }
     }
 
-    /// For skills the brain proposed that couldn't be kept to wait for approval: too long, named
-    /// like one already approved, or the list of skills is full. Nil when every one was kept.
+    /// For skills the brain proposed that couldn't be kept to wait for approval: too long, with nothing in
+    /// them, or the list of skills is full. Nil when every one was kept.
     public static func skillsNotKept(_ count: Int) -> String? {
         switch count {
         case ..<1: nil
-        case 1: "The AI proposed a skill that couldn't be kept: it was too long, has the name of one you have, or Settings, AI, Skills is full"
-        default: "The AI proposed \(count) skills that couldn't be kept: too long, named like ones you have, or Settings, AI, Skills is full"
+        case 1: "The AI proposed a skill that couldn't be kept: it was too long, had no words in it, or Settings, AI, Skills is full"
+        default: "The AI proposed \(count) skills that couldn't be kept: too long, with no words in them, or Settings, AI, Skills is full"
         }
+    }
+
+    /// For a skill that names an action there isn't. It could never be approved, so it isn't put on the list.
+    public static let skillCantDo = "The AI proposed a skill that needs something Inglenook can't do, so it wasn't kept"
+    /// For a skill whose words say one thing and its schedule another.
+    public static let skillDaysDisagree = "The AI proposed a skill that didn't say clearly when it runs, so it wasn't kept. A skill can run every day, or on one day a week. Ask again with the day and time you want"
+
+    public static func skillWaiting(_ name: String) -> String {
+        "\(ProposalSentence.clean(name)) is already waiting in Settings, AI, Skills, so it wasn't added again"
+    }
+
+    public static func skillAlready(_ name: String) -> String {
+        "You already have the skill \(ProposalSentence.clean(name)), so it wasn't added again"
     }
 
     /// For an action a skill proposed that it wasn't approved with.

@@ -129,7 +129,7 @@ struct SkillTests {
     @Test func unknownActionsAndBadTimesAreProblems() {
         let draft = SkillDraft(name: "x", instruction: "y", tools: ["files.delete"], schedule: SkillSchedule(kind: .daily, hour: 25))
         let problems = SkillBook.problems(with: draft, policy: AccessPolicy())
-        #expect(problems.contains("It uses an action Inglenook doesn't have: files.delete"))
+        #expect(problems.contains("It needs something Inglenook can't do"))
         #expect(problems.contains("Choose a time, then approve."))
     }
 
@@ -237,7 +237,7 @@ struct SkillTests {
                           into: &skills)
         let added = SkillBook.propose([SkillDraft(name: "sunday PLAN", instruction: "Plan the week",
                                                   schedule: SkillSchedule(kind: .weekly, weekday: 1, hour: 18))], into: &skills)
-        #expect(added == 1)
+        #expect(added.changed == 1 && added.added == 0)
         #expect(skills.count == 1)
         #expect(skills.first?.draft.instruction == "Plan the week")
         #expect(skills.first?.draft.schedule.isValid == true)
@@ -246,9 +246,45 @@ struct SkillTests {
         // One already approved is left as it is.
         skills[0].status = .approved
         let again = SkillBook.propose([SkillDraft(name: "Sunday plan", instruction: "Something else")], into: &skills)
-        #expect(again == 0)
+        #expect(again.kept == 0 && again.line == nil)
+        #expect(again.notes == [ProposalNotes.skillAlready("sunday PLAN")])
         #expect(skills.first?.draft.instruction == "Plan the week")
         #expect(skills.first?.status == .approved)
+    }
+
+    /// Only a skill that is on the list is called proposed, and the same one is never proposed twice.
+    @Test func aSkillIsSaidToBeProposedOnce() {
+        var skills: [Skill] = []
+        let draft = SkillDraft(name: "Bin night", instruction: "Say which bin goes out",
+                               schedule: SkillSchedule(kind: .weekly, weekday: 1, hour: 18))
+        let first = SkillBook.propose([draft, draft], into: &skills)
+        #expect(first.added == 1 && first.changed == 0 && first.notes.isEmpty)
+        #expect(first.line == "1 new skill proposed. Review in Settings, AI, Skills.")
+        let again = SkillBook.propose([draft], into: &skills)
+        #expect(again.line == nil)
+        #expect(again.notes == [ProposalNotes.skillWaiting("Bin night")])
+        // The same words and time under another name is the same skill.
+        let renamed = SkillBook.propose([SkillDraft(name: "Bins", instruction: draft.instruction, schedule: draft.schedule)], into: &skills)
+        #expect(renamed.line == nil && skills.count == 1)
+    }
+
+    @Test func aSkillNamingAnActionThereIsNotIsLeftOut() {
+        var skills: [Skill] = []
+        let inTools = SkillBook.propose([SkillDraft(name: "Weekly check", instruction: "Check the week", tools: ["calendar.run"])], into: &skills)
+        let inWords = SkillBook.propose([SkillDraft(name: "Event check", instruction: "Use calendar.run to look at the week")], into: &skills)
+        #expect(skills.isEmpty)
+        #expect(inTools.notes == [ProposalNotes.skillCantDo] && inWords.notes == [ProposalNotes.skillCantDo])
+        #expect(inTools.line == nil)
+    }
+
+    @Test(arguments: [("Every Monday and Thursday, check for clashes", SkillSchedule(kind: .weekly, weekday: 2, hour: 9)),
+                      ("Every weekday, say what is on", SkillSchedule(kind: .daily, hour: 7)),
+                      ("Every morning, say what is on", SkillSchedule(kind: .weekly, weekday: 2, hour: 7))])
+    func aSkillWhoseWordsAndScheduleDisagreeIsLeftOut(words: String, schedule: SkillSchedule) {
+        var skills: [Skill] = []
+        let outcome = SkillBook.propose([SkillDraft(name: "Check", instruction: words, schedule: schedule)], into: &skills)
+        #expect(skills.isEmpty, "\(words)")
+        #expect(outcome.notes == [ProposalNotes.skillDaysDisagree], "\(words)")
     }
 
     @Test func everyBrainIsToldTheScheduleRules() {

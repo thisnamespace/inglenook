@@ -65,6 +65,9 @@ struct AskSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         // A change waiting for a tap opens at full height, so its Confirm and Skip are in view.
         .onAppear { if !model.pending.isEmpty { detent = .large } }
+        // The keyboard takes a half-height sheet to full height. It stays there when the keyboard goes, as it
+        // does on Send, so the question just sent stays in view.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in detent = .large }
         #endif
         // While this is up, it shows the consent sheet and the distress card: one request, one sheet. The
         // box has the button that ends the conversation, and a page opened from it has the sheet's bar.

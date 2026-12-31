@@ -363,7 +363,7 @@ public enum ActionValidator {
     /// above the user's grant are refused, whatever the brain says. Rule 4.
     public static func decide(_ action: ProposedAction, policy: AccessPolicy, from proposer: Proposer) -> ActionDecision {
         guard let tool = ToolDescriptor.descriptor(action.tool) else {
-            return .denied("Unknown action \(String(action.tool.prefix(60)))")
+            return .denied("That isn't something Inglenook can do")
         }
         // An email can run to pages; nothing a brain or an AI app proposes needs more than this.
         guard action.arguments.reduce(0, { $0 + $1.key.count + $1.value.count }) <= maxArgumentCharacters else {

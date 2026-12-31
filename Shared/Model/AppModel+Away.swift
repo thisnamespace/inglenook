@@ -305,7 +305,7 @@ extension AppModel {
         result.sentSources = answer.sources
         result.sawOthers = true
         if let results = answer.results {
-            result.reply = answer.reply.reply
+            result.reply = RawTags.removed(from: answer.reply.reply)
             exchange.web = WebTurn(query: answer.question, stage: .found(results), searcher: answer.brain.kind, answer: answer.found)
             exchange.result = result
             return exchange
@@ -342,9 +342,11 @@ extension AppModel {
             }
         }
         if !reply.skills.isEmpty {
-            var proposed = 0
-            update { proposed = SkillBook.propose(reply.skills, into: &$0.skills) }
-            result.proposedSkills = proposed
+            var skills = SkillsProposed()
+            update { skills = SkillBook.propose(reply.skills, into: &$0.skills) }
+            result.proposedSkills = skills.kept
+            result.skillLine = skills.line
+            result.refused += skills.notes
         }
         result.reply = RefusedChangeWords.reply(result.reply, refused: result.refused.count, madeOrWaiting: result.proposed.count + result.proposedSkills)
         exchange.result = result

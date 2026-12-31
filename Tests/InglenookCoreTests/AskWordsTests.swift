@@ -140,7 +140,7 @@ struct RefusedChangeWordsTests {
     @Test func aRefusalThatIsNotAGrantHasNoScreenToChange() {
         let unknown = ProposedAction(tool: "calendar.explode", arguments: [:])
         #expect(RefusedChangeWords.source(refusing: unknown, policy: policy(.readWrite)) == nil)
-        #expect(RefusedChangeWords.row(reason: "Unknown action calendar.explode", source: nil, policy: policy(.readWrite))
-                == "Not done: Unknown action calendar.explode")
+        #expect(RefusedChangeWords.row(reason: "That isn't something Inglenook can do", source: nil, policy: policy(.readWrite))
+                == "Not done: That isn't something Inglenook can do")
     }
 }

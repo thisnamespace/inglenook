@@ -135,7 +135,7 @@ public struct PastedAnswer: Sendable, Equatable {
         guard let start = trimmed.firstIndex(of: "{"), let end = trimmed.lastIndex(of: "}"), start < end,
               let data = String(trimmed[start...end]).data(using: .utf8),
               let decoded = try? JSONDecoder().decode(BrainReply.self, from: data) else {
-            return PastedAnswer(reply: trimmed, actions: [])
+            return PastedAnswer(reply: RawTags.removed(from: trimmed), actions: [])
         }
         var prose = trimmed[..<start] + trimmed[trimmed.index(after: end)...]
         // A JSON block is often fenced as ```json ... ```.
@@ -144,6 +144,6 @@ public struct PastedAnswer: Sendable, Equatable {
         if reply.isEmpty { reply = decoded.reply }
         // Skills are not taken from pasted text: a skill is proposed by the brain in Inglenook.
         let actions = decoded.actions + decoded.memories.map { ProposedAction(tool: "memory.save", arguments: ["text": $0]) }
-        return PastedAnswer(reply: reply, actions: actions)
+        return PastedAnswer(reply: RawTags.removed(from: reply), actions: actions)
     }
 }

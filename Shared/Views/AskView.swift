@@ -556,7 +556,7 @@ struct ConversationThread: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(partial)
                         .fixedSize(horizontal: false, vertical: true)
-                    ThinkingRow(words: "Still writing")
+                    ThinkingRow(words: "Still writing", saysWhenSlow: false)
                 }
             }
         } else {
@@ -617,7 +617,7 @@ struct ConversationThread: View {
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         if StrongerRows.hasAny(exchange, model: model) { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
-            || result.proposedSkills > 0
+            || result.skillLine != nil
             || result.proposed.contains { id in model.pending.contains { $0.id == id } || outcomes[id] != nil }
     }
 
@@ -689,8 +689,8 @@ struct ConversationThread: View {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }
-            if result.proposedSkills > 0 {
-                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, AI, Skills.")
+            if let line = result.skillLine {
+                Text(line)
             }
         } else if exchange.error != nil {
             if exchange.stoppedByShield {
@@ -869,18 +869,34 @@ struct RefusedChangeRow: View {
     }
 }
 
-/// "Thinking…" with its spinner beside the word, as a row reads, not stacked over it.
+/// "Thinking…" with its spinner beside the word, as a row reads, not stacked over it. A long wait is said in words.
 struct ThinkingRow: View {
     /// What is being done, such as "Checking Apple Weather…" (`AskStep`).
     var words: String?
+    /// Off where the answer is already on screen as it is written.
+    var saysWhenSlow = true
+    @State private var isSlow = false
 
     var body: some View {
         HStack(spacing: 8) {
             ProgressView()
-            Text(words ?? AskStep.thinking.words)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(words ?? AskStep.thinking.words)
+                    .fixedSize(horizontal: false, vertical: true)
+                if isSlow {
+                    Text(AskStep.slow)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .accessibilityElement(children: .combine)
+        .task {
+            guard saysWhenSlow else { return }
+            try? await Task.sleep(for: AskStep.slowAfter)
+            guard !Task.isCancelled else { return }
+            isSlow = true
+            AccessibilityNotification.Announcement(AskStep.slow).post()
+        }
     }
 }
 
