@@ -122,7 +122,7 @@ struct HomeDayView: View {
         if !waiting(deck).onTop.isEmpty { deck = model.homeDeck(today, cards: cards, taken: 1, after: last) }
         let placed = waiting(deck)
         return HomeNow(today: today, cards: Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), deck: deck,
-                       context: HomeCardContext(now: now, rows: rows, toDoCount: today.toDo.count, waiting: placed, show: show, open: { viewing = $0 }),
+                       context: HomeCardContext(now: now, isQuiet: deck.moment == .quiet, rows: rows, toDoCount: today.toDo.count, waiting: placed, show: show, open: { viewing = $0 }),
                        onTop: placed.onTop)
     }
 
@@ -178,7 +178,7 @@ struct HomeDayView: View {
     @ViewBuilder private func underTheDay(_ home: HomeNow) -> some View {
         HomeWaitingCard(items: home.onTop)
         cards(home.deck.cards, home)
-        learned
+        learned(home.deck.moment)
     }
 
     /// One warm line, on a day with little on it.
@@ -204,9 +204,11 @@ struct HomeDayView: View {
         ForEach(ids) { id in HomeCardView(id: id, card: home.cards[id], context: home.context, problem: $problem) }
     }
 
-    /// What Home learned, once, or asks about, with the switch at Ask me.
-    @ViewBuilder private var learned: some View {
-        if model.homeLearning != .off, let news = model.vault.homeHabits.news(now: now, calendar: .current) {
+    /// What Home learned, once, or asks about, with the switch at Ask me. Neither is for the night.
+    @ViewBuilder private func learned(_ moment: HomeMoment) -> some View {
+        if moment == .quiet {
+            EmptyView()
+        } else if model.homeLearning != .off, let news = model.vault.homeHabits.news(now: now, calendar: .current) {
             HomeLearnedLine(learned: news, asks: false)
         } else if let offer = model.homeOffer(now: now) {
             HomeLearnedLine(learned: offer, asks: true)
@@ -241,11 +243,23 @@ private struct HomeHeader: ViewModifier {
     let sky: HomeSky
     /// Nil at the largest text, where the picture has it.
     let date: String?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// An iPad's bar goes on under the sidebar, which then takes its colour. There the bar is clear, and the sky over
+    /// the day is drawn here, as wide as the day.
+    private var drawsSky: Bool { sizeClass == .regular }
+    private var scheme: ColorScheme { sky.isDark ? .dark : .light }
+    #endif
 
     func body(content: Content) -> some View {
         content
             #if os(iOS)
-            .toolbarBackground(sky.sky, for: .navigationBar)
+            .overlay(alignment: .top) {
+                if drawsSky {
+                    Color.clear.frame(height: 0).background(sky.sky, ignoresSafeAreaEdges: .top).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .toolbarBackground(drawsSky ? Color.clear : sky.sky, for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             // The clock over it too.
             .toolbarColorScheme(sky.isDark ? .dark : .light, for: .navigationBar)
@@ -254,12 +268,13 @@ private struct HomeHeader: ViewModifier {
                 if let date {
                     ToolbarItem(placement: .topBarLeading) {
                         Text(date).font(.subheadline.weight(.semibold)).fixedSize().accessibilityAddTraits(.isHeader)
+                            .foregroundStyle(Color.primary).environment(\.colorScheme, scheme)
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }
                 // "Home" is for Back on the next page. Here the date says enough.
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-                ToolbarItem(placement: .topBarTrailing) { HomeFace() }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { HomeFace().environment(\.colorScheme, scheme) }.sharedBackgroundVisibility(.hidden)
             }
             #else
             .toolbar {

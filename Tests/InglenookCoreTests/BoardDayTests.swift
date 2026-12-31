@@ -56,6 +56,13 @@ struct BoardDayTests {
         #expect(day.hasEvents)
     }
 
+    @Test func whatIsOnNowIsSaidOnce() {
+        let day = board()
+        #expect(day.restOfToday.map(\.id) == ["bins", "choir", "dentist", "film"])
+        let only = board([event("swim", "2026-12-10T16:30:00Z", "2026-12-10T17:30:00Z", who: "Percy")])
+        #expect(only.onNow.map(\.id) == ["swim"] && only.restOfToday.isEmpty)
+    }
+
     @Test func anAllDayEventIsNeverOnNowOrNext() {
         let day = board([event("bins", "2026-12-10T00:00:00Z", "2026-12-11T00:00:00Z", allDay: true)])
         #expect(day.onNow.isEmpty)

@@ -1,3 +1,4 @@
+import InglenookCore
 import SwiftUI
 
 /// Which column of a wide window a section goes in. `ReadingList` reads it.
@@ -72,7 +73,6 @@ struct ReadingList<Content: View>: View {
                     if first.isEmpty || second.isEmpty {
                         // Everything belongs in one column for now, such as Today with calendars off.
                         column(first + second)
-                            .keptToReadingWidth(outside)
                     } else {
                         // Each list keeps the system's own margins, as Settings does, and the room
                         // left over goes outside the pair. Margins set by hand on each list left the
@@ -88,7 +88,6 @@ struct ReadingList<Content: View>: View {
             } else {
                 List { content }
                     .lookPage()
-                    .keptToReadingWidth(outside)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -118,12 +117,6 @@ struct ReadingList<Content: View>: View {
         .lookPage()
     }
 
-    /// The room outside one list that keeps its rows to the reading width. None where that would move
-    /// them only a little: the list is then in line with its title and with Settings.
-    private var outside: CGFloat {
-        ReadingListMetrics.single(width: width, reading: readingWidth).map { $0 - ReadingListMetrics.edge } ?? 0
-    }
-
     private func columns(_ sections: [SectionConfiguration]) -> ([SectionConfiguration], [SectionConfiguration]) {
         switch split {
         case .marked:
@@ -138,49 +131,24 @@ struct ReadingList<Content: View>: View {
     }
 }
 
-private extension View {
-    /// Room each side of a list, with the page's own colour in it. Outside the list and not its content
-    /// margins: beside the sidebar on a 12.9-inch iPad only the trailing one was kept, and the card sat
-    /// against the sidebar (Michael, 28 Dec 2026).
-    func keptToReadingWidth(_ outside: CGFloat) -> some View {
-        padding(.horizontal, outside)
-            .background { if outside > 0 { Brand.page.ignoresSafeArea() } }
-    }
+extension View {
+    /// Keeps a list's rows to the reading width in a wide window, in the middle of it, so a value sits near its name.
+    /// Every Form and List has it through `lookPage()`.
+    func keptToReadingWidth() -> some View { modifier(KeptToReadingWidth()) }
 }
 
-enum ReadingListMetrics {
-    /// The margin an inset grouped list keeps at each side on its own.
-    static let edge: CGFloat = 20
+private struct KeptToReadingWidth: ViewModifier {
+    @State private var width: CGFloat = 0
+    /// As `ReadingList` has it.
+    @ScaledMetric(relativeTo: .body) private var readingWidth: CGFloat = 672
 
-    /// The room outside a pair of columns: what is left once each has its reading width and its own
-    /// margins, and never less than a little, so the pair doesn't sit against the screen's edge.
-    static func outer(width: CGFloat, reading: CGFloat) -> CGFloat {
-        max(12, (width - 2 * (reading + 2 * edge)) / 2)
-    }
-
-    /// The margin of one list kept to the reading width, or nil to leave the system's.
-    static func single(width: CGFloat, reading: CGFloat) -> CGFloat? {
-        let margin = (width - reading) / 2
-        return margin > 3 * edge ? margin : nil
-    }
-
-    /// Where to split sections of these sizes, in order, so the two columns are as even as they
-    /// can be. The first column takes the extra when they can't be even, as a newspaper's does.
-    static func balancedSplit(_ sizes: [Int]) -> Int {
-        guard sizes.count > 1 else { return sizes.count }
-        let total = sizes.reduce(0, +)
-        var best = 1
-        var bestGap = Int.max
-        var running = 0
-        for index in 0..<(sizes.count - 1) {
-            running += sizes[index]
-            let gap = abs(total - 2 * running)
-            // On a tie the later split wins, which leaves the extra in the first column.
-            if gap <= bestGap {
-                best = index + 1
-                bestGap = gap
-            }
-        }
-        return best
+    func body(content: Content) -> some View {
+        let outside = ReadingListMetrics.outside(width: width, reading: readingWidth)
+        // Outside the list and not its content margins: beside the sidebar on a 12.9-inch iPad only the trailing one
+        // was kept, and the card sat against the sidebar (Michael, 28 Dec 2026).
+        content
+            .padding(.horizontal, outside)
+            .background { if outside > 0 { Brand.page.ignoresSafeArea() } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }

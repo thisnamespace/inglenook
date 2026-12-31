@@ -9,6 +9,8 @@ import SwiftUI
 /// What a card draws from, worked out once for the whole screen.
 struct HomeCardContext {
     let now: Date
+    /// The phone has gone quiet, so a card says what must be seen and asks for nothing.
+    let isQuiet: Bool
     /// The to-dos with a row, and how many there are.
     let rows: [FamilyReminder]
     let toDoCount: Int
@@ -48,7 +50,7 @@ struct HomeCardView: View {
             let isWhole = !isNever && model.vault.whatIUse.uses(anyOf: part.areas)
             HomeCards(card: card) { CheckInSection(open: checkIn, only: isWhole ? nil : model.checkInsAskingNow + model.missedMedicines(now: context.now)) }
         // An allergy is said before anything else about anyone who is coming.
-        case .visitors: HomeVisitCard(card: card, warningsOnly: model.visitWarning != nil || isNever)
+        case .visitors: HomeVisitCard(card: card, warningsOnly: model.visitWarning != nil || isNever, isQuiet: context.isQuiet)
         case .house: HomeHouseCard(card: card, now: context.now)
         case .aims:
             if !model.aimsShowing(now: context.now).isEmpty || model.hasStepsFromOthers(now: context.now) { HomeAimsCard(card: card, now: context.now) }

@@ -38,6 +38,18 @@ public struct WeekBoard: Sendable, Equatable {
         return WeekBoard(days: built, summary: sentences(built, now: now, clashes: clashes, calendar: calendar))
     }
 
+    /// The day shown in full under the seven columns: the one tapped, else today, else the first with something on.
+    public func day(chosen: Date?) -> Day? {
+        if let chosen, let day = days.first(where: { $0.date == chosen }) { return day }
+        return days.first(where: \.isToday) ?? days.first(where: { !$0.isEmpty }) ?? days.first
+    }
+
+    /// Whether seven equal columns fit in a width, each at least `least` wide so that a whole word goes on a line.
+    /// Where they don't, the week is a day under a day.
+    public static func hasColumns(width: Double, least: Double, gap: Double) -> Bool {
+        width >= 7 * least + 6 * gap
+    }
+
     /// The week's seven days, moved on or back by whole weeks, from the calendar's first weekday.
     public static func week(of now: Date, offset: Int, calendar: Calendar) -> [Date] {
         MealDay.week(of: now, offset: offset, calendar: calendar).compactMap { MealDay.date($0, calendar: calendar) }

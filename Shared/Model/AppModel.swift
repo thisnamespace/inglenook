@@ -563,9 +563,14 @@ final class AppModel {
     @ObservationIgnored private var rereading: Task<Void, Never>?
     /// True when a source is on in Inglenook and iOS won't let it be read, such as after the
     /// permission is taken away in the Settings app. The tabs say so: an unread calendar is never
-    /// shown as a free day.
-    private(set) var systemRefusesCalendars = false
-    private(set) var systemRefusesReminders = false
+    /// shown as a free day. True too while that is being checked, when they say so and not that it is off.
+    var systemRefusesCalendars: Bool { calendarAccess.answer != .readable }
+    var systemRefusesReminders: Bool { reminderAccess.answer != .readable }
+    /// What iOS says about each, once it has settled (`SystemAccess`).
+    private(set) var calendarAccess = SystemAccess()
+    private(set) var reminderAccess = SystemAccess()
+    /// Looks again every half second, while either is being checked.
+    @ObservationIgnored private var looking: Task<Void, Never>?
     /// Several sources being switched on together, and how it went (`AppModel+Connections.swift`). In memory only.
     var connecting = ConnectingDesk()
     /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
@@ -639,6 +644,8 @@ final class AppModel {
                 return
             }
             vaultFailure = nil
+            // Before Home shows, so it never opens on what iOS said the last time.
+            lookAtPermissions()
             state = .unlocked
             // Before anything writes the small file outside the vault, which holds what the watch was sent.
             watchUnlocked()
@@ -759,6 +766,10 @@ final class AppModel {
         weatherAreaFound = nil
         searchAreaFound = nil
         connecting = ConnectingDesk()
+        looking?.cancel()
+        looking = nil
+        calendarAccess.startAgain()
+        reminderAccess.startAgain()
         lockWatch.locked()
         state = .locked
         syncConnector()
@@ -921,6 +932,8 @@ final class AppModel {
     /// The app is coming back. Locks if it was away for longer than the grace allows.
     func cameToForeground() {
         leftWhileUnlocking = false
+        // Whatever comes of the lock: iOS may have been told something else in the Settings app meanwhile.
+        defer { readPermissionsAgain() }
         guard let left = leftForegroundAt else { return }
         leftForegroundAt = nil
         locksLater?.cancel()
@@ -1682,7 +1695,7 @@ final class AppModel {
         #if DEBUG
         if isUITest, Self.seedsToDo, state == .unlocked { return reminders = Self.seededReminders() }
         #endif
-        systemRefusesReminders = state == .unlocked && remindersOn && !isUITest && !sources.remindersAllowed
+        lookAtPermissions()
         guard state == .unlocked, remindersOn else {
             reminders = []
             return
@@ -1903,10 +1916,51 @@ final class AppModel {
         }
     }
 
+    /// Asks iOS whether it lets each source that is on be read. While the answer hasn't settled it goes on looking, and
+    /// once something may be read that couldn't be, everything is read again.
+    private func lookAtPermissions() {
+        let now = PermissionPrompt.now
+        var calendars = calendarAccess, lists = reminderAccess
+        let hasCalendars = calendars.look(isOn: vault.policy.allows(.read, on: .calendar), isAllowed: isUITest || sources.calendarAllowed, at: now)
+        let hasLists = lists.look(isOn: remindersOn, isAllowed: isUITest || sources.remindersAllowed, at: now)
+        if calendars != calendarAccess { calendarAccess = calendars }
+        if lists != reminderAccess { reminderAccess = lists }
+        if isCheckingPermissions {
+            keepLooking()
+        } else {
+            looking?.cancel()
+            looking = nil
+        }
+        // Only on that one change, so a read that looks doesn't start another. An unlock reads everything itself.
+        if hasCalendars || hasLists, state == .unlocked { Task { await refresh() } }
+    }
+
+    private var isCheckingPermissions: Bool { calendarAccess.answer == .checking || reminderAccess.answer == .checking }
+
+    private func keepLooking() {
+        guard looking == nil else { return }
+        looking = Task { [weak self] in
+            // Until it is settled, or Inglenook locks: either cancels this.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(SystemAccess.looksEvery))
+                guard !Task.isCancelled else { return }
+                self?.lookAtPermissions()
+            }
+        }
+    }
+
+    /// Back in front: looked at before anything on the screen can say that a source is off.
+    private func readPermissionsAgain() {
+        guard state == .unlocked else { return }
+        calendarAccess.startAgain()
+        reminderAccess.startAgain()
+        lookAtPermissions()
+    }
+
     /// Reads the next seven days' events, live from the calendar.
     private func readEvents() {
         let on = vault.policy.grant(for: .calendar).access >= .read
-        systemRefusesCalendars = on && !isUITest && !sources.calendarAllowed
+        lookAtPermissions()
         if on {
             chooseHolidayCalendars()
             pruneEventOwners()

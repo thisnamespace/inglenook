@@ -46,8 +46,9 @@ extension BrandLook {
     }
 }
 
-/// The page behind a Form or List. With Standard it sets nothing; with another look it hides the
-/// system's page and puts the look's behind it. Rows take the look's card through `lookRows()`.
+/// The page behind a Form or List. With Standard it sets no colour; with another look it hides the
+/// system's page and puts the look's behind it. Rows take the look's card through `lookRows()`. In a wide
+/// window it keeps the rows to a width that reads well, in every look (`keptToReadingWidth`).
 private struct LookPage: ViewModifier {
     func body(content: Content) -> some View {
         let setsPage = BrandLook.shared.page != nil
@@ -58,6 +59,7 @@ private struct LookPage: ViewModifier {
                     Brand.page.ignoresSafeArea()
                 }
             }
+            .keptToReadingWidth()
     }
 }
 

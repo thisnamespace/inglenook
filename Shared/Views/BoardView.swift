@@ -127,12 +127,13 @@ struct EveryoneView: View {
         } else {
             if !day.onNow.isEmpty || !day.next.isEmpty { nowAndNext(day, now: now) }
             // A clash is said once (item v of the 24 Dec review): on the lines of its events in
-            // Today and Tomorrow below. Only one on a later day, which the Board doesn't list, is
+            // On now, Today and Tomorrow. Only one on a later day, which the Board doesn't list, is
             // summed up here.
             let later = WeekStrip.clashesElsewhere(model.clashesForOthers, shown: day.today + day.tomorrow, now: now)
             if !later.isEmpty { clashNotice(later) }
-            if !day.today.isEmpty {
-                BoardSection("Today") { timeline(day.today, now: now, tomorrow: false) }.id("today")
+            // Without what is on now, which has just been said.
+            if !day.restOfToday.isEmpty {
+                BoardSection("Today") { timeline(day.restOfToday, now: now, tomorrow: false) }.id("today")
             }
             if !day.tomorrow.isEmpty {
                 BoardSection("Tomorrow") { timeline(day.tomorrow, now: now, tomorrow: true) }.id("tomorrow")
@@ -305,7 +306,8 @@ private struct BoardEventWords {
     var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
 
     /// "18:15, Dentist, Sam, Clashes with Piano, Leave by 17:50", with "Tomorrow" first on tomorrow's.
-    /// On now and Next leave the clash out: the same event says it in the day's list below.
+    /// Next leaves the clash out: the same event says it in the day's list below. On now says it, since what is on is
+    /// said only there.
     func spoken(tomorrow: Bool = false, ends: Bool = false, saysClash: Bool = true) -> String {
         var parts = tomorrow ? ["Tomorrow"] : []
         parts.append(time)
@@ -322,7 +324,7 @@ private struct BoardEventWords {
 /// The clash and leave-by lines under an event's title, said in words.
 private struct BoardEventNotes: View {
     let words: BoardEventWords
-    /// False on On now and Next, so a clash is said once on the Board: in the day's list.
+    /// False on Next, so a clash is said once on the Board: in the day's list.
     var saysClash = true
 
     var body: some View {
@@ -353,7 +355,7 @@ private struct BoardPanel: View {
     /// What it says with nothing to show.
     let empty: String
     let now: Date
-    /// On now says when each ends; Next says when each starts.
+    /// On now says when each ends, and any clash; Next says when each starts.
     let showsEnd: Bool
 
     var body: some View {
@@ -380,12 +382,12 @@ private struct BoardPanel: View {
                              : "\(words.name), \(words.time)")
                             .font(.title3.monospacedDigit())
                             .foregroundStyle(Brand.inkMuted)
-                        BoardEventNotes(words: words, saysClash: false)
+                        BoardEventNotes(words: words, saysClash: showsEnd)
                     }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isStaticText)
-                .accessibilityLabel(words.spoken(ends: showsEnd, saysClash: false))
+                .accessibilityLabel(words.spoken(ends: showsEnd, saysClash: showsEnd))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

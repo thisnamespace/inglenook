@@ -263,6 +263,17 @@ final class FlowTests: FlowTestCase {
         openTab("Calendar")
         XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5), "Calendar doesn't open on the week.")
         snap("The week")
+        // On a large iPad, seven columns the same width, and the day chosen in full under them.
+        let columns = app.buttons.matching(identifier: "week-column")
+        if columns.count > 0 {
+            XCTAssertEqual(columns.count, 7, "A day of the week has no card.")
+            let first = columns.element(boundBy: 0), last = columns.element(boundBy: 6)
+            XCTAssertEqual(first.frame.width, last.frame.width, accuracy: 1, "The days aren't the same width.")
+            last.tap()
+            XCTAssertTrue(last.isSelected, "A day tapped isn't the one chosen.")
+            XCTAssertTrue(app.descendants(matching: .any)["week-day-chosen"].firstMatch.exists, "The day chosen isn't shown under the week.")
+            snap("A day chosen in the week")
+        }
         app.buttons["Next week"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["This week"].exists)
         open("Everyone")
@@ -295,6 +306,8 @@ final class FlowTests: FlowTestCase {
             // Scrolling moves them all, so the order is only read between two that are on screen together.
             if last > 0, row.frame.minY < last { snap("Family, further down") }
             last = row.frame.minY
+            // On a wide iPad a row stops at a width that reads well, so a value sits near its name.
+            XCTAssertLessThan(row.frame.width, 720, "\(id) stretches across the screen.")
         }
         let percy = app.buttons["face-Percy"].firstMatch
         XCTAssertTrue(findAbove(percy), "Percy has no face in Family.")

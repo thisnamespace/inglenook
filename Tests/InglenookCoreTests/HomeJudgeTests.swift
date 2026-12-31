@@ -182,6 +182,10 @@ struct HomeJudgeTests {
         // It is there once Home is quiet too.
         let night = judge([toDos, allergy(.tomorrow)], .quiet, now: at(22, 15))
         #expect(night.first.isEmpty && night.cards == [.part(.visitors)])
+        // But nothing about another day, which waits with the rest of Home until morning.
+        let later = judge([toDos, allergy(.anytime), .covers(asking: 1)], .quiet, now: at(22, 15))
+        #expect(later.shown.isEmpty && later.must.isEmpty)
+        #expect(Set(later.rest) == [.part(.visitors), .aside(.covers), .part(.toDos)])
         // A question about what the family sees waits under the day.
         #expect(judge([toDos, .covers(asking: 1)]).cards == [.aside(.covers), .part(.toDos)])
         // What was done while away leads the cards that are chosen between, over one always there.

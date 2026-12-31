@@ -272,7 +272,8 @@ struct HomeTalkBar: View {
                 .padding(8)
                 .frame(minWidth: 36, minHeight: 36)
                 .background(.tint, in: .circle)
-                // 44 points to tap, round a smaller disc.
+                // Clear of the box's edge at every text size, and at least 44 points to tap, round a smaller disc.
+                .padding(6)
                 .frame(minWidth: 48, minHeight: 48)
                 .contentShape(Rectangle())
         }

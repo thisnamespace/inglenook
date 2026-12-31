@@ -34,6 +34,28 @@ struct WeekBoardTests {
                                facts: [MemoryItem(text: "Swimming needs kit and a towel", origin: .user)], calendar: calendar)
     }
 
+    /// Under the columns: the day tapped, then today, then the first with something on.
+    @Test func oneDayIsShownInFull() {
+        let week = Self.board()
+        #expect(week.day(chosen: Self.at(9, 0))?.date == Self.at(9, 0))
+        #expect(week.day(chosen: nil)?.isToday == true)
+        // One tapped in another week isn't in this one.
+        #expect(week.day(chosen: Self.at(20, 0))?.isToday == true)
+        let next = Self.board([Self.event("Vet", day: 13)], offset: 1)
+        #expect(next.day(chosen: nil)?.date == Self.at(13, 0))
+        let empty = Self.board([], offset: 2)
+        #expect(empty.day(chosen: nil)?.date == Self.at(18, 0))
+    }
+
+    /// A 13-inch iPad has them. An iPad mini, and an 11-inch one held upright, have the list an iPhone has.
+    @Test func columnsNeedRoomForAWholeWord() {
+        #expect(WeekBoard.hasColumns(width: 992, least: 124, gap: 8))
+        #expect(WeekBoard.hasColumns(width: 916, least: 124, gap: 8))
+        for width in [398.0, 712, 802, 915] { #expect(!WeekBoard.hasColumns(width: width, least: 124, gap: 8)) }
+        // Larger text needs more room for the same word.
+        #expect(!WeekBoard.hasColumns(width: 992, least: 160, gap: 8))
+    }
+
     @Test func aWeekIsMondayToSundayWithEachDaysThings() throws {
         let week = Self.board(due: [BillsTests.item("Council tax", .bill, Self.at(8, 0), price: Price(pence: 18_250, period: .monthly))])
         #expect(week.days.map(\.date) == (4...10).map { Self.at($0, 0) })

@@ -26,6 +26,11 @@ public struct BoardDay: Sendable, Equatable {
     public var next: [FamilyEvent]
     /// Everything today that has not ended, all-day events first, then by start.
     public var today: [FamilyEvent]
+    /// Today without what is on now, which On now says already.
+    public var restOfToday: [FamilyEvent] {
+        let said = Set(onNow.map(\.id))
+        return today.filter { !said.contains($0.id) }
+    }
     /// Everything tomorrow, all-day events first, then by start. An event that began today and
     /// runs into tomorrow is in `today` and here.
     public var tomorrow: [FamilyEvent]
