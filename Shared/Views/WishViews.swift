@@ -14,7 +14,7 @@ struct WishListsView: View {
             if people.isEmpty {
                 Section {
                     EmptyState(title: "Who is in the family?", systemImage: "person.2", message: "Add people in Settings, People and invites, and each can have a wish list.")
-                    NavigationLink("Open People") { PeopleView() }
+                    NavigationLink("Open \(SettingsPlace.people.title)") { PeopleView() }
                 }
                 .lookRows()
             } else {
@@ -41,13 +41,18 @@ struct WishListsView: View {
 /// The way to them all, wherever presents are.
 struct WishListsLink: View {
     var body: some View {
-        NavigationLink("Everyone's wish lists") { WishListsView() }
+        NavigationLink(SettingsPlace.wishes.title) { WishListsView() }
             .accessibilityIdentifier("all-wish-lists")
     }
 }
 
 /// One person's wish list.
 struct WishListView: View {
+    /// The words of its row too.
+    static func title(for person: FamilyProfile, isYours: Bool) -> String {
+        isYours ? "Your wish list" : "\(Possessive.of(person.name)) wish list"
+    }
+
     @Environment(AppModel.self) private var model
     let personID: FamilyProfile.ID
     @State private var newWish = ""
@@ -56,11 +61,12 @@ struct WishListView: View {
         if let person = model.vault.profiles.profile(personID) {
             list(person)
         } else {
-            Text("This person has been deleted.").navigationTitle("Wish list")
+            Text("This person has been deleted.").navigationTitle(SettingsPlace.wishes.title)
         }
     }
 
     private func list(_ person: FamilyProfile) -> some View {
+        let isYours = personID == model.vault.profiles.owner
         let open = model.vault.wishes.open(for: personID), got = model.vault.wishes.got(by: personID)
         return List {
             Section {
@@ -68,7 +74,7 @@ struct WishListView: View {
                     NavigationLink { WishView(wishID: wish.id) } label: { WishRow(wish: wish) }
                 }
                 .onDelete { delete($0, from: open) }
-                AddRow("Something they'd like", text: $newWish, addLabel: "Add to the wish list", wraps: true, fieldLabel: "A new wish") {
+                AddRow(isYours ? "Something you'd like" : "Something they'd like", text: $newWish, addLabel: "Add to the wish list", wraps: true, fieldLabel: "A new wish") {
                     let words = newWish
                     model.update { vault in _ = vault.wishes.add(words, for: personID) }
                     newWish = ""
@@ -97,7 +103,7 @@ struct WishListView: View {
                 .lookRows()
             }
         }
-        .pushedTitle("\(Possessive.of(person.name)) wish list")
+        .pushedTitle(Self.title(for: person, isYours: isYours))
         .lookPage()
     }
 
@@ -192,7 +198,7 @@ struct WishView: View {
             }
 
             Section {
-                Button(wish.gotAt == nil ? "They have it now" : "Put it back on the list") {
+                Button(wish.gotAt == nil ? "Got it" : "Put it back on the list") {
                     model.update { $0.wishes.change(wishID) { $0.gotAt = $0.gotAt == nil ? Date() : nil } }
                 }
                 Button("Keep it as a gift idea too") { keepAsGift(wish) }

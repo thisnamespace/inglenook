@@ -72,7 +72,7 @@ struct PlaceSortingView: View {
 
     @ViewBuilder private func claude(_ sendable: [String]) -> some View {
         Section {
-            Toggle("Ask Claude about the rest", isOn: Binding(
+            Toggle("Ask Claude to sort places", isOn: Binding(
                 get: { on },
                 set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .placeSorting) } }))
             if on, !hasKey {

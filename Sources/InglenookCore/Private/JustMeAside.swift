@@ -28,8 +28,8 @@ public struct JustMeAside: Sendable, Hashable, Identifiable {
     public var id: String { person?.uuidString ?? "" }
 
     public var words: String {
-        guard let name else { return "Some firsts or stories here are marked Just me, and nothing says who wrote them. They're out of sight until you say." }
-        return "\(name) marked some firsts or stories Just me. They're kept, and out of sight here."
+        guard let name else { return "Some firsts or stories here are marked Only me, and nothing says who wrote them. They're out of sight until you say." }
+        return "\(name) marked some firsts or stories Only me. They're kept, and out of sight here."
     }
 }
 

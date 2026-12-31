@@ -54,22 +54,12 @@ struct CalendarDayView: View {
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
-    /// The day on show, said once, as the title: "Friday 25 December" on today. Another day is
-    /// "Sat 9 Jan", or "Sat 9 Jan 2027" in another year: the bar has Today beside it then, and a
-    /// longer title folded Add event away into a menu. At the largest text sizes the bar would cut
-    /// the long form short ("Thursday 24 Dece…"), so there today is short too.
+    /// The day on show, said once, as the title, and the same way on every day: "Thu 31 Dec", with the year only beyond this
+    /// week and in another year. Short, or iOS moves the buttons beside it into the bar's overflow menu (26 Dec 2026).
     private var title: String {
+        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
         let sameYear = Calendar.current.isDate(selectedDay, equalTo: now, toGranularity: .year)
-        if typeSize.isAccessibilitySize || !showsToday {
-            return sameYear
-                ? selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                : selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
-        }
-        // The day in full and the month short: "Wednesday 30 December" left no room for the
-        // buttons beside it, and iOS moved them into the bar's overflow menu (26 Dec 2026).
-        return sameYear
-            ? selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
-            : selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).year())
+        return selectedDay.formatted(sameYear || showsThisWeek ? short : short.year())
     }
 
     /// The week's name under the title, on today and on the first day of each week: "Week A".
@@ -499,7 +489,7 @@ extension AskShortcut {
         switch self {
         case .cleanUpPhotos: "Clean up photos"
         case .findPhotos: "Find photos"
-        case .tidy: "Tidy calendars and reminders"
+        case .tidy: "Tidy calendars and lists"
         case .mailDates: "Dates in your email"
         case .cleanUpMail: "Clean up email"
         case .pinAtHome: "Pin a picture at home"

@@ -189,7 +189,7 @@ private struct FittingMealsView: View {
         Form {
             Section {
                 Picker("For", selection: $forEveryone) {
-                    Text("Just me").tag(false)
+                    Text("Me").tag(false)
                     Text("Everyone").tag(true)
                 }
                 .tint(Brand.inkMuted)

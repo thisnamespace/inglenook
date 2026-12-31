@@ -29,11 +29,9 @@ struct StoriesView: View {
                         NavigationLink(story.title) { StoryView(storyID: story.id) }
                     }
                     if !book.stories.isEmpty {
-                        NavigationLink { StoryLookBackView() } label: { Label("A year ago today", systemImage: "clock.arrow.circlepath") }
+                        NavigationLink { StoryLookBackView() } label: { Label("Looking back", systemImage: "clock.arrow.circlepath") }
                     }
                     if let problem { NoticeRow(problem, kind: .problem) }
-                } header: {
-                    SectionHeader("Stories")
                 } footer: {
                     FooterText("Or say it: \u{201C}Add to \(ideas.first?.title ?? book.stories.first?.title ?? "our story"): she sang to the ducks today.\u{201D}")
                 }
@@ -206,7 +204,7 @@ struct StoryMomentRow: View {
             if !moment.liked.isEmpty { Text(moment.liked).font(.subheadline).foregroundStyle(Color.primary) }
             if let picture = moment.picture { StoryPictureView(picture: picture, height: 180) }
             if moment.isQuiet { Text("Not brought up").font(.footnote).foregroundStyle(Brand.inkMuted) }
-            if moment.justMe { Text("Just me").font(.footnote).foregroundStyle(Brand.inkMuted) }
+            if moment.justMe { Text("Only me").font(.footnote).foregroundStyle(Brand.inkMuted) }
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -366,10 +364,10 @@ struct StoryForm: View {
             if story.fromOther {
                 Text("The other parent began this, so you both have it.").foregroundStyle(Brand.inkMuted)
             } else {
-                Toggle("Just me", isOn: $justMe)
+                Toggle("Only me", isOn: $justMe)
             }
         } footer: {
-            if !story.fromOther { FooterText("A story marked Just me never goes to the other parent's phone. Pictures never go, whichever you choose.") }
+            if !story.fromOther { FooterText("A story marked Only me never goes to the other parent's phone. Pictures never go, whichever you choose.") }
         }
         .lookRows()
         Section {
@@ -517,9 +515,9 @@ struct StoryMomentForm: View {
                 }
                 Section {
                     Toggle("Don't bring this up again", isOn: $isQuiet)
-                    if subject.moment?.fromOther != true { Toggle("Just me", isOn: $justMe) }
+                    if subject.moment?.fromOther != true { Toggle("Only me", isOn: $justMe) }
                 } footer: {
-                    FooterText("Don't bring this up again leaves it out when you play, look back or print. Just me keeps it off the other parent's phone, and off paper.")
+                    FooterText("Don't bring this up again leaves it out when you play, look back or print. Only me keeps it off the other parent's phone, and off paper.")
                 }
                 .lookRows()
                 if let moment = subject.moment { place(moment) }
@@ -949,14 +947,14 @@ struct JustMeAsideKnownSection: View {
                 }
                 DangerButton("Delete them") { confirmingDelete = true }
                     .disabled(asking)
-                    .confirmationDialog("Delete what someone marked Just me?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    .confirmationDialog("Delete what someone marked Only me?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { ask { await model.deleteJustMeAside() } }
                     } message: {
                         Text("It goes from this device for good. It can't be put back, except from an encrypted copy.")
                     }
                 if refused { NoticeRow(OwnerChange.refused, kind: .problem) }
             } header: {
-                SectionHeader("Just me")
+                SectionHeader("Only me")
             } footer: {
                 FooterText("They show again once \u{201C}You are\u{201D} is the person who wrote them. That, putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
             }
@@ -986,7 +984,7 @@ struct FamilyStoriesChoiceSection: View {
         } header: {
             SectionHeader("Stories")
         } footer: {
-            FooterText("Each child's story goes to the other phone once you both switch it on. Your own and the family's go only when you turn off Just me in them. Pictures, and anything marked Just me or with a health detail in it, never go. Switched off, what the other phone has stays there.")
+            FooterText("Each child's story goes to the other phone once you both switch it on. Your own and the family's go only when you turn off Only me in them. Pictures, and anything marked Only me or with a health detail in it, never go. Switched off, what the other phone has stays there.")
         }
         .lookRows()
     }

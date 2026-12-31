@@ -71,7 +71,7 @@ struct OpensFromControls: ViewModifier {
 struct OutsidePlacesView: View {
     var body: some View {
         Form {
-            ForEach(OutsidePlaces.all) { place in
+            ForEach(OutsidePlaces.places(hasActionButton: AppModel.familyDeviceKind == "iPhone")) { place in
                 Section {
                     ForEach(place.things, id: \.name) { thing in
                         VStack(alignment: .leading, spacing: 2) {

@@ -583,7 +583,7 @@ struct LockView: View {
     private var whatToDo: String? {
         let copy = "If you saved an encrypted copy, start again, then restore it in Settings, Backup. Your calendars, reminders and photos are not touched."
         switch model.vaultFailure {
-        case .keyMissing: return "This happens when the phone's passcode is turned off, which deletes the key. " + copy
+        case .keyMissing: return "This happens when the \(AppModel.familyDeviceKind)'s passcode is turned off, which deletes the key. " + copy
         case .cannotOpen: return "The file may be damaged. Try again first. " + copy
         case .unreadable: return "This is Inglenook \(Self.version)."
         case .wrongKeySize, nil: return nil

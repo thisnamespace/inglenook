@@ -417,7 +417,7 @@ struct SpeechProblems: ViewModifier {
                 Button("Download") { Task { if await speech.downloadModel() { await retry() } } }
                 Button("Not now", role: .cancel) { speech.dismissProblem() }
             } message: {
-                Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
+                Text("To turn speech into text on this \(AppModel.familyDeviceKind), iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
             }
             .alert("Can't listen", isPresented: Binding(
                 get: { if isInFront, case .unavailable = speech.phase { true } else { false } },

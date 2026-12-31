@@ -115,6 +115,8 @@ struct ConnectionsView: View {
         case .family: MultiDevice.allows(.family, switchedOn: true)
         // Its switch is Settings, Screens, Your devices, where a build has it.
         case .ownDevices: false
+        // Offered only where it can be switched on. One that is on stays, to be switched off.
+        case .gmail: model.mailState != .notSetUp || model.vault.policy.allows(.read, on: .gmail)
         case .companyLogos: model.offersLogoDownload || model.vault.companyLogosOn
         // Only an iPhone has a watch.
         case .watch: AppModel.offersWatch
@@ -228,7 +230,7 @@ struct BrainSettingsView: View {
 
             Section {
                 ValueRow("Your words go to", value: BrainSends.destination(of: brain))
-                NavigationLink("What is taken out first") { ShieldRulesView() }
+                NavigationLink("What is taken out") { ShieldRulesView() }
             } footer: {
                 FooterText(brain.kind.leavesDevice
                     ? "Contact details, account numbers, amounts of money and family names become labels on this device before anything goes. If that can't finish, nothing is sent. A price you type in your question goes as you wrote it."
@@ -485,9 +487,10 @@ struct FeatureBrainView: View {
         if let current, !choices.contains(current) { choices.append(current) }
         return Form {
             Section {
-                row("Standard, \(vault.brain.kind.name)", chosen: current == nil) { model.setBrain(nil, for: feature) }
+                // The same AI can be both, so each says how it differs: one follows Settings, AI, and one stays put.
+                row(BrainRouting.standardRow(in: vault), chosen: current == nil) { model.setBrain(nil, for: feature) }
                 ForEach(choices, id: \.self) { choice in
-                    row(BrainRouting.row(choice, in: vault), chosen: current == choice) { model.setBrain(choice, for: feature) }
+                    row(BrainRouting.ownRow(choice, in: vault), chosen: current == choice) { model.setBrain(choice, for: feature) }
                 }
             } footer: {
                 FooterText(feature.summary + " " + footer)
@@ -565,7 +568,7 @@ struct BrainKeySection: View {
                 "Kept in Inglenook's encrypted vault on this device only, behind Face ID.",
                 "It's sent to \(hosts) with each question, and nowhere else.",
                 "Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.",
-                "What it costs is added up in Settings, AI, AI costs, where you can set a limit for the month."
+                "What it costs is added up in \(SettingsPlace.spending.title), which shows in Settings, AI once a key is saved, and where you can set a limit for the month."
             ])
             if saved {
                 DangerButton("Remove key") {
@@ -644,6 +647,8 @@ struct BrainKeyView: View {
 struct ConnectorView: View {
     @Environment(AppModel.self) private var model
     let manifest: ConnectorManifest
+    /// The words of the row that opened it, where they are shorter than its whole name.
+    var title: String?
     @State private var newShortcut = ""
 
     /// The changes the brain may propose for this source, each with its own approval choice.
@@ -791,7 +796,7 @@ struct ConnectorView: View {
 
             if manifest.id == .profiles {
                 Section {
-                    NavigationLink("People") { PeopleView() }
+                    NavigationLink(SettingsPlace.people.title) { PeopleView() }
                     HowThisWorksLink(paragraphs: [
                         "At Ages and interests, a cloud AI sees each person as a label such as Child B, 9, with their likes, dislikes, food, access needs and memberships, and every allergy, because a suggestion that ignores one is worse than none.",
                         "Names and notes go only to Claude, ChatGPT or Gemini on your own key, and only at Everything.",
@@ -818,19 +823,24 @@ struct ConnectorView: View {
                 HealthPlanSourceSection()
             }
 
-            if manifest.id == .myBooks || manifest.id == .bookDetails {
+            // No row to the books here: they open this page, and it has their name.
+            if manifest.id == .myBooks {
                 Section {
-                    NavigationLink("My books") { BooksView() }
-                } footer: {
-                    FooterText(manifest.id == .myBooks ? "Every book is Only me to start with, and one that is never goes to an AI off this device, whatever is chosen here."
-                               : "One book at a time, when you tap Look up its details. Every look-up is in the Sent log, without the title.")
+                    FooterText("The books are on your page in Family. Every one is Only me to start with, and one that is never goes to an AI off this device, whatever is chosen here.")
+                }
+                .lookRows()
+            }
+
+            if manifest.id == .bookDetails {
+                Section {
+                    FooterText("One book at a time, when you tap Look up its details in My books. Every look-up is in the Sent log, without the title.")
                 }
                 .lookRows()
             }
 
             if manifest.id == .travel {
                 Section {
-                    NavigationLink("Travel settings") { TravelSettingsView() }
+                    NavigationLink(SettingsPlace.travel.title) { TravelSettingsView() }
                 } footer: {
                     FooterText("No AI sees anything of it.")
                 }
@@ -868,8 +878,8 @@ struct ConnectorView: View {
 
             if manifest.id == .photos && grant.access > .off {
                 Section {
-                    NavigationLink("Clean up") { PhotoCleanupView() }
-                    NavigationLink("Find") { PhotoFindView() }
+                    NavigationLink(AskShortcut.cleanUpPhotos.menuTitle) { PhotoCleanupView() }
+                    NavigationLink(AskShortcut.findPhotos.menuTitle) { PhotoFindView() }
                 } footer: {
                     FooterText("Nothing is deleted without your tap.")
                 }
@@ -878,7 +888,7 @@ struct ConnectorView: View {
 
             if (manifest.id == .calendar || manifest.id == .reminders) && grant.access > .off {
                 Section {
-                    NavigationLink("Whose each is, and who shares it") { CalendarsAndListsView() }
+                    NavigationLink(SettingsPlace.calendars.title) { CalendarsAndListsView() }
                         .accessibilityIdentifier("source-calendars")
                 } footer: {
                     FooterText(manifest.id == .reminders
@@ -890,7 +900,7 @@ struct ConnectorView: View {
                     HiddenCalendarsSection()
                 }
                 Section {
-                    NavigationLink("Tidy") { TidyView() }
+                    NavigationLink(AskShortcut.tidy.menuTitle) { TidyView() }
                 } footer: {
                     FooterText("Nothing is deleted without your tap.")
                 }
@@ -898,7 +908,7 @@ struct ConnectorView: View {
             }
 
         }
-        .pushedTitle(manifest.name)
+        .pushedTitle(title ?? manifest.name)
         .lookPage()
     }
 
@@ -1089,7 +1099,8 @@ struct BriefingSettingsView: View {
             } header: {
                 SectionHeader("Nudges")
             } footer: {
-                FooterText("Each nudge comes once, at the morning notification time.")
+                FooterText(briefing.level == .off ? "None comes while Show is Off, above, whatever is on here."
+                           : "Each nudge comes once, at the morning notification time.")
             }
             .lookRows()
 
@@ -1160,7 +1171,7 @@ struct BriefingSettingsView: View {
     private static let nudgeFacts = [
         "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned.",
         "Each comes once, at the morning notification time, and is worked out when you open Inglenook.",
-        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Travel, under your face on Home.",
+        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in \(SettingsPlace.travel.title), under your face on Home.",
         "Bills and renewals come when each one's notice starts, such as 3 days before a bill or 30 before an MOT. They never say an amount."
     ]
 
@@ -1186,7 +1197,7 @@ struct BriefingSettingsView: View {
         let more: [String?] = switch level {
         case .off: [PrivacyLines.briefingOff]
         case .summary: [showPreviews?.line, ShowPreviews.widgetsLine]
-        case .details: ["iOS holds the next 7 mornings' notifications until they're due. Your iPhone's own lock still applies.",
+        case .details: ["iOS holds the next 7 mornings' notifications until they're due. This \(AppModel.familyDeviceKind)'s own lock still applies.",
                         showPreviews?.line, ShowPreviews.widgetsLine]
         }
         return more.compactMap { $0 } + [ChoiceNote.briefing(level).risk]
@@ -1303,7 +1314,7 @@ struct KnowsView: View {
             if model.vault.outings != .empty {
                 Section {
                     NavigationLink { OutingHistoryView() } label: {
-                        ValueRow("Days out", value: "\(model.vault.outings.outings.count)")
+                        ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
                     }
                     if model.craftBook != CraftBook() { NavigationLink("Things to make") { CraftsView() } }
                 } footer: {
@@ -1374,7 +1385,7 @@ struct KnowsView: View {
                 } label: {
                     ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
                 }
-                NavigationLink { FavouritesView() } label: { ValueRow("Favourite dinners", value: FavouritesView.count(model.meals.favourites.count)) }
+                NavigationLink { FavouritesView() } label: { ValueRow("Favourites", value: FavouritesView.count(model.meals.favourites.count)) }
                 UsualBuysLink()
             } header: {
                 SectionHeader("Meals")
@@ -1388,7 +1399,7 @@ struct KnowsView: View {
 
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
-                ForEach(LearningSource.allCases.filter { ($0 != .checkIns || model.extraSupport.has(.learning)) && ($0 != .books || model.booksOpen) }, id: \.self) { source in
+                ForEach(LearningSource.allCases.filter(offersLearning), id: \.self) { source in
                     Picker(source.name, selection: Binding(
                         get: { model.vault.policy.learning.mode(for: source) },
                         set: { mode in model.update { $0.policy.learning.set(mode, for: source) } }
@@ -1418,6 +1429,22 @@ struct KnowsView: View {
         }
         .pushedTitle("What Inglenook knows")
         .lookPage()
+    }
+
+    /// No switch for what this build or this device can't learn from.
+    private func offersLearning(_ source: LearningSource) -> Bool {
+        switch source {
+        case .checkIns: return model.extraSupport.has(.learning)
+        case .books: return model.booksOpen
+        case .family: return MultiDevice.allows(.family, switchedOn: true)
+        case .macApps:
+            #if os(macOS)
+            return true
+            #else
+            return false
+            #endif
+        default: return true
+        }
     }
 }
 

@@ -107,7 +107,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// The private half of Capture's inbox key (`CaptureInbox`), while Capture is on. Its public half
     /// sits in the app group for the share extension; only this one opens what it sealed.
     public var captureInboxKey: Data?
-    /// Home, work and travel: which app opens each journey, how the family usually travels, the margin,
+    /// Home and travel: which app opens each journey, how the family usually travels, the margin,
     /// and home if the user saves it as a starting point. Home is listed there, to change or delete.
     public var travel: TravelSettings
     /// How we get there: the ways the family has told Inglenook, by place, and the person's own National Rail key

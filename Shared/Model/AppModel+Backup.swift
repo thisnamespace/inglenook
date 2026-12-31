@@ -63,7 +63,7 @@ extension AppModel {
             message += " Which profile is you doesn't travel in a copy, so pick yours in Settings, People and invites."
         }
         if vault.justMeAside.contains(where: { $0.person == nil }) {
-            message += " What was marked Just me is out of sight until you say whose it is, in Settings, Privacy, What Inglenook knows."
+            message += " Firsts and stories marked Only me are out of sight until you say whose it is, in Settings, Privacy, What Inglenook knows."
         }
         return (message, true)
     }

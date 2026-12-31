@@ -41,7 +41,7 @@ final class DeviceFlowTests: FlowTestCase {
 
         openConnection("Calendars")
         choose("Read only", for: "Inglenook may")
-        reach(app.buttons["Tidy"].firstMatch)
+        reach(app.buttons["Tidy calendars and lists"].firstMatch)
         let duplicate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         XCTAssertTrue(find(duplicate, swipes: 8), "Tidy doesn't list the duplicate.")
         tick(duplicate)
@@ -56,7 +56,7 @@ final class DeviceFlowTests: FlowTestCase {
         // Back from Tidy the page is still scrolled to Tidy, at its foot, below the choice.
         XCTAssertTrue(findAbove(button(startingWith: "Inglenook may")), "Calendars has no choice of what Inglenook may do.")
         choose("Read and write", for: "Inglenook may")
-        reach(app.buttons["Tidy"].firstMatch)
+        reach(app.buttons["Tidy calendars and lists"].firstMatch)
         XCTAssertTrue(find(duplicate, swipes: 8), "Tidy doesn't list the duplicate.")
         tick(duplicate)
         let formButton = delete.frame
@@ -92,7 +92,7 @@ final class DeviceFlowTests: FlowTestCase {
     func testCleanUpMovesNothingWithoutAChoiceAndPhotosAsks() throws {
         try launch()
         turnOn("Photos")
-        reach(app.buttons["Clean up"].firstMatch)
+        reach(app.buttons["Clean up photos"].firstMatch)
         XCTAssertTrue(text(containing: "Looking through your photos").waitForNonExistence(timeout: 60), "Clean up didn't finish looking.")
         XCTAssertTrue(text(containing: "Looking for near-duplicates").waitForNonExistence(timeout: 180),
                       "Clean up didn't finish looking for near-duplicates.")
@@ -131,7 +131,7 @@ final class DeviceFlowTests: FlowTestCase {
     func testCleanUpAtReadOnlyCannotMove() throws {
         try launch()
         turnOn("Photos", to: "Read only")
-        reach(app.buttons["Clean up"].firstMatch)
+        reach(app.buttons["Clean up photos"].firstMatch)
         XCTAssertTrue(text(containing: "Looking through your photos").waitForNonExistence(timeout: 60), "Clean up didn't finish looking.")
         XCTAssertTrue(find(text(containing: "Set Photos to Read and write to move photos.")),
                       "Clean up doesn't say why it can't move photos.")
@@ -148,7 +148,7 @@ final class DeviceFlowTests: FlowTestCase {
     func testFindPhotosTakenToday() throws {
         try launch()
         turnOn("Photos", to: "Read only")
-        reach(app.buttons["Find"].firstMatch)
+        reach(app.buttons["Find photos"].firstMatch)
         // The field shows only its example, so it is found by that.
         type("today", into: app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "Screenshots")).firstMatch)
         app.buttons["Find"].firstMatch.tap()
@@ -215,7 +215,7 @@ final class DeviceFlowTests: FlowTestCase {
 
     // MARK: Voice
 
-    /// Look and voice, Voice: answers can be read aloud, in the voice chosen, and a sample plays.
+    /// Look and voice, Reading voice: answers can be read aloud, in the voice chosen, and a sample plays.
     @MainActor
     func testVoiceSettingsReadAnswersAloud() throws {
         try launch(brain: .scripted, script: ["swimming": ["reply": "Swimming is at half past five."]])

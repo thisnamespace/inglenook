@@ -24,7 +24,7 @@ struct OnlyMeView: View {
             Section {
                 Text("Anyone you share a calendar or list with in Apple's apps can see what is in it, whatever you choose here. To check one, open Apple's Calendar or Reminders and look at its sharing.")
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Apple's own alerts and widgets still show it on this phone. To leave it out of Apple's Calendar widget, choose the calendars that widget shows.")
+                Text("Apple's own alerts and widgets still show it on this \(AppModel.familyDeviceKind). To leave it out of Apple's Calendar widget, choose the calendars that widget shows.")
                     .fixedSize(horizontal: false, vertical: true)
                 Text("A shared Apple Account, a joint bank account or a shop's emails can give a present away too.")
                     .fixedSize(horizontal: false, vertical: true)

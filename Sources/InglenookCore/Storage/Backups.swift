@@ -76,7 +76,7 @@ public enum EncryptedCopyReminder {
                               calendar: Calendar = .current) -> String {
         let made = last.map { "Your last copy was made on \(dayText($0, calendar: calendar))." } ?? "You haven't made a copy on this device yet."
         guard isDue(last: last, hasSomethingToKeep: hasSomethingToKeep, now: now) else { return made }
-        return made + " It's worth making a new one now and then, so a lost phone doesn't lose what Inglenook knows."
+        return made + " It's worth making a new one now and then, so losing this device doesn't lose what Inglenook knows."
     }
 
     static func dayText(_ date: Date, calendar: Calendar) -> String {

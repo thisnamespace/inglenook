@@ -22,7 +22,7 @@ struct FirstsView: View {
                     if children.isEmpty {
                         EmptyState(title: "Who is it for?", systemImage: "book.closed",
                                    message: "Add a child in Settings, People and invites, and you can keep the things they do for the first time.")
-                        NavigationLink("Open People") { PeopleView() }
+                        NavigationLink("Open \(SettingsPlace.people.title)") { PeopleView() }
                     } else {
                         ForEach(children) { child in
                             NavigationLink(child.name) { ChildFirstsView(childID: child.id) }
@@ -92,7 +92,7 @@ struct ChildFirstsView: View {
                         .accessibilityIdentifier("firsts-add")
                 }
                 if !all.isEmpty {
-                    NavigationLink { LookBackView(childID: childID) } label: { Label("A year ago", systemImage: "clock.arrow.circlepath") }
+                    NavigationLink { LookBackView(childID: childID) } label: { Label("Looking back", systemImage: "clock.arrow.circlepath") }
                         .accessibilityHint("Shows what you kept about this time in earlier years")
                 }
             }
@@ -134,7 +134,7 @@ private struct FirstRow: View {
             Text(first.line).foregroundStyle(Color.primary)
             Text(FirstsWords.day(first.day, calendar: .current)).font(.footnote).foregroundStyle(Brand.inkMuted)
             if !first.words.isEmpty { Text(first.words).font(.subheadline).foregroundStyle(Color.primary) }
-            if first.justMe { Text("Just me").font(.footnote).foregroundStyle(Brand.inkMuted) }
+            if first.justMe { Text("Only me").font(.footnote).foregroundStyle(Brand.inkMuted) }
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -331,7 +331,7 @@ private struct JustMeSection: View {
             if fromOther {
                 Text("The other parent added this, so you both have it.").foregroundStyle(Brand.inkMuted)
             } else {
-                Toggle("Just me", isOn: $justMe)
+                Toggle("Only me", isOn: $justMe)
             }
         } footer: {
             if !fromOther { FooterText("Never goes to the other parent's phone, and is left out of what you print or share.") }
@@ -560,7 +560,7 @@ private struct LeavesByHandSection: View {
     var body: some View {
         Section {
             if isEmpty {
-                Text("Everything here is marked Just me, so there is nothing to print or share.").foregroundStyle(Brand.inkMuted)
+                Text("Everything here is marked Only me, so there is nothing to print or share.").foregroundStyle(Brand.inkMuted)
             } else {
                 ShareLink("Share", item: text)
                 #if os(iOS)
@@ -568,7 +568,7 @@ private struct LeavesByHandSection: View {
                 #endif
             }
         } footer: {
-            FooterText("It goes only where you send it. Anything marked Just me is left out.")
+            FooterText("It goes only where you send it. Anything marked Only me is left out.")
         }
         .lookRows()
     }
@@ -719,7 +719,7 @@ struct FamilyFirstsChoiceSection: View {
         } header: {
             SectionHeader("Firsts and questions")
         } footer: {
-            FooterText("Each child's firsts, and questions for the health visitor or the nursery, go to the other phone once you both switch it on. Questions for the doctor, anything with a health detail in it and anything marked Just me never go. Switched off, what the other phone has stays there.")
+            FooterText("Each child's firsts, and questions for the health visitor or the nursery, go to the other phone once you both switch it on. Questions for the doctor, anything with a health detail in it and anything marked Only me never go. Switched off, what the other phone has stays there.")
         }
         .lookRows()
     }

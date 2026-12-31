@@ -162,7 +162,7 @@ struct GroceryListView: View {
 
             if model.meals.pantry.isOn {
                 Section {
-                    NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(model.meals.pantry)) }
+                    NavigationLink { WhatWeHaveView() } label: { ValueRow("Use what we have", value: WhatWeHaveView.count(model.meals.pantry)) }
                 } footer: {
                     TipText("What you tick off is taken to be in, so the meals leave it off.")
                 }
@@ -413,7 +413,7 @@ struct GroceryBuildView: View {
                 .lookRows()
             }
         }
-        .pushedTitle("From the meals")
+        .pushedTitle("Add what the meals need")
         .lookPage()
         .task { await model.readHealthPlan() }
     }

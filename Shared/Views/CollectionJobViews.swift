@@ -477,7 +477,7 @@ struct ProductPicturesView: View {
                     set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .productPictures) } }))
                     .accessibilityIdentifier("product-pictures-switch")
                 ProductPictureFacts()
-                ForEach(ConnectorManifest.manifest(for: .productPictures).hosts, id: \.self) { AddressRow("Barcodes go to", address: $0) }
+                ForEach(ConnectorManifest.manifest(for: .productPictures).hosts, id: \.self) { AddressRow($0 == PictureLookUp.imageHost ? "Pictures come from" : "Barcodes go to", address: $0) }
             } footer: {
                 FooterText("Off until you switch it on. Every page and picture asked for is counted in the Sent log.")
             }

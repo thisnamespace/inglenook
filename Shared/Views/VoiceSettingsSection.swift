@@ -2,8 +2,9 @@ import AVFoundation
 import InglenookCore
 import SwiftUI
 
-/// Look and voice, Voice: its own screen, under This device, since the voices are the device's own.
+/// Look and voice, Reading voice: its own screen, under This device, since the voices are the device's own.
 struct VoiceSettingsView: View {
+    @Environment(AppModel.self) private var model
     /// Where the speech model can't run, Apple's voices are the only ones that read.
     @State private var modelRuns = KokoroSpeechEngine.shared.mightRun
     @State private var changing: MadeVoice?
@@ -14,17 +15,20 @@ struct VoiceSettingsView: View {
             FamilyVoiceSection()
             // One order, whether or not the model runs: the answer comes a moment after the screen
             // opens, and swapping the sections then moved the rows under the user's finger.
-            MadeVoicesSection(modelRuns: modelRuns, changing: $changing)
+            // A copy built without the voices lists none it can't speak with, but for any made here, to change or delete.
+            if KokoroSpeechEngine.isInApp || !model.vault.voice.made.isEmpty {
+                MadeVoicesSection(modelRuns: modelRuns, changing: $changing)
+            }
             VoiceSettingsSection(modelRuns: modelRuns)
         }
-        .pushedTitle("Voice")
+        .pushedTitle(SettingsPlace.voice.title)
         .navigationDestination(item: $changing) { MakeVoiceView(editing: $0) }
         .lookPage()
         .task { modelRuns = await KokoroSpeechEngine.shared.runs() }
     }
 }
 
-/// Look and voice, Voice: the family's voice (stage 3, switched off in this build). On the organiser's phone,
+/// Look and voice, Reading voice: the family's voice (stage 3, switched off in this build). On the organiser's phone,
 /// sharing the voice that reads; on another adult's, the organiser's voice offered, used only on a tap
 /// (rule 4). Nothing shows outside a family.
 private struct FamilyVoiceSection: View {
@@ -81,7 +85,7 @@ private struct FamilyVoiceSection: View {
     }
 }
 
-/// Look and voice, Voice: what the assistant is called. Checked as it is entered, and saved only if it passes.
+/// Look and voice, Reading voice: what the assistant is called. Checked as it is entered, and saved only if it passes.
 private struct AssistantNameSection: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""
@@ -119,7 +123,7 @@ private struct AssistantNameSection: View {
     }
 }
 
-/// Look and voice, Voice: reading answers aloud, and Apple's voices on this device. Where the speech model
+/// Look and voice, Reading voice: reading answers aloud, and Apple's voices on this device. Where the speech model
 /// runs, one of these reads only if it is chosen here; where it can't, the best one reads.
 struct VoiceSettingsSection: View {
     @Environment(AppModel.self) private var model

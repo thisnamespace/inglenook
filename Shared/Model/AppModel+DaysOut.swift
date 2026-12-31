@@ -13,13 +13,13 @@ extension AppModel {
 
         var errorDescription: String? {
             switch self {
-            case .noArea: "Inglenook doesn't know your area yet. Add a home area in Family, Days out."
+            case .noArea: "Inglenook doesn't know your area yet. Say where home is in Settings, People and invites."
             case .notFound(let area): "Apple Maps couldn't find \(area)."
             }
         }
     }
 
-    /// Home if it is saved in Home, work and travel, or the home area in People, found once with Apple Maps
+    /// Home if it is saved in Home and travel, or the home area in People, found once with Apple Maps
     /// and held in memory.
     func familyPoint(for source: ConnectorID, purpose: String) async throws -> GeoPoint {
         if let home = vault.travel.home { return home.point }

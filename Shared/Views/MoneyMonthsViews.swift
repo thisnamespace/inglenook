@@ -459,7 +459,7 @@ struct MoneyMonthsKnownSection: View {
                         do { try months.forEach(model.deleteMoneyMonth) } catch { problem = error.localizedDescription }
                     }
                     if !kept.budgeted.isEmpty {
-                        NavigationLink { MoneyMonthsView() } label: { ValueRow("Budgets", value: "\(kept.budgeted.count)") }
+                        NavigationLink { MoneyMonthsView() } label: { ValueRow("Months and budgets", value: kept.budgeted.count == 1 ? "1 budget" : "\(kept.budgeted.count) budgets") }
                     }
                     if let book = model.keptPayments, !book.payments.isEmpty {
                         ValueRow("Payments kept", value: "\(book.payments.count)")

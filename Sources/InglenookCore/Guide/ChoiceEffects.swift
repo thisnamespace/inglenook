@@ -65,8 +65,8 @@ extension ChoiceNote {
     public static func briefing(_ level: BriefingLevel) -> ChoiceNote {
         switch level {
         case .off: ChoiceNote(risk: "The widget and the morning notification have nothing to tell you.")
-        case .summary: ChoiceNote(risk: "Anyone near your phone can see the numbers, and nothing else about them.")
-        case .details: ChoiceNote(risk: "Anyone near your phone can read them, your children's names included.")
+        case .summary: ChoiceNote(risk: "Anyone near this device can see the numbers, and nothing else about them.")
+        case .details: ChoiceNote(risk: "Anyone near this device can read them, your children's names included.")
         }
     }
 }

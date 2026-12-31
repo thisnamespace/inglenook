@@ -7,6 +7,8 @@ import SwiftUI
 struct PersonPage: View {
     @Environment(AppModel.self) private var model
     let personID: FamilyProfile.ID
+    /// The words of the row that opened it, when that isn't their name.
+    var title: String?
 
     var body: some View {
         if let person = model.vault.profiles.profile(personID) {
@@ -29,7 +31,7 @@ struct PersonPage: View {
                              systemImage: "leaf")
                 }
                 .accessibilityIdentifier("person-food")
-                NavigationLink { PersonCalendarPage(personID: person.id) } label: { PlaceRow("Calendar", systemImage: "calendar") }
+                NavigationLink { PersonCalendarPage(personID: person.id) } label: { PlaceRow(PersonCalendarPage.title(for: person.name, isYou: isYou), systemImage: "calendar") }
                     .accessibilityIdentifier("person-calendar")
                 if isChild { childRows(person) }
                 presents(person, isYou: isYou)
@@ -59,7 +61,7 @@ struct PersonPage: View {
             }
         }
         .lookPage()
-        .navigationTitle(person.name)
+        .navigationTitle(title ?? person.name)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -80,16 +82,16 @@ struct PersonPage: View {
         let stars = model.vault.stars
         if stars.on, stars.people.contains(child.name) {
             NavigationLink { ChildChoresView(person: child.name) } label: {
-                PlaceRow("Stars and stickers", value: "\(stars.total(for: child.name))", systemImage: "star")
+                PlaceRow(StarBook.title(for: child.name), value: "\(stars.total(for: child.name))", systemImage: "star")
             }
             .accessibilityIdentifier("person-stars")
         } else {
-            NavigationLink { StarsSettingsView() } label: { PlaceRow("Stars and stickers", value: "Off", systemImage: "star") }
+            NavigationLink { StarsSettingsView() } label: { PlaceRow(SettingsPlace.stars.title, value: "Off", systemImage: "star") }
                 .accessibilityIdentifier("person-stars")
         }
         if model.clothesChildren.contains(where: { $0.id == child.id }) {
             NavigationLink { ChildClothesView(childID: child.id) } label: {
-                PlaceRow("Sizes and clothes", value: ClothesSays.summary(model.clothes.child(child.id)), systemImage: "tshirt")
+                PlaceRow(ChildClothesView.title(for: child.name), value: ClothesSays.summary(model.clothes.child(child.id)), systemImage: "tshirt")
             }
             .accessibilityIdentifier("person-clothes")
         }
@@ -98,7 +100,7 @@ struct PersonPage: View {
                 .accessibilityIdentifier("person-firsts")
             let waiting = model.vault.firsts.waiting().filter { $0.childID == nil || $0.childID == child.id }.count
             NavigationLink { QuestionsView(who: nil) } label: {
-                PlaceRow("Questions for the doctor", value: waiting == 0 ? nil : "\(waiting)", systemImage: "questionmark.bubble")
+                PlaceRow("Questions to ask", value: waiting == 0 ? nil : "\(waiting)", systemImage: "questionmark.bubble")
             }
             .accessibilityIdentifier("person-questions")
         }
@@ -109,7 +111,7 @@ struct PersonPage: View {
         let wishes = model.vault.wishes.open(for: person.id).count
         if isYou {
             NavigationLink { WishListView(personID: person.id) } label: {
-                PlaceRow("Wish list", value: wishes == 0 ? nil : "\(wishes)", systemImage: "gift")
+                PlaceRow(WishListView.title(for: person, isYours: true), value: wishes == 0 ? nil : "\(wishes)", systemImage: "gift")
             }
             .accessibilityIdentifier("person-presents")
         } else {
@@ -194,7 +196,9 @@ private struct PersonFoodPage: View {
                         NavigationLink { EatsElsewhereView(person: person.id) } label: { ValueRow("Eats elsewhere", value: count == 0 ? "No" : "\(count)") }
                             .accessibilityIdentifier("person-eats-elsewhere")
                     } footer: {
-                        TipText("The family meal is planned without them.")
+                        let isYou = person.id == model.vault.profiles.owner
+                        TipText(count == 0 ? "Meals \(isYou ? "you have" : "they have") at nursery, school or work, so the family meal is planned without \(isYou ? "you" : "them")."
+                                : "The family meal is planned without \(isYou ? "you" : "them") then.")
                     }
                     .lookRows()
                 }
@@ -217,6 +221,9 @@ private struct PersonFoodPage: View {
 
 /// Their week and what they have to do.
 private struct PersonCalendarPage: View {
+    /// Not Calendar, which is the tab.
+    static func title(for name: String, isYou: Bool) -> String { isYou ? "Your week" : "\(Possessive.of(name)) week" }
+
     @Environment(AppModel.self) private var model
     let personID: FamilyProfile.ID
     @State private var viewing: FamilyEvent?
@@ -255,7 +262,7 @@ private struct PersonCalendarPage: View {
                 .lookRows()
             }
         }
-        .pushedTitle("\(Possessive.of(name)) week")
+        .pushedTitle(Self.title(for: name, isYou: personID == model.vault.profiles.owner))
         .opensEvents($viewing)
         .stageProblem($problem)
         .lookPage()
@@ -273,7 +280,7 @@ private struct PersonMomentsPage: View {
             if person.stage == .child {
                 Section {
                     NavigationLink { ChildFirstsView(childID: person.id) } label: {
-                        ValueRow("Firsts", value: "\(model.vault.firsts.firsts(of: person.id).count)")
+                        ValueRow("\(Possessive.of(person.name)) firsts", value: "\(model.vault.firsts.firsts(of: person.id).count)")
                     }
                     .accessibilityIdentifier("person-all-firsts")
                 }
@@ -305,17 +312,17 @@ private struct PersonPresentsPage: View {
             Section {
                 if let known = gifts.people.first(where: { $0.profileID == person.id }) {
                     let ideas = gifts.ideas(for: known.id).filter { $0.status == .idea }.count
-                    NavigationLink { GiftPersonView(personID: known.id) } label: { ValueRow("Your ideas", value: ideas == 0 ? "None yet" : "\(ideas)") }
+                    NavigationLink { GiftPersonView(personID: known.id) } label: { ValueRow("Ideas for \(person.name)", value: ideas == 0 ? "None yet" : "\(ideas)") }
                         .accessibilityIdentifier("person-gift-ideas")
                 }
-                NavigationLink { GiftsView() } label: { Text("Gift ideas for everyone") }
+                NavigationLink(SettingsPlace.gifts.title) { GiftsView() }
                     .accessibilityIdentifier("person-all-gifts")
             } footer: {
                 FooterText("Only for you. Never shared with your family, and no AI sees them.")
             }
             .lookRows()
             Section {
-                NavigationLink { WishListView(personID: person.id) } label: { ValueRow("Wish list", value: wishes == 0 ? "Nothing yet" : "\(wishes)") }
+                NavigationLink { WishListView(personID: person.id) } label: { ValueRow(WishListView.title(for: person, isYours: false), value: wishes == 0 ? "Nothing yet" : "\(wishes)") }
                     .accessibilityIdentifier("person-wish-list")
                 WishListsLink()
             } footer: {
@@ -335,7 +342,7 @@ private struct PersonCollectionsPage: View {
     var body: some View {
         Form {
             PersonCollectionsSection(profile: person)
-            Section { NavigationLink("Everyone's collections") { AllCollectionsView() } }
+            Section { NavigationLink(SettingsPlace.collections.title) { AllCollectionsView() } }
                 .lookRows()
         }
         .pushedTitle("Collections")

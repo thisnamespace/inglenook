@@ -15,7 +15,7 @@ struct TakenOutLine: View {
     }
 }
 
-/// Settings, AI, What is taken out first: what the shield does with each kind of detail and with
+/// Settings, AI, What is taken out: what the shield does with each kind of detail and with
 /// the family's own words, for every brain off this device (Michael, 26 Dec 2026).
 struct ShieldRulesView: View {
     @Environment(AppModel.self) private var model

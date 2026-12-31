@@ -459,7 +459,7 @@ struct WhatWeHaveWeekSection: View {
         if model.meals.pantry.isOn {
             Section {
                 if !days.isEmpty { NavigationLink("Plan dinners and lunches from what we have") { PlanDinnersView(days: days, rooms: rooms) } }
-                NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(model.meals.pantry)) }
+                NavigationLink { WhatWeHaveView() } label: { ValueRow("Use what we have", value: WhatWeHaveView.count(model.meals.pantry)) }
             }
             .lookRows()
         }
@@ -523,7 +523,7 @@ struct PantryKnownSection: View {
         let pantry = model.meals.pantry
         if pantry.isOn || pantry.knowsSomething || pantry.lunches.knowsSomething {
             Section {
-                NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(pantry)) }
+                NavigationLink { WhatWeHaveView() } label: { ValueRow("Use what we have", value: WhatWeHaveView.count(pantry)) }
             } footer: {
                 FooterText("Food you said or ticked off, leftovers, the freezer list and where each person has lunch.")
             }

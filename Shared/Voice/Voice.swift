@@ -511,7 +511,7 @@ final class SpeechInput {
     private let engine = AVAudioEngine()
     private var finish: (() async -> Void)?
 
-    static let noOnDevice = "This iPhone can't turn speech into text on the device, and Inglenook won't send your voice to Apple's servers. Type your question instead."
+    static let noOnDevice = "This device can't turn speech into text on the device, and Inglenook won't send your voice to Apple's servers. Type your question instead."
     static let noMicrophone = "Microphone access is off for Inglenook. Turn it on in the Settings app, under Privacy & Security, Microphone."
 
     /// iOS asks once; after that this answers at once. `start` says what to do about a no.

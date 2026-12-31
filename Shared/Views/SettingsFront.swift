@@ -273,6 +273,8 @@ struct PrivacySettingsView: View {
             .lookRows()
         }
         .pushedTitle("Privacy")
+        // What was deleted elsewhere has nothing left to check, so the count beside Made by AI leaves it out.
+        .onAppear { model.forgetGoneMade() }
         // An alert, not a confirmation dialog: on an iPhone the dialog opened as a popover with
         // no Cancel, its arrow at the row above (simulator check, 28 Dec 2026). The way out of
         // erasing everything should be a button.
@@ -292,8 +294,23 @@ struct PrivacySettingsView: View {
 struct HelpSettingsView: View {
     @Environment(AppModel.self) private var model
 
+    /// What there is to help, and where: nothing here that isn't said more fully on the page it names.
+    private static let findingThings = [
+        "Type a word in the search at the top of Family or Settings, such as bills or bedtime. It finds every page and setting, and says where each one is.",
+        "Ask in the conversation, such as \u{201C}What's on tomorrow?\u{201D} or \u{201C}Add milk to the shopping list\u{201D}.",
+        "How this works, at the foot of many pages, says what that page keeps and what it sends.",
+        "What has been sent is in Settings, Privacy, Sent log. What is kept is in What Inglenook knows, beside it."
+    ]
+
     var body: some View {
         Form {
+            Section {
+                HowThisWorksLink("Finding things", paragraphs: Self.findingThings)
+                #if os(iOS)
+                NavigationLink("Where to put Inglenook") { OutsidePlacesView() }
+                #endif
+            }
+            .lookRows()
             Section { WhatIUseSettingsRow() } footer: {
                 FooterText("The rest is off Home, and still in Family.")
             }

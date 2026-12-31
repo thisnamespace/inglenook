@@ -128,7 +128,7 @@ struct BooksView: View {
 
         Section {
             NavigationLink("Bring books in") { BooksImportView() }
-            NavigationLink("Who can see them, and export") { BooksSettingsView() }
+            NavigationLink("Sharing and export") { BooksSettingsView() }
         }
         .lookRows()
     }

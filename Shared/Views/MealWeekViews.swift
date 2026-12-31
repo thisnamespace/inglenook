@@ -401,6 +401,12 @@ struct MealWeekView: View {
     }
 
     /// "Monday 4 January".
+    /// "Thu 31 Dec", for a title with the meal before it, which is one line.
+    static func shortDay(_ day: String) -> String {
+        guard let date = MealDay.date(day, calendar: .current) else { return day }
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
     static func dayTitle(_ day: String) -> String {
         guard let date = MealDay.date(day, calendar: .current) else { return day }
         return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
@@ -553,7 +559,7 @@ struct MealSlotEditor: View {
                 .lookRows()
             }
         }
-        .pushedTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
+        .pushedTitle("\(slot.label), \(MealWeekView.shortDay(day))")
         .sheet(isPresented: $adding) {
             NavigationStack {
                 DishEditor(day: day, slot: slot, dishID: nil, inSheet: true)

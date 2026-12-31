@@ -89,7 +89,7 @@ struct AllCollectionsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !all.isEmpty, !typeSize.isAccessibilitySize { CollectionFootBar { lookUpButton } }
         }
-        .pushedTitle("Collections")
+        .pushedTitle(SettingsPlace.collections.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New collection", systemImage: "plus") { starting = true }

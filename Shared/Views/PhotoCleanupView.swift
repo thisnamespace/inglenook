@@ -42,7 +42,7 @@ struct PhotoCleanupView: View {
             }
         }
         .lookPage()
-        .navigationTitle("Clean up")
+        .navigationTitle(AskShortcut.cleanUpPhotos.menuTitle)
         .safeAreaInset(edge: .bottom) {
             if findings.map({ !$0.isEmpty }) == true || looks.map({ !$0.findings.isEmpty }) == true {
                 moveBar

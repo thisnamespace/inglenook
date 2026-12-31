@@ -296,7 +296,7 @@ struct BooksSettingsView: View {
         .onAppear {
             if let kept = books.goal, kept.year == year { goal = String(kept.count) }
         }
-        .pushedTitle("Who can see them")
+        .pushedTitle("Sharing and export")
         .lookPage()
     }
 }

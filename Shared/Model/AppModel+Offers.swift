@@ -205,6 +205,6 @@ extension AppModel {
             await model.retry(exchange, with: phone, spoken: spoken)
             return .done
         }
-        return "Shall I use the phone's own AI instead?"
+        return "Shall I use the \(Self.familyDeviceKind)'s own AI instead?"
     }
 }

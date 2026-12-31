@@ -267,7 +267,7 @@ struct CheckInDoneIntent: AppIntent {
             return .result(dialog: "That check-in isn't waiting today.")
         }
         guard await CheckInTick.record(checkInID: item.checkIn, day: item.day) else {
-            return .result(dialog: "Inglenook couldn't record that. Unlock your phone and try again.")
+            return .result(dialog: "Inglenook couldn't record that. Unlock this device and try again.")
         }
         return .result(dialog: "Marked done.")
     }

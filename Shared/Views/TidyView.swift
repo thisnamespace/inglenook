@@ -47,7 +47,11 @@ struct TidyView: View {
                 }
             }
         }
-        .navigationTitle("Tidy")
+        .navigationTitle(AskShortcut.tidy.menuTitle)
+        #if os(iOS)
+        // Too long for a large title, which is cut and never wraps.
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         // Delete, always in reach at the bottom, as Move is on Clean up. It still asks first.
         .safeAreaInset(edge: .bottom) {
             if let findings, !findings.isEmpty || result != nil { deleteBar }

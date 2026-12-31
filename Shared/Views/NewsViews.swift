@@ -214,7 +214,7 @@ struct MorningExtrasKnownSection: View {
         let mornings = model.vault.mornings
         if mornings != .none {
             Section {
-                NavigationLink { NewsHeadlinesView() } label: { ValueRow("Headlines to hear", value: "\(mornings.count)") }
+                NavigationLink { NewsHeadlinesView() } label: { ValueRow("News headlines", value: "\(mornings.count) to hear") }
                 ForEach(mornings.podcasts) { podcast in Text(podcast.name) }
                     .onDelete { offsets in
                         let ids = offsets.map { mornings.podcasts[$0].id }

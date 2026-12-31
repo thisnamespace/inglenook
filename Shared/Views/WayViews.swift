@@ -1,11 +1,11 @@
 import InglenookCore
 import SwiftUI
 
-// How we get there (Michael, 30 Dec 2026): said once, on an event's own screen, in Home, work and travel or in the
+// How we get there (Michael, 30 Dec 2026): said once, on an event's own screen, in Home and travel or in the
 // conversation. A problem on the way is one line, only when there is one. Nothing asks for a way twice: an event with
 // a place has one quiet row, and that is all.
 
-/// On an event's screen: the way there, what is wrong on it, and the route in the maps app chosen in Home, work and travel.
+/// On an event's screen: the way there, what is wrong on it, and the route in the maps app chosen in Home and travel.
 struct WayRows: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -162,7 +162,10 @@ struct WayForm: View {
             } header: {
                 SectionHeader("How")
             } footer: {
-                FooterText("National Rail's site gives each station's three-letter code.")
+                // Only while a code is asked for.
+                if !Way.stationsWithNoCode(in: read.steps).isEmpty {
+                    FooterText("National Rail's site gives each station's three-letter code.")
+                }
             }
             .lookRows()
 
@@ -262,7 +265,7 @@ private struct WaySourcesSection: View {
     }
 }
 
-/// Home, work and travel, How we get there: each way, the two sources, and when it can look.
+/// Home and travel, How we get there: each way, the two sources, and when it can look.
 struct WaysView: View {
     @Environment(AppModel.self) private var model
 
@@ -371,7 +374,7 @@ struct WaySourceView: View {
                 ForEach(manifest.hosts, id: \.self) { AddressRow("Goes to", address: $0) }
             } footer: {
                 FooterText(isRail
-                    ? "Off until you switch it on. It is sent the codes of the two stations in a way, and your key. Never home, the event, who is going or why."
+                    ? "Off until you switch it on. It is sent the codes of the two stations on your train journey, and your key. Never home, the event, who is going or why."
                     : "Off until you switch it on. It is sent the name of one line or bus at a time. Never home, the event, who is going or why.")
             }
             .lookRows()
@@ -380,7 +383,8 @@ struct WaySourceView: View {
                 Section { NoticeRow(words, kind: .problem) }.lookRows()
             }
             Section {
-                NavigationLink("How we get there") { WaysView() }
+                // Not a row: that page has one to this.
+                FooterText("The journeys it looks at are in How we get there, in \(SettingsPlace.travel.title), under your face on Home.")
             } footer: {
                 WayCredit(sources: [id])
             }
