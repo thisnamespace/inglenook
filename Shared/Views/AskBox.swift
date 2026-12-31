@@ -30,10 +30,12 @@ struct AskBox: View {
                 // Only in the field being typed in: the Ask tab and the sheet over
                 // another screen share the draft, and one Return must send once.
                 .onChange(of: question) { old, text in
-                    // Words pasted in go like a capture (answer 109). Not what Dictate or Talk wrote.
+                    // Words pasted in go like a capture (answer 109). Not what Dictate or Talk wrote, nor
+                    // what the keyboard's own dictation did, when iOS says it was that.
                     if text.isEmpty {
                         model.askDraftPasted = false
-                    } else if typing.wrappedValue, !spokenWords(text), PasteGuess.looksPasted(from: old, to: text) {
+                    } else if typing.wrappedValue, !spokenWords(text), looksForPastes,
+                              PasteGuess.isPasted(from: old, to: text, inputMode: keyboardInputMode()) {
                         model.askDraftPasted = true
                     }
                     #if os(iOS)
@@ -74,6 +76,10 @@ struct AskBox: View {
         // The whole box, for a UI test to know what floats over the thread.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-box")
+    }
+
+    private var looksForPastes: Bool {
+        PasteGuess.isOn(isUITest: model.isUITest, arguments: ProcessInfo.processInfo.arguments)
     }
 
     /// The box now holds what Dictate or Talk heard, which are your own words (answer 108).

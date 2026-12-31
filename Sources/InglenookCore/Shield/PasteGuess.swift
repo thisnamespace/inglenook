@@ -6,11 +6,30 @@ import Foundation
 ///
 /// iOS doesn't tell a text field that a paste happened, so this looks at each change to the box: a
 /// keyboard puts in a letter, or a word from a suggestion or autocorrect, at a time. More than one word
-/// at once, not from Dictate or Talk, is taken as pasted. The keyboard's own dictation can put in
-/// several words too, and is then treated as pasted: the stricter reading, which only takes amounts out.
+/// at once, not from Dictate or Talk, is taken as pasted. The keyboard's own dictation puts in several
+/// words too, and those are the person's own, but only when iOS says the keyboard is dictating. When it
+/// doesn't say so, they are taken as pasted: the stricter reading.
 public enum PasteGuess {
+    /// What iOS calls the keyboard's input mode while it dictates, in place of a language such as "en-GB".
+    static let dictating = "dictation"
+
+    /// Passed by a UI test that is about pasting.
+    public static let testArgument = "-InglenookGuessesPastes"
+
+    /// Whether the change from `old` to `new` is taken as pasted.
+    /// - Parameter inputMode: the keyboard's input mode as the words arrived. Nil when it isn't known.
+    public static func isPasted(from old: String, to new: String, inputMode: String?) -> Bool {
+        inputMode != dictating && looksPasted(from: old, to: new)
+    }
+
+    /// Whether to look at all. A UI test types faster than anyone, and several words can land as one change, so there
+    /// it is off unless the test is about pasting.
+    public static func isOn(isUITest: Bool, arguments: [String]) -> Bool {
+        !isUITest || arguments.contains(testArgument)
+    }
+
     /// Whether going from `old` to `new` put in more than a keyboard does at once.
-    public static func looksPasted(from old: String, to new: String) -> Bool {
+    static func looksPasted(from old: String, to new: String) -> Bool {
         let inserted = insertion(from: old, to: new)
         let words = inserted.split(whereSeparator: { $0.isWhitespace || $0.isNewline })
         return words.count >= 2 && inserted.trimmingCharacters(in: .whitespacesAndNewlines).count >= 6

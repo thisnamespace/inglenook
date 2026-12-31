@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Asked for in the person's own words, said back, and added with a yes (30 Dec 2026). `-InglenookReadsAdds` lets plain
@@ -57,6 +58,28 @@ extension FlowTests {
         XCTAssertTrue(find(app.buttons["Confirm"].firstMatch), "The tap has gone.")
         snap("A late yes")
         reach(app.buttons["Skip"].firstMatch)
+    }
+
+    /// The same words pasted in may be someone else's: plain code doesn't read them, so nothing is said back for a yes.
+    @MainActor
+    func testPastedWordsAreNotSaidBackForAYes() throws {
+        let title = unique("Dentist")
+        try launch(brain: .scripted, script: [title: ["reply": "That reads like an appointment."]],
+                   arguments: ["-InglenookReadsAdds", "-InglenookGuessesPastes"])
+        turnOn("Calendars")
+        open("Ask")
+        UIPasteboard.general.string = "Add \(title) tomorrow at 10"
+        let field = growingField
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "There is nowhere to type.")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard didn't come up.")
+        field.press(forDuration: 1.2)
+        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Paste'")).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "The box doesn't offer Paste.")
+        paste.tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(answer("That reads like an appointment.").waitForExistence(timeout: 10), "Plain code read words that were pasted.")
+        XCTAssertFalse(text(containing: "Shall I?").exists, "A yes would add what was pasted.")
     }
 
     /// "Add milk to the shopping list" with a brain: straight on Inglenook's own list, with Undo, and nothing switched on.

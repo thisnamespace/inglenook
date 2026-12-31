@@ -21,6 +21,20 @@ struct PasteGuessTests {
         #expect(PasteGuess.looksPasted(from: "Is  cheaper?", to: "Is the Kestrel heater at £64 cheaper?"))
     }
 
+    @Test func wordsTheKeyboardHeardAreThePersonsOwn() {
+        #expect(!PasteGuess.isPasted(from: "", to: "Add swimming on Friday at 4", inputMode: "dictation"))
+        // iOS says a language, or nothing: several words at once are still taken as pasted.
+        #expect(PasteGuess.isPasted(from: "", to: "Add swimming on Friday at 4", inputMode: "en-GB"))
+        #expect(PasteGuess.isPasted(from: "", to: "Add swimming on Friday at 4", inputMode: nil))
+        #expect(!PasteGuess.isPasted(from: "Add", to: "Add ", inputMode: nil))
+    }
+
+    @Test func onlyAUITestAboutPastingLooksForOne() {
+        #expect(PasteGuess.isOn(isUITest: false, arguments: []))
+        #expect(!PasteGuess.isOn(isUITest: true, arguments: ["-InglenookUITestMode"]))
+        #expect(PasteGuess.isOn(isUITest: true, arguments: ["-InglenookUITestMode", PasteGuess.testArgument]))
+    }
+
     @Test func theInsertionIsWhatChanged() {
         #expect(PasteGuess.insertion(from: "ab", to: "aXYb") == "XY")
         #expect(PasteGuess.insertion(from: "same", to: "same") == "")
