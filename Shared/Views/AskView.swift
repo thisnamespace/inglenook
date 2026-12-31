@@ -557,7 +557,7 @@ struct ConversationThread: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(partial)
                         .fixedSize(horizontal: false, vertical: true)
-                    ThinkingRow(words: "Still writing")
+                    ThinkingRow(words: "Still writing", saysWhenSlow: false)
                 }
             }
         } else {
@@ -870,18 +870,34 @@ struct RefusedChangeRow: View {
     }
 }
 
-/// "Thinking…" with its spinner beside the word, as a row reads, not stacked over it.
+/// "Thinking…" with its spinner beside the word, as a row reads, not stacked over it. A long wait is said in words.
 struct ThinkingRow: View {
     /// What is being done, such as "Checking Apple Weather…" (`AskStep`).
     var words: String?
+    /// Off where the answer is already on screen as it is written.
+    var saysWhenSlow = true
+    @State private var isSlow = false
 
     var body: some View {
         HStack(spacing: 8) {
             ProgressView()
-            Text(words ?? AskStep.thinking.words)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(words ?? AskStep.thinking.words)
+                    .fixedSize(horizontal: false, vertical: true)
+                if isSlow {
+                    Text(AskStep.slow)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .accessibilityElement(children: .combine)
+        .task {
+            guard saysWhenSlow else { return }
+            try? await Task.sleep(for: AskStep.slowAfter)
+            guard !Task.isCancelled else { return }
+            isSlow = true
+            AccessibilityNotification.Announcement(AskStep.slow).post()
+        }
     }
 }
 

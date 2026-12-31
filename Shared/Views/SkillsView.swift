@@ -64,8 +64,10 @@ struct SkillRow: View {
                     .font(.footnote)
                     .foregroundStyle(Brand.inkMuted)
             }
-            if !skill.draft.tools.isEmpty {
-                Text("May propose: " + skill.draft.tools.map { ToolDescriptor.descriptor($0)?.summary ?? $0 }.joined(separator: ", "))
+            // An action there isn't has no name to show: the line under this says it can't be done.
+            let may = skill.draft.tools.compactMap { ToolDescriptor.descriptor($0)?.summary }
+            if !may.isEmpty {
+                Text("May propose: " + may.joined(separator: ", "))
                     .font(.footnote)
                     .foregroundStyle(Brand.inkMuted)
             }

@@ -305,7 +305,7 @@ extension AppModel {
         result.sentSources = answer.sources
         result.sawOthers = true
         if let results = answer.results {
-            result.reply = answer.reply.reply
+            result.reply = RawTags.removed(from: answer.reply.reply)
             exchange.web = WebTurn(query: answer.question, stage: .found(results), searcher: answer.brain.kind, answer: answer.found)
             exchange.result = result
             return exchange

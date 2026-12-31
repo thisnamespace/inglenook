@@ -16,6 +16,8 @@ struct AskBox: View {
     /// What you said in a spoken conversation, once you pause.
     let onSpoken: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Shift-Return or Option-Return on a keyboard with keys: the new line about to arrive is wanted.
+    @State private var newLineWanted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -25,8 +27,22 @@ struct AskBox: View {
                 .lineLimit(typeSize.isAccessibilitySize ? 1...2 : 1...6)
                 .focused(typing)
                 .submitLabel(.send)
+                // A keyboard with keys: Return sends, and with Shift or Option it starts a new line.
+                .onKeyPress(keys: [.return], phases: .down) { press in
+                    if !press.modifiers.isDisjoint(with: [.shift, .option]) {
+                        newLineWanted = true
+                        #if os(macOS)
+                        question += "\n"
+                        return .handled
+                        #else
+                        return .ignored
+                        #endif
+                    }
+                    send()
+                    return .handled
+                }
                 // A box that grows to several lines turns Return into a new line instead of
-                // submitting, so a new line at the end is taken as Send.
+                // submitting, so a new line just typed is taken as Send (`ReturnToSend`).
                 // Only in the field being typed in: the Ask tab and the sheet over
                 // another screen share the draft, and one Return must send once.
                 .onChange(of: question) { old, text in
@@ -41,9 +57,10 @@ struct AskBox: View {
                     #if os(iOS)
                     HandsFreeCall.shared.boxChanged(to: text)
                     #endif
-                    // One new line, just typed at the end. Pasted words that end in one are read first.
-                    guard typing.wrappedValue, text == old + "\n" else { return }
-                    question = String(text.dropLast())
+                    let wanted = newLineWanted
+                    newLineWanted = false
+                    guard !wanted, typing.wrappedValue, let words = ReturnToSend.words(from: old, to: text) else { return }
+                    question = words
                     send()
                 }
                 .textFieldStyle(.plain)

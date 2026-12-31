@@ -38,4 +38,8 @@ public enum AskStep: Sendable, Hashable {
 
     /// How long a wait is before it is worth saying something.
     public static let quietFor = Duration.milliseconds(1_800)
+
+    /// How long an answer takes before the wait is put into words beside the spinner.
+    public static let slowAfter = Duration.seconds(8)
+    public static let slow = "This is taking a while. Inglenook is still working on it."
 }
