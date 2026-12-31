@@ -404,6 +404,7 @@ private struct StatementPlaceRow: View {
 }
 
 private struct CategoryMenu: View {
+    @Environment(AppModel.self) private var model
     let face: PlaceFace
     let name: String
     let detail: String
@@ -427,5 +428,7 @@ private struct CategoryMenu: View {
             .contentShape(Rectangle())
         }
         .accessibilityHint("Changes its category")
+        // A menu is an element of its own, which the cover over the screen doesn't reach (`MoneyCovered`).
+        .accessibilityHidden(model.moneyIsLocked)
     }
 }
