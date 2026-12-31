@@ -1102,6 +1102,8 @@ final class AppModel {
         }
         SitWithMeSession.shared.cancel()
         clearOutsideNow()
+        // Work that was waiting stops here, as at a lock, so nothing of what was erased is written into the new vault.
+        lockWatch.locked()
         vault = .fresh
         events = []
         hasReadWeek = false
@@ -2326,6 +2328,8 @@ final class AppModel {
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if mayBeEveryday, brain == nil, !isEveryday,
            await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // Locked or started afresh while an answerer above was waiting: the turn has gone, so nothing is sent for it.
+        guard state == .unlocked, isHere(exchange.id) else { return }
         // A spending limit, looked at before anything goes. The question waits in the thread with the ways on.
         let saidBefore = inEverydayLane ? everydayTold(before: exchange.id, brain: settings.kind) : nil
         let history = aboutBooks ? [] : saidBefore.map {
@@ -2335,7 +2339,7 @@ final class AppModel {
         let guess = CostEstimate.question(characters: asked.count + history.reduce(0) { $0 + $1.text.count })
         // Choose the model for me: another model of the same company at most, so who is asked and what it sees are as they were.
         let sized = await sizedBrain(for: asked, feature: feature, tapped: brain, history: history, guess: guess, handedOver: handedOver)
-        guard state == .unlocked else { return }
+        guard state == .unlocked, isHere(exchange.id) else { return }
         if let sized {
             settings = sized.settings
             nameBrain(sized, for: exchange.id)
@@ -2348,7 +2352,7 @@ final class AppModel {
         // It goes on if the person leaves, and its answer is on Home when they are back.
         let away = feature == .ask ? await beginAway(question: asked, handedOver: handedOver, staysHere: aboutHealth || aboutBooks) : nil
         defer { endAway(away, wasSent: mark.host != nil) }
-        guard state == .unlocked else { return }
+        guard state == .unlocked, isHere(exchange.id) else { return }
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
             // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
