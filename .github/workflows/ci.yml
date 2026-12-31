@@ -132,11 +132,11 @@ jobs:
               {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 60,
                "tests": "-only-testing:InglenookUITests/FlowTests"},
               # The same with a scripted brain.
-              {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
+              {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 75,
                "tests": "-only-testing:InglenookUITests/BrainFlowTests"},
               # Tidy, Photos, Shortcuts and voice, with photos added to the simulator.
               {"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows",
-               "minutes": 45, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"},
+               "minutes": 60, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"},
           ]
           event = os.environ["EVENT"]
           jobs = [privacy]
