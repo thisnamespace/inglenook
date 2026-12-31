@@ -40,6 +40,8 @@ struct WhatIUseView: View {
             #endif
             // The question on each page is its title, so the bar says nothing over it.
             .toolbar(removing: .title)
+            // Close and Skip have their own ground, and don't float over the rows.
+            .solidHeader()
             // On every page. What was chosen is kept, to carry on with from Home. Nothing more is asked once it is closed.
             .wayOut(.close, holdsSwipe: model.connecting.progress != nil) {
                 model.stopSwitchingOn()
@@ -153,6 +155,8 @@ struct WhatIUseView: View {
             }
             Button("Back to what you'd like a hand with") { model.update { $0.whatIUse.goBack() } }
                 .frame(maxWidth: .infinity)
+                // Two buttons in the middle of the page, not two rows: the line between them began half way across.
+                .listRowSeparator(.hidden)
         }
         .listRowBackground(Color.clear)
         .lookRows()

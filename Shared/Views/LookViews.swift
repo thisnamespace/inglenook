@@ -59,6 +59,9 @@ private struct LookPage: ViewModifier {
                     Brand.page.ignoresSafeArea()
                 }
             }
+            #if os(iOS)
+            .disclosureGroupStyle(OpensInPlace())
+            #endif
             .keptToReadingWidth()
     }
 }
@@ -170,6 +173,28 @@ struct LookSettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(look == chosen ? .isSelected : [])
+                    // On the look tapped: on the page, an iPad opened it at the foot of the screen, far from it.
+                    .confirmationDialog("Use its voice too?", isPresented: Binding(
+                        get: { asking == look },
+                        set: { if !$0 { asking = nil } }), titleVisibility: .visible) {
+                        let offer = offers(for: look)
+                        if let woman = offer.woman.changes {
+                            Button("The woman's voice, \(woman.name)") {
+                                use(look)
+                                useVoice(woman)
+                            }
+                        }
+                        if let man = offer.man.changes {
+                            Button("The man's voice, \(man.name)") {
+                                use(look)
+                                useVoice(man)
+                            }
+                        }
+                        Button("Just the look, and keep my voice") { use(look) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Any look works with any voice, and you can change it in Look and voice, under your face on Home.")
+                    }
                     hearIt(look)
                 } footer: {
                     if look == Look.allCases.last {
@@ -180,27 +205,6 @@ struct LookSettingsView: View {
             }
         }
         .pushedTitle("Look and voice")
-        .confirmationDialog("Use its voice too?", isPresented: Binding(
-            get: { asking != nil },
-            set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { look in
-            let offer = offers(for: look)
-            if let woman = offer.woman.changes {
-                Button("The woman's voice, \(woman.name)") {
-                    use(look)
-                    useVoice(woman)
-                }
-            }
-            if let man = offer.man.changes {
-                Button("The man's voice, \(man.name)") {
-                    use(look)
-                    useVoice(man)
-                }
-            }
-            Button("Just the look, and keep my voice") { use(look) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Any look works with any voice, and you can change it in Look and voice, under your face on Home.")
-        }
         .lookPage()
     }
 

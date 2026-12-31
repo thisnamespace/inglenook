@@ -166,6 +166,8 @@ struct EventDetailView: View {
         // Full height: at half height the day behind shows cut off above the sheet, and the
         // audit reports those rows as clipped.
         .presentationDetents([.large])
+        // Page-sized on an iPad, as its form is: as a form sheet its last rows were cut.
+        .presentationSizing(.page)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 380)
         #endif

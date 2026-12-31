@@ -203,6 +203,7 @@ struct ToDoView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .solidHeader()
             .modifier(ToDoSearch(isOn: model.remindersOn, text: $search, isPresented: $searching))
             .safeAreaInset(edge: .bottom) {
                 if let award = model.lastStar {
@@ -797,6 +798,8 @@ struct ReminderEditorView: View {
             }
             .lookPage()
         }
+        // Page-sized on an iPad, as an event's form is.
+        .presentationSizing(.page)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 420)
         #endif

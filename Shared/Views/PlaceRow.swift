@@ -68,6 +68,33 @@ private struct OpensRow: ViewModifier {
     }
 }
 
+#if os(iOS)
+/// A row that opens in place, with the same quiet chevron as one that opens a page: iOS drew its own in black beside them.
+/// Every Form and List has it through `lookPage()`. The rows inside stay rows of the list.
+struct OpensInPlace: DisclosureGroupStyle {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation { configuration.isExpanded.toggle() }
+        } label: {
+            HStack(spacing: 8) {
+                configuration.label
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Brand.inkMuted)
+                    .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isExpanded ? "Open" : "Closed")
+        if configuration.isExpanded { configuration.content }
+    }
+}
+#endif
+
 extension View {
     /// Put on a button's label in a list, so words in plain ink show they can be tapped.
     func opensRow() -> some View { modifier(OpensRow()) }

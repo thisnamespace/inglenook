@@ -176,9 +176,11 @@ struct BillsView: View {
                     .accessibilityIdentifier("bills-words")
                     .hosts(drafting, model: model)
                     .onChange(of: words) { unread = nil }
-                Button("Build the list", systemImage: "text.badge.plus", action: build)
-                    .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("bills-build")
+                // Only once there is something to build from: turned off, it looked the same as on.
+                if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Build the list", systemImage: "text.badge.plus", action: build)
+                        .accessibilityIdentifier("bills-build")
+                }
                 if let unread {
                     NoticeRow("Inglenook found no price or date in that. Name each one with either, such as council tax £180 on the 1st.", kind: .warning)
                     if model.brainAvailable(for: .ask), let prompt = AskToBuild.bills.prompt(unread) {
