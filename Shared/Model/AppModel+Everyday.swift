@@ -85,8 +85,10 @@ extension AppModel {
         try checkReady(settings)
         let mark = openMark
         let chat = privateChat?.id
+        // A turn belongs to the conversation it was asked in, as in `ask`.
+        func isSameChat() -> Bool { privateChat?.id == chat && isHere(id) }
         try await requireConsent(from: .ask, settings: settings)
-        guard stillOpen(mark), privateChat?.id == chat else { throw LockedMeanwhile() }
+        guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         // Text copied from a screenshot brings the phone's own clock and buttons with it, which are nobody's words.
         let question = handedOver ? ScreenWords.tidied(asked) : asked
         var told = said
@@ -111,10 +113,10 @@ extension AppModel {
                     break
                 } catch let stop as CloudShieldStop {
                     // A security code is in the question itself, so leaving out what came before wouldn't help.
-                    guard stop != .securityCode, index < tries.count - 1, stillOpen(mark), privateChat?.id == chat else { throw stop }
+                    guard stop != .securityCode, index < tries.count - 1, stillOpen(mark), isSameChat() else { throw stop }
                 }
             }
-            guard stillOpen(mark), privateChat?.id == chat else { throw LockedMeanwhile() }
+            guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         }
         // An earlier message with a security code in it is dropped by the shield itself.
         if let cleaned = shielded?.words.history, cleaned.count < told.turns.count { told.leftOut += 1 }
@@ -151,7 +153,7 @@ extension AppModel {
                 countSearches(max(stream.usage.reported?.searches ?? 0, stream.searched.count - searchedBefore))
             }
             func read(_ text: String) throws {
-                guard let event = try stream.read(text), stillOpen(mark) else { return }
+                guard let event = try stream.read(text), stillOpen(mark), isSameChat() else { return }
                 switch event {
                 case .words:
                     guard !EverydayHandBack.mayBeSignal(stream.text) else { return }
@@ -197,7 +199,8 @@ extension AppModel {
                 usage = used
             }
             paused = stream.paused
-            guard paused != nil, stillOpen(mark) || awayWork.carries(away?.row.id) else { break }
+            // Open, it carries on only for the conversation it was asked in. Locked, only if it goes on without the person.
+            guard paused != nil, stillOpen(mark) ? isSameChat() : awayWork.carries(away?.row.id) else { break }
             stream.carryOn()
         }
 
@@ -216,7 +219,7 @@ extension AppModel {
             fileAway(AwayAnswer(question: asked, reply: BrainReply(reply: AnswerText.plain(reply)), brain: settings, sentTo: host,
                                 sources: result.sentSources ?? []), for: away)
         }
-        guard stillOpen(mark), privateChat?.id == chat else { throw LockedMeanwhile() }
+        guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         if result.needsBigger { return EverydayAnswered(result: result) }
         if isSignal {
             setEveryday(nil, for: id)
