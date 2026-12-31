@@ -469,6 +469,7 @@ struct ConversationThread: View {
             // The keyboard coming up shrinks the space above the field without moving the list,
             // so the last message was left under the field. Once it is up, bring the end back.
             .onChange(of: typing) { _, isTyping in
+                if isTyping, model.brain(for: .ask).kind == .onDevice { OnDeviceBrain.prewarm() }
                 guard isTyping, !model.exchanges.isEmpty else { return }
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
