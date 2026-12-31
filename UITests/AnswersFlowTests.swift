@@ -35,6 +35,7 @@ extension FlowTests {
         XCTAssertTrue(find(app.buttons["Sent log"].firstMatch), "There is no way to the Sent log.")
         snap("What was sent, for a search")
         try auditElements(labelled: ["Claude searched the web", "Sent log"], on: "What was sent")
+        XCTAssertTrue(app.navigationBars["What was sent"].exists, "What was sent closed by itself.")
         app.buttons["Close"].firstMatch.tap()
 
         say("Just do it")

@@ -93,7 +93,11 @@ extension FlowTests {
         for words in ["Auntie Ottilie", "Tomorrow at \(two)", "Allergic to nuts"] { XCTAssertTrue(card.label.contains(words), "The card doesn't say \(words): \(card.label)") }
         let add = app.buttons["home-visit-add"].firstMatch
         XCTAssertEqual(add.label, "Add oat milk and ginger beer to the shopping list")
-        for gone in ["Look and change first", "Not now"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) is on the card.") }
+        XCTAssertFalse(app.buttons["Look and change first"].exists, "Looking first is on the card, not in its menu.")
+        // Saying no is the cross, and no button with words.
+        for no in app.buttons.matching(NSPredicate(format: "label == 'Not now'")).allElementsBoundByIndex {
+            XCTAssertEqual(no.identifier, "home-note-no", "Not now is a button of its own on the card.")
+        }
         snap("Someone coming tomorrow")
         hold(card, choosing: "Look and change first")
         XCTAssertTrue(app.navigationBars["Auntie Ottilie, tomorrow"].waitForExistence(timeout: 5), "The menu doesn't open the page.")

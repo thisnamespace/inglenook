@@ -379,6 +379,9 @@ jobs:
               -resultBundlePath TestResults.xcresult \
               "$@" CODE_SIGNING_ALLOWED=NO 2>&1 | tee tests.log
           }
+          # Says where the app is when it stops answering a test.
+          scripts/sample-when-stuck.sh &
+          trap "kill $! 2>/dev/null || true" EXIT
           if run_tests ${{ matrix.tests }}; then exit 0; fi
           STALL='Timed out waiting for AX loaded notification|failed to initialize for UI testing|Timed out while evaluating UI query|Timed out while loading Accessibility|does not have a process ID'
           if ! grep -qE "$STALL" tests.log; then

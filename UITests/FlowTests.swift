@@ -575,7 +575,8 @@ final class FlowTests: FlowTestCase {
         tellApp("com.thisnamespace.inglenook.uitest.money-closes")
         XCTAssertTrue(unlock.waitForExistence(timeout: 20), "Nothing covers the statement once money locks.")
         // Every amount goes as the cover comes up, on Money under the sheet too.
-        XCTAssertFalse(text(containing: "£").exists, "An amount shows once money is locked.")
+        let amounts = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '£'")).allElementsBoundByIndex.map { "\($0.label) at \($0.frame)" }
+        XCTAssertEqual(amounts, [], "An amount shows once money is locked.")
         snap("The statement covered")
         unlock.tap()
         type("482915", into: app.secureTextFields["PIN"].firstMatch)
