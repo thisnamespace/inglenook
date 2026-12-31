@@ -170,10 +170,12 @@ public enum StreamedWords {
     /// Whole sentences only, so a label such as "Child B" is never cut in half and nothing reads as
     /// a broken thought. It stops before the first sentence that could be claiming a change, such as
     /// "Adding it now.": whether that is so is decided once the whole answer is here (rule 4).
-    public static func safe(_ partial: PartialReply) -> String {
+    /// - Parameter canChange: false for an answer that can't change anything, such as an everyday one. "Put the pan on."
+    ///   claims nothing there, so every whole sentence shows.
+    public static func safe(_ partial: PartialReply, canChange: Bool = true) -> String {
         var shown = ""
         for sentence in sentences(in: partial.words, finished: partial.finished) {
-            guard !mayClaimAChange(sentence) else { break }
+            guard !canChange || !mayClaimAChange(sentence) else { break }
             shown += sentence
         }
         return shown.trimmingCharacters(in: .whitespacesAndNewlines)
