@@ -344,6 +344,8 @@ jobs:
         timeout-minutes: 35
         run: |
           xcrun simctl bootstatus "$SIM_ID" -b
+          # British English and the 24 hour clock, for the app and the tests.
+          bash scripts/british-simulator.sh "$SIM_ID"
           # So the audit and the flows can turn Calendars and Reminders on without iOS asking.
           xcrun simctl privacy "$SIM_ID" grant calendar com.thisnamespace.inglenook
           xcrun simctl privacy "$SIM_ID" grant reminders com.thisnamespace.inglenook
