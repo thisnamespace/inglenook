@@ -3193,7 +3193,7 @@ final class AppModel {
             { [weak self] partial in
                 // Locked while it was being written: nothing more of it is kept in memory.
                 guard let self, self.stillOpen(mark) else { return }
-                let safe = StreamedWords.safe(partial)
+                let safe = StreamedWords.safe(partial, canChange: !isEveryday)
                 guard !safe.isEmpty else { return }
                 let said = BrainReply(reply: safe).unmasking(labels).readable(shown: shownToBrain)
                 guard !said.isEmpty, said != BrainReply.unreadable else { return }
