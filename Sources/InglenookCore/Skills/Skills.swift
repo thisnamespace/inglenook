@@ -122,6 +122,55 @@ public struct SkillSchedule: Codable, Sendable, Hashable {
         return copy
     }
 
+    /// Whether the skill's words say it runs when this schedule doesn't: "Every Monday and Thursday", which no schedule
+    /// here can keep, or "Every morning" on one that runs once a week. Read after `matching`, which puts one day right.
+    public func disagrees(name: String, instruction: String) -> Bool {
+        let words = (name + ". " + instruction).lowercased()
+        if Self.daysSaid(in: words) > 1 { return true }
+        if words.range(of: "\\b(?:every|each) (?:weekday|weekend)s?\\b", options: .regularExpression) != nil { return true }
+        guard unsupportedKind == nil, kind != .manual else { return false }
+        // Only how the instruction starts: "Every week, say what is on each day" is a weekly one.
+        let said = [Self.often(in: name.lowercased(), lead: "\\b"), Self.often(in: instruction.lowercased(), lead: "^\\W*")]
+        return said.contains { $0 != nil && $0 != kind }
+    }
+
+    /// How many days of the week the words say it runs on: "every Monday and Thursday", or "on Mondays and on Fridays".
+    private static func daysSaid(in words: String) -> Int {
+        let names = ["sun", "mon", "tues", "wednes", "thurs", "fri", "satur"]
+        func days(after lead: String, ending: String) -> Int {
+            let day = "(?:\(names.joined(separator: "|")))\(ending)"
+            let pattern = "\\b\(lead) \(day)(?:(?:, \(day))*,? (?:and|or|&) (?:\(lead) )?\(day))?\\b"
+            var found = Set<String>(), rest = Substring(words)
+            while let match = rest.range(of: pattern, options: .regularExpression) {
+                let said = rest[match]
+                found.formUnion(names.filter { said.contains($0 + "day") })
+                rest = rest[match.upperBound...]
+            }
+            return found.count
+        }
+        let every = days(after: "(?:every|each)", ending: "days?")
+        return every > 0 ? every : days(after: "on", ending: "days")
+    }
+
+    private static func often(in words: String, lead: String) -> Kind? {
+        func says(_ pattern: String) -> Bool { words.range(of: lead + "(?:" + pattern + ")\\b", options: .regularExpression) != nil }
+        if says("daily|(?:every|each) (?:day|morning|afternoon|evening|night)") { return .daily }
+        return says("weekly|(?:every|each) week") ? .weekly : nil
+    }
+
+    /// Whether it runs at the same moments as another.
+    func isSame(as other: SkillSchedule) -> Bool {
+        guard kind == other.kind, unsupportedKind == other.unsupportedKind else { return false }
+        if kind == .manual { return true }
+        return hour == other.hour && (minute ?? 0) == (other.minute ?? 0) && (kind != .weekly || weekday == other.weekday)
+    }
+
+    /// The same as another but for a day or a time it leaves out, which the other has.
+    func saysLess(than other: SkillSchedule) -> Bool {
+        guard kind == other.kind, unsupportedKind == nil, !isValid, other.isValid else { return false }
+        return (hour == nil || hour == other.hour) && (weekday == nil || weekday == other.weekday)
+    }
+
     /// What the card asks for, in a sentence. Nil when nothing is missing.
     public var needsSentence: String? {
         let needs = self.needs
@@ -172,6 +221,19 @@ public struct SkillDraft: Codable, Sendable, Hashable {
         tools = try c.decodeIfPresent([String].self, forKey: .tools) ?? []
         schedule = try c.decodeIfPresent(SkillSchedule.self, forKey: .schedule) ?? .manual
     }
+
+    /// Its name and instruction as a person reads them, with no action's id or identifier in them (`RawTags`).
+    var withoutRawTags: SkillDraft {
+        var copy = self
+        copy.name = RawTags.removed(from: name)
+        copy.instruction = RawTags.removed(from: instruction)
+        return copy
+    }
+
+    /// Whether it names an action Inglenook doesn't have, among those it may use or in its words.
+    var namesUnknownAction: Bool {
+        tools.contains { ToolDescriptor.descriptor($0) == nil } || RawTags.namesUnknownAction(name + " " + instruction)
+    }
 }
 
 /// A routine Inglenook has learnt. It is data, never code: an instruction to the brain,
@@ -194,6 +256,38 @@ public struct Skill: Codable, Sendable, Hashable, Identifiable {
         self.origin = origin
         self.createdAt = createdAt
         self.lastRun = lastRun
+    }
+
+    var withoutRawTags: Skill {
+        var copy = self
+        copy.draft = draft.withoutRawTags
+        return copy
+    }
+}
+
+/// What became of the skills a brain proposed: only one that is on the list is ever called proposed.
+public struct SkillsProposed: Sendable, Equatable {
+    /// New on the list, waiting for approval.
+    public var added = 0
+    /// Waiting already, and now saying something else.
+    public var changed = 0
+    /// Why each of the others went no further, for under the answer.
+    public var notes: [String] = []
+
+    public init() {}
+
+    public var kept: Int { added + changed }
+
+    /// The line under the answer. Nil when nothing on the list is different.
+    public var line: String? {
+        let new = added == 0 ? nil : "\(added) new skill\(added == 1 ? "" : "s") proposed."
+        let put = changed == 0 ? nil : changed == 1 ? "A skill waiting for you was changed." : "\(changed) skills waiting for you were changed."
+        let said = [new, put].compactMap { $0 }
+        return said.isEmpty ? nil : said.joined(separator: " ") + " Review in Settings, AI, Skills."
+    }
+
+    mutating func note(_ words: String) {
+        if !notes.contains(words) { notes.append(words) }
     }
 }
 
@@ -219,7 +313,8 @@ public enum SkillBook {
         if !fits(draft) { problems.append("It is too long") }
         for id in draft.tools {
             guard let tool = ToolDescriptor.descriptor(id) else {
-                problems.append("It uses an action Inglenook doesn't have: \(id)")
+                let problem = "It needs something Inglenook can't do"
+                if !problems.contains(problem) { problems.append(problem) }
                 continue
             }
             if !policy.allows(tool.effect, on: tool.connector) {
@@ -230,27 +325,60 @@ public enum SkillBook {
         return problems
     }
 
-    /// Adds brain drafts as proposals. A draft with the name of a skill still waiting for approval
-    /// replaces it, so asking again with a day or a time fixes the card. One with the name of an
-    /// approved or paused skill is skipped. Returns how many were added or replaced.
+    /// Adds brain drafts as proposals. A draft of a skill still waiting for approval takes its place, so asking
+    /// again with a day or a time fixes the card, and one that says nothing new changes nothing. One like an
+    /// approved or paused skill is left out, as is one that could never run: it names an action there isn't, or its words
+    /// and its schedule disagree.
     @discardableResult
-    public static func propose(_ drafts: [SkillDraft], into skills: inout [Skill], now: Date = Date()) -> Int {
-        var count = 0
-        for var draft in drafts {
-            guard fits(draft) else { continue }
+    public static func propose(_ drafts: [SkillDraft], into skills: inout [Skill], now: Date = Date()) -> SkillsProposed {
+        var outcome = SkillsProposed(), left = 0
+        // Put on the list by this same answer: one it wrote twice is one.
+        var fresh: Set<Skill.ID> = []
+        for written in drafts {
+            guard !written.namesUnknownAction else { outcome.note(ProposalNotes.skillCantDo); continue }
+            var draft = written.withoutRawTags
+            guard fits(draft), !plain(draft.name).isEmpty, !plain(draft.instruction).isEmpty else { left += 1; continue }
             draft.schedule = draft.schedule.cleaned.matching(draft.name + ". " + draft.instruction)
-            let name = draft.name.lowercased()
-            let proposal = Skill(draft: draft, status: .proposed, origin: .brain, createdAt: now)
-            if let index = skills.firstIndex(where: { $0.draft.name.lowercased() == name }) {
-                guard skills[index].status == .proposed else { continue }
-                skills[index] = proposal
-            } else {
-                guard skills.count < maxSkills else { break }
-                skills.append(proposal)
+            guard !draft.schedule.disagrees(name: draft.name, instruction: draft.instruction) else {
+                outcome.note(ProposalNotes.skillDaysDisagree)
+                continue
             }
-            count += 1
+            let proposal = Skill(draft: draft, status: .proposed, origin: .brain, createdAt: now)
+            guard let index = skills.firstIndex(where: { isSame($0.draft, draft) }) else {
+                guard skills.count < maxSkills else { left += 1; continue }
+                skills.append(proposal)
+                fresh.insert(proposal.id)
+                outcome.added += 1
+                continue
+            }
+            let there = skills[index]
+            guard there.status == .proposed else { outcome.note(ProposalNotes.skillAlready(there.draft.name)); continue }
+            guard !saysNothingNew(draft, beside: there.draft) else {
+                if !fresh.contains(there.id) { outcome.note(ProposalNotes.skillWaiting(there.draft.name)) }
+                continue
+            }
+            skills[index] = proposal
+            if fresh.remove(there.id) == nil { outcome.changed += 1 }
+            fresh.insert(proposal.id)
         }
-        return count
+        if let note = ProposalNotes.skillsNotKept(left) { outcome.note(note) }
+        return outcome
+    }
+
+    /// The same skill: by its name, or by what it does and when.
+    private static func isSame(_ one: SkillDraft, _ other: SkillDraft) -> Bool {
+        plain(one.name) == plain(other.name)
+            || (plain(one.instruction) == plain(other.instruction) && one.schedule.isSame(as: other.schedule))
+    }
+
+    /// Whether a draft leaves the one waiting as it is. A day or a time chosen on its card isn't lost to a draft without one.
+    private static func saysNothingNew(_ draft: SkillDraft, beside waiting: SkillDraft) -> Bool {
+        plain(draft.instruction) == plain(waiting.instruction) && Set(draft.tools) == Set(waiting.tools)
+            && (draft.schedule.isSame(as: waiting.schedule) || draft.schedule.saysLess(than: waiting.schedule))
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
     }
 
     /// The family sets when a skill waiting for approval runs, on its card. Nothing runs until they

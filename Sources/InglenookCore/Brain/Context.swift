@@ -213,7 +213,8 @@ public struct BrainReply: Codable, Sendable, Equatable {
         for id in ids.filter({ $0.count >= 8 }).sorted(by: { $0.count > $1.count }) {
             text = text.replacingOccurrences(of: id, with: " ")
         }
-        text = BrainReply.tidied(text)
+        // What no id above accounts for: an action's id, a part of the answer by its name, an id that was made up.
+        text = BrainReply.tidied(RawTags.removed(from: text))
         if text.isEmpty { return reply.isEmpty ? "" : BrainReply.unreadable }
         return JSONScan.looksLikeJSON(text) ? BrainReply.unreadable : text
     }
@@ -534,6 +535,7 @@ public enum PromptBuilder {
         lists, tables or markdown.
         Don't repeat every detail of an event or reminder; name it, and put its id in mentions so Inglenook
         shows it beneath your reply. Mention at most six items, using the ids in square brackets in the context.
+        Never write an id, an action's name or square brackets in the reply or in a skill's words.
         """
 
     private static let jsonFormat = replyRules + """

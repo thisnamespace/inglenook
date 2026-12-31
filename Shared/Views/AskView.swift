@@ -618,7 +618,7 @@ struct ConversationThread: View {
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         if StrongerRows.hasAny(exchange, model: model) { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
-            || result.proposedSkills > 0
+            || result.skillLine != nil
             || result.proposed.contains { id in model.pending.contains { $0.id == id } || outcomes[id] != nil }
     }
 
@@ -690,8 +690,8 @@ struct ConversationThread: View {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }
-            if result.proposedSkills > 0 {
-                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, AI, Skills.")
+            if let line = result.skillLine {
+                Text(line)
             }
         } else if exchange.error != nil {
             if exchange.stoppedByShield {

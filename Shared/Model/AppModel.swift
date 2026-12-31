@@ -102,6 +102,8 @@ final class AppModel {
         /// Settings changes it, so Ask can link there.
         var refusedSources: [Int: ConnectorID] = [:]
         var proposedSkills = 0
+        /// What to say of them, as they are on the list now. Nil when nothing there is different.
+        var skillLine: String?
         var sentTo: String?
         /// The sources whose items went with the question. Nil for a turn put back after a lock.
         var sentSources: [ConnectorID]?
@@ -3301,10 +3303,11 @@ final class AppModel {
         }
 
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        var proposed = 0
-        update { proposed = SkillBook.propose(reply.skills, into: &$0.skills) }
-        result.proposedSkills = proposed
-        if let note = ProposalNotes.skillsNotKept(reply.skills.count - proposed) { result.refused.append(note) }
+        var skills = SkillsProposed()
+        update { skills = SkillBook.propose(reply.skills, into: &$0.skills) }
+        result.proposedSkills = skills.kept
+        result.skillLine = skills.line
+        result.refused += skills.notes
         return result
     }
 

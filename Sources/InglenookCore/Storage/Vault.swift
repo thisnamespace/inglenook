@@ -367,7 +367,8 @@ public struct Vault: Codable, Sendable, Equatable {
         homeAssistantHost = try c.decodeIfPresent(String.self, forKey: .homeAssistantHost) ?? ""
         homeAssistantToken = (try? c.decodeIfPresent(String.self, forKey: .homeAssistantToken)) ?? ""
         personTags = try c.decodeIfPresent([String: String].self, forKey: .personTags) ?? [:]
-        skills = try c.decodeIfPresent([Skill].self, forKey: .skills) ?? []
+        // One kept before its words were tidied reads as it would now.
+        skills = (try c.decodeIfPresent([Skill].self, forKey: .skills) ?? []).map(\.withoutRawTags)
         memory = try c.decodeIfPresent([MemoryItem].self, forKey: .memory) ?? []
         ledger = try c.decodeIfPresent([EgressRecord].self, forKey: .ledger) ?? []
         actionLog = try c.decodeIfPresent([ActionRecord].self, forKey: .actionLog) ?? []

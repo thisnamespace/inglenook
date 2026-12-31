@@ -170,6 +170,6 @@ struct HandoverTests {
         #expect(ActionValidator.decide(action, policy: policy, from: .pastedAnswer)
                 == .denied("Calendars is not set to allow this"))
         let unknown = ProposedAction(tool: "shell.run", arguments: [:])
-        #expect(ActionValidator.decide(unknown, policy: policy, from: .pastedAnswer) == .denied("Unknown action shell.run"))
+        #expect(ActionValidator.decide(unknown, policy: policy, from: .pastedAnswer) == .denied("That isn't something Inglenook can do"))
     }
 }

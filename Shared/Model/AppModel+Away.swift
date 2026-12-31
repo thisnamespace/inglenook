@@ -342,9 +342,11 @@ extension AppModel {
             }
         }
         if !reply.skills.isEmpty {
-            var proposed = 0
-            update { proposed = SkillBook.propose(reply.skills, into: &$0.skills) }
-            result.proposedSkills = proposed
+            var skills = SkillsProposed()
+            update { skills = SkillBook.propose(reply.skills, into: &$0.skills) }
+            result.proposedSkills = skills.kept
+            result.skillLine = skills.line
+            result.refused += skills.notes
         }
         result.reply = RefusedChangeWords.reply(result.reply, refused: result.refused.count, madeOrWaiting: result.proposed.count + result.proposedSkills)
         exchange.result = result

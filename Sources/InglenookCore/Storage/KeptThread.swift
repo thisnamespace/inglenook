@@ -155,9 +155,10 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         handedOver = try c.decode(Bool.self, forKey: .handedOver)
         brain = try c.decodeIfPresent(BrainSettings.self, forKey: .brain)
         pasted = try c.decode(Bool.self, forKey: .pasted)
-        reply = try c.decode(String.self, forKey: .reply)
+        // One kept before an answer's tags were taken out opens without them.
+        reply = RawTags.removed(from: try c.decode(String.self, forKey: .reply))
         done = try c.decode([String].self, forKey: .done)
-        refused = try c.decode([String].self, forKey: .refused)
+        refused = try c.decode([String].self, forKey: .refused).map(RawTags.removed)
         refusedSources = try c.decodeIfPresent([Int: ConnectorID].self, forKey: .refusedSources)
         sentTo = try c.decodeIfPresent(String.self, forKey: .sentTo)
         proposed = try c.decode([UUID].self, forKey: .proposed)

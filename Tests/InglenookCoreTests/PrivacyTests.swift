@@ -107,7 +107,7 @@ struct AccessTests {
         var policy = AccessPolicy()
         for id in ConnectorID.allCases { policy.set(Grant(access: .readWrite), for: id) }
         let action = ProposedAction(tool: "shell.run", arguments: [:])
-        #expect(ActionValidator.decide(action, policy: policy, from: .onDeviceBrain) == .denied("Unknown action shell.run"))
+        #expect(ActionValidator.decide(action, policy: policy, from: .onDeviceBrain) == .denied("That isn't something Inglenook can do"))
     }
 
     @Test func brainIsOnlyToldAboutAllowedActions() {
