@@ -178,12 +178,17 @@ struct RegularPaymentsSection: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    // A row that is an element of its own isn't reached by the cover over its screen (`MoneyCovered`), so
+                    // once money locks it goes by itself, and so do the buttons that name its amount.
+                    .accessibilityHidden(model.moneyIsLocked)
                     if model.canWriteReminders {
                         Button("Say what it is", systemImage: "square.and.pencil") { name(regular) }
                             .accessibilityLabel("Say what \(regular.place), \(regular.price.text), is")
+                            .accessibilityHidden(model.moneyIsLocked)
                     }
                     Button("It isn't regular", systemImage: "xmark.circle") { settle(regular) }
                         .accessibilityLabel("\(regular.place), \(regular.price.text), isn't regular")
+                        .accessibilityHidden(model.moneyIsLocked)
                 }
                 AllowWritingRows(id: .reminders)
                 if let problem { NoticeRow(problem, kind: .problem) }
