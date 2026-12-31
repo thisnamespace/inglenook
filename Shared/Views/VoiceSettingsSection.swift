@@ -25,6 +25,7 @@ struct VoiceSettingsView: View {
         .navigationDestination(item: $changing) { MakeVoiceView(editing: $0) }
         .lookPage()
         .task { modelRuns = await KokoroSpeechEngine.shared.runs() }
+        .onDisappear { AnswerSpeaker.shared.stopSample() }
     }
 }
 
@@ -169,7 +170,7 @@ struct VoiceSettingsSection: View {
             }
             Button("Play sample") {
                 // The voice that reads answers, whichever it is.
-                AnswerSpeaker.shared.speak(Self.sample, voice: model.vault.voice)
+                AnswerSpeaker.shared.hearChosen(Self.sample, voice: model.vault.voice)
             }
             if personalVoice == .notDetermined {
                 Button("Use my Personal Voice") {

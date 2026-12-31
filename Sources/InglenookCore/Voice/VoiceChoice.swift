@@ -163,6 +163,12 @@ public enum VoiceRanking {
 
 /// Pacing for reading aloud: one utterance per sentence, with a short pause between them.
 public enum SpeechPacing {
+    /// The longest a voice's sample of this text can take to be heard, slow voices and a model still loading
+    /// included. After it, the voice is stopped, in case its end was never reported.
+    public static func longestSample(of text: String) -> Double {
+        max(20, Double(text.count) / 8 + 10)
+    }
+
     /// The pause after each sentence, in seconds.
     public static let sentencePause = 0.22
     /// The pause after a paragraph or list item.

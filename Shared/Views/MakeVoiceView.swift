@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Look and voice, Reading voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it, then
+/// Look and voice, Reading voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it where it can be heard, then
 /// Make a voice. The voices made here come first, then the starters and any private voice in this build
 /// not made yet. Tapping one makes it the voice that reads; a starter is saved as a made voice to do so.
 /// Each made voice is kept in the vault and listed here, to change or delete (rule 6).
@@ -33,7 +33,7 @@ struct MadeVoicesSection: View {
                 // Where the model can't run, Apple's voice reads whatever is chosen, so no row is
                 // ticked: the tick would disagree with the Voice picker below.
                 VoiceRow(voice: voice, made: isMade(voice), reads: modelRuns && reading?.id == voice.id,
-                         choose: { choose(voice) }, hear: { hear(voice) },
+                         choose: { choose(voice) }, hear: modelRuns ? { hear(voice) } : nil,
                          change: { changing = voice }, delete: { deleting = voice })
             }
             if KokoroSpeechEngine.isInApp, model.vault.voice.made.count < VoiceSettings.mostMade {
@@ -113,7 +113,8 @@ private struct VoiceRow: View {
     let made: Bool
     let reads: Bool
     let choose: () -> Void
-    let hear: () -> Void
+    /// Nil where this voice can't be heard here.
+    let hear: (() -> Void)?
     let change: () -> Void
     let delete: () -> Void
 
@@ -142,10 +143,12 @@ private struct VoiceRow: View {
             .accessibilityAddTraits(reads ? .isSelected : [])
             .accessibilityHint("Makes this the voice that reads answers.")
 
-            Button("Hear it", action: hear)
-                .buttonStyle(.borderless)
-                .fixedSize()
-                .accessibilityLabel("Hear \(voice.name)")
+            if let hear {
+                Button("Hear it", action: hear)
+                    .buttonStyle(.borderless)
+                    .fixedSize()
+                    .accessibilityLabel("Hear \(voice.name)")
+            }
         }
         .swipeActions(edge: .trailing) {
             if made {
