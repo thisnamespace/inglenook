@@ -77,9 +77,10 @@ final class MorningFlowTests: FlowTestCase {
         XCTAssertTrue(find(copy))
         copy.tap()
         XCTAssertTrue(app.buttons["Copied Riverside School"].waitForExistence(timeout: 5))
-        XCTAssertTrue(find(app.buttons["emails-open-shortcuts"].firstMatch), "Nothing opens Shortcuts.")
+        // The steps are above it, ten of them.
+        XCTAssertTrue(find(app.buttons["emails-open-shortcuts"].firstMatch, swipes: 12), "Nothing opens Shortcuts.")
         snap("The steps")
-        XCTAssertTrue(find(app.buttons["emails-test"].firstMatch), "There is no test to send.")
+        XCTAssertTrue(find(app.buttons["emails-test"].firstMatch, swipes: 8), "There is no test to send.")
         snap("The test")
     }
 

@@ -309,12 +309,27 @@ class FlowTestCase: XCTestCase {
         return frame.maxY > edge
     }
 
-    /// Moves the list a quarter of the screen, up its left margin. A whole swipe carries a row that is nearly in
-    /// reach past the other end, and the next one brings it back to where it was.
+    /// How far a row has to go to be in the middle of the screen, when it is just past either end: above zero is down the
+    /// screen. Nil for one that is on show, or so far off that a whole swipe is right.
     @MainActor
-    private func nudge(up: Bool) {
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: up ? 0.5 : 0.3))
-        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: up ? 0.25 : 0.55)))
+    private func distanceToReach(_ element: XCUIElement) -> CGFloat? {
+        let frame = element.frame, height = app.frame.height
+        guard frame.height > 0 else { return nil }
+        let isAbove = isUnderTheTop(element) || frame.maxY < height * 0.15
+        guard isAbove || isUnderTheFoot(element) || frame.minY >= height else { return nil }
+        let distance = frame.midY - height * 0.45
+        return abs(distance) < height * 1.3 ? distance : nil
+    }
+
+    /// Moves the list that far, or as far as one drag goes, up or down its left margin. A whole swipe carries a row that
+    /// is nearly in reach past the other end, and the next one brings it back to where it was.
+    @MainActor
+    private func drag(by distance: CGFloat) {
+        let height = app.frame.height, isTyping = app.keyboards.firstMatch.exists
+        let share = min(abs(distance) / height, isTyping ? 0.25 : 0.45)
+        let start: CGFloat = distance > 0 ? (isTyping ? 0.5 : 0.72) : 0.3
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start))
+        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: distance > 0 ? start - share : start + share)))
     }
 
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
@@ -347,15 +362,16 @@ class FlowTestCase: XCTestCase {
             }
             return true
         }
-        var done = 0
+        var done = 0, drags = 0
         while !(element.waitForExistence(timeout: 3) && inReach()) && done < swipes {
-            // Nearly there, but covered: a short way, so it stops between the bars or above the keyboard.
-            if element.exists, isUnderTheFoot(element) {
-                nudge(up: true)
-            } else if element.exists, isUnderTheTop(element), element.frame.midY > -app.frame.height * 0.1 {
-                nudge(up: false)
-            // Already scrolled past, as after putting the keyboard away: back down the list, not further on.
-            } else if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
+            // Just past either end, or covered by a bar or the keyboard: only as far as it has to go.
+            if drags < 6, element.exists, let distance = distanceToReach(element) {
+                drag(by: distance)
+                drags += 1
+                continue
+            }
+            // Already scrolled far past, as after putting the keyboard away: back down the list, not further on.
+            if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
                 app.swipeDown()
             } else {
                 app.swipeUp()
