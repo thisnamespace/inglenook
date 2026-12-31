@@ -59,6 +59,11 @@ class FlowTestCase: XCTestCase {
         app.launch()
     }
 
+    /// Says something to the app by name alone, with nothing in it, such as that it is time for money to lock.
+    func tellApp(_ name: String) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true)
+    }
+
     /// Keeps a picture of the screen in the test report, whether the test passes or fails.
     @MainActor
     func snap(_ name: String) {
