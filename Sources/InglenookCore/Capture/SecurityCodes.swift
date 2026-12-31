@@ -71,6 +71,11 @@ public enum SecurityCodes {
     /// A UK phone number: 0 or +44 and 9 or 10 more digits, with spaces, dashes or brackets.
     static let phonePattern = #"(?:\+44\s?\(?0?\)?\s?|\(?0)\d(?:[\s-]?\)?\s?\d){8,9}(?!\d)"#
 
+    /// Built once: every line of every question goes through them.
+    private static let codeRegex = try? NSRegularExpression(pattern: codePattern)
+    private static let phoneRegex = try? NSRegularExpression(pattern: phonePattern)
+    private static let codeWordRegex = try? NSRegularExpression(pattern: codeWords, options: [.caseInsensitive])
+
     /// What is left of something once the lines with a code are taken out.
     public struct Screened: Sendable, Equatable {
         /// The lines that stay, as they were.
@@ -196,7 +201,7 @@ public enum SecurityCodes {
 
     /// "code", "PIN", "verify" and the like, not "promo code" or "dress code".
     static func codeWordRanges(in text: String) -> [Range<String.Index>] {
-        guard let words = try? NSRegularExpression(pattern: codeWords, options: [.caseInsensitive]) else { return [] }
+        guard let words = codeWordRegex else { return [] }
         let range = NSRange(text.startIndex..., in: text)
         return words.matches(in: text, range: range).compactMap { Range($0.range, in: text) }.filter { word in
             // "promo code", "post code": the word before "code" makes it ordinary.
@@ -247,9 +252,9 @@ public enum SecurityCodes {
     /// The things in a line that could be a code. Not a year, a date, a time, a phone number, a
     /// price, or a number with a word before it that says what it is ("Room 1204", "ref 482913").
     static func codes(in text: String) -> [Range<String.Index>] {
-        guard let regex = try? NSRegularExpression(pattern: codePattern) else { return [] }
+        guard let regex = codeRegex else { return [] }
         let whole = NSRange(text.startIndex..., in: text)
-        let phones = ((try? NSRegularExpression(pattern: phonePattern))?.matches(in: text, range: whole) ?? [])
+        let phones = (phoneRegex?.matches(in: text, range: whole) ?? [])
             .compactMap { Range($0.range, in: text) }
         return regex.matches(in: text, range: whole).compactMap { Range($0.range, in: text) }.filter { range in
             !phones.contains { $0.overlaps(range) } && isCode(String(text[range]), at: range, in: text)
