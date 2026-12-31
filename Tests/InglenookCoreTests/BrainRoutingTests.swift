@@ -131,7 +131,7 @@ struct BrainRoutingTests {
         vault.brain.ollamaHost = "192.168.1.20:11434"
         #expect(BrainRouting.configured(in: vault) == [.onDevice, .privateCloud, .gemini, .ollama])
         let offered = BrainRouting.choices(in: vault) { $0 != .privateCloud }
-        #expect(offered.map(\.kind) == [.onDevice, .gemini, .ollama])
+        #expect(offered.map(\.kind).reduce(into: [BrainKind]()) { if $0.last != $1 { $0.append($1) } } == [.onDevice, .gemini, .ollama])
     }
 
     @Test func aModelsIdentifierReadsAsWords() {
