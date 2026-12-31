@@ -1,6 +1,7 @@
 import Foundation
 import InglenookCore
 import LocalAuthentication
+import SwiftUI
 
 /// The money lock (Michael, 27 Dec 2026): what bills cost, behind a PIN or password of its own. The
 /// rules are `MoneyLock`, `MoneyStore` and `LockedStore` in InglenookCore. Opening Inglenook never opens it, and it
@@ -255,12 +256,15 @@ extension AppModel {
         return MoneyLock.staysOpen
     }
 
-    /// Locks it now. Its key and every amount leave memory.
+    /// Locks it now. Its key and every amount leave memory, and every screen at once: no row slides or fades away, on
+    /// the screen in front or on one under a sheet (`MoneyCovering`).
     func closeMoney() {
         sealMoneyForm()
         moneyCloses?.cancel()
         moneyCloses = nil
-        moneyOpen = nil
+        var atOnce = Transaction()
+        atOnce.disablesAnimations = !MoneyCovering.animates(toLocked: true)
+        withTransaction(atOnce) { moneyOpen = nil }
     }
 
     // MARK: A form part-way through

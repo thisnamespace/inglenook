@@ -542,6 +542,7 @@ final class FlowTests: FlowTestCase {
         snap("A statement being read")
         let unlock = app.buttons["money-cover-unlock"].firstMatch
         XCTAssertTrue(unlock.waitForExistence(timeout: 40), "Nothing covers the statement once money locks.")
+        // Every amount goes as the cover comes up, on Money under the sheet too.
         XCTAssertFalse(text(containing: "£").exists, "An amount shows once money is locked.")
         snap("The statement covered")
         unlock.tap()

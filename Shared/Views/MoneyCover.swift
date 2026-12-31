@@ -25,21 +25,24 @@ private struct MoneyCover: View {
 
 private struct MoneyCovered: ViewModifier {
     @Environment(AppModel.self) private var model
-    /// Covered too when money was locked already as the screen came up.
-    let fromTheStart: Bool
-    @State private var wasOpen = false
+    @State private var covering: MoneyCovering
     @State private var sheet: MoneySheet?
 
+    init(fromTheStart: Bool) {
+        _covering = State(initialValue: MoneyCovering(fromTheStart: fromTheStart))
+    }
+
     func body(content: Content) -> some View {
-        let covers = model.moneyIsLocked && (fromTheStart || wasOpen)
+        let covers = covering.covers(locked: model.moneyIsLocked)
         content
             .opacity(covers ? 0 : 1)
             .allowsHitTesting(!covers)
             .accessibilityHidden(covers)
             .overlay { if covers { MoneyCover { sheet = .unlock } } }
-            .onAppear { if !model.moneyIsLocked { wasOpen = true } }
+            .onAppear { covering.seen(locked: model.moneyIsLocked) }
             .onChange(of: model.moneyIsLocked) { _, locked in
-                if locked { putKeyboardAway() } else { wasOpen = true }
+                covering.seen(locked: locked)
+                if locked { putKeyboardAway() }
             }
             .moneySheet($sheet)
     }
