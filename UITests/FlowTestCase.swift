@@ -48,6 +48,8 @@ class FlowTestCase: XCTestCase {
             XCUIDevice.shared.appearance = .dark
             addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
         }
+        // The app and the test must agree on what day it is, where CI has chosen a time zone.
+        if let zone = ProcessInfo.processInfo.environment["TZ"] { app.launchEnvironment["TZ"] = zone }
         app.launchEnvironment["InglenookUITestBrain"] = brain.rawValue
         for (name, file) in files { app.launchEnvironment[name] = file }
         if !script.isEmpty {
