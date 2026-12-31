@@ -101,48 +101,21 @@ jobs:
           EVENT: ${{ github.event_name }}
           ONLY: ${{ inputs.only }}
         run: |
-          # Asked for by hand, the tests are dealt out to more jobs, since the audit and the flows each take hours one after
-          # another. The script stops here if a test in UITests is in none of them.
-          if [ "$EVENT" = workflow_dispatch ]; then
+          # Asked for by hand, and each week, the audit and the flows are dealt out to several jobs, since each takes hours
+          # one after another. The script stops here if a test in UITests is in none of them.
+          if [ "$EVENT" = workflow_dispatch ] || [ "$EVENT" = schedule ]; then
             jobs="$(python3 scripts/ui_test_shards.py matrix "$ONLY")"
             echo "ios_tests=$jobs" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json, os
+          import json
           # Nothing reaches a brain before the user agrees, a fresh install allows no servers, and
           # Erase forgets. On an iPhone 17 Pro, the current Pro model, on the newest iOS.
           privacy = {"name": "iPhone privacy checks", "device": "iphone", "report": "iphone-privacy", "minutes": 20,
                      "tests": "-only-testing:InglenookUITests/PrivacyFlowTests"
                               " -only-testing:InglenookUITests/AccessibilityAuditTests/testFreshInstallAllowsNoServers"}
-          # The accessibility audit. The only findings allowed are the ones iPadOS draws in its tab
-          # bar (issue #2). The iPad runs every audit, so the sidebar layout and the Board are
-          # audited too, in about 32 minutes (run 49165099698); the iPhone runs each screen's own.
-          audit = [
-              {"name": "iPhone accessibility audit", "device": "iphone", "report": "iphone-audit", "minutes": 60,
-               "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"
-                        " -skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit"},
-              {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 60,
-               "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"},
-          ]
-          # What a person does by hand, start to finish. The retry runs only the tests that stalled.
-          # 60 minutes: a full run takes about 33 on a runner, so after a stall 45 left about 12
-          # for the retry, too few (run 49364897909).
-          flows = [
-              {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 60,
-               "tests": "-only-testing:InglenookUITests/FlowTests"},
-              # The same with a scripted brain.
-              {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 75,
-               "tests": "-only-testing:InglenookUITests/BrainFlowTests"},
-              # Tidy, Photos, Shortcuts and voice, with photos added to the simulator.
-              {"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows",
-               "minutes": 60, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"},
-          ]
-          event = os.environ["EVENT"]
-          jobs = [privacy]
-          if event == "schedule":
-              jobs = audit + flows
-          print("ios_tests=" + json.dumps(jobs))
+          print("ios_tests=" + json.dumps([privacy]))
           EOF
 
   core-linux:
@@ -290,7 +263,7 @@ jobs:
     if: needs.changes.outputs.ios == 'true' && inputs.only != 'build'
     runs-on: xcode-27
     # Room for the tests twice, should the runner stall once. Each step's own limit stops a hung
-    # run sooner. A job with a share of a run asked for by hand says its own (`scripts/ui_test_shards.py`).
+    # run sooner. A job with a share of a weekly run or one asked for by hand says its own (`scripts/ui_test_shards.py`).
     timeout-minutes: ${{ matrix.limit || 90 }}
     strategy:
       fail-fast: false
