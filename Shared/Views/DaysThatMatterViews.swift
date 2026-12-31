@@ -1,67 +1,56 @@
 import InglenookCore
 import SwiftUI
 
-/// On Home, under the date: what a day that matters needs said now, and nothing on any other day. The day before a
-/// booked visit, its time and where that time came from.
-struct DaysThatMatterSection: View {
+/// On Home: what a day that matters needs said now, and nothing on any other day. The day before a booked visit, its time
+/// and where that time came from.
+struct HomeDayMatterCard: View {
     @Environment(AppModel.self) private var model
-    /// The one of them that is a card on Home just now (`HomeDeck`). Nil is all of them.
-    var only: HomeAside?
-
-    private func says(_ aside: HomeAside) -> Bool { only == nil || only == aside }
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
+    /// Which of them it is.
+    let aside: HomeAside
+    let now: Date
 
     var body: some View {
-        let visits = says(.visitTomorrow) ? model.visitsTomorrow : []
         let desk = model.dayDesk
-        if says(.sitter), let sitter = model.vault.sitterToday(now: Date(), calendar: .current) {
-            Section {
-                NavigationLink { SitterSheetView() } label: { Text("Sitter's sheet for \(sitter.name)") }
-                    .accessibilityHint("Bedtime, meals, allergies and who to call, to show, print or share")
+        switch aside {
+        case .sitter:
+            if let sitter = model.vault.sitterToday(now: now, calendar: .current) {
+                HomeNote(card, title: "Sitter's sheet for \(sitter.name)", lines: [HomeNoteLine(words: "Bedtime, meals, allergies and who to call")],
+                         identifier: "home-sitter", open: { door.page = .sitter })
             }
-            .lookRows()
-        }
-        if says(.goodMorning), model.offersMorning() {
-            Section {
+        case .goodMorning:
+            if model.offersMorning(now: now) {
                 Button("Good morning: hear the day") { model.hear(.morning) }
                     .accessibilityHint("Says the day aloud, in under a minute")
                     .accessibilityIdentifier("hear-morning")
+                    .frame(minHeight: 32)
+                    .homeCard(padding: 14)
+                    .homeMenu(card)
             }
-            .lookRows()
-        }
-        ForEach(says(.covers) ? desk.asks : []) { ask in
-            Section { CoverAskRows(ask: ask) }
-                .lookRows()
-        }
-        if says(.covers), let note = desk.note {
-            Section {
-                NoticeRow(note, kind: .done)
-                Button("OK") { desk.note = nil }
+        case .covers:
+            if let ask = desk.asks.first {
+                HomeCoverCard(card: card, ask: ask).id(ask.id)
+            } else if let note = desk.note {
+                HomeNote(card, title: note, also: []) { Button("OK") { desk.note = nil } }
             }
-            .lookRows()
-        }
-        let occasions = says(.occasions) ? model.occasionsToSort : []
-        if !occasions.isEmpty {
-            Section {
-                ForEach(occasions.prefix(2)) { occasion in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Occasions.line(occasion, now: Date(), calendar: .current)).fixedSize(horizontal: false, vertical: true)
-                        Button("Sorted") { model.update { $0.daysThatMatter.sort(occasion, now: Date()) } }
-                            .buttonStyle(.borderless)
-                            .accessibilityHint("\(occasion.title) isn't said again this time")
+        case .occasions:
+            if let occasion = model.occasionsToSort.first {
+                HomeNote(card, title: Occasions.line(occasion, now: now, calendar: .current), also: []) {
+                    Button("Sorted") { model.update { $0.daysThatMatter.sort(occasion, now: now) } }
+                        .accessibilityHint("\(occasion.title) isn't said again this time")
+                }
+            }
+        case .visitTomorrow:
+            let visits = model.visitsTomorrow
+            if !visits.isEmpty {
+                HomeCards(card: card) {
+                    Section {
+                        ForEach(visits.prefix(2)) { visit in NoticeRow(BookedVisits.line(visit, calendar: .current)) }
                     }
                 }
-            } header: {
-                SectionHeader("Coming up to get ready for")
             }
-            .lookRows()
-        }
-        if !visits.isEmpty {
-            Section {
-                ForEach(visits.prefix(2)) { visit in
-                    NoticeRow(BookedVisits.line(visit, calendar: .current))
-                }
-            }
-            .lookRows()
+        default: EmptyView()
         }
     }
 }

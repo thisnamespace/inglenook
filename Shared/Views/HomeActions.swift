@@ -14,6 +14,8 @@ enum HomeSheet: Identifiable {
     case tool(AskShortcut)
     /// Something that finished while the person was away (`HomeAwayCard`).
     case away(AppModel.AwayReview)
+    /// How a day out was, from its card.
+    case outing(Outing)
 
     var id: String {
         switch self {
@@ -31,6 +33,7 @@ enum HomeSheet: Identifiable {
         case .whatIUse: "what I use"
         case .tool(let tool): "tool \(tool.menuTitle)"
         case .away(let review): "away \(review.id)"
+        case .outing(let outing): "outing \(outing.id)"
         }
     }
 }
@@ -40,6 +43,8 @@ enum HomeSheet: Identifiable {
 @Observable
 final class HomeDoor {
     var sheet: HomeSheet?
+    /// The page a card opened, over Home with the way back to it.
+    var page: HomePage?
     /// What the last tap on Home did, while Undo is offered.
     var done: HomeDone?
     /// The card asked "Why is this here?", and the answer.
@@ -89,6 +94,7 @@ struct HomeSheets: ViewModifier {
                     case .whatIUse: WhatIUseView()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     case .away(let review): AwayReviewSheet(review: review)
+                    case .outing(let outing): OutingForm(outing: outing)
                     }
                 }
                 // A conversation carries on under any of these.
@@ -143,21 +149,28 @@ private struct HomeToolSheet: View {
     }
 }
 
-/// Sections made for a list, each as one of the home screen's cards: its header over it, its rows
-/// inside with a line between them, and its footer under it. One with nothing in it draws nothing.
+/// Sections made for a list, each as one of the home screen's cards: its header and its rows inside, with a line between
+/// them, and its footer under it. One with nothing in it draws nothing.
 struct HomeCards<Content: View>: View {
     /// The card they are, for the menu a touch and hold opens. Nil for what isn't one, such as a save that failed.
     var card: HomeCard?
+    /// What else there is to do about it, in the same menu.
+    var also: [HomeNoteChoice] = []
     @ViewBuilder let content: Content
 
     var body: some View {
         Group(sections: content) { sections in
             ForEach(sections) { section in
                 VStack(alignment: .leading, spacing: 0) {
-                    if !section.header.isEmpty {
-                        section.header.homeHeading()
-                    }
                     VStack(alignment: .leading, spacing: 10) {
+                        if !section.header.isEmpty {
+                            section.header
+                                .environment(\.headingInInk, true)
+                                .font(.headline)
+                                .foregroundStyle(Color.primary)
+                                .accessibilityAddTraits(.isHeader)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         ForEach(section.content) { row in
                             if row.id != section.content.first?.id { Divider() }
                             row.frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
@@ -168,39 +181,14 @@ struct HomeCards<Content: View>: View {
                 }
                 // Outside a list, a link centres words that wrap.
                 .multilineTextAlignment(.leading)
-                .homeMenu(card)
+                .homeMenu(card, also: also)
             }
         }
     }
 }
 
 extension EnvironmentValues {
-    /// True for the headings over the home screen's cards, which are all in ink. In a list a section's
+    /// True for the headings in the home screen's cards, which are all in ink. In a list a section's
     /// header is muted (`SectionHeader`).
     @Entry var headingInInk = false
-}
-
-extension View {
-    /// The words over a card on the home screen. Each such row is 44 points at least, with or without a
-    /// button beside the words, and the card follows straight on, so every heading sits the same way.
-    func homeHeading() -> some View {
-        self
-            .environment(\.headingInInk, true)
-            .font(.headline)
-            .foregroundStyle(Color.primary)
-            .accessibilityAddTraits(.isHeader)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-    }
-
-    /// The way to all of something, at the end of its heading's row: in line with the card's edge, with
-    /// 44 points to tap. They are inside the label, so they are the button's: outside it the frame added
-    /// no hit area, and the audit found it too small (29 Dec 2026).
-    func homeHeadingButton() -> some View {
-        self
-            .font(.subheadline.weight(.semibold))
-            // Beside a heading that wraps at the largest text, never cut itself.
-            .fixedSize(horizontal: true, vertical: false)
-            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-            .contentShape(Rectangle())
-    }
 }

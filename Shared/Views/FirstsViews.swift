@@ -640,35 +640,24 @@ private struct OpensForm<Content: View>: View {
 // MARK: Home, What Inglenook knows and Family
 
 /// Home's two cards, neither of them daily: questions before an appointment in the calendar, and a look back on a
-/// birthday. Not now puts one away for that day.
-struct FirstsHomeSection: View {
+/// birthday. Not now, in the menu, puts one away for that day.
+struct HomeFirstsCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
     let now: Date
-    /// The one of the two that is a card on Home just now (`HomeDeck`). Nil is both.
-    var only: HomeAside?
+    /// Which of the two it is.
+    let isLookBack: Bool
 
     var body: some View {
-        if only != .lookBack, let visit = model.questionsVisit(now: now) {
-            Section {
-                NavigationLink { QuestionsView(who: visit.who) } label: { Text(visit.line) }
-                    .accessibilityIdentifier("home-questions")
-                Button("Not now") { model.putAwayFirstsCard(visit.id) }
-                    .accessibilityHint("It isn't said again for this one")
-            } header: {
-                SectionHeader("Questions to ask")
-            }
-            .lookRows()
+        if !isLookBack, let visit = model.questionsVisit(now: now) {
+            HomeNote(card, title: visit.line, lines: [HomeNoteLine(words: "Questions to ask")], identifier: "home-questions", open: { door.page = .questions(visit.who) },
+                     also: [HomeNoteChoice("Not now", "clock") { model.putAwayFirstsCard(visit.id) }])
         }
-        if only != .questions, let child = model.birthdayLookBack(now: now) {
-            Section {
-                NavigationLink { LookBackView(childID: child.id) } label: { Text("It's \(Possessive.of(child.name)) birthday. Look back a year?") }
-                    .accessibilityIdentifier("home-look-back")
-                Button("Not now") { model.putAwayFirstsCard(FirstsBook.birthdayKey(child.id, now: now, calendar: .current)) }
-                    .accessibilityHint("It isn't said again today")
-            } header: {
-                SectionHeader("A look back")
-            }
-            .lookRows()
+        if isLookBack, let child = model.birthdayLookBack(now: now) {
+            HomeNote(card, title: "It's \(Possessive.of(child.name)) birthday", lines: [HomeNoteLine(words: "Look back a year")], identifier: "home-look-back",
+                     open: { door.page = .lookBack(child.id) },
+                     also: [HomeNoteChoice("Not now", "clock") { model.putAwayFirstsCard(FirstsBook.birthdayKey(child.id, now: now, calendar: .current)) }])
         }
     }
 }

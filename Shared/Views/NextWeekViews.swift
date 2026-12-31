@@ -6,43 +6,27 @@ import SwiftUI
 // no chart, and nothing about the other adult.
 
 /// Home's card: whether last week's answer helped, once, and then this week's question.
-struct NextWeekHomeSection: View {
+struct HomeNextWeekCard: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
     let now: Date
 
     var body: some View {
-        if let asking = model.nextWeekAsking(now: now) {
-            Section {
-                switch asking {
-                case .helped(let answer):
-                    HelpedRows(answer: answer)
-                case .question:
-                    // Over the whole of home, not from this card, which goes as soon as it is answered.
-                    Button(NextWeekBook.question) { door.sheet = .nextWeek }
-                        .accessibilityHint("Opens somewhere to say it, in a line")
-                        .accessibilityIdentifier("home-next-week")
-                    Button("Not this week") { model.setNextWeek { $0.skip(now: Date(), calendar: .current) } }
-                        .accessibilityHint("It isn't asked again until next week")
+        switch model.nextWeekAsking(now: now) {
+        case .helped(let answer):
+            // What was said isn't kept, whichever it is, and the answer goes.
+            HomeNote(card, title: NextWeekWords.helped(answer), also: []) {
+                HomeAnswers(title: "Answer", identifier: "home-did-it-help") {
+                    ForEach(["Yes", "No", "Skip"], id: \.self) { words in Button(words) { model.setNextWeek { $0.forgetAnswer() } } }
                 }
-            } header: {
-                SectionHeader("Next week")
             }
-            .lookRows()
-        }
-    }
-}
-
-/// "Did it help?", whatever is said to it. What was said isn't kept, and the answer goes.
-private struct HelpedRows: View {
-    @Environment(AppModel.self) private var model
-    let answer: NextWeekAnswer
-
-    var body: some View {
-        Text(NextWeekWords.helped(answer))
-        ForEach(["Yes", "No", "Skip"], id: \.self) { words in
-            Button(words) { model.setNextWeek { $0.forgetAnswer() } }
-                .accessibilityHint("What you say to this isn't kept")
+        case .question:
+            // Over the whole of home, not from this card, which goes as soon as it is answered.
+            HomeNote(card, title: NextWeekBook.question, lines: [HomeNoteLine(words: "Say it in a line")], identifier: "home-next-week", open: { door.sheet = .nextWeek },
+                     also: [HomeNoteChoice("Not this week", "clock") { model.setNextWeek { $0.skip(now: now, calendar: .current) } }])
+        case nil:
+            EmptyView()
         }
     }
 }

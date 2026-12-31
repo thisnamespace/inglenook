@@ -5,6 +5,8 @@ import SwiftUI
 /// Plain code, no brain.
 struct TaskTimerSection: View {
     @Environment(AppModel.self) private var model
+    /// Home has one button on it, and Stop in the card's menu.
+    var isOnHome = false
     let onError: (String) -> Void
 
     var body: some View {
@@ -15,7 +17,7 @@ struct TaskTimerSection: View {
                 // sizes and VoiceOver reads them.
                 TimelineView(.periodic(from: timer.started, by: 60)) { timeline in
                     TaskTimerRow(timer: timer, title: model.taskTimerReminder?.title,
-                                 now: max(timeline.date, timer.started), onError: onError)
+                                 now: max(timeline.date, timer.started), isOnHome: isOnHome, onError: onError)
                 }
             } header: {
                 SectionHeader("Timer")
@@ -30,11 +32,13 @@ private struct TaskTimerRow: View {
     let timer: TaskTimer
     let title: String?
     let now: Date
+    let isOnHome: Bool
     let onError: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOver: Bool { !timer.isRunning(at: now) }
+    private var hasDone: Bool { model.canWriteReminders && title != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -63,7 +67,7 @@ private struct TaskTimerRow: View {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                if model.canWriteReminders, title != nil {
+                if hasDone {
                     Button {
                         Task {
                             do { try await model.finishTimedTask() } catch { onError(error.localizedDescription) }
@@ -75,14 +79,16 @@ private struct TaskTimerRow: View {
                     .foregroundStyle(Brand.onTile)
                     .accessibilityLabel("Done: \(title ?? "the to-do")")
                 }
-                Button {
-                    Task { await model.stopTimer() }
-                } label: {
-                    // Words only: a list button with a symbol fails the audit at large sizes.
-                    Text(isOver ? "Clear" : "Stop").frame(maxWidth: .infinity)
+                if !isOnHome || !hasDone {
+                    Button {
+                        Task { await model.stopTimer() }
+                    } label: {
+                        // Words only: a list button with a symbol fails the audit at large sizes.
+                        Text(isOver ? "Clear" : "Stop").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel(isOver ? "Clear the timer" : "Stop the timer")
                 }
-                .buttonStyle(.bordered)
-                .accessibilityLabel(isOver ? "Clear the timer" : "Stop the timer")
             }
         }
         .padding(.vertical, 4)

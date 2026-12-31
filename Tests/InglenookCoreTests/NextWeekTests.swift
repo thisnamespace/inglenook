@@ -238,7 +238,7 @@ struct NextWeekTests {
         files += try RepositoryRulesTests.swiftFiles(in: ["Shared/Views"]).filter { $0.path.contains("Board") || $0.path.contains("HomeLink") }
         #expect(files.count > 50)
         for file in files {
-            for word in ["NextWeekBook", "vault.nextWeek", "NextWeekAnswer", "NextWeekHomeSection"] { #expect(!file.source.contains(word), "\(file.path) names \(word)") }
+            for word in ["NextWeekBook", "vault.nextWeek", "NextWeekAnswer", "HomeNextWeekCard"] { #expect(!file.source.contains(word), "\(file.path) names \(word)") }
         }
     }
 }

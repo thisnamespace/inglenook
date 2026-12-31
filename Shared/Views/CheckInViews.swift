@@ -4,23 +4,29 @@ import SwiftUI
 // Check-ins on screen: "Still to do today" on Today, answering one, adding and editing them in
 // Settings, and each one's History. Plain code, no brain.
 
-/// The section at the top of Today. Absent when nothing is due today.
+/// Home's card for today's check-ins. Absent when nothing is due today.
 struct CheckInSection: View {
     @Environment(AppModel.self) private var model
-    /// The check-in whose sheet is open. Held by Today: a sheet on a section inside a list doesn't present.
+    /// The check-in whose sheet is open. Held by Home: a sheet on a section inside a list doesn't present.
     @Binding var open: CheckIn?
     /// These and no others, for a home with check-ins off it: the ones asking now. Nil is all of today's.
     var only: [CheckIn]?
     @State private var notificationsOff = false
+    /// The rest are on the page.
+    private static let most = 3
 
     var body: some View {
-        let due = only ?? model.checkInsToday
+        let all = only ?? model.checkInsToday
+        // The ones asking now, and a medicine nobody marked, are always among them.
+        let first = Set((model.checkInsAskingNow + model.missedMedicines(now: HomeClock.now)).map(\.id))
+        let due = (all.filter { first.contains($0.id) } + all.filter { !first.contains($0.id) }).prefix(max(Self.most, first.count))
         if !due.isEmpty {
             Section {
                 if notificationsOff { NoticeRow(CheckInText.notificationsOff, kind: .warning) }
                 ForEach(due) { checkIn in
                     CheckInRow(checkIn: checkIn) { open = checkIn }
                 }
+                if all.count > due.count { NavigationLink("All \(all.count) check-ins") { CheckInsSettingsView() } }
             } header: {
                 SectionHeader("Still to do today")
             } footer: {

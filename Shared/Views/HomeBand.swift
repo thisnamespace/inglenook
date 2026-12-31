@@ -192,20 +192,34 @@ private struct HomeHouse: Shape {
     }
 }
 
-/// Your face, at the top right of Home: the way to what only changes things for you.
+/// Your face, at the top right of Home: the way to what only changes things for you. A circle, whatever the letter, so it
+/// is drawn here and not by the bar, which stretches round a letter.
 struct HomeFace: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openYou) private var openYou
+    #if os(macOS)
+    private static let size: CGFloat = 28
+    #else
+    private static let size: CGFloat = 44
+    #endif
 
     var body: some View {
         let name = model.homeOwner?.name
         Button { openYou() } label: {
-            if let initial = EventRowStyle.initial(for: name) {
-                Text(initial).font(.headline).foregroundStyle(Color.primary).frame(minWidth: 28)
-            } else {
-                Image(systemName: "person.crop.circle")
+            Group {
+                if let initial = EventRowStyle.initial(for: name) {
+                    Text(initial).lineLimit(1).minimumScaleFactor(0.5)
+                } else {
+                    Image(systemName: "person.fill")
+                }
             }
+            .font(.headline)
+            .foregroundStyle(Color.primary)
+            .frame(width: Self.size, height: Self.size)
+            .background(Surface.card, in: .circle)
+            .contentShape(.circle)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(name.map { "\($0), your settings" } ?? "Your settings")
         .accessibilityIdentifier("home-face")
     }

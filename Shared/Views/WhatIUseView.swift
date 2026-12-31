@@ -281,38 +281,25 @@ private struct SayWhatIUseSection: View {
 
 /// Home's one offer: to someone who had Inglenook already, or to carry on where it was left. Then, once, the buttons that
 /// go with something chosen before choosing it switched them on.
-struct WhatIUseHomeSection: View {
+struct HomeWhatIUseCard: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
+    let card: HomeCard?
 
     var body: some View {
-        let use = model.vault.whatIUse
+        let use = model.vault.whatIUse, supports = model.vault.supportsToOffer
         if use.isOffered || use.isPartWay(model.vault.policy) {
-            Section {
+            HomeNote(card, title: "A calmer Home", also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.whatIUse.skip() } }]) {
                 Button(use.isPartWay(model.vault.policy) ? "Carry on choosing what you want a hand with" : "Choose what you want a hand with") { door.sheet = .whatIUse }
                     .accessibilityHint("Under two minutes. Everything else goes out of sight")
                     .accessibilityIdentifier("home-what-i-use")
-                Button("No thanks") { model.update { $0.whatIUse.skip() } }
-                    .accessibilityHint("It isn't offered again. Settings has it")
-            } header: {
-                SectionHeader("A calmer Home")
             }
-            .lookRows()
-        } else {
-            let supports = model.vault.supportsToOffer
-            if !supports.isEmpty {
-                Section {
-                    Text("\(ExtraSupportFeature.list(supports)) \(supports.count == 1 ? "goes" : "go") with what you chose.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(supports.count == 1 ? "Switch it on" : "Switch them on") { model.update { $0.answerSupportOffer(yes: true) } }
-                        .accessibilityIdentifier("home-supports-on")
-                    Button("No thanks") { model.update { $0.answerSupportOffer(yes: false) } }
-                        .accessibilityHint("It isn't offered again. What Home shows has it, under your face on Home")
-                        .accessibilityIdentifier("home-supports-no")
-                } header: {
-                    SectionHeader("A little extra help")
-                }
-                .lookRows()
+        } else if !supports.isEmpty {
+            HomeNote(card, title: "A little extra help",
+                     lines: [HomeNoteLine(words: "\(ExtraSupportFeature.list(supports)) \(supports.count == 1 ? "goes" : "go") with what you chose.")],
+                     also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.answerSupportOffer(yes: false) } }]) {
+                Button(supports.count == 1 ? "Switch it on" : "Switch them on") { model.update { $0.answerSupportOffer(yes: true) } }
+                    .accessibilityIdentifier("home-supports-on")
             }
         }
     }
