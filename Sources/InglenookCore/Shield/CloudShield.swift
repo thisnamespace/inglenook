@@ -11,6 +11,9 @@ import Foundation
 //      anyway": the words can be edited and sent again.
 // The labels are put back as the real words on this device only, in the answer and in any change
 // the brain proposes.
+// In an everyday question's history, an answer that says what was put back into it (`ConversationTurn.putBack`) is the
+// AI's own words: only those details, the ones taken out of the person's words, and the family's words and names are
+// swapped and checked in it.
 
 /// Everything one request carries in the family's words.
 public struct CloudWords: Sendable, Equatable {
@@ -41,6 +44,14 @@ public struct CloudShielded: Sendable, Equatable {
 
     /// Puts the real words back in what the brain sends.
     public var restoring: NameMask { NameMask(labels: labels) }
+
+    /// The details `restoring` puts into this answer in place of labels with brackets, so they can be taken out again
+    /// when the answer goes back to the AI that gave it (`ConversationTurn.putBack`). Family names aren't among them:
+    /// those are always looked for.
+    /// - Parameter answer: as the AI wrote it, with its labels.
+    public func putBack(in answer: String) -> [String] {
+        labels.filter { $0.key.hasPrefix("[") && answer.range(of: $0.key, options: .caseInsensitive) != nil }.map(\.value).sorted()
+    }
 
     /// Added to the brain's instructions when a label with brackets goes. Nil otherwise.
     public var note: String? {
@@ -120,7 +131,7 @@ public struct CloudShield: Sendable {
     // MARK: The three steps
 
     /// Steps 1 to 3. `model` is Apple's on-device model, or nil where it isn't available. `readsAnswers` is false where
-    /// the model isn't handed the earlier answers: steps 1 and 3 cover them all the same.
+    /// the model isn't handed the earlier answers: plain code still cleans them.
     public func clean(_ words: CloudWords, readsAnswers: Bool = true,
                       model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
         if let open = lettingTheTownGo(for: words) { return try await open.clean(words, readsAnswers: readsAnswers, model: model) }
@@ -148,7 +159,9 @@ public struct CloudShield: Sendable {
                     }
                 }
             }
-            first = Self.map(first) { text, part in part.contactOnly ? text : taking(found, from: text, into: &swaps) }
+            first = Self.map(first) { text, part in
+                part.contactOnly || part.putBack != nil ? text : taking(found, from: text, into: &swaps)
+            }
         }
         return try finish(first, swaps)
     }
@@ -200,7 +213,7 @@ public struct CloudShield: Sendable {
         guard SecurityCodes.screen(words.question).leftOut == 0 else { throw CloudShieldStop.securityCode }
         var words = words
         words.history = words.history.compactMap { turn in
-            SecurityCodes.kept(turn.text).map { ConversationTurn(role: turn.role, text: $0) }
+            SecurityCodes.kept(turn.text).map { ConversationTurn(role: turn.role, text: $0, putBack: turn.putBack) }
         }
         words.items = words.items.compactMap { item in
             guard let title = SecurityCodes.kept(item.title) else { return nil }
@@ -213,13 +226,26 @@ public struct CloudShield: Sendable {
     }
 
     private func finish(_ words: CloudWords, _ swaps: Swaps) throws -> CloudShielded {
-        let written = Self.map(words) { text, _ in swaps.written(text) }
+        // An AI's own answers come last, once everything taken out of the person's words is known, so a detail in both
+        // has one label.
+        var swaps = swaps
+        let ready = Self.map(words) { text, part in
+            guard let putBack = part.putBack else { return text }
+            return takingBack(putBack, from: text, into: &swaps)
+        }
+        var written = Self.map(ready) { text, _ in swaps.written(text) }
+        // One that still holds something put back into it stays here, and the rest goes.
+        written.history.removeAll { turn in
+            guard turn.role == .assistant, let putBack = turn.putBack else { return false }
+            return stillHolds(putBack, turn.text, swaps)
+        }
         var left = Set<ShieldDetail>()
         _ = Self.map(written) { text, part in
             left.formUnion(check(text, part))
             return text
         }
         guard left.isEmpty else { throw CloudShieldStop.stillFound(left.sorted()) }
+        for index in written.history.indices { written.history[index].putBack = nil }
         // Every family label, whether or not this request had the name in it: a profile's own item
         // says "Child B" by itself.
         let labels = swaps.labels.merging(names?.labels ?? [:]) { own, _ in own }
@@ -229,10 +255,21 @@ public struct CloudShield: Sendable {
     /// What plain code would still take out of these words: empty when they may go.
     func check(_ text: String, _ part: Part = Part()) -> [ShieldDetail] {
         var again = Swaps()
-        // The labels already put in are not details.
-        let bare = text.replacingOccurrences(of: Swaps.labelPattern, with: " ", options: .regularExpression)
-        _ = swapping(bare, part, into: &again)
+        _ = swapping(Self.withoutLabels(text), part, into: &again)
         return again.kinds.sorted()
+    }
+
+    /// The labels already put in are not details.
+    private static func withoutLabels(_ text: String) -> String {
+        text.replacingOccurrences(of: Swaps.labelPattern, with: " ", options: .regularExpression)
+    }
+
+    /// The same last check for an AI's own answer: only for what `takingBack` takes out.
+    private func stillHolds(_ putBack: [String], _ text: String, _ swaps: Swaps) -> Bool {
+        var again = swaps
+        again.kinds = []
+        _ = takingBack(putBack, from: Self.withoutLabels(text), into: &again)
+        return !again.kinds.isEmpty
     }
 
     /// Which of a request's words some text is, for what may stay in it.
@@ -242,6 +279,9 @@ public struct CloudShield: Sendable {
         var contactOnly = false
         /// The question the user typed: an amount in it is theirs and goes as written.
         var amountsStay = false
+        /// An AI's own earlier answer, with the details Inglenook put back into it. Only those and what is the family's
+        /// are taken out (`takingBack`). Nil for all other words.
+        var putBack: [String]?
     }
 
     private static func map(_ words: CloudWords, _ change: (String, Part) -> String) -> CloudWords {
@@ -252,13 +292,18 @@ public struct CloudShield: Sendable {
             words.items[index].title = change(words.items[index].title, part)
             if let detail = words.items[index].detail { words.items[index].detail = change(detail, part) }
         }
-        for index in words.history.indices { words.history[index].text = change(words.history[index].text, Part()) }
+        for index in words.history.indices {
+            let turn = words.history[index]
+            words.history[index].text = change(turn.text, Part(putBack: turn.role == .assistant ? turn.putBack : nil))
+        }
         return words
     }
 
     // MARK: Step 1, plain code
 
     private func swapping(_ text: String, _ part: Part, into swaps: inout Swaps) -> String {
+        // An AI's own answer waits for `finish`, and no pattern reads it.
+        guard part.putBack == nil else { return text }
         let contactOnly = part.contactOnly
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return text }
         var text = Swaps.emptied(text)
@@ -271,13 +316,7 @@ public struct CloudShield: Sendable {
             for rule in Self.amountRules { text = rule.pattern.replacing(in: text) { swaps.keep($0) } }
         }
         // The family's own words first: one they keep is then safe from the rest.
-        if !contactOnly {
-            for word in rules.words.sorted(by: { $0.text.count > $1.text.count }) {
-                text = Self.replace(word.text, in: text) { found in
-                    word.treatment == .keep ? swaps.keep(found) : swaps.swap(found, .other, word.treatment)
-                }
-            }
-        }
+        if !contactOnly { text = takingOwnWords(from: text, into: &swaps) }
         for rule in Self.contactRules + homeRules {
             text = rule.pattern.replacing(in: text) { found in
                 rule.stays(found, self) ? nil : swaps.swap(found, rule.kind, treatment(rule.kind))
@@ -311,12 +350,35 @@ public struct CloudShield: Sendable {
                 staysAsHealth(found, in: whole, endingAt: range.upperBound) ? nil : swaps.swap(found, .health, treatment(.health))
             }
         }
-        if let names {
-            let labelled = names.masking(text)
-            if labelled != text { swaps.kinds.insert(.name) }
-            text = labelled
+        return takingNames(from: text, into: &swaps)
+    }
+
+    /// The family's own list of words.
+    private func takingOwnWords(from text: String, into swaps: inout Swaps) -> String {
+        var text = text
+        for word in rules.words.sorted(by: { $0.text.count > $1.text.count }) {
+            text = Self.replace(word.text, in: text) { found in
+                word.treatment == .keep ? swaps.keep(found) : swaps.swap(found, .other, word.treatment)
+            }
         }
         return text
+    }
+
+    /// Family names, for the profiles' labels.
+    private func takingNames(from text: String, into swaps: inout Swaps) -> String {
+        guard let names else { return text }
+        let labelled = names.masking(text)
+        if labelled != text { swaps.kinds.insert(.name) }
+        return labelled
+    }
+
+    /// An AI's own earlier answer, as it goes back to that AI: what Inglenook put back into it on this device, anything
+    /// this request took out of the person's own words, the family's own words and the family's names become labels
+    /// again. The rest is the AI's own, such as a shop's phone number, and stays as it wrote it.
+    private func takingBack(_ putBack: [String], from text: String, into swaps: inout Swaps) -> String {
+        // The details first, whole, since one may have a family name or one of the family's words inside it.
+        let known = swaps.swappingKnown(in: Swaps.emptied(text), and: putBack)
+        return takingNames(from: takingOwnWords(from: known, into: &swaps), into: &swaps)
     }
 
     /// Allergies and what someone can't eat stay unless a rule says otherwise: an answer about food
@@ -510,6 +572,8 @@ public struct CloudShield: Sendable {
         private var known: [String: Int] = [:]
         private var counts: [ShieldDetail: Int] = [:]
         private(set) var labels: [String: String] = [:]
+        /// Each detail taken out, exactly as it was written, with its private character and its kind.
+        private var details: [String: (index: Int, kind: ShieldDetail)] = [:]
         var kinds: Set<ShieldDetail> = []
 
         /// Text with any private character of its own taken out.
@@ -529,16 +593,49 @@ public struct CloudShield: Sendable {
             let detail = String(found.dropLast(end.count))
             let rest = String(end.reversed())
             kinds.insert(kind)
-            guard treatment == .label, written.count < Self.most else { return mark(0) + rest }
+            guard treatment == .label, written.count < Self.most else {
+                remember(detail, 0, kind)
+                return mark(0) + rest
+            }
             // The same number written two ways is one label.
             let key = kind.rawValue + "|" + SearchShield.folded(detail).filter { !" -().".contains($0) }
-            if let index = known[key] { return mark(index) + rest }
+            if let index = known[key] {
+                remember(detail, index, kind)
+                return mark(index) + rest
+            }
             counts[kind, default: 0] += 1
             let label = "[\(kind.labelWords) \(counts[kind] ?? 1)]"
             labels[label] = detail
             known[key] = written.count
+            remember(detail, written.count, kind)
             written.append(label)
             return mark(written.count - 1) + rest
+        }
+
+        private mutating func remember(_ detail: String, _ index: Int, _ kind: ShieldDetail) {
+            if details[detail] == nil { details[detail] = (index, kind) }
+        }
+
+        /// Text with each detail taken out so far, and each of `others`, swapped wherever it stands as it was written.
+        /// One taken out before has the label it had then.
+        mutating func swappingKnown(in text: String, and others: [String]) -> String {
+            var text = text
+            for detail in Set(details.keys).union(others).sorted(by: { ($0.count, $0) > ($1.count, $1) })
+            where detail.contains(where: { $0.isLetter || $0.isNumber }) {
+                // "£5" is not the start of "£5.50".
+                let end = details[detail]?.kind == .amount ? #"(?![\p{L}\p{N}]|[.,]\d)"# : #"(?![\p{L}\p{N}])"#
+                // Whatever the space between its words: an answer's gaps may be closed up as it is shown.
+                let words = detail.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
+                let pattern = Pattern(#"(?<![\p{L}\p{N}])"# + words.joined(separator: #"\s+"#) + end, options: [])
+                text = pattern.replacing(in: text) { _ in swapAgain(detail) }
+            }
+            return text
+        }
+
+        private mutating func swapAgain(_ detail: String) -> String {
+            guard let known = details[detail] else { return swap(detail, .other, .label) }
+            kinds.insert(known.kind)
+            return mark(known.index)
         }
 
         /// A word the family keeps: out of reach of every pattern, and written as it was.
