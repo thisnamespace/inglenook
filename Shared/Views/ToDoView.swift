@@ -101,13 +101,6 @@ struct ToDoView: View {
         // A row ticked a moment ago stays where it is, struck through, until Reminders is written.
         let sections = matching(ToDoBoardBuilder.groups(of: board, by: grouping, people: model.vault.people))
         let empty = ToDoEmpty.of(hasAny: !board.sections.isEmpty, showsAny: !sections.isEmpty, search: search)
-        // With everything on screen in one list, its name on every row says nothing. Nor does it
-        // under a header that names the list, or a name under a header that names the person.
-        let showsList = grouping != .list && Set(sections.flatMap(\.items).map(\.listTitle)).count > 1
-
-        // By due date, rows say whose they are. Once any does, the rest say Everyone.
-        let saysEveryone = grouping == .dueDate && sections.contains { $0.items.contains { $0.person != nil } }
-
         Group {
             // One column, kept to a reading width, or in a wide window the sections in two.
             ReadingList(split: .balanced) {
@@ -158,9 +151,9 @@ struct ToDoView: View {
                             ForEach(section.items) { reminder in
                                 ReminderRow(
                                     reminder: reminder,
-                                    showsList: showsList,
+                                    // Not under a header that names the list, or the person.
+                                    showsList: grouping != .list,
                                     showsPerson: grouping == .dueDate,
-                                    saysEveryone: saysEveryone,
                                     showsRunningTimer: true,
                                     onEdit: { seed = ReminderSeed(existing: reminder) },
                                     onError: { error = $0 })
@@ -391,13 +384,10 @@ private struct ToDoSearch: ViewModifier {
 struct ReminderRow: View {
     @Environment(AppModel.self) private var model
     let reminder: FamilyReminder
-    /// False where every row on screen is in the same list, so its name isn't repeated.
+    /// False under a header that already says which list it is in.
     var showsList = true
     /// False under a header that already says whose it is.
     var showsPerson = true
-    /// True where other rows name a person: a reminder in a list that is no one's then says
-    /// Everyone, as on Today and the Board, in place of its list's name.
-    var saysEveryone = false
     /// True on To do, where a row with the timer running on it says so with a button.
     var showsRunningTimer = false
     /// Set where tapping the title should open the form.
@@ -410,12 +400,11 @@ struct ReminderRow: View {
     private var detail: String {
         var parts: [String] = []
         if let due = ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current, time: CheckInText.time) { parts.append(due) }
-        if let person = reminder.person {
-            if showsPerson { parts.append(person) }
-        } else if saysEveryone {
-            parts.append(ToDoBoardBuilder.everyone)
-        } else if showsList, !reminder.listTitle.isEmpty {
-            parts.append(reminder.listTitle)
+        // The same words on every screen (`ToDoBoardBuilder.whose`).
+        if showsPerson {
+            if let whose = ToDoBoardBuilder.whose(reminder, among: model.reminders) { parts.append(whose) }
+        } else if showsList, reminder.person == nil, let list = ToDoBoardBuilder.listName(reminder, among: model.reminders) {
+            parts.append(list)
         }
         if reminder.repeats != .never { parts.append(reminder.repeats.label) }
         return parts.joined(separator: " · ")
