@@ -239,6 +239,8 @@ run() {
     fi
     for ((n = 1; n <= shards; n++)); do
         xcrun simctl bootstatus "${sims[n]}" -b >/dev/null
+        # British English and the 24 hour clock, as on CI. The simulator keeps the setting.
+        bash scripts/british-simulator.sh "${sims[n]}"
         # As CI does, so the tests can turn Calendars and Reminders on without iOS asking.
         xcrun simctl privacy "${sims[n]}" grant calendar com.thisnamespace.inglenook
         xcrun simctl privacy "${sims[n]}" grant reminders com.thisnamespace.inglenook
