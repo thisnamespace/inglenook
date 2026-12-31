@@ -40,8 +40,37 @@ public enum EverydayRisk {
         for text in [question] + history.map(\.text) {
             found.formUnion(read(text, names: names))
         }
-        if pasted, question.count > 200 { found.insert(.pasted) }
+        // A paste isn't high risk for being long (Michael, 31 Dec 2026): what it says decides.
+        if pasted, readsAsPapers(question) { found.insert(.pasted) }
         return found
+    }
+
+    // MARK: A paste
+
+    /// Whether pasted words read as someone's letter, email, chat, contract, statement or health papers. Told by their own
+    /// marks and never by their length (Michael, 31 Dec 2026): a parts list, code, a recipe or an article has none.
+    static func readsAsPapers(_ text: String) -> Bool {
+        let lines = text.replacingOccurrences(of: "\u{2019}", with: "'").split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
+        guard lines.count > 1 else { return false }
+        // An email's own headers.
+        if lines.contains(where: { has(#"^(?:from|to|cc|bcc|reply-to): .*@|^(?:subject|sent): \S"#, $0) }) { return true }
+        // A letter or a message, by how it opens or how it closes.
+        if has(#"^(?:dear|hi|hello|hey|good (?:morning|afternoon|evening))(?: [\p{L}' .-]{1,30})?,$"#, lines[0]) { return true }
+        let closes = #"^(?:yours (?:sincerely|faithfully|truly)|(?:kind|best|warm|many) regards|regards|many thanks|best wishes|all the best|lots of love|sent from my \w+)[,.!]?$|^(?:thanks|thank you|cheers|love),$"#
+        if lines.dropFirst().suffix(4).contains(where: { has(closes, $0) }) { return true }
+        // A chat that was copied out: each line starts with its day and time.
+        if lines.filter({ has(#"^\[?\d{1,2}[/.]\d{1,2}[/.]\d{2,4},? \d{1,2}:\d{2}"#, $0) }).count >= 2 { return true }
+        // A statement: lines with a day and an amount.
+        let day = #"\b(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])(?:/\d{2,4})?\b|\b\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b"#
+        let amount = #"[£$€] ?\d|\b\d+\.\d{2}\b"#
+        if lines.filter({ has(day, $0) && has(amount, $0) }).count >= 3 { return true }
+        let whole = lines.joined(separator: " ")
+        if has(#"\b(?:sort code|account (?:number|no)|iban|nhs number|national insurance (?:number|no)|date of birth|opening balance|closing balance|statement period|net pay|gross pay|payslip|discharge summary|patient name|policy number|claim number|case number)\b"#, whole) { return true }
+        // A contract, by two or more of its turns of phrase.
+        let legal = ["this agreement", "hereinafter", "the tenant", "the landlord", "the employer", "the employee", "the parties",
+                     "terms and conditions", "tenancy agreement", "notice period", "governing law", "without prejudice"]
+        return legal.filter { whole.contains($0) }.count >= 2
     }
 
     // MARK: Reading the words
