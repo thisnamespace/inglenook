@@ -124,6 +124,14 @@ struct EverydayPasteTests {
         #expect(EverydayRisk.found(question: pasted, pasted: true).contains(.pasted), "\(pasted)")
     }
 
+    @Test func onlyWordsPastedInTheBoxMayBeEverydayWhenHandedOver() {
+        for way in ThreadWay.allCases {
+            #expect(EverydayQuestion.mayEnter(handedOver: false, from: way, pastedHere: false))
+            #expect(EverydayQuestion.mayEnter(handedOver: true, from: way, pastedHere: false) == (way == .reply))
+            #expect(EverydayQuestion.mayEnter(handedOver: true, from: way, pastedHere: true))
+        }
+    }
+
     @Test func wordsTypedOrSaidAreNotReadAsAPaste() {
         #expect(!EverydayRisk.found(question: "Hi Robin,\nAre we still on for Saturday?", pasted: false).contains(.pasted))
     }
