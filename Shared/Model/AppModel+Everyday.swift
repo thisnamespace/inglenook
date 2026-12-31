@@ -16,12 +16,12 @@ struct EverydayAnswered {
 extension AppModel {
     /// Whether this is an everyday question, whichever AI answers it. Claude's own lane is below; another AI's is
     /// `ask(everyday:)`, which holds the same line without the web: nothing of the family's goes, and words come back.
-    func isEverydayQuestion(_ asked: String, exchange id: Exchange.ID, from way: ThreadWay, handedOver: Bool) -> Bool {
+    func isEverydayQuestion(_ asked: String, exchange id: Exchange.ID, from way: ThreadWay, handedOver: Bool, pastedHere: Bool = false) -> Bool {
         // A UI test asks for it, so the flows written for web search stay as they are.
         if isUITest, !ProcessInfo.processInfo.arguments.contains("-InglenookSeedEveryday") { return false }
         // Siri and Shortcuts keep to the family's lane. Words pasted into the box may come here, since nothing can be changed by them.
         // One pasted there and sent again, such as to another AI after a failure, stays in the lane it was in.
-        if handedOver, way != .reply, !wasPastedHereBefore(id) { return false }
+        if !EverydayQuestion.mayEnter(handedOver: handedOver, from: way, pastedHere: pastedHere || wasPastedHereBefore(id)) { return false }
         // "Yes" or "skip" to a search that waits, and the words asked for by "What would you like me to look up?".
         if waitingWebTurn(before: id) != nil, WebSearchIntent.answer(asked) != nil { return false }
         let previous = turnBefore(id)
