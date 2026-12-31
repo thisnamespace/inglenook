@@ -12,7 +12,7 @@ extension AppModel {
         // Three weeks ahead: the week that is held would leave no time to get anything.
         let birthdays = (dayDesk.occasions + events).filter { NudgeBuilder.isBirthday($0, birthdayCalendarIDs: ids) }
             .map { CalendarBirthday(title: $0.title, date: $0.start) }
-        return GiftPrompts.due(vault.gifts, calendarBirthdays: birthdays).first
+        return GiftPrompts.due(vault.gifts, calendarBirthdays: birthdays, now: HomeClock.now).first
     }
 
     /// Someone's collections, by their profile or, without one, their name.

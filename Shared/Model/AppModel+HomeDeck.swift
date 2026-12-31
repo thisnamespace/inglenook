@@ -37,20 +37,20 @@ extension AppModel {
         let ahead = reads && moment == .day ? HomeAhead(after: HomeDay(today, now: now), events: events, now: now, calendar: calendar) : nil
         let headline = HomeHeadline(moment: moment, events: reads ? events : nil, leaveBy: homeLeaveBy, me: me, now: now, calendar: calendar,
                                     time: { $0.formatted(.dateTime.hour().minute()) })
-        return HomeToday(now: now, moment: moment, events: today, rows: rows, ahead: ahead, headline: headline, toDo: homeToDos(now: now))
+        return HomeToday(now: now, moment: moment, events: today, rows: rows, ahead: ahead, headline: headline, toDo: homeToDos())
     }
 
     private var homeLeaveBy: [String: Date] {
         #if DEBUG
-        if HomeDaySeed.isOn { return HomeDaySeed.leaveBy() }
+        if HomeDaySeed.isOn { return HomeDaySeed.leaveBy(now: HomeClock.now) }
         #endif
         return leaveByTimes
     }
 
     /// Today's to-dos and the late ones, with a tick still on show until its moment is over.
-    private func homeToDos(now: Date) -> [FamilyReminder] {
+    private func homeToDos() -> [FamilyReminder] {
         let board = toDoBoard()
-        return ticks.listed(board.items(.overdue) + board.items(.today), now: now)
+        return ticks.listed(board.items(.overdue) + board.items(.today), now: Date())
     }
 
     func homeMoment(now: Date) -> HomeMoment {
@@ -119,8 +119,8 @@ extension AppModel {
             cards.append(.checkIns(asking: checkInsAskingNow.count, open: checkIns.count { checkInState($0, now: now).takesDone },
                                    missedMedicine: missedMedicines(now: now).count))
         }
-        if visitWarning != nil {
-            cards.append(HomeCard(.part(.visitors), .due, when: .today, reason: "There is an allergy to know about.", mustShow: true))
+        if case .ready(let plan)? = visitWarning {
+            cards.append(.allergy(plan, now: now, calendar: calendar))
         } else if let card = visitCard {
             switch card {
             case .ready(let plan):
@@ -245,12 +245,12 @@ extension AppModel {
     /// These were in front as it opened. Counted by kind and time of the week, and nothing about what was in them.
     func homeSaw(_ deck: HomeDeck, now: Date) {
         guard homeLearning != .off, let time = homeTime(now: now) else { return }
-        let cards = deck.cards.filter { vault.homeLayout.choice(for: $0) == nil }
+        let cards = deck.cards.filter { !deck.must.contains($0) && vault.homeLayout.choice(for: $0) == nil }
         changeHomeHabits { $0.saw(cards, at: time, now: now, calendar: .current) }
     }
 
     /// A card was opened, or something on it was tapped.
-    func homeUsed(_ id: HomeCardID, now: Date = Date()) {
+    func homeUsed(_ id: HomeCardID, now: Date = HomeClock.now) {
         guard homeLearning != .off, id.isCounted, vault.homeLayout.choice(for: id) == nil, let time = homeTime(now: now) else { return }
         changeHomeHabits { $0.opened(id, at: time, now: now, calendar: .current) }
     }
@@ -271,7 +271,7 @@ extension AppModel {
 
     /// Puts the best other dinner in tonight's place, and says what it swapped. Nil where there is nothing to swap or
     /// nothing saved that fits, and never one nobody could check for an allergy.
-    func swapTonightsDinner(passing passed: Set<String>, now: Date = Date()) -> (swap: DinnerSwap, picked: String, needsLabels: Bool)? {
+    func swapTonightsDinner(passing passed: Set<String>, now: Date = HomeClock.now) -> (swap: DinnerSwap, picked: String, needsLabels: Bool)? {
         let day = MealDay.stamp(now, calendar: .current)
         guard let old = meals.swappableDinner(on: day), let idea = dinnerToPick(for: day, instead: old, passed: passed.union(meals.picks(of: old))) else { return nil }
         var swap: DinnerSwap?
@@ -284,7 +284,8 @@ extension AppModel {
 
 /// How a test opens Home. UI tests were written for a Home with everything on it, at whatever hour they run, so in test
 /// mode it is daytime with the rest open unless a test asks otherwise: "-InglenookHomeCalm day" is Home as a person
-/// finds it, and "morning", "evening" and "quiet" are the other parts of the day.
+/// finds it, and "morning", "evening" and "quiet" are the other parts of the day. Each has its own time on an invented
+/// Tuesday, for Home, what is on and the weather alike.
 enum HomeShot {
     #if DEBUG
     private static let isTest = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
@@ -299,6 +300,23 @@ enum HomeShot {
         return asked == "quiet" ? .night : asked.flatMap(HomeScene.init(rawValue:)) ?? .day
     }
     static var startsOpen: Bool { isTest && asked == nil }
+    static var isEvening: Bool { asked == "evening" }
+
+    /// The time on that Tuesday, which goes on from there, or nil for the real one (`HomeClock`).
+    static var time: Date? { opened.map { $0.addingTimeInterval(Date().timeIntervalSince(launched)) } }
+    private static let launched = Date()
+    private static let opened: Date? = asked.flatMap(at)
+
+    /// Tuesday 5 January 2027.
+    private static func at(_ part: String) -> Date? {
+        let time: (hour: Int, minute: Int) = switch part {
+        case "morning": (7, 50)
+        case "evening": (18, 30)
+        case "quiet": (22, 15)
+        default: (13, 0)
+        }
+        return Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 5, hour: time.hour, minute: time.minute))
+    }
     #else
     static var moment: HomeMoment? { nil }
     static var scene: HomeScene? { nil }

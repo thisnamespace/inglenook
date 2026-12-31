@@ -73,7 +73,7 @@ struct VisitorsView: View {
 /// The words for a visit's days.
 enum VisitText {
     /// "today", "tomorrow", "Saturday", or "Saturday 9 January" from a week away.
-    static func day(_ stamp: String, now: Date = Date()) -> String {
+    static func day(_ stamp: String, now: Date = HomeClock.now) -> String {
         let calendar = Calendar.current
         guard let date = MealDay.date(stamp, calendar: calendar) else { return stamp }
         if calendar.isDate(date, inSameDayAs: now) { return "today" }
@@ -90,7 +90,7 @@ enum VisitText {
 
     /// "coming on Saturday at 14:00, until Monday", or "here until Monday" once they have come.
     static func coming(_ visit: Visit) -> String {
-        if visit.day < MealDay.stamp(Date(), calendar: .current) { return "here until \(day(visit.until))" }
+        if visit.day < MealDay.stamp(HomeClock.now, calendar: .current) { return "here until \(day(visit.until))" }
         var words = "coming \(on(visit.day))"
         if let arrives = visit.arrives { words += " at \(CheckInText.clock(arrives))" }
         if let last = visit.lastDay { words += ", until \(day(last))" }

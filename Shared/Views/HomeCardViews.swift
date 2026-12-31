@@ -206,7 +206,7 @@ private struct HomeToDoRow: View {
     private var isTicked: Bool { reminder.isDone || model.ticks.isTicked(reminder.id) }
 
     private var detail: String {
-        [ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current), reminder.person,
+        [ToDoBoardBuilder.dueLabel(for: reminder, now: HomeClock.now, calendar: .current), reminder.person,
          reminder.repeats == .never ? nil : reminder.repeats.label].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -364,7 +364,7 @@ struct HomeLearnedLine: View {
                 .accessibilityIdentifier("home-learned")
             HStack(spacing: 4) {
                 if asks {
-                    button("Yes") { model.changeHomeHabits { $0.accept(learned, now: Date(), calendar: .current) } }
+                    button("Yes") { model.changeHomeHabits { $0.accept(learned, now: HomeClock.now, calendar: .current) } }
                     button("No thanks") { refuse() }
                 } else {
                     button("Undo") { refuse() }
@@ -384,7 +384,7 @@ struct HomeLearnedLine: View {
         .background(Brand.tileWash, in: .rect(cornerRadius: 16))
     }
 
-    private func refuse() { model.changeHomeHabits { $0.refuse(learned, now: Date(), calendar: .current) } }
+    private func refuse() { model.changeHomeHabits { $0.refuse(learned, now: HomeClock.now, calendar: .current) } }
 
     private func button(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -417,7 +417,7 @@ private struct HomeCardMenu: ViewModifier {
     @ViewBuilder private func choices(_ card: HomeCard) -> some View {
         let current = model.vault.homeLayout.choice(for: card.id)
         Button("Why is this here?", systemImage: "questionmark.circle") {
-            door.why = HomeWhy(id: card.id, words: model.homeWhy(card, now: Date()))
+            door.why = HomeWhy(id: card.id, words: model.homeWhy(card, now: HomeClock.now))
         }
         if !card.mustShow {
             ForEach(card.id.homePart?.choices ?? HomeChoice.allCases) { choice in

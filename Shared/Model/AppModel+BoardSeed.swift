@@ -29,7 +29,7 @@ enum BoardSeed {
     private static let percy = FamilyProfile(name: "Percy", stage: .child)
 
     /// Calendars and Reminders on, three people, today's meals, Percy's stars and the week's name.
-    static func vault(_ fresh: Vault, now: Date = Date(), withEverything: Bool = false) -> Vault {
+    static func vault(_ fresh: Vault, now: Date = HomeClock.now, withEverything: Bool = false) -> Vault {
         var vault = fresh
         vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-percy": "Percy"]
         vault.policy.set(Grant(access: .read), for: .calendar)
@@ -155,14 +155,19 @@ enum BoardSeed {
         return vault
     }
 
-    /// One thing on now, a clash for Sam within the hour, more this evening and tomorrow.
-    static func events(now: Date = Date()) -> [FamilyEvent] {
+    /// One thing on now, a clash for Sam within the hour, more this evening and tomorrow. With "-InglenookHomeCalm" each is
+    /// at its own time instead, so the same day is seen from the morning to the night: a clash at two, swimming at four
+    /// and choir in the evening.
+    static func events(now: Date = HomeClock.now) -> [FamilyEvent] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
         // On the quarter hour, so the times read as a calendar's do.
         let quarter = now.addingTimeInterval(-now.timeIntervalSince(today).truncatingRemainder(dividingBy: 900))
-        func soon(_ minutes: Int) -> Date { quarter.addingTimeInterval(TimeInterval(minutes * 60)) }
+        func soon(_ minutes: Int, or hour: Int, _ minute: Int = 0) -> Date {
+            guard HomeShot.time != nil else { return quarter.addingTimeInterval(TimeInterval(minutes * 60)) }
+            return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: today) ?? today
+        }
         func next(_ hour: Int, _ minute: Int = 0) -> Date {
             calendar.date(bySettingHour: hour, minute: minute, second: 0, of: tomorrow) ?? tomorrow
         }
@@ -179,14 +184,14 @@ enum BoardSeed {
         }
         return [
             event("bins", "Recycling goes out", today, minutes: 24 * 60, who: nil, allDay: true),
-            event("swim", "Swimming lesson", soon(-15), minutes: 60, who: "Percy", place: "Leisure centre"),
-            event("dentist", "Dentist", soon(45), minutes: 30, who: "Sam", place: "High Street"),
+            event("swim", "Swimming lesson", soon(-15, or: 16), minutes: 60, who: "Percy", place: "Leisure centre"),
+            event("dentist", "Dentist", soon(45, or: 14), minutes: 30, who: "Sam", place: "High Street"),
             onlyMeCall
-                ? FamilyEvent(id: "seed-call", title: "Call the plumber", start: soon(60), end: soon(90), isAllDay: false,
+                ? FamilyEvent(id: "seed-call", title: "Call the plumber", start: soon(60, or: 14, 15), end: soon(90, or: 14, 45), isAllDay: false,
                               calendarID: "seed-private", calendarTitle: "Private", location: nil, person: "Sam")
-                : event("call", "Call the plumber", soon(60), minutes: 30, who: "Sam"),
-            event("choir", "Choir practice", soon(90), minutes: 90, who: "Ella", place: "Village hall"),
-            event("film", "Film night", soon(180), minutes: 120, who: nil),
+                : event("call", "Call the plumber", soon(60, or: 14, 15), minutes: 30, who: "Sam"),
+            event("choir", "Choir practice", soon(90, or: 19, 30), minutes: 90, who: "Ella", place: "Village hall"),
+            event("film", "Film night", soon(180, or: 19, 45), minutes: 120, who: nil),
             event("run", "Park run", next(9), minutes: 60, who: "Ella"),
             event("party", "Robin's party", next(14), minutes: 120, who: "Percy", place: "Soft play"),
             event("market", "Farmers' market", tomorrow, minutes: 24 * 60, who: nil, allDay: true),
@@ -194,7 +199,7 @@ enum BoardSeed {
     }
 
     /// Chores and one-off reminders, some with a person.
-    static func reminders(now: Date = Date(), withBills: Bool = hasBills) -> [FamilyReminder] {
+    static func reminders(now: Date = HomeClock.now, withBills: Bool = hasBills) -> [FamilyReminder] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         func item(_ id: String, _ title: String, who: String?, days: Int? = 0, repeats: ReminderRepeat = .never) -> FamilyReminder {
@@ -202,6 +207,7 @@ enum BoardSeed {
                            listID: who.map { "seed-\($0.lowercased())" } ?? "seed-family", listTitle: who ?? "Home",
                            person: who, repeats: repeats)
         }
+        if HomeDaySeed.isOn { return HomeDaySeed.reminders(now: now) + (withBills ? bills(today: today, calendar: calendar) : []) }
         if isQuiet { return [item("form", "Sign the school trip form", who: "Ella", days: -20)] }
         return [
             item("fish", "Feed the fish", who: "Percy", repeats: .daily),

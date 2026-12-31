@@ -7,13 +7,13 @@ extension AppModel {
     /// The home day's one card about a visit, or nil.
     var visitCard: VisitCard? {
         guard state == .unlocked, !vault.visitors.people.isEmpty else { return nil }
-        return vault.visitCard(events: visitEvents, now: Date(), calendar: .current)
+        return vault.visitCard(events: visitEvents, now: HomeClock.now, calendar: .current)
     }
 
     /// The card a home with visitors off it still has: an allergy warning, or nil.
     var visitWarning: VisitCard? {
         guard state == .unlocked, !vault.visitors.people.isEmpty else { return nil }
-        return vault.visitWarning(now: Date(), calendar: .current)
+        return vault.visitWarning(now: HomeClock.now, calendar: .current)
     }
 
     /// The next week's events, or none with Calendars off.
@@ -21,7 +21,7 @@ extension AppModel {
 
     /// Events that may mean this visitor is coming.
     func visitOffers(for id: Visitor.ID) -> [VisitOffer] {
-        vault.visitOffers(in: visitEvents, now: Date(), calendar: .current).filter { $0.visitorID == id }
+        vault.visitOffers(in: visitEvents, now: HomeClock.now, calendar: .current).filter { $0.visitorID == id }
     }
 
     /// The last three months of events, read live to count the days someone came. Held only by the page asking.

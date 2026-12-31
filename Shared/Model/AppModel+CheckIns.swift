@@ -33,13 +33,13 @@ extension AppModel {
         await syncCheckIns()
     }
 
-    func checkInState(_ checkIn: CheckIn, now: Date = Date()) -> CheckInState {
+    func checkInState(_ checkIn: CheckIn, now: Date = HomeClock.now) -> CheckInState {
         vault.checkInLog.state(of: checkIn, on: now, now: now, calendar: .current)
     }
 
     /// Due today, in the order of their first ask.
     var checkInsToday: [CheckIn] {
-        let now = Date()
+        let now = HomeClock.now
         return checkIns.filter { checkIn in
             if case .notDue = checkInState(checkIn, now: now) { return false }
             return true
@@ -48,13 +48,13 @@ extension AppModel {
 
     /// Those asking now, which home shows even with check-ins off it.
     var checkInsAskingNow: [CheckIn] {
-        let now = Date()
+        let now = HomeClock.now
         let end = CheckInPlanner.lastEventEnds(events, calendar: .current)[CheckInPlanner.stamp(now, .current)]
         return checkInsToday.filter { vault.checkInLog.isAsking($0, lastEventEnd: end, now: now, calendar: .current) }
     }
 
     var checkInsTodayLine: String? {
-        CheckInPlanner.todayLine(checkIns: checkIns, log: vault.checkInLog, now: Date(), calendar: .current)
+        CheckInPlanner.todayLine(checkIns: checkIns, log: vault.checkInLog, now: HomeClock.now, calendar: .current)
     }
 
     /// The question to show. A reminder-backed check-in's title is read live, never kept.
@@ -135,7 +135,7 @@ extension AppModel {
     }
 
     /// "Breakfast, 2 of 3" while a routine waits today.
-    func checkInStepLine(_ checkIn: CheckIn, now: Date = Date()) -> String? {
+    func checkInStepLine(_ checkIn: CheckIn, now: Date = HomeClock.now) -> String? {
         guard let index = vault.checkInLog.currentStep(of: checkIn, now: now, calendar: .current) else { return nil }
         let steps = checkIn.routineSteps
         return "\(steps[index]), \(index + 1) of \(steps.count)"

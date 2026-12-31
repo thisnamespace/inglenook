@@ -415,6 +415,7 @@ final class AppModel {
                 savedDetails.seeded = DetailsSeed.waiting
                 savedDetails.waiting = savedDetails.seeded.count
             }
+            if HomeDaySeed.isOn { savedEmails.things += HomeDaySeed.fromEmails(now: HomeClock.now) }
             if NewsSeed.isOn { vault = NewsSeed.vault(vault) }
             if CalendarCheckSeed.isOn { vault = CalendarCheckSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
@@ -1528,7 +1529,7 @@ final class AppModel {
     var canWriteReminders: Bool { vault.policy.allows(.write, on: .reminders) }
 
     func toDoBoard(for person: String? = nil) -> ToDoBoard {
-        ToDoBoardBuilder.build(now: Date(), reminders: reminders, person: person, calendar: .current)
+        ToDoBoardBuilder.build(now: HomeClock.now, reminders: reminders, person: person, calendar: .current)
     }
 
     /// The user's own entry from the form: a new reminder, or a change to the one with `id`.
@@ -3248,7 +3249,7 @@ final class AppModel {
         update {
             $0.dropOldSearchText()
             $0.madeByAI.dropOld()
-            $0.visitors.dropOld(now: Date(), calendar: .current)
+            $0.visitors.dropOld(now: HomeClock.now, calendar: .current)
             $0.dropOldFoodPhotos(now: Date(), calendar: .current)
         }
         countHeldCosts()

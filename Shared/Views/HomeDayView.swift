@@ -17,7 +17,7 @@ struct HomeDayView: View {
     @State private var problem: String?
     /// Its own width, not the window's: beside the conversation it has about three fifths of it.
     @State private var width: CGFloat = 0
-    @State private var now = Date()
+    @State private var now = HomeClock.now
     /// Whether what waits under "more" is open.
     @State private var isOpen = HomeShot.startsOpen
     /// How Home stood when it was last drawn, so that what was just dealt with keeps its place.
@@ -84,10 +84,10 @@ struct HomeDayView: View {
         .modifier(HomeHeader(sky: HomeSky(scene, darkMode: colorScheme == .dark), date: isLarge ? nil : dateWords(home.deck.moment)))
         // Moves what is on now along, and the sentence at the top, while it is on screen.
         .task {
-            now = Date()
+            now = HomeClock.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
-                now = Date()
+                now = HomeClock.now
             }
         }
         // Come back to, it is worked out afresh, with whatever was learned since. From then on what is dealt with keeps

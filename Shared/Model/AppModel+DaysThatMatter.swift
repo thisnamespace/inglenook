@@ -31,7 +31,7 @@ extension AppModel {
     // MARK: Occasions
 
     /// Reads three weeks for the days with something to get ready long before. Held in memory, as the week is.
-    func readOccasions(now: Date = Date()) {
+    func readOccasions(now: Date = HomeClock.now) {
         guard state == .unlocked, vault.policy.allows(.read, on: .calendar), !systemRefusesCalendars,
               let end = Calendar.current.date(byAdding: .day, value: Occasions.readAhead, to: now) else {
             dayDesk.occasions = []
@@ -51,7 +51,7 @@ extension AppModel {
                   let name = CalendarBirthday(title: event.title, date: event.start).personName else { return true }
             return vault.gifts.people(named: name).isEmpty
         }
-        return Occasions.toSort(others, birthdayCalendarIDs: birthdays, settled: Set(vault.daysThatMatter.sorted.keys), now: Date(), calendar: .current)
+        return Occasions.toSort(others, birthdayCalendarIDs: birthdays, settled: Set(vault.daysThatMatter.sorted.keys), now: HomeClock.now, calendar: .current)
     }
 
     // MARK: For a sitter
@@ -87,7 +87,7 @@ extension AppModel {
     /// Tomorrow's booked visits, for the line on Home the day before.
     var visitsTomorrow: [FamilyEvent] {
         guard vault.policy.allows(.read, on: .calendar),
-              let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) else { return [] }
+              let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: HomeClock.now) else { return [] }
         return BookedVisits.on(tomorrow, in: events, calendar: .current)
     }
 }
