@@ -20,7 +20,8 @@ extension AppModel {
         // A UI test asks for it, so the flows written for web search stay as they are.
         if isUITest, !ProcessInfo.processInfo.arguments.contains("-InglenookSeedEveryday") { return false }
         // Siri and Shortcuts keep to the family's lane. Words pasted into the box may come here, since nothing can be changed by them.
-        if handedOver, way != .reply { return false }
+        // One pasted there and sent again, such as to another AI after a failure, stays in the lane it was in.
+        if handedOver, way != .reply, !wasPastedHereBefore(id) { return false }
         // "Yes" or "skip" to a search that waits, and the words asked for by "What would you like me to look up?".
         if waitingWebTurn(before: id) != nil, WebSearchIntent.answer(asked) != nil { return false }
         let previous = turnBefore(id)
@@ -30,6 +31,14 @@ extension AppModel {
         let before = AskedForChange.Before(reply: previous?.result?.reply ?? "", proposed: !(previous?.result?.proposed.isEmpty ?? true))
         return EverydayQuestion.lane(asked, names: vault.everydayNames,
                                      previous: previous.map { $0.everyday == nil ? .family : .everyday }, before: before) == .everyday
+    }
+
+    /// Whether these same words were pasted into the conversation's own box earlier and went to the everyday lane. Only
+    /// the box leads there, so words from Siri or a Shortcut are never among them.
+    private func wasPastedHereBefore(_ id: Exchange.ID) -> Bool {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return false }
+        let words = exchanges[index].instruction ?? exchanges[index].question
+        return exchanges[..<index].contains { $0.everyday != nil && $0.handedOver && ($0.instruction ?? $0.question) == words }
     }
 
     /// Claude's everyday lane, which has the web as well: Claude is the AI asked, on a key that can pay for it.
