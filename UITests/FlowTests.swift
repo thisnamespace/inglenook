@@ -426,8 +426,9 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testBillsAreListedByDate() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
-        let coming = button(startingWith: "Council tax is due in 2 days")
-        XCTAssertTrue(find(coming, swipes: 10), "Home doesn't say Council tax is coming up.")
+        let coming = app.buttons["home-card-bills"].firstMatch
+        XCTAssertTrue(find(coming, swipes: 10), "Home has no card for the bills.")
+        XCTAssertTrue(coming.label.contains("Council tax, 2 days"), "Home doesn't say Council tax is coming up: \(coming.label)")
         XCTAssertFalse(text(containing: "£182.50").exists, "Home shows an amount.")
         snap("Coming up on Home")
         open("Money")
@@ -1201,12 +1202,17 @@ final class FlowTests: FlowTestCase {
         snap("To do showing Me")
 
         view.tap()
-        app.buttons["All"].firstMatch.tap()
+        let all = app.buttons["All"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "Show has no All.")
+        all.tap()
         XCTAssertTrue(sams.waitForExistence(timeout: 5), "All did not bring everyone's reminders back.")
 
         view.tap()
-        app.buttons["Person"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Everyone"].firstMatch.waitForExistence(timeout: 5),
+        let person = app.buttons["Person"].firstMatch
+        XCTAssertTrue(person.waitForExistence(timeout: 5), "Group by has no Person.")
+        person.tap()
+        // It comes after each person's own, below the fold.
+        XCTAssertTrue(find(app.staticTexts["Everyone"].firstMatch),
                       "Grouped by person, lists that are no one's are not under Everyone.")
     }
 
