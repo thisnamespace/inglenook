@@ -13,6 +13,7 @@ struct PlaceLogosTests {
 
     private static func on() -> Vault {
         var vault = Vault.fresh
+        vault.setBrainKey("sk-invented", for: .claude)
         vault.policy.set(Grant(access: .read), for: .placeLogos)
         return vault
     }

@@ -15,8 +15,8 @@ struct NewStickersView: View {
     @State private var done: String?
     @State private var working = false
 
-    private var on: Bool { model.vault.newStickersOn }
-    private var hasKey: Bool { model.vault.brainKey(for: .claude) != nil || model.isUITest }
+    private var on: Bool { model.vault.isOn(.newStickers) }
+    private var hasKey: Bool { !model.vault.lacksKey(for: .newStickers) }
     private var isFull: Bool { model.vault.stickers.drawn.count >= DrawnSticker.most }
 
     var body: some View {
@@ -25,17 +25,15 @@ struct NewStickersView: View {
                 Toggle("Ask Claude for new stickers", isOn: Binding(
                     get: { on },
                     set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .newStickers) } }))
-                if on, !hasKey {
-                    NoticeRow("This needs a Claude key of your own.", kind: .warning)
-                    NavigationLink("Add your Claude key") { BrainKeyView(kind: .claude) }
-                }
+                    .disabled(!hasKey)
+                if !hasKey { NeedsClaudeKeyRows() }
                 ForEach(ConnectorManifest.manifest(for: .newStickers).hosts, id: \.self) { AddressRow("Goes to", address: $0) }
             } footer: {
                 FooterText("Off until you switch it on. It sends a few words, such as \u{201C}a purple dragon\u{201D}, to Claude on your own key, which charges you for each one. Drawing instructions go with them, the same every time. Nothing about your child or their chores goes. Each is in the Sent log.")
             }
             .lookRows()
 
-            if on, hasKey {
+            if on {
                 if isFull {
                     Section { NoticeRow("That's \(DrawnSticker.most) stickers, the most kept. Delete one below to add another.") }.lookRows()
                 } else {

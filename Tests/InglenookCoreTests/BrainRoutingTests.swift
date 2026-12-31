@@ -23,10 +23,26 @@ struct BrainRoutingTests {
         }
     }
 
-    /// The AI that is standard today is on the list twice, so each row says how it differs, and no two read the same.
+    /// The AI that is standard today is on the list once, as Standard.
+    @Test func theStandardIsListedOnce() {
+        let vault = Self.vault(), name = BrainKind.onDevice.name
+        for feature in BrainFeature.allCases {
+            let own = BrainRouting.ownChoices(for: feature, in: vault)
+            let rows = [BrainRouting.standardRow(in: vault)] + own.map { BrainRouting.ownRow($0, in: vault) }
+            #expect(rows.filter { $0.contains(name) } == ["Standard, now \(name)"])
+            #expect(!own.isEmpty && Set(rows).count == rows.count)
+        }
+        // With Claude standard, Apple's can be chosen, and the model that is standard isn't offered again.
+        let claude = Self.vault(standard: .claude)
+        let offered = BrainRouting.ownChoices(for: .ask, in: claude)
+        #expect(offered.contains(BrainChoice(kind: .onDevice)) && !offered.contains { $0.kind == .claude && $0.model == claude.brain.model })
+    }
+
+    /// Chosen for a feature and standard as well, it is on the list twice, so each row says how it differs, and no two read the same.
     @Test func theStandardAndTheSameOneChosenReadApart() {
-        let vault = Self.vault()
-        let rows = [BrainRouting.standardRow(in: vault)] + BrainRouting.choices(in: vault).map { BrainRouting.ownRow($0, in: vault) }
+        var vault = Self.vault()
+        vault.setBrain(BrainChoice(kind: .onDevice), for: .capture)
+        let rows = [BrainRouting.standardRow(in: vault)] + BrainRouting.ownChoices(for: .capture, in: vault).map { BrainRouting.ownRow($0, in: vault) }
         let name = BrainKind.onDevice.name
         #expect(rows.first == "Standard, now \(name)")
         #expect(rows.contains("Always \(name)") && !rows.contains(name))

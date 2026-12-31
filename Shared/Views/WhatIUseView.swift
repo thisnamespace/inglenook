@@ -101,7 +101,7 @@ struct WhatIUseView: View {
     @ViewBuilder private var choosing: some View {
         let ticks = model.vault.whatIUse.ticks
         Section {
-            UseHeading("What would you like a hand with?", detail: "Home shows only that. The rest is out of sight, not gone.")
+            UseHeading("What would you like a hand with?", detail: WhatIUse.choosingDetail(chosen: model.vault.whatIUse.chosen))
         }
         .listRowBackground(Color.clear)
         .lookRows()
@@ -346,7 +346,7 @@ struct WhatIUseSettingsRow: View {
     var body: some View {
         let chosen = model.vault.whatIUse.chosen
         Button { opens = true } label: {
-            SettingsRow("Change what I use", value: chosen.map { "\($0.count) of \(HelpArea.allCases.count)" } ?? "Everything",
+            SettingsRow("Change what I use", value: WhatIUse.inUse(chosen),
                         systemImage: "checkmark.square", tint: .accentColor)
                 .foregroundStyle(Color.primary)
                 .opensRow()

@@ -374,6 +374,6 @@ extension Vault {
     /// For one look at how a line or a train is running: the one host of that source, while it is on, and nothing that
     /// another source or a brain declares.
     public func wayGuard(for check: WayCheck) -> NetworkGuard {
-        NetworkGuard(allowing: policy.allows(.read, on: check.source) ? [check.host] : [])
+        NetworkGuard(allowing: isOn(check.source) ? [check.host] : [])
     }
 }

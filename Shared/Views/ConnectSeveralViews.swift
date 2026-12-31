@@ -267,7 +267,7 @@ struct ConnectNeedsSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let left = ConnectionNeed.left(model.vault.policy).filter { !shown($0).isEmpty }
+        let left = ConnectionNeed.left(model.vault.workingPolicy).filter { !shown($0).isEmpty }
         if !left.isEmpty {
             Section {
                 ForEach(left) { need in
@@ -311,7 +311,7 @@ private struct ClaudeSourcesView: View {
                 ForEach(sources, id: \.self) { id in
                     let manifest = ConnectorManifest.manifest(for: id)
                     NavigationLink { ConnectorView(manifest: manifest) } label: {
-                        ValueRow(manifest.name, value: model.vault.policy.grant(for: id).access == .off ? "Off" : "On")
+                        ValueRow(manifest.name, value: model.vault.isOn(id) ? "On" : "Off")
                     }
                 }
             } footer: {

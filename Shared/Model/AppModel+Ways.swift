@@ -9,7 +9,7 @@ extension AppModel {
 
     /// On, and with the key it needs.
     func wayOn(_ source: ConnectorID) -> Bool {
-        source == .nationalRail ? vault.nationalRailOn && vault.ways.railKey != nil : vault.policy.allows(.read, on: source)
+        vault.isOn(source)
     }
 
     /// Apple Maps' time for an event, if it is for the way the family goes.

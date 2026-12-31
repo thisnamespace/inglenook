@@ -90,6 +90,18 @@ public struct WhatIUse: Codable, Sendable, Equatable {
     /// Whether home offers the choice to someone who had Inglenook already: once, until it is answered.
     public var isOffered: Bool { names == nil && !settled && stage == nil }
 
+    /// How much is in use, on Settings' row. The same words whether nothing was ever chosen or every one is ticked.
+    public static func inUse(_ chosen: Set<HelpArea>?) -> String {
+        guard let chosen, chosen.count < HelpArea.allCases.count else { return "Everything" }
+        return "\(chosen.count) of \(HelpArea.allCases.count)"
+    }
+
+    /// Under the question. With nothing ticked yet everything shows, so it says so, and nothing is ticked for you.
+    public static func choosingDetail(chosen: Set<HelpArea>?) -> String {
+        chosen == nil ? "Everything shows until you choose. Then Home shows only what you tick, and the rest is out of sight, not gone."
+            : "Home shows only that. The rest is out of sight, not gone."
+    }
+
     // MARK: The short set-up
 
     /// It was left with something still to choose or say yes to, so home offers to carry on.

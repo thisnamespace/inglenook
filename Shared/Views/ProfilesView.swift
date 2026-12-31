@@ -746,6 +746,8 @@ struct FindTimeView: View {
             }
             .lookPage()
         }
+        // Page-sized on an iPad, as the event it adds is.
+        .presentationSizing(.page)
     }
 
     private func hour(_ value: Int) -> String {

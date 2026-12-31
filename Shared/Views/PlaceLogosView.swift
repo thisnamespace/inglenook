@@ -40,17 +40,17 @@ struct PlaceLogosView: View {
         let names: [String]
     }
 
-    private var on: Bool { model.vault.placeLogosOn }
-    private var hasKey: Bool { model.vault.brainKey(for: .claude) != nil || model.isUITest }
+    private var on: Bool { model.vault.isOn(.placeLogos) }
+    private var hasKey: Bool { !model.vault.lacksKey(for: .placeLogos) }
     /// UI tests have the same names on every simulator.
     private var checksHere: Bool { PlaceSortingOnDevice.isAvailable && !model.isUITest }
 
     var body: some View {
-        let names = on && hasKey && sites.isEmpty ? offered() : Names()
+        let names = on && sites.isEmpty ? offered() : Names()
         List {
             if model.offersPlaceLogos {
                 theSwitch
-                if on, hasKey, !places.isEmpty {
+                if on, !places.isEmpty {
                     if sites.isEmpty { asking(names) } else { websites }
                 }
             } else {
@@ -76,11 +76,9 @@ struct PlaceLogosView: View {
             Toggle("Find logos for other places", isOn: Binding(
                 get: { on },
                 set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .placeLogos) } }))
+                .disabled(!hasKey)
                 .accessibilityIdentifier("place-logos")
-            if on, !hasKey {
-                NoticeRow("This needs a Claude key of your own.", kind: .warning)
-                NavigationLink("Add your Claude key") { BrainKeyView(kind: .claude) }
-            }
+            if !hasKey { NeedsClaudeKeyRows() }
             ForEach(ConnectorManifest.manifest(for: .placeLogos).hosts, id: \.self) { AddressRow("Names go to", address: $0) }
             HowThisWorksLink("What Claude and each site learn", paragraphs: Self.facts)
         } footer: {

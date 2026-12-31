@@ -18,8 +18,8 @@ struct PlaceSortingView: View {
     @State private var working = false
     @State private var problem: String?
 
-    private var on: Bool { model.vault.placeSortingOn }
-    private var hasKey: Bool { model.vault.brainKey(for: .claude) != nil || model.isUITest }
+    private var on: Bool { model.vault.isOn(.placeSorting) }
+    private var hasKey: Bool { !model.vault.lacksKey(for: .placeSorting) }
 
     var body: some View {
         let waiting = places.filter { suggested[$0.key] == nil }
@@ -75,16 +75,14 @@ struct PlaceSortingView: View {
             Toggle("Ask Claude to sort places", isOn: Binding(
                 get: { on },
                 set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .placeSorting) } }))
-            if on, !hasKey {
-                NoticeRow("This needs a Claude key of your own.", kind: .warning)
-                NavigationLink("Add your Claude key") { BrainKeyView(kind: .claude) }
-            }
+                .disabled(!hasKey)
+            if !hasKey { NeedsClaudeKeyRows() }
             ForEach(ConnectorManifest.manifest(for: .placeSorting).hosts, id: \.self) { AddressRow("Goes to", address: $0) }
         } footer: {
             FooterText("Off until you switch it on. Only names go, never an amount, a day or an account. Bank transfers, and names that say something about health, a school, faith, politics or the law, are never sent.")
         }
         .lookRows()
-        if on, hasKey, !places.isEmpty {
+        if on, !places.isEmpty {
             Section {
                 if sendable.isEmpty {
                     Text("There is nothing left that may be sent. Sort the rest yourself.")

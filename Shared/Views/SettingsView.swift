@@ -88,15 +88,17 @@ struct ConnectionsView: View {
 
     private static let facts = [
         "Apple apps are read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send.",
-        "Beyond this device, each source reaches only what its screen names: your own Home Assistant, Gmail, Open Food Facts, Open Library, Apple Maps, Transport for London, National Rail, well-known companies' own sites for their logos, your own Apple Watch, your family's own iCloud space where you've joined one, or the AI you chose.",
+        "Beyond this device, each source reaches only what its page names. Travel times, Weather and Days out use Apple Maps and Apple Weather. Your Apple Watch and your own Home Assistant are reached directly.",
+        "Some look one thing up in one place, such as Open Food Facts, Open Library, the BBC, Transport for London or a company's own site for its logo. Some need a key of your own, such as Web search, New stickers and National Rail.",
         "Each send is listed in Settings, Privacy, Sent log."
     ]
 
     /// Off, Read, or Read and write. A planned source says nothing: its section does.
     private func status(for manifest: ConnectorManifest) -> String? {
         if !manifest.isSwitchable { return nil }
-        if manifest.id == .webSearch { return model.vault.webSearchOn ? "On" : "Off" }
-        if manifest.id == .newStickers { return model.vault.newStickersOn ? "On" : "Off" }
+        // Without the key it needs it is off, however its switch was left.
+        if [.webSearch, .newStickers].contains(manifest.id) { return model.vault.isOn(manifest.id) ? "On" : "Off" }
+        if model.vault.lacksKey(for: manifest.id) { return "Off" }
         if manifest.id == .productPictures { return model.vault.productPicturesOn ? "On" : "Off" }
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
         if manifest.id == .companyLogos { return model.vault.companyLogosOn ? "On" : "Off" }
@@ -456,11 +458,12 @@ struct FeatureBrainsSection: View {
             let to = recipient.hasPrefix("Your ") ? "your " + recipient.dropFirst(5) : recipient
             lines.append("\(Self.list(names)) \(names.count == 1 ? "sends" : "send") to \(to).")
         }
+        let fridge = model.fridgePhotosOn && !vault.lacksKey(for: .fridgePhotos)
         if model.foodPhotosOn {
             lines.append("Food photos names the foods on this device, and sends a picture to Anthropic only when you tap Send under it.")
         }
-        if model.fridgePhotosOn { lines.append("Fridge photos sends a picture to Anthropic only when you tap Send under it.") }
-        if leaving.isEmpty, !model.foodPhotosOn, !model.fridgePhotosOn {
+        if fridge { lines.append("Fridge photos sends a picture to Anthropic only when you tap Send under it.") }
+        if leaving.isEmpty, !model.foodPhotosOn, !fridge {
             lines.append("Every feature here answers on this device.")
         }
         lines.insert("Each feature uses the standard AI, \(vault.brain.kind.noun), unless you choose another for it.", at: 0)
@@ -482,12 +485,10 @@ struct FeatureBrainView: View {
     var body: some View {
         let vault = model.vault
         let current = vault.brainChoice(for: feature)
-        var choices = BrainRouting.choices(in: vault, available: model.canRun)
-        // A brain chosen before its key was removed stays listed, so the screen says what is chosen.
-        if let current, !choices.contains(current) { choices.append(current) }
+        let choices = BrainRouting.ownChoices(for: feature, in: vault, available: model.canRun)
         return Form {
             Section {
-                // The same AI can be both, so each says how it differs: one follows Settings, AI, and one stays put.
+                // The standard AI is this row, and isn't listed again unless it was chosen to stay put here.
                 row(BrainRouting.standardRow(in: vault), chosen: current == nil) { model.setBrain(nil, for: feature) }
                 ForEach(choices, id: \.self) { choice in
                     row(BrainRouting.ownRow(choice, in: vault), chosen: current == choice) { model.setBrain(choice, for: feature) }
@@ -1414,7 +1415,8 @@ struct KnowsView: View {
                 }
                 HowThisWorksLink("How learning works", paragraphs: [
                     "Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in the conversation with Undo.",
-                    "Only your own questions can learn without asking, and only with Apple's on-device AI unless you let cloud AI too.",
+                    "Each starts at Ask me. Three can be set to learn without asking: your questions, your reviews of what AI made, and what you open on Home.",
+                    "Your questions learn that way only with Apple's on-device AI, unless you let cloud AI too.",
                     "Learning keeps the fact, never the event, email or photo it came from.",
                     "Facts need Memory, and profiles need Profiles, set to Read and write in Settings, Connections."
                 ] + (model.extraSupport.has(.learning)

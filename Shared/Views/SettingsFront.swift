@@ -71,9 +71,7 @@ struct SettingsView: View {
     }
 
     private var connectionsSummary: String {
-        let on = ConnectorManifest.all.filter {
-            $0.status != .planned && model.vault.policy.grant(for: $0.id).access != .off
-        }.count
+        let on = ConnectorManifest.all.filter { $0.status != .planned && model.vault.isOn($0.id) }.count
         return on == 0 ? "All off" : "\(on) on"
     }
 
@@ -317,7 +315,7 @@ struct HelpSettingsView: View {
             }
             .lookRows()
             Section { WhatIUseSettingsRow() } footer: {
-                FooterText("The rest is off Home, and still in Family.")
+                if !model.vault.whatIUse.putAway.isEmpty { FooterText("The rest is off Home, and still in Family.") }
             }
             .lookRows()
             Section {

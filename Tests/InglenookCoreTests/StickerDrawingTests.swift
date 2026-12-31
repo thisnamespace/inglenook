@@ -177,6 +177,8 @@ struct StickerDrawingTests {
         #expect(throws: StickerArtist.Refusal.off) { try StickerArtist.request(words: "a cat", on: vault.newStickersOn, apiKey: "key") }
         vault.policy.set(Grant(access: .read), for: .newStickers)
         #expect(throws: StickerArtist.Refusal.noKey) { try StickerArtist.request(words: "a cat", on: vault.newStickersOn, apiKey: " ") }
+        #expect(vault.newStickersGuard.allowedHosts.isEmpty, "Without a key it is off")
+        vault.setBrainKey("sk-invented", for: .claude)
         // Only Claude's host, whatever else is on.
         vault.policy.set(Grant(access: .read), for: .foodLabels)
         #expect(vault.newStickersGuard.allowedHosts == ["api.anthropic.com"])

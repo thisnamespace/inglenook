@@ -550,15 +550,15 @@ public struct Vault: Codable, Sendable, Equatable {
         return outside
     }
 
-    /// The hosts of every switched-on source and of every brain a feature uses.
+    /// The hosts of every source that is on (`isOn`) and of every brain a feature uses.
     public var networkGuard: NetworkGuard {
-        NetworkGuard(policy: policy, brains: brainsInUse, homeAssistantHost: homeAssistantHost)
+        NetworkGuard(policy: workingPolicy, brains: brainsInUse, homeAssistantHost: homeAssistantHost)
     }
 
     /// For a send to one brain: the switched-on sources' hosts and that brain's, and no other
     /// brain's. A feature's send can only reach the brain the feature used.
     public func networkGuard(sendingTo brain: BrainSettings) -> NetworkGuard {
-        NetworkGuard(policy: policy, brains: [brain], homeAssistantHost: homeAssistantHost)
+        NetworkGuard(policy: workingPolicy, brains: [brain], homeAssistantHost: homeAssistantHost)
     }
 
     public mutating func record(_ record: EgressRecord) {

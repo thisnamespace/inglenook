@@ -129,8 +129,8 @@ public enum PlaceLogos {
 extension Vault {
     public var placeLogosOn: Bool { policy.allows(.read, on: .placeLogos) }
 
-    /// The first step: only Claude's host, and only while it is on.
-    public var placeLogosGuard: NetworkGuard { NetworkGuard(allowing: placeLogosOn ? [PlaceLogos.host] : []) }
+    /// The first step: only Claude's host, and only while it is on and there is a Claude key.
+    public var placeLogosGuard: NetworkGuard { NetworkGuard(allowing: isOn(.placeLogos) ? [PlaceLogos.host] : []) }
 
     /// The second: one request to one site the person allowed, on that site and no other.
     public func placeLogoGuard(for url: URL, of site: String, allowed: Set<String>) -> NetworkGuard {
