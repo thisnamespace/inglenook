@@ -345,7 +345,8 @@ final class FlowTests: FlowTestCase {
     /// You: what only changes things for you, and the way to your own page in Family.
     @MainActor
     func testYouHasWhatIsOnlyForYou() throws {
-        try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookOpenTab", "You"])
+        // Somebody is always you once Inglenook has been unlocked, which a test's never is.
+        try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookOwner", "Sam", "-InglenookOpenTab", "You"])
         for id in ["notifications", "home", "look", "travel", "health", "private", "lock"] {
             XCTAssertTrue(find(app.buttons["you-\(id)"].firstMatch), "You has no \(id).")
         }

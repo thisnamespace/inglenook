@@ -382,10 +382,12 @@ class FlowTestCase: XCTestCase {
         app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
     }
 
-    /// The top-left button of a pushed screen.
+    /// The top-left button of a pushed screen. In a sheet, such as You, the bar of the screen under it comes first in
+    /// the tree and can't be tapped.
     @MainActor
     func goBack() {
-        app.navigationBars.buttons.firstMatch.tap()
+        let tops = app.navigationBars.allElementsBoundByIndex.map { $0.buttons.firstMatch }
+        (tops.first { $0.exists && $0.isHittable } ?? app.navigationBars.buttons.firstMatch).tap()
     }
 
     // MARK: Settings
