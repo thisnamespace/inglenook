@@ -354,13 +354,15 @@ struct GiftPersonView: View {
         return parts.joined(separator: ". ")
     }
 
+    private static let months = MonthNames.all()
+
     @ViewBuilder private func birthday(_ person: GiftPerson) -> some View {
         Section {
             Picker("Birthday month", selection: Binding(
                 get: { person.birthday?.month },
                 set: { month in set(person, day: person.birthday?.day ?? 1, month: month) })) {
                 Text("Not set").tag(Int?.none)
-                ForEach(1...12, id: \.self) { Text(Calendar.current.monthSymbols[$0 - 1]).tag(Int?.some($0)) }
+                ForEach(1...12, id: \.self) { Text(Self.months[$0 - 1]).tag(Int?.some($0)) }
             }
             if let birthday = person.birthday {
                 Stepper(value: Binding(get: { birthday.day }, set: { set(person, day: $0, month: birthday.month) }), in: 1...31) {

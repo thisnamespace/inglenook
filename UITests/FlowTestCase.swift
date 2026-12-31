@@ -552,11 +552,16 @@ class FlowTestCase: XCTestCase {
         XCTAssertTrue(find(row) || findAbove(row, swipes: 4), "\(name) isn't in People.", file: file, line: line)
         row.tap()
         // A row left just under the navigation bar by the scroll takes no tap: bring it down and try once more.
-        if !app.navigationBars[name].waitForExistence(timeout: 3) {
+        let page = app.navigationBars["Edit details"]
+        if !page.waitForExistence(timeout: 3) {
             app.swipeDown()
             if row.waitForExistence(timeout: 3), row.isHittable { row.tap() }
         }
-        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "The profile didn't open.", file: file, line: line)
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "The profile didn't open.", file: file, line: line)
+        // Their name is there once, as the first row, and not as the title too.
+        let named = app.descendants(matching: .any)["edit-name"].firstMatch
+        XCTAssertEqual(named.value as? String, name, "The first row isn't their name.", file: file, line: line)
+        XCTAssertFalse(app.navigationBars[name].exists, "Their name is the title as well.", file: file, line: line)
     }
 
     // MARK: Events and reminders by hand

@@ -138,7 +138,7 @@ struct VisitorView: View {
     private func form(_ visitor: Visitor) -> some View {
         Form {
             Section {
-                TextField("Name", text: $name).onSubmit(saveName)
+                NameRow(name: $name, save: saveName)
                 Picker("Who they are", selection: Binding(get: { visitor.kind }, set: { kind in model.update { $0.visitors.set(visitorID, kind: kind) } })) {
                     ForEach(VisitorKind.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
@@ -172,7 +172,7 @@ struct VisitorView: View {
             }
             .lookRows()
         }
-        .pushedTitle(visitor.name)
+        .pushedTitle(NameRow.pageTitle)
         .sheet(isPresented: $saying) { ComingSheet(visitor: visitor).talksInFront() }
         .confirmationDialog("Delete \(visitor.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
