@@ -12,8 +12,11 @@ struct FirstRecipeScreen: View {
 
 /// The table a pasted list is looked over in, with an invented one.
 struct PastedListScreen: View {
+    /// A binding of its own, so the way out can close the sheet: a constant one kept it up for ever.
+    @State private var shown = true
+
     var body: some View {
-        Color.clear.sheet(isPresented: .constant(true)) {
+        Color.clear.sheet(isPresented: $shown) {
             DishListSheet(text: "Quick ones:\n- Tomato pasta\n\u{2713} Omelettes (Sam makes these)\nMon: Vegetable curry\n3. Shepherd's pie\nTry the new recipe that Gran sent us for the slow cooker one day") { _ in }
                 .talksInFront()
         }
