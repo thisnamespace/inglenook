@@ -150,7 +150,11 @@ final class AppModel {
 
     private(set) var state: LockState = .locked
     private(set) var vault: Vault = .fresh
-    private(set) var events: [FamilyEvent] = []
+    private(set) var events: [FamilyEvent] = [] {
+        didSet { clashes = ClashDetector.clashes(in: events) }
+    }
+    /// The clashes among `events`, worked out as the week is read, since every event's row asks for them.
+    private(set) var clashes: [Clash] = []
     /// The day holiday calendars were last compared, so it is done once a day at most. In memory only.
     @ObservationIgnored var holidayCalendarsChecked: Date?
     /// Open reminders and those ticked off today. Held in memory only while unlocked.
@@ -513,8 +517,6 @@ final class AppModel {
         Task { [weak self] in await MacLock.watch { self?.lock() } }
         #endif
     }
-
-    var clashes: [Clash] { ClashDetector.clashes(in: events) }
 
     /// True when the user chose a briefing but iOS notifications are off for Inglenook.
     private(set) var notificationsDenied = false
