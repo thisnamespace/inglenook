@@ -9,7 +9,8 @@ import Testing
 // stream is written by hand, and everything here is invented (rule 7).
 
 private func body(_ request: URLRequest) throws -> [String: Any] {
-    try #require(try JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any])
+    let sent = try #require(request.httpBody)
+    return try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
 }
 
 private let atNoon = ShieldFamily.now
