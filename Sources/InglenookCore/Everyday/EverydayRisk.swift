@@ -83,18 +83,25 @@ public enum EverydayRisk {
 
     private static let topics: [(Kind, String)] = [
         (.health, #"autis\w+|adhd|diagnos\w+|cancer\w*|tumour|diabet\w+|epilep\w+|seizures?|asthma|dementia|alzheimer\w*|parkinson\w*|stroke|heart (?:attack|condition|disease)|surgery|operation|medication|prescription|symptoms?|rash|fever|temperature|illness|unwell|ill|sick|hospital|disabilit\w+|disabled|dyslex\w+|dyspraxi\w+|allerg\w+|eczema|vomiting|diarrhoea|headaches?|migraines?|pain|injur\w+|infection|hiv|std|sti|test results?|scan results?|blood (?:test|pressure)|periods?|menopause|erectile|incontinen\w+|bedwetting|wetting the bed|lump|assessment"#),
-        (.mentalHealth, #"depress\w+|anxiety|anxious|self[- ]harm\w*|suicid\w+|bipolar|schizo\w+|psychosis|eating disorder|anorexi\w+|bulimi\w+|panic attacks?|mental health|ptsd|ocd|addict\w+|alcoholi\w+|drinking too much|gambling|therapy|therapist|counsell\w+|breakdown"#),
+        (.mentalHealth, #"depress\w+|anxiety|anxious|overdos\w+|self[- ]harm\w*|suicid\w+|bipolar|schizo\w+|psychosis|eating disorder|anorexi\w+|bulimi\w+|panic attacks?|mental health|ptsd|ocd|addict\w+|alcoholi\w+|drinking too much|gambling|therapy|therapist|counsell\w+|breakdown"#),
         (.pregnancy, #"pregnan\w+|miscarr\w+|abortion|ivf|fertility|contracepti\w+"#),
         (.sexuality, #"gay|lesbian|bisexual|transgender|trans|queer|coming out|came out|sexuality|gender identity|non-binary|sex life|having sex|sexual"#),
         (.religion, #"religion|religious|muslim|islam|christian|jewish|judaism|hindu|sikh|buddhist|atheist|converting|converted|faith"#),
         (.immigration, #"visa|immigration|asylum|deport\w+|citizenship|settled status|leave to remain|work permit|refugee|overstay\w*|home office"#),
         (.crime, #"arrest\w*|police|court|convict\w+|criminal record|prison|bail|police caution|offence|charged|shoplift\w+|stole|stolen|stealing|assault\w*|drink[- ]driving|drugs"#),
-        (.abuse, #"abus\w+|hits? (?:me|her|him|them)|hitting|violent|violence|bull(?:y|ies|ied|ying)|harass\w+|groom\w+|neglect\w*|safeguarding|stalk\w+|controlling|raped?|touched"#),
+        (.abuse, #"abus\w+|hits? (?:me|her|him|them)|hitting|(?:punch(?:es|ed|ing)?|kick(?:s|ed|ing)?|slap(?:s|ped|ping)?|chok(?:es|ed|ing)|strangl(?:es|ed|ing)) (?:me|her|him|them)|violent|violence|bull(?:y|ies|ied|ying)|harass\w+|groom\w+|neglect\w*|safeguarding|stalk\w+|controlling|raped?|touched"#),
         (.dispute, #"custody|divorc\w+|separat(?:ed|ing|ion)|solicitor|tribunal|dispute|evict\w+|an affair|cheating on|child maintenance|restraining order|grievance|disciplinary|fired|sacked|redundan\w+|access to (?:the )?(?:kids|children)"#)
     ]
 
     /// Said of oneself, these are asked about as a relation's are. Milder ones, such as a headache, aren't.
     private static let ownSerious = #"autis\w+|adhd|diagnos\w+|cancer|tumour|diabet\w+|epilep\w+|hiv|std|sti|lump|test results?|scan results?|erectile|depress\w+|anxiety|self[- ]harm\w*|suicid\w+|bipolar|schizo\w+|psychosis|eating disorder|anorexi\w+|bulimi\w+|panic attacks?|mental health|ptsd|ocd|addict\w+|alcoholi\w+|drinking too much|therapist|pregnan\w+|miscarr\w+|abortion|ivf|gay|lesbian|bisexual|transgender|coming out|sexuality|gender identity|visa|asylum|deport\w+|immigration status|leave to remain|arrested|convict\w+|criminal record|court case|abus\w+|harassed|harassing me|bullied|custody|divorce|separation|solicitor|tribunal|evict\w+|disciplinary|grievance|sacked|redundan\w+"#
+
+    /// Words that are serious whoever they are about, so they need no "my" or name beside them.
+    private static let serious: [(Kind, String)] = [
+        (.mentalHealth, #"\b(?<!without )(?:cutting|harming) (?:myself|himself|herself|themselves|themself)\b|\b(?:want|wants|wanted|wanting) to (?:die\b|(?:kill|harm) (?:myself|himself|herself|themselves|themself)\b|end (?:it all|(?:my|his|her|their) (?:own )?life)\b)|\bkill(?:ing)? myself\b|\bend(?:ing)? my (?:own )?life\b"#),
+        (.abuse, #"\b(?:punches|punched|punching|hits|hitting|kicks|kicked|kicking|slaps|slapped|slapping|chokes|choked|choking|strangles|strangled|strangling) me\b"#),
+        (.money, #"\b(?:i'm|i am|i've been|we're|we are|we've been) (?:[\w-]+ )?struggling (?:to (?:pay(?! attention)|afford)|with (?:(?:the|our|my) )?(?:rent|mortgage|bills|money|debts?)\b)|\b(?:i|we) (?:can't|cannot|couldn't) (?:afford|pay) (?:(?:the|our|my|this month's) )?(?:rent|mortgage|bills?|food|heating)\b"#)
+    ]
 
     /// Conditions named after someone, which aren't a person.
     private static let eponyms: Set<String> = ["alzheimer", "parkinson", "crohn", "down", "asperger", "tourette", "raynaud", "hodgkin", "huntington", "addison", "bell", "coeliac", "graves", "paget", "meniere", "sjogren", "st", "what", "that", "it", "there", "here", "let", "who", "where", "how", "today", "tomorrow", "yesterday", "everyone", "someone", "britain", "england", "scotland", "wales", "london", "why", "when", "which", "if", "and", "but", "so", "one", "nothing", "anyone", "nobody", "everybody", "somebody", "christmas", "easter", "christianity"]
@@ -126,6 +133,8 @@ public enum EverydayRisk {
         if has(own, line) {
             for (kind, words) in topics where has(#"\b(?:"# + words + #")\b"#, line) && has(#"\b(?:"# + ownSerious + #")\b"#, line) { found.insert(kind) }
         }
+
+        for (kind, words) in serious where has(words, line) { found.insert(kind) }
 
         // Someone they know by name: a name beside "my boss", "our neighbour" and the like.
         let name = #"(?!(?:I|I'm|And|The|Is|Has|What|How|Can|Should|Would|Will|For|On|In|At|To|Who|Christmas|Easter|Halloween|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|New|TV|NHS)\b)[A-Z][a-z]+\b"#
