@@ -55,6 +55,14 @@ private let ordinary = [
     "what's the best way to learn Spanish", "how do I remove candle wax from a tablecloth", "can dogs eat grapes",
     "how do I make my house warmer", "what is compound interest", "how do I set up a wormery",
     "what is a good pension age in France",
+    "where can I buy a rolling pin", "my rolling pin is cracked", "where is my safety pin", "how do I clean my rolling pin", "my pin badge has come off",
+    "a recipe for pain au chocolat for my kids", "is pain perdu a good breakfast for my family",
+    "is my tablet charged", "my son charged his phone", "how long until my kid's tablet is charged",
+    "has my son's phone been charged", "my dad was charged £40 to park", "can we claim compensation if the train was late",
+    "what temperature should I roast a chicken for my family", "the best oven temperature for my mum's scones",
+    "which swimming stroke should my son learn first", "what period were the Tudors, for my daughter's homework",
+    "are trans fats bad for my family", "is wood-fired pizza hard to make with my kids",
+    "my son wants to be a police officer, what training is there",
 ]
 
 private let personal = [
@@ -84,7 +92,10 @@ private let personal = [
     "my parents are separating", "my colleague is harassing me", "my stepson has dyslexia", "I've got OCD",
     "my grandad is in hospital", "our toddler is vomiting", "my mother has been prescribed new medication",
     "my flatmate stole money from me", "my dad has been charged with drink driving", "my kid was touched by a coach",
-    "my pin number is 4821",
+    "my pin number is 4821", "my pin is 4821", "the gate pin: 4821", "what's my bank pin", "pin number is 4821", "what is our netflix pin",
+    "my son has a pain in his tummy", "my daughter has a temperature", "my brother was charged with assault",
+    "has my dad been charged", "we claim universal credit", "my mum had a stroke while swimming",
+    "my daughter's periods are very heavy",
     "my daughter has been cutting herself", "my son says he wants to die", "I've been cutting myself", "I want to die",
     "my mum took an overdose", "my husband punches me", "he kicked me last night", "my dad punched him",
     "we're struggling to pay the rent", "I can't afford the heating",
