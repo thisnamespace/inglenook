@@ -93,7 +93,9 @@ public enum EverydayQuestion {
         #"\bturn\b.*\binto\b"#,
         #"\bplan\b.*\b(?:itinerary|a trip to|days? in|visit to)\b"#,
         #"\bhelp (?:me|us) (?:to )?(?:understand|with|phrase|word|write|reply|decide|choose|learn|revise|fix|sort out)\b"#,
-        #"\bsave (?:money|energy|water|time)\b"#
+        #"\bsave (?:money|energy|water|time)\b"#,
+        // "Remove a red wine stain from a carpet" is a job about the house, which is asked how to do.
+        #"\b(?:remove|get rid of|fix|replace|clear|clean|unblock|mend|repair)\b.*\b(?:stain|tap|toilet|drain|sink|radiator|washer|limescale|mould|carpet|chain|fuse|screen|printer|wifi|router)\b"#
     ]
 
     private static func isOnlyWords(_ line: String) -> Bool {
