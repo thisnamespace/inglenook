@@ -196,7 +196,7 @@ extension AppModel {
             cards.append(HomeCard(.aside(.mailDates), .decision, reason: "There is something in your emails to look at."))
         }
         if offersDinnerTonight { cards.append(.noDinner(now: now, calendar: calendar)) }
-        if dinnerToAsk() != nil { cards.append(HomeCard(.aside(.afterDinner), .now, when: .today, reason: "You have had dinner.")) }
+        if dinnerToAsk() != nil || leftoverOnHome != nil { cards.append(HomeCard(.aside(.afterDinner), .now, when: .today, reason: "You have had dinner.")) }
         if outingToAsk(now: now) != nil || likeToOffer != nil || dislikeToOffer != nil {
             cards.append(HomeCard(.aside(.outing), .worthKnowing, reason: "You had a day out."))
         }
@@ -239,6 +239,7 @@ extension AppModel {
 
     /// Home has just come on screen: what was learned since is taken in now, and never while someone looks at it.
     func homeOpened(now: Date) {
+        dropSettledLeftover()
         changeHomeHabits { $0.settle(homeLearning, choices: vault.homeLayout, now: now, calendar: .current) }
     }
 

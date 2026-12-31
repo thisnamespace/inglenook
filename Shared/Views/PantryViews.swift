@@ -416,8 +416,6 @@ private struct LeftoverRows: View {
 struct HomeAfterDinnerCard: View {
     @Environment(AppModel.self) private var model
     let card: HomeCard?
-    /// What was just put down, while Freeze it is offered.
-    @State private var kept: UUID?
     /// Dinners that will be cooked afresh, since there wasn't enough left.
     @State private var changed: [String] = []
 
@@ -428,8 +426,8 @@ struct HomeAfterDinnerCard: View {
                      also: []) {
                 Button("OK") { changed = [] }
             }
-        } else if let kept, let leftover = model.meals.pantry.leftover(of: kept) {
-            HomeLeftoverCard(card: card, leftover: leftover) { self.kept = nil }
+        } else if let leftover = model.leftoverOnHome {
+            HomeLeftoverCard(card: card, leftover: leftover) { model.justKept = nil }
         } else if let eaten = model.dinnerToAsk() {
             HomeNoteCard(card, title: "Any left of the \(eaten.name)?", also: []) {
                 HomeAnswers(title: "Say how much", identifier: "any-left") {
@@ -445,7 +443,7 @@ struct HomeAfterDinnerCard: View {
 
     private func answer(_ left: AnyLeft, for eaten: EatenDish) {
         changed = model.answerAnyLeft(left, for: eaten)
-        kept = left == .none ? nil : eaten.id
+        model.justKept = left == .none ? nil : eaten.id
     }
 }
 
