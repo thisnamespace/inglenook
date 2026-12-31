@@ -40,7 +40,8 @@ final class DayOutFlowTests: FlowTestCase {
         say("Plan that one", expecting: "is planned.")
         XCTAssertTrue(find(app.buttons["Add to the calendar"].firstMatch), "The calendar has no tap of its own.")
         snap("Planned in the conversation")
-        say("Something to do at home today", expecting: "Shall we do that, or would you like another?")
+        // Not "today": nothing is left of today after a quarter past five, and CI runs at any hour.
+        say("Something to do at home on Saturday", expecting: "Shall we do that, or would you like another?")
     }
 
     /// Sends a question and waits for words in what comes back. `ask` wants the whole of the reply, which goes by the day.
