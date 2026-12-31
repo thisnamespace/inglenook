@@ -72,6 +72,7 @@ extension Vault {
         guard let ready = readyToSync() else { return false }
         var state = ready.state
         state.noteLocal(ready.local)
+        state.noteSetup(setupValues())
         return state.waitingToSend > 0
     }
 }

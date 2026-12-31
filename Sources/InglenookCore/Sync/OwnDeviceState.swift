@@ -153,6 +153,8 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
     /// Has taken in what the zone held once approved. Until then nothing here is noted as a change,
     /// so a new device's empty parts never replace what the others have.
     var adopted = false
+    /// Where this device stands with the group's setup (`SetupBook`).
+    var setup = SetupState()
     /// Parts that couldn't be sent, by section, with the reason (too large).
     public internal(set) var refused: [String: String] = [:]
     public internal(set) var lastSynced: Date?
@@ -173,7 +175,7 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case deviceID, deviceKeyRaw, changeToken, deviceName, phase, keys, highestEpoch, trusted, zoneDeviceKeys, joins, joinSealedTo
         case heldKeys, devices, sections, held, newerVersion, outbox, deletions, rotationExcluding, claimedExcluding
-        case seenSelf, adopted, refused, lastSynced, codeTries
+        case seenSelf, adopted, refused, lastSynced, codeTries, setup
     }
 
     public init(from decoder: Decoder) throws {
@@ -203,6 +205,8 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
         refused = (try? c.decodeIfPresent([String: String].self, forKey: .refused)) ?? [:]
         lastSynced = try? c.decodeIfPresent(Date.self, forKey: .lastSynced)
         codeTries = (try? c.decodeIfPresent(CodeTries.self, forKey: .codeTries)) ?? CodeTries()
+        // One in step before there was a shared setup has nothing to choose.
+        setup = (try? c.decodeIfPresent(SetupState.self, forKey: .setup)) ?? SetupState(stage: phase == .member ? .settled : .waiting)
         // A device that thought it was in step but has no key would sync nothing: it asks again
         // instead, from the start, and the zone's copy wins over nothing.
         if phase == .member, keys.isEmpty {
@@ -211,6 +215,7 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
             adopted = false
             sections = [:]
             devices = [:]
+            setup = SetupState()
             changeToken = nil
         }
     }
@@ -242,6 +247,7 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
         try c.encode(refused, forKey: .refused)
         try c.encodeIfPresent(lastSynced, forKey: .lastSynced)
         try c.encode(codeTries, forKey: .codeTries)
+        try c.encode(setup, forKey: .setup)
     }
 }
 

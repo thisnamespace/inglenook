@@ -273,6 +273,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// This person's own devices kept in step through their own iCloud (stage 3, switched off in
     /// this build). Nil until switched on. This device's own: a copy never carries it.
     public var ownDevices: OwnDeviceState?
+    /// Sharing the setup between this person's devices: whether AI keys are shared, and the setup set aside for
+    /// 7 days (`SetupAside`). Listed in What Inglenook knows, with a way to delete it (rule 6).
+    public var setupHere: SetupHere = .none
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -338,7 +341,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.meals = meals
     }
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case version, policy, brain, brainChoices, brainModels, homeAssistantHost, personTags, skills, memory, ledger, ledgerClearedAt, lastEncryptedCopyAt, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
@@ -348,7 +351,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
-        case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits, away
+        case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits, away, setupHere
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -462,6 +465,7 @@ public struct Vault: Codable, Sendable, Equatable {
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
         ownDevices = try? c.decodeIfPresent(OwnDeviceState.self, forKey: .ownDevices)
         homeLink = try? c.decodeIfPresent(HomeLinkState.self, forKey: .homeLink)
+        setupHere = (try? c.decodeIfPresent(SetupHere.self, forKey: .setupHere)) ?? .none
         // A vault saved before there was an owner: whoever Meals, Recipes and choices said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
@@ -689,6 +693,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // suggested until Michael answers): a copy joins again rather than becoming this device.
         copy.family = nil
         copy.ownDevices = nil
+        copy.setupHere = .none
         copy.skills = skillsThatTravel
         copy.homeLink = nil
         // What may be asked of a home is chosen again with the next link.
@@ -768,6 +773,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.unreadSections = unreadSections
         next.seenHere = seenHere
         next.ownDevices = ownDevices
+        next.setupHere = setupHere
         next.homeLink = homeLink
         if homeLink != nil {
             next.policy.set(policy.grant(for: .homeLink), for: .homeLink)

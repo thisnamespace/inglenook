@@ -77,10 +77,11 @@ extension AppModel {
         var own = ready.state
         let local = ready.local
         if own.phase == .starting { try? await transport.makeZone() }
-        var report = await OwnDeviceSync.run(&own, local: local, over: transport)
+        let setup = vault.setupValues()
+        var report = await OwnDeviceSync.run(&own, local: local, setup: setup, over: transport)
         if report.zoneMissing {
             try? await transport.makeZone()
-            let again = await OwnDeviceSync.run(&own, local: local, over: transport)
+            let again = await OwnDeviceSync.run(&own, local: local, setup: setup, over: transport)
             report.sends += again.sends
             report.offline = again.offline
             report.stopped = again.stopped
@@ -91,10 +92,13 @@ extension AppModel {
         guard state == .unlocked, vault.ownDevices?.deviceID == own.deviceID else { return }
         let settled = own
         var arrived: [OwnDeviceSection] = []
+        var news: [String] = []
+        let needs = setupNeeds
         activity.applying = true
-        update { vault in
+        takeSetup { vault in
             vault.ownDevices = settled
             arrived = OwnDeviceSync.applyArrivals(to: &vault)
+            news = OwnDeviceSync.applySetup(to: &vault, needing: needs)
             if let line = report.sentLog(at: Date()) { vault.record(line) }
         }
         activity.applying = false
@@ -103,6 +107,8 @@ extension AppModel {
         OwnDevicesActivity.shared.problem = report.offline
             ? "Inglenook couldn't reach iCloud. Check you're signed in to iCloud and online. Your changes wait here and go next time."
             : nil
+        // Said once, quietly, and it goes by itself.
+        if !news.isEmpty { ResultDesk.shared.say(news.joined(separator: ". ")) }
         // One answered on another device stops asking here, and one given to this device starts.
         if !Set(arrived).isDisjoint(with: [.checkIns, .checkInLog, .extraSupport]) { await syncCheckIns() }
     }

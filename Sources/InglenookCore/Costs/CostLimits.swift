@@ -168,8 +168,8 @@ extension CostBook {
 
 // MARK: Who may go over
 
-/// Whether someone who isn't the key's owner may go past their share. A person's own key never leaves the device it was
-/// typed on. The family's has one limit for everyone and no parts (`FamilyKeyHere`).
+/// Whether someone who isn't the key's owner may go past their share. A person's own key goes to nobody else, only to
+/// their own approved devices. The family's has one limit for everyone and no parts (`FamilyKeyHere`).
 public enum GoingOver: String, Codable, Sendable, CaseIterable {
     case yes, askMe, no
 }
