@@ -127,8 +127,11 @@ extension SearchShield {
         return #"\b(?i:("# + contexts + #"))\s+("# + name + #")"#
     }()
 
+    private static let workplaceRegex = try? NSRegularExpression(pattern: workplacePattern)
+    private static let placeTokenRegex = try? NSRegularExpression(pattern: #"[\p{L}\p{N}][\p{L}\p{N}'.-]*"#)
+
     static func removingWorkplaces(_ text: String) -> (String, Bool) {
-        guard let regex = try? NSRegularExpression(pattern: workplacePattern) else { return (text, false) }
+        guard let regex = workplaceRegex else { return (text, false) }
         var result = text
         var found = false
         for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
@@ -150,7 +153,7 @@ extension SearchShield {
     }
 
     static func placeTokens(_ text: String) -> [PlaceToken] {
-        guard let regex = try? NSRegularExpression(pattern: #"[\p{L}\p{N}][\p{L}\p{N}'.-]*"#) else { return [] }
+        guard let regex = placeTokenRegex else { return [] }
         return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
             guard let range = Range(match.range, in: text) else { return nil }
             var word = String(text[range])
@@ -166,8 +169,10 @@ extension SearchShield {
 
     /// The kind whose name ends at token `index`, and how many tokens its noun takes.
     static func placeKind(endingAt index: Int, in tokens: [PlaceToken]) -> (PlaceKind, Int)? {
+        // Each kind's nouns are written longest first.
+        let ending = folded(tokens[index].text)
         for kind in placeKinds {
-            for noun in kind.nouns.sorted(by: { $0.count > $1.count }) {
+            for noun in kind.nouns where noun.last == ending {
                 let start = index - noun.count + 1
                 guard start >= 0 else { continue }
                 let words = tokens[start...index].map { folded($0.text) }
