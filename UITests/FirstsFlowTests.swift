@@ -63,10 +63,11 @@ extension FlowTests {
     @MainActor
     func testHomeHasTheQuestionsBeforeTheAppointment() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedFirsts"])
-        let card = row(containing: "Health visitor on")
+        let card = app.buttons["home-questions"].firstMatch
         XCTAssertTrue(find(card, swipes: 10), "Home doesn't say there are questions for the visit.")
         snap("Questions before an appointment")
-        reach(app.buttons["Not now"].firstMatch)
+        XCTAssertTrue(card.label.contains("Health visitor on"), "It doesn't say which appointment: \(card.label)")
+        hold(card, choosing: "Not now")
         XCTAssertTrue(card.waitForNonExistence(timeout: 5), "Not now didn't put it away.")
     }
 }

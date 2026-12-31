@@ -117,8 +117,7 @@ final class MacFlowTests: XCTestCase {
         XCTAssertTrue(window(titled: "To do").waitForExistence(timeout: 10), "Command-F didn't open To do.")
         // Search shows only once Reminders is on. Turning it on asks macOS for access,
         // which no one can grant on a CI runner, so there To do says Reminders is off and the test stops.
-        let off = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", "Reminders are off", "Reminders are off")).firstMatch
+        let off = app.descendants(matching: .any)["tick-what-it-may-use"].firstMatch
         if off.waitForExistence(timeout: 3) {
             snap("Find in To do, Reminders off")
             throw XCTSkip("Reminders is off on this Mac, so To do has no search field to put the cursor in.")
