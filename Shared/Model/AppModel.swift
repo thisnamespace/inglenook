@@ -3154,6 +3154,8 @@ final class AppModel {
         // Apple's on-device model, with its small window, isn't told of changes a question didn't ask for.
         let asksInWords = isOnlyAsked && kind == .onDevice
         let looksForPhotos = AskedForChange.looksForPhotos(question) && vault.policy.allows(.read, on: .photos)
+        // Apple's on-device model is then asked for words and nothing else, so its answer can propose nothing.
+        let onlyWords = isEveryday || asksInWords && !looksForPhotos
 
         let guided = kind.runsOnAppleModels
         // An everyday question's instructions name nobody in the family, offer no action and carry nothing learned.
@@ -3205,13 +3207,19 @@ final class AppModel {
         }
         if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
-            reply = try await OnDeviceBrain.reply(system: system, user: user, wordsOnly: isEveryday || asksInWords && !looksForPhotos, progress: show.map { show in
-                { show(PartialReply(words: $0, finished: false)) }
+            // For an answer in words it is shown short names for the longest ids, which it reads and writes sooner. The
+            // real ones are back in all it writes before anything here reads or shows it. Where it may propose a change
+            // it is shown the real ids, so a slip in one names nothing.
+            let ids = PromptIDs(words.items, in: system + "\n\n" + user, wordsOnly: onlyWords)
+            reply = try await OnDeviceBrain.reply(system: system, user: ids.shortening(user), wordsOnly: onlyWords, progress: show.map { show in
+                { show(PartialReply(words: ids.restoring($0), finished: false)) }
             })
+            reply = ids.restoring(reply)
             // Its last answer again, to a different question: asked once more without the earlier turns it copied from.
             if isOwnWords, stillOpen(mark), isSameChat(), SameAnswer.isRepeat(reply.reply, to: question, after: words.history) {
-                reply = try await OnDeviceBrain.reply(system: system, user: PromptBuilder.user(question: words.question, context: words.items),
-                                                      wordsOnly: isEveryday || asksInWords && !looksForPhotos)
+                let again = PromptBuilder.user(question: words.question, context: words.items)
+                reply = try await OnDeviceBrain.reply(system: system, user: ids.shortening(again), wordsOnly: onlyWords)
+                reply = ids.restoring(reply)
             }
         } else if kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
