@@ -89,10 +89,19 @@ struct HearthMark: View {
     let level: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// A UI test waits for the app to be still, so the ember isn't redrawn by the clock while one runs.
+    private static var isUITest: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         ZStack {
             ArchShape().fill(MarkColours.arch)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || mood == .speaking)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || mood == .speaking || Self.isUITest)) { context in
                 let size = emberSize(at: context.date.timeIntervalSinceReferenceDate)
                 EmberShape(width: size.width, height: size.height)
                     .fill(MarkColours.ember)
