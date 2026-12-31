@@ -67,7 +67,8 @@ public enum CloudShieldStop: Error, Equatable, Sendable, LocalizedError {
             "Apple's on-device model isn't available, so Inglenook couldn't finish checking your words for names, and nothing was sent. "
                 + "Try again later, or switch that check off in Settings, AI, What is taken out."
         case .modelFailed:
-            "Apple's on-device model couldn't finish checking your words, so nothing was sent. Change them a little and try again."
+            "Apple's on-device model couldn't check your words for personal details, even in smaller parts, so nothing was sent. "
+                + "Try it once more. If it stops again, send it as two or three shorter messages, or take out the names and private details yourself."
         case .tooLong:
             "That's too long to check on this device, so nothing was sent. Send it in smaller parts."
         case .stillFound(let found):
@@ -112,6 +113,8 @@ public struct CloudShield: Sendable {
     static let partLength = 2_000
     static let mostParts = 12
     static let mostSharedParts = 6
+    /// A part Apple's model couldn't read is tried once more in pieces of this size.
+    static let smallPartLength = 500
 
     // MARK: The three steps
 
@@ -132,7 +135,15 @@ public struct CloudShield: Sendable {
                 .prefix(Self.mostSharedParts)
             var found: [ShieldFinding] = []
             for part in parts where part.contains(where: \.isLetter) {
-                do { found += try await model(part).found } catch { throw CloudShieldStop.modelFailed }
+                do {
+                    found += try await model(part).found
+                } catch {
+                    // Apple's model can give up on a long part, such as a list. It is tried once more in smaller pieces
+                    // before anything is refused, and nothing goes unless every piece has been read.
+                    for piece in Self.parts(of: part, length: Self.smallPartLength) where piece.contains(where: \.isLetter) {
+                        do { found += try await model(piece).found } catch { throw CloudShieldStop.modelFailed }
+                    }
+                }
             }
             first = Self.map(first) { text, part in part.contactOnly ? text : taking(found, from: text, into: &swaps) }
         }
@@ -140,11 +151,11 @@ public struct CloudShield: Sendable {
     }
 
     /// The text in parts the model can read, cut where a line or a word ends.
-    static func parts(of text: String) -> [String] {
+    static func parts(of text: String, length: Int = partLength) -> [String] {
         var parts: [String] = []
         var rest = Substring(text)
-        while rest.count > partLength {
-            let window = rest.prefix(partLength)
+        while rest.count > length {
+            let window = rest.prefix(length)
             let cut = window.lastIndex(where: \.isNewline) ?? window.lastIndex(of: " ") ?? window.endIndex
             let end = cut == window.startIndex ? window.endIndex : cut
             parts.append(String(rest[..<end]))
