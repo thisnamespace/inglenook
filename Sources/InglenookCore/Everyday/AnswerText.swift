@@ -198,8 +198,8 @@ public enum AnswerText {
         var at = 0
         let count = characters.count
         func starts(_ mark: String, at place: Int) -> Bool {
-            let mark = Array(mark)
-            return place + mark.count <= count && Array(characters[place..<(place + mark.count)]) == mark
+            let length = mark.count
+            return place + length <= count && characters[place..<(place + length)].elementsEqual(mark)
         }
         while at < count {
             let character = characters[at]
@@ -264,7 +264,7 @@ public enum AnswerText {
         let wanted = Array(mark)
         var at = start
         while at + wanted.count <= characters.count {
-            if Array(characters[at..<(at + wanted.count)]) == wanted, !characters[at - 1].isWhitespace {
+            if characters[at..<(at + wanted.count)].elementsEqual(wanted), !characters[at - 1].isWhitespace {
                 // A single star doesn't close on half of a double one.
                 if wanted.count == 1, at + 1 < characters.count, characters[at + 1] == wanted[0] {
                     at += 2
