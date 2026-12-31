@@ -545,7 +545,7 @@ class FlowTestCase: XCTestCase {
     func addProfile(_ name: String, as stage: String = "adult", file: StaticString = #filePath, line: UInt = #line) {
         openSettings("people", file: file, line: line)
         reach(app.buttons["people-add"].firstMatch, file: file, line: line)
-        type(name, into: app.textFields["Name"].firstMatch, file: file, line: line)
+        type(name, into: app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Name'")).firstMatch, file: file, line: line)
         // Adding puts the keyboard away and goes back to People.
         reach(app.buttons["add-person-\(stage)"].firstMatch, file: file, line: line)
         let row = button(startingWith: name)
