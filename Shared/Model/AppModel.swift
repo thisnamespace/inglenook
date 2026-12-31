@@ -2208,7 +2208,7 @@ final class AppModel {
     ///     whatever the approval choices say (rules 4 and 10).
     ///   - keeping: said in a private chat, and the person has said yes to keeping what it asks to be kept.
     func say(_ question: String, from way: ThreadWay = .sameConversation, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
-             spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true, keeping: Bool = false) async {
+             spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true, keeping: Bool = false, pastedHere: Bool = false) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         var settings = brain ?? self.brain(for: feature)
@@ -2316,7 +2316,7 @@ final class AppModel {
         // One asked again, such as of another AI after a failure or of a stronger model, is in the lane it was in.
         let mayBeEveryday = feature == .ask && !aboutHealth && !aboutBooks
         if mayBeEveryday, answerWhatEverydaySent(asked, exchange: exchange.id, spoken: spoken) { return }
-        let inEverydayLane = mayBeEveryday && isEverydayQuestion(asked, exchange: exchange.id, from: way, handedOver: handedOver)
+        let inEverydayLane = mayBeEveryday && isEverydayQuestion(asked, exchange: exchange.id, from: way, handedOver: handedOver, pastedHere: pastedHere)
         let isEveryday = inEverydayLane && hasClaudesEveryday(settings)
         // A game, an app or a whole book: the Claude app's kind of job. Nothing is sent.
         if isEveryday, brain == nil, let big = EverydayTooBig.read(asked) {
@@ -2344,7 +2344,7 @@ final class AppModel {
             settings = sized.settings
             nameBrain(sized, for: exchange.id)
         }
-        if holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: brain, handedOver: handedOver),
+        if holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: brain, handedOver: handedOver, pastedHere: handedOver && inEverydayLane),
                         spoken: spoken) { return }
         let mark = SendMark()
         // What a change was asked for in is answered by saying it back, so the brain's words aren't read out first.
@@ -2389,7 +2389,7 @@ final class AppModel {
                 answered.spent.add(spentAlready)
                 return answered
             } holds: { settings in
-                holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: settings, handedOver: handedOver),
+                holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: settings, handedOver: handedOver, pastedHere: handedOver && inEverydayLane),
                              spoken: spoken)
             }
             // It waits at a spending limit, with the ways on under it.
@@ -2540,7 +2540,7 @@ final class AppModel {
     /// Not now. Typed, the words go back in the box to change or send later. Said, or handed over, they stay in the thread.
     func leaveAtCost(_ id: Exchange.ID, _ turn: CostTurn) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
-        if case .question(let words, _, _, let handedOver) = turn.waiting, !handedOver, !turn.spoken, askDraft.isEmpty {
+        if case .question(let words, _, _, let handedOver, _) = turn.waiting, !handedOver, !turn.spoken, askDraft.isEmpty {
             askDraft = words
             exchanges.remove(at: index)
             return
