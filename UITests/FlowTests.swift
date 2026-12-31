@@ -306,6 +306,8 @@ final class FlowTests: FlowTestCase {
             // Scrolling moves them all, so the order is only read between two that are on screen together.
             if last > 0, row.frame.minY < last { snap("Family, further down") }
             last = row.frame.minY
+            // On a wide iPad a row stops at a width that reads well, so a value sits near its name.
+            XCTAssertLessThan(row.frame.width, 720, "\(id) stretches across the screen.")
         }
         let percy = app.buttons["face-Percy"].firstMatch
         XCTAssertTrue(findAbove(percy), "Percy has no face in Family.")
