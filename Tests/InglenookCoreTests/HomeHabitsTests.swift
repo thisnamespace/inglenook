@@ -151,13 +151,13 @@ struct HomeHabitsTests {
 
     // MARK: The vault
 
-    @Test("An older vault opens with nothing counted and the switch at Ask me, and a damaged one still opens")
+    @Test("An older vault opens with nothing counted and the switch at Learn and show me, and a damaged one still opens")
     func olderVault() throws {
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Vault.fresh)) as? [String: Any])
         json["homeHabits"] = nil
         func open() throws -> Vault { try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)) }
         let old = try open()
-        #expect(old.homeHabits == .empty && old.policy.learning.mode(for: .home) == .askMe)
+        #expect(old.homeHabits == .empty && old.policy.learning.mode(for: .home) == .learnAndShow)
         json["homeHabits"] = ["tallies": 4, "learned": [["card": 1]], "changedOn": "soon"]
         #expect(try open().homeHabits == .empty)
         json["homeHabits"] = 7
@@ -171,9 +171,7 @@ struct HomeHabitsTests {
         #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).homeHabits == vault.homeHabits)
         #expect(vault.forAnotherDevice().homeHabits == .empty)
         #expect(vault.restoring(.fresh).homeHabits == vault.homeHabits)
-        // A choice made comes back too.
-        vault.policy.learning.set(.learnAndShow, for: .home)
-        #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).policy.learning.mode(for: .home) == .learnAndShow)
+        // A choice other than the first comes back too.
         vault.policy.learning.set(.off, for: .home)
         #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).policy.learning.mode(for: .home) == .off)
     }
