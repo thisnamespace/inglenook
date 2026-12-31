@@ -241,7 +241,11 @@ extension AppModel {
         #if DEBUG
         guard isUITest, UITestBrain.mode == .scripted, let url = request.url else { return nil }
         try networkGuard.check(url)
-        return EverydaySeed.lines(for: question)
+        // "-InglenookEverydayFailsFirst": the first everyday question gets no answer, as when the connection drops.
+        if ProcessInfo.processInfo.arguments.contains("-InglenookEverydayFailsFirst"), exchanges.filter({ $0.everyday != nil }).count == 1 {
+            throw BrainError.unreadableResponse("the answer stopped part-way. Try asking again.")
+        }
+        return EverydaySeed.lines(for: question, sent: request.httpBody)
         #else
         return nil
         #endif
