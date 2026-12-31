@@ -205,6 +205,31 @@ final class AccessibilityAuditTests: XCTestCase {
         return area.intersects(element.frame) && element.frame != bar.frame
     }
 
+    /// A button in each bar a page has at its foot, over Talk's or in its place: a collection's, beside Add, and Finished on
+    /// the sitter's sheet.
+    private static let footButtons = ["collection-look-up", "collections-look-up", "sitter-finished"]
+
+    /// True when a row has scrolled under one of them. They are drawn on the page's own colour, so the audit reads the
+    /// bar's buttons or nothing at all in the row's place: on an iPhone 17 Pro a collection's bar starts at 653 points, and
+    /// the third column's words under its Add button were reported from 652 down and the same words above it were not
+    /// (31 Dec 2026). The bars' own buttons are never let off.
+    @MainActor
+    private func underFootBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let window = app.windows.firstMatch.frame
+        let talk = app.buttons["home-conversation"].firstMatch
+        if element.label == "Add" { return false }
+        for identifier in Self.footButtons {
+            let button = app.buttons[identifier].firstMatch
+            guard button.exists else { continue }
+            if element.label == button.label { return false }
+            // At the largest text sizes a collection's buttons are at the end of the page, and not a bar on Talk's.
+            if identifier != "sitter-finished", !(talk.exists && abs(talk.frame.minY - button.frame.maxY - 20) < 4) { continue }
+            let top = button.frame.minY - 12
+            if CGRect(x: window.minX, y: top, width: window.width, height: window.maxY - top).intersects(element.frame) { return true }
+        }
+        return false
+    }
+
     /// The part of the screen the frontmost list shows: a sheet's list on iPad, or the window.
     @MainActor
     private func visibleArea(of app: XCUIApplication) -> CGRect {
@@ -1350,8 +1375,11 @@ final class AccessibilityAuditTests: XCTestCase {
         pickFromMenu(app.buttons["Enough for another meal"].firstMatch)
         settle(app)
         try auditAtLargeText(app, "Home, with dinner left over", into: &findings)
-        // What else there is to do about it is in the card's menu.
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'lunch be heated there?'")).firstMatch.press(forDuration: 1.2)
+        // What else there is to do about it is in the card's menu. The card is known by the line that says when to eat it
+        // by, whatever it asks over that.
+        let card = app.descendants(matching: .any).matching(identifier: "home-note").matching(NSPredicate(format: "label CONTAINS 'or freeze it'")).firstMatch
+        XCTAssertTrue(bring(card, in: app), "What was just put in the fridge has no card on Home.")
+        card.press(forDuration: 1.2)
         pickFromMenu(app.buttons["Freeze it"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'On the freezer list'")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
@@ -1762,7 +1790,8 @@ final class AccessibilityAuditTests: XCTestCase {
             app.launch()
             settle(app)
             let badge = app.buttons.matching(identifier: "what-was-sent").matching(NSPredicate(format: "label CONTAINS 'Claude'")).firstMatch
-            XCTAssertTrue(badge.waitForExistence(timeout: 10), "The answer has no badge.")
+            // Under the end of the answer, which at the large size is more than a screen away.
+            XCTAssertTrue(bring(badge, in: app), "The answer has no badge.")
             try auditAtLargeText(app, "An answer" + (large ? ", large text" : ""), into: &findings)
             tapWhenVisible(badge, in: app)
             XCTAssertTrue(app.buttons["Sent log"].firstMatch.waitForExistence(timeout: 5), "What was sent didn't open.")
@@ -2968,8 +2997,9 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         try auditAtLargeText(app, "Brain, For each feature open", into: &findings)
 
-        // Skills' own screen: Standard, then each brain set up.
-        tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skills,'")).firstMatch, in: app)
+        // Skills' own screen: Standard, then each brain set up. Further down is a row for the skills themselves, "Skills,
+        // None running".
+        tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skills, Standard'")).firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons["ChatGPT (OpenAI)"].firstMatch, in: app)
         XCTAssertTrue(app.buttons["ChatGPT (OpenAI)"].firstMatch.isSelected, "The brain tapped isn't shown as chosen.")
@@ -3043,6 +3073,60 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Months and budgets", "Month", .textClipped),
     ]
 
+    /// Words the audit calls clipped that are whole, on this one screen and only while they are at least this tall. Each
+    /// height is that of all their lines: a line of body text is 20 points, or 48 at the large size, and each frame, on an
+    /// iPhone 17 Pro and an iPad, had the width its words need or enough lines for them (31 Dec 2026). The rows are the
+    /// system's own, with no set height and no limit on lines, and the same kind of row passes on other screens: the audit
+    /// steps the text through every size and reads a row before it has grown. One that stops growing is reported again.
+    private static let wholeAtHeight: [(screen: String, startsWith: String, height: CGFloat)] = [
+        ("Break this down", "Try again", 20), ("Break this down, large text", "Try again", 46),
+        ("Break this down", "Apple's on-device AI couldn't answer.", 40), ("Break this down, large text", "Apple's on-device AI couldn't answer.", 140),
+        ("What's on my mind", "Sort into tasks", 20), ("What's on my mind, large text", "Sort into tasks", 46),
+        ("What's on my mind", "Ask Apple's on-device AI to sort it", 20), ("What's on my mind, large text", "Ask Apple's on-device AI to sort it", 94),
+        ("What's on my mind", "To add them, set Reminders", 40),
+        // The model's name beside its size.
+        ("Choosing the model", "claude-", 20), ("Choosing the model, large text", "claude-", 46),
+        ("Choose a picture", "Use this symbol", 20), ("Choose a picture, large text", "Use this symbol", 94),
+        ("Places with pictures", "Lock prices now", 20), ("Places with pictures, large text", "Lock prices now", 94),
+        // The month's menu, as under Months and budgets above, with the month under its name.
+        ("Kinds and places with tiles, large text", "Month", 94),
+        ("Family, with some of it in use, large text", "Add someone", 46),
+        ("Family, no invite", "Change the family's keys", 50),
+        ("A fridge photo, before a send", "These words can be read in it", 280),
+        ("Fridge photos, off, with Use what we have off", "Photos of the fridge are part of", 190),
+        // Fields whose label for VoiceOver is longer than the words they show, "Name or code" and "A name or a code".
+        ("One collection", "Search by name or code", 20), ("One collection, large text", "Search by name or code", 46),
+        ("Has Percy got it?", "A name or a code to look up", 20),
+        // iOS's own small title, once the page is scrolled. The whole of it is the large title at the top of the page.
+        ("A fridge photo, before a send", "Send to Claude?", 20),
+    ]
+
+    /// Words the audit reads too low a contrast for, whose colours pass. `LookTests` holds each ink to 4.5 to 1 on the page,
+    /// the card and the wash it is drawn on, in light and dark.
+    private static let inkPasses: [(screen: String, startsWith: String, height: CGFloat)] = [
+        // Black on the page, under a disc in the person's pale colour. The 64 points are the disc, a gap and the name, so
+        // the audit measures the disc against the page. A name measured by itself still counts.
+        ("Family, with some of it in use", "Sam", 60), ("Family, with some of it in use", "Ella", 60), ("Family, with some of it in use", "Percy", 60),
+        // Each on an iPad, and none of them on an iPhone: ember ink on a card, black on the wash, and muted ink on the page.
+        ("A chosen home on a full day, large text", "Clashes with Call the plumber", 40),
+        ("An answer", "You asked: Is there anything to buy", 60),
+        ("Brain, with a model chosen", "Your key", 40),
+    ]
+
+    /// Whether a finding is one of those, on that screen and as tall as it should be.
+    @MainActor
+    private static func isKnownToPass(_ issue: XCUIAccessibilityAuditIssue, on screen: String) -> Bool {
+        guard let element = issue.element else { return false }
+        let known: [(screen: String, startsWith: String, height: CGFloat)]
+        switch issue.auditType {
+        case .textClipped: known = wholeAtHeight
+        case .contrast: known = inkPasses
+        default: return false
+        }
+        let label = element.label, height = element.frame.height
+        return known.contains { $0.screen == screen && label.hasPrefix($0.startsWith) && height >= $0.height }
+    }
+
     /// One audit of the screen as it is now, with the findings Inglenook can't act on left out.
     @MainActor
     private func auditOnce(_ app: XCUIApplication, _ screen: String, for types: XCUIAccessibilityAuditType,
@@ -3081,7 +3165,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
                 if bars.contains(where: { $0.frame.intersects(element.frame) }) { return true }
                 // And the bar with Talk at the foot of home, To do and the Board.
-                if self.underAskBar(element, in: app) { return true }
+                if self.underAskBar(element, in: app) || self.underFootBar(element, in: app) { return true }
             }
             if issue.element == nil, issue.auditType == .elementDetection || issue.auditType == .textClipped { return true }
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
@@ -3102,6 +3186,7 @@ final class AccessibilityAuditTests: XCTestCase {
             if let label = issue.element?.label, Self.wholeByEye.contains(where: { screen.hasPrefix($0.screen) && $0.label == label && $0.type == issue.auditType }) {
                 return true
             }
+            if Self.isKnownToPass(issue, on: screen) { return true }
             // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
