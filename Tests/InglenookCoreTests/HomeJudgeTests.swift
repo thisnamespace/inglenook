@@ -166,6 +166,50 @@ struct HomeJudgeTests {
         #expect(HomeCard.covers(asking: 1).mustShow && !HomeCard.covers(asking: 0).mustShow)
     }
 
+    @Test("Only what must be seen, is for today and is still ahead goes over the day. The rest is the first card under it")
+    func theDayComesFirst() {
+        func allergy(_ when: HomeCard.When, by: Date? = nil) -> HomeCard {
+            HomeCard(.part(.visitors), .due, when: when, reason: "There is an allergy to know about.", by: by, mustShow: true)
+        }
+        let today = judge([toDos, eat, clash, allergy(.today, by: at(14))])
+        #expect(today.first == [.part(.visitors)] && today.cards == [.part(.toDos), .aside(.dinnerTonight)])
+        // They have come, or they come another day.
+        for later in [allergy(.today, by: at(9)), allergy(.tomorrow), allergy(.anytime)] {
+            let deck = judge([toDos, eat, clash, later])
+            #expect(deck.first.isEmpty && deck.cards == [.part(.visitors), .part(.toDos), .aside(.dinnerTonight)])
+            #expect(deck.must == [.part(.visitors)])
+        }
+        // It is there once Home is quiet too.
+        let night = judge([toDos, allergy(.tomorrow)], .quiet, now: at(22, 15))
+        #expect(night.first.isEmpty && night.cards == [.part(.visitors)])
+        // A question about what the family sees waits under the day.
+        #expect(judge([toDos, .covers(asking: 1)]).cards == [.aside(.covers), .part(.toDos)])
+        // What was done while away leads the cards that are chosen between, over one always there.
+        let away = HomeCard(.aside(.away), .decision, when: .today, reason: "Something you started has finished.", leads: true)
+        let deck = judge([toDos, shopping, away, allergy(.tomorrow)], choices: chose(.always, .part(.shopping)))
+        #expect(deck.cards == [.part(.visitors), .aside(.away), .part(.shopping)])
+    }
+
+    @Test("A visitor's allergy is for the day they come, until they come, and for a day with a dish they can't have")
+    func visitorsAllergy() throws {
+        let gran = Visitor(name: "Gran", kind: .grandparent, allergies: [ProfileTag(text: "nuts")])
+        func plan(_ day: String, meals: MealBook = .empty) -> VisitPlan {
+            VisitPlan(visit: Visit(visitorID: gran.id, day: day, lastDay: "2027-01-14", arrives: 14 * 60), visitor: gran, book: meals)
+        }
+        func over(_ plan: VisitPlan, _ hour: Int) -> Bool {
+            let card = HomeCard.allergy(plan, now: at(hour), calendar: calendar)
+            return card.mustShow && card.goesOverTheDay(now: at(hour))
+        }
+        #expect(over(plan("2027-01-12"), 10) && !over(plan("2027-01-12"), 15) && !over(plan("2027-01-13"), 10))
+        #expect(HomeCard.allergy(plan("2027-01-13"), now: at(10), calendar: calendar).when == .tomorrow)
+        // Here since yesterday, with nut roast tonight.
+        var meals = MealBook.empty
+        let roast = Recipe(title: "Nut roast", serves: 4, ingredients: [Ingredient(name: "walnuts", amount: 100, unit: .gram)])
+        try meals.save(roast)
+        meals.plan.add(Dish(recipeID: roast.id, title: "Nut roast", eaters: []), on: "2027-01-12", at: .dinner)
+        #expect(over(plan("2027-01-11", meals: meals), 15) && !over(plan("2027-01-11"), 15))
+    }
+
     // MARK: What was chosen and learned
 
     @Test("Always is there and first, more fills a place that is free, less waits until it is due, never is gone")
