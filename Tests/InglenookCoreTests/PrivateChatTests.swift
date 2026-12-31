@@ -325,6 +325,24 @@ import Testing
         #expect(try Self.source("Shared/Model/AppModel+NextWeek.swift").contains("case .helped where privateChat != nil, .skip where privateChat != nil:"))
     }
 
+    /// Every question from the conversation says which turn it answers, and an answer is looked at against that before it
+    /// marks the conversation, is decided on or is kept. One that came after a lock is sealed before that.
+    @Test func anAnswerActsOnlyInTheConversationItWasAskedIn() throws {
+        let model = try Self.source("Shared/Model/AppModel.swift"), looks = "guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }"
+        let say = try Self.body("say(_ question: String", in: model)
+        #expect(say.components(separatedBy: "try await ask(").count == 3 && say.components(separatedBy: "away: away, turn: exchange.id,").count == 3)
+        let ask = try Self.body("ask(_ question: String", in: model)
+        #expect(ask.contains("if let turn, !isHere(turn) { return false }"))
+        let seals = try #require(ask.range(of: "fileAway(AwayAnswer(")), marks = try #require(ask.range(of: "threadSawOthers = false"))
+        let decides = try #require(ask.range(of: "ActionValidator.decide(action")), keeps = try #require(ask.range(of: "SkillBook.propose("))
+        #expect(ask[seals.upperBound..<marks.lowerBound].contains(looks) && ask[marks.upperBound..<decides.lowerBound].contains(looks))
+        #expect(ask[decides.upperBound..<keeps.lowerBound].contains(looks))
+        let everyday = try Self.body("askEveryday(", in: Self.source("Shared/Model/AppModel+Everyday.swift"))
+        #expect(everyday.contains("privateChat?.id == chat && isHere(id)"))
+        let sealed = try #require(everyday.range(of: "fileAway(AwayAnswer(")), marked = try #require(everyday.range(of: "threadSawOthers = false"))
+        #expect(everyday[sealed.upperBound..<marked.lowerBound].contains(looks))
+    }
+
     /// Nothing outside the conversation is handed it: not Handoff or Spotlight, the watch, the widget or a notification.
     @Test func nothingElseIsToldOfIt() throws {
         for file in try RepositoryRulesTests.swiftFiles(in: ["Shared", "Widget", "Watch", "WatchWidget", "ShareExtension"]) {
