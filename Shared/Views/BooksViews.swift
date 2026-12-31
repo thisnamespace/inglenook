@@ -135,11 +135,13 @@ struct BooksView: View {
 }
 
 private struct SearchesBooks: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var query: String
     let isOn: Bool
 
     func body(content: Content) -> some View {
-        if isOn { content.searchable(text: $query, prompt: "Search titles, authors and what you thought") } else { content }
+        // It looks in titles, authors and what you thought, which is more than fits on the prompt's one line.
+        if isOn { content.searchable(text: $query, prompt: typeSize.isAccessibilitySize ? "Search" : "Search your books") } else { content }
     }
 }
 
