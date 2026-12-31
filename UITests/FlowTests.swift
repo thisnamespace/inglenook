@@ -93,6 +93,11 @@ final class FlowTests: FlowTestCase {
         XCTAssertLessThanOrEqual(more.frame.maxY, talk.frame.minY + 1, "The end stops under the bar.")
         XCTAssertGreaterThan(more.frame.maxY, talk.frame.minY - 160, "It scrolls on past the end, with nothing on screen.")
         snap("The end of a quiet day")
+        // Put away from its foot, what is left is a short page, and it is all on screen.
+        guard more.label == "Show less" else { return }
+        more.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(more.isHittable && more.frame.maxY <= talk.frame.minY + 1, "Show less leaves nothing on screen.")
     }
 
     /// Holding a card says why it is there, and more, less, always or never, each with Undo and in What Home shows.

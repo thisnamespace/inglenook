@@ -79,6 +79,7 @@ struct HomeDayView: View {
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
             }
+            .id(StaysOnWhatThereIs.page)
         }
         .staysOnWhatThereIs()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -239,22 +240,37 @@ struct HomeDayView: View {
 // MARK: Parts
 
 /// On something that scrolls and can get shorter under you, such as when "Show less" is tapped at its foot: it goes back
-/// to its end, where it stayed past it with nothing on screen (Michael's iPhone, 31 Dec 2026).
+/// to its end, where it stayed past it with nothing on screen (Michael's iPhone, 31 Dec 2026). When it does is
+/// `PageStanding`. What is on it is named `page`, to scroll to. It is asked of the reader, once: a `ScrollPosition` at the
+/// end is a place to keep, and Home growing again could be held there.
 private struct StaysOnWhatThereIs: ViewModifier {
-    @State private var position = ScrollPosition()
+    static let page = "home-page"
     @State private var isStill = true
-    @State private var isPast = false
+    @State private var standing = PageStanding.onIt
+    @State private var back = PageReturn()
+
+    /// Nil while a finger is on it or it is springing back.
+    private var resting: PageStanding? { isStill ? standing : nil }
 
     func body(content: Content) -> some View {
-        content
-            .scrollPosition($position)
-            .onScrollPhaseChange { _, phase in isStill = phase == .idle }
-            .onScrollGeometryChange(for: Bool.self) { shape in
-                let end = shape.contentSize.height + shape.contentInsets.bottom - shape.containerSize.height
-                return shape.contentOffset.y > max(end, -shape.contentInsets.top) + 1
-            } action: { _, past in isPast = past }
-            // Never while a finger is on it or it is springing back.
-            .onChange(of: isStill && isPast) { _, stuck in if stuck { position.scrollTo(edge: .bottom) } }
+        ScrollViewReader { proxy in
+            content
+                .onScrollPhaseChange { _, phase in
+                    if phase == .tracking || phase == .interacting { back.touched() }
+                    isStill = phase == .idle
+                }
+                .onScrollGeometryChange(for: PageStanding.self) { shape in
+                    PageStanding.of(offset: Double(shape.contentOffset.y), page: Double(shape.contentSize.height),
+                                    top: Double(shape.contentInsets.top), bottom: Double(shape.contentInsets.bottom),
+                                    screen: Double(shape.containerSize.height))
+                } action: { _, now in
+                    standing = now
+                }
+                .onChange(of: resting) { _, resting in
+                    guard back.goesBack(from: resting) else { return }
+                    proxy.scrollTo(Self.page, anchor: resting == .pastItsEnd ? .bottom : .top)
+                }
+        }
     }
 }
 

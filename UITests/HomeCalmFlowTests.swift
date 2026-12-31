@@ -39,6 +39,13 @@ extension FlowTests {
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertTrue((foot - 160...foot + 1).contains(moreLine.frame.maxY), "Home scrolls on past its end.")
         snap("Shorter again, at its end")
+        // Opened again, the rest comes in below, and what was on screen stays where it was.
+        Thread.sleep(forTimeInterval: 1)
+        let place = toDos.frame.minY
+        moreLine.tap()
+        XCTAssertTrue(bills.waitForExistence(timeout: 5), "The rest doesn't open a second time.")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(toDos.frame.minY, place, accuracy: 2, "Opening the rest moves the page.")
     }
 
     /// Someone coming tomorrow: who and when, what they can't have, and one button. The rest is in the menu a touch and

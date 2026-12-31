@@ -299,7 +299,7 @@ struct MealWeekView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Meals")
+        .pushedTitle("Meals")
         // Again for another week, and when the calendar changes.
         .onChange(of: shownDays, initial: true) { _, days in readEvenings(days) }
         .onChange(of: model.events) { _, _ in readEvenings(shownDays) }

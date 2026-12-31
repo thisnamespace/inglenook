@@ -523,8 +523,9 @@ struct PushedTitle: ViewModifier {
 }
 
 extension EnvironmentValues {
-    /// Set round the pages of a tab whose first title sits in the bar, as Settings' does. A page left to itself takes its
-    /// title's place from the page before it, and these keep their own, under Back.
+    /// Set round the pages of a tab whose first title sits in the bar, as Settings' and Family's do. A page left to itself
+    /// takes its title's place from the page before it, which may not have its own yet when the two come together, as after
+    /// a lock. These keep their own, under Back.
     @Entry var pushesLargeTitles = false
 }
 

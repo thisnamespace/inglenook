@@ -19,6 +19,7 @@ struct FamilyTabView: View {
 
     var body: some View {
         NavigationStack { FamilyFrontView(stop: stop) }
+            .environment(\.pushesLargeTitles, true)
     }
 }
 
@@ -53,8 +54,9 @@ private struct FamilyFrontView: View {
         .searchable(text: $typed, placement: .alwaysThere, prompt: typeSize.isAccessibilitySize ? "Find" : "Find anything")
         .navigationTitle(MainPlace.family.title)
         #if os(iOS)
-        // Large, as Settings has it. With a search always in view iOS makes it small by itself.
-        .navigationBarTitleDisplayMode(.large)
+        // With a search always in view iOS makes a large title small by itself, but not each time you come back, so the bar
+        // was 108 points tall or 160 (31 Dec 2026). Small, it has one height.
+        .navigationBarTitleDisplayMode(.inline)
         #endif
         .settingsWithinReach()
         .navigationDestination(item: $opened) { stop in
