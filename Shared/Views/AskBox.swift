@@ -21,6 +21,7 @@ struct AskBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            AskFilesTray()
             TextField(placeholder, text: $question, axis: .vertical)
                 // Fewer lines at the accessibility sizes, where five took most of the screen and
                 // left the thread no room above the box. It scrolls inside itself past them.
@@ -88,6 +89,7 @@ struct AskBox: View {
             .padding(.bottom, 6)
         }
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .modifier(AskDrop())
         // It has Talk on it, and Stop reading over it.
         .isTalkControl()
         // The whole box, for a UI test to know what floats over the thread.
@@ -108,25 +110,38 @@ struct AskBox: View {
         #endif
     }
 
-    private var sendButton: some View {
-        Button(action: send) {
-            AskRoundLabel(fill: canSend ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.25))) {
-                if thinking {
-                    ProgressView()
-                } else {
+    // While it answers, Send is Stop. The next question can be typed meanwhile.
+    @ViewBuilder private var sendButton: some View {
+        if thinking {
+            Button {
+                model.stopAnswering()
+            } label: {
+                AskRoundLabel(fill: AnyShapeStyle(Color.accentColor)) {
+                    Image(systemName: "stop.fill")
+                        .foregroundStyle(Brand.onTile)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop answering")
+            .accessibilityIdentifier("ask-stop")
+        } else {
+            Button(action: send) {
+                AskRoundLabel(fill: canSend ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.25))) {
                     Image(systemName: "arrow.up")
                         .foregroundStyle(canSend ? Brand.onTile : Color.primary)
                 }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Send")
+            .accessibilityIdentifier("ask-send")
+            .disabled(!canSend)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Send")
-        .accessibilityIdentifier("ask-send")
-        .disabled(!canSend)
     }
 
     private var canSend: Bool {
-        !thinking && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // A picture alone may be sent, once it has been checked and there is somewhere for it to go.
+        if model.askFiles.hasUnsent { return !model.askFiles.isStopped && model.picturesGoToClaude }
+        return !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 
@@ -148,8 +163,8 @@ struct AskRoundLabel<Content: View>: View {
     }
 }
 
-/// What you can add from the box without asking a brain: an event, a reminder, or a letter or
-/// picture for Capture to read. Each opens the form it opens elsewhere, where Save is your own tap
+/// What you can add from the box: a picture or a file to ask about, which goes only when you send the question, or,
+/// without asking a brain, an event, a reminder, or a letter or picture for Capture to read. Each of those opens the form it opens elsewhere, where Save is your own tap
 /// (rule 4), and only what is switched on is offered.
 private struct AskAddMenu: View {
     @Environment(AppModel.self) private var model
@@ -167,10 +182,22 @@ private struct AskAddMenu: View {
     }
 
     private var addsEvents: Bool { model.vault.policy.allows(.write, on: .calendar) }
+    @State private var pick: AskPick?
 
     var body: some View {
-        if addsEvents || model.canWriteReminders || model.captureOn {
-            Menu {
+        Menu {
+            #if os(iOS)
+            if PhotoTaker.canTake {
+                Button("Take a photo", systemImage: "camera") { pick = .camera }
+            }
+            #endif
+            Button("Choose photos", systemImage: "photo.on.rectangle") { pick = .photos }
+            Button("Choose a file", systemImage: "doc") { pick = .file }
+            if PastedPicture.isThere {
+                Button("Paste picture", systemImage: "doc.on.clipboard") { pick = .paste }
+            }
+            if addsEvents || model.canWriteReminders || model.captureOn {
+                Divider()
                 if addsEvents {
                     Button("Add event", systemImage: "calendar.badge.plus") {
                         opened = .event(EditorSeed(draft: model.blankDraft()))
@@ -182,24 +209,25 @@ private struct AskAddMenu: View {
                 if model.captureOn {
                     Button("Read a letter or photo", systemImage: "text.viewfinder") { opened = .capture }
                 }
-            } label: {
-                AskRoundLabel { Image(systemName: "plus") }
             }
-            .menuIndicator(.hidden)
-            .buttonStyle(.plain)
-            .tint(.primary)
-            .accessibilityLabel("Add")
-            .accessibilityIdentifier("ask-add")
-            .sheet(item: $opened) { adding in
-                Group {
-                    switch adding {
-                    case .event(let seed): EventEditorView(seed: seed)
-                    case .reminder(let seed): ReminderEditorView(seed: seed)
-                    case .capture: CaptureView()
-                    }
+        } label: {
+            AskRoundLabel { Image(systemName: "plus") }
+        }
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .tint(.primary)
+        .accessibilityLabel("Add")
+        .accessibilityIdentifier("ask-add")
+        .modifier(AskPickers(pick: $pick))
+        .sheet(item: $opened) { adding in
+            Group {
+                switch adding {
+                case .event(let seed): EventEditorView(seed: seed)
+                case .reminder(let seed): ReminderEditorView(seed: seed)
+                case .capture: CaptureView()
                 }
-                .talksInFront()
             }
+            .talksInFront()
         }
     }
 }

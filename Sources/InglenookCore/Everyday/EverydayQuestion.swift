@@ -11,6 +11,14 @@ public enum EverydayQuestion {
         case family, everyday
     }
 
+    /// Somewhere to start that has nothing to do with the family, on an empty page where Claude answers.
+    public static let starters = [
+        "Give me a recipe for flapjacks",
+        "How do I get a red wine stain out of a carpet?",
+        "Explain how a rainbow forms",
+        "Write a short thank-you note for a present",
+    ]
+
     /// - Parameters:
     ///   - names: everyone in the family and who visits, by every name they go by (`Vault.everydayNames`).
     ///   - previous: the lane of the turn before this one, or nil for the first.

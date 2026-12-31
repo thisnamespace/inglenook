@@ -114,6 +114,8 @@ final class AppModel {
         var proposed: [PendingAction.ID] = []
         /// What was said back before the question a yes answers (`SpokenYes`). Nil when only the tap will do.
         var readBack: String?
+        /// A high-risk everyday question, which hasn't gone and waits for a yes (`EverydayRisk`).
+        var check: EverydaySendCheck?
         /// The brain was shown something another person wrote, such as an invitation.
         var sawOthers = false
         /// The answer holds Apple Health's figures, so it is never kept and goes to no other brain.
@@ -206,6 +208,8 @@ final class AppModel {
     /// Steps and standing (`AppModel+Movement.swift`). In memory only.
     let movement = MovementReads()
     /// A food photo and the meal made from it, gone at a lock (`AppModel+FoodPhotos.swift`). In memory only.
+    /// Pictures and files waiting by the box, and the answer on its way. Never kept.
+    let askFiles = AskFilesDesk()
     let foodPhoto = FoodPhotoSession()
     /// Gmail's access token, the dates found in email and Clean up's groups, gone at a lock (`AppModel+Mail.swift`).
     /// In memory only.
@@ -307,6 +311,10 @@ final class AppModel {
         var sized: SizedBrain?
         /// It went to the everyday lane, with what goes under its answer (`AppModel+Everyday.swift`). In memory only.
         var everyday: EverydayTurn?
+        /// A picture or file went with it: "A picture", which is all that is ever kept of it (`AppModel+AskFiles.swift`).
+        var attached: String?
+        /// A high-risk question that hasn't gone: the card is under it.
+        var waitsForYes = false
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -2173,15 +2181,18 @@ final class AppModel {
         #endif
         #if os(iOS)
         // Said over the question, or before the end of it: a yes in it can't have been for that.
-        if HandsFreeCall.shared.wasSaidOver { liveOffer?.isCutShort = true }
+        if HandsFreeCall.shared.wasSaidOver {
+            liveOffer?.isCutShort = true
+            askFiles.waiting = nil
+        }
         #endif
-        spokenTurn = Task { await say(words, from: way, spoken: true) }
+        spokenTurn = Task { await saySpoken(words, from: way) }
         #if os(iOS)
         HandsFreeCall.shared.cutOff = { [weak self] in self?.dropSpokenTurn() }
         #endif
     }
 
-    private func dropSpokenTurn() {
+    func dropSpokenTurn() {
         spokenTurn?.cancel()
         spokenTurn = nil
         liveOffer?.isCutShort = true
@@ -2203,9 +2214,15 @@ final class AppModel {
     ///     whatever the approval choices say (rules 4 and 10).
     ///   - keeping: said in a private chat, and the person has said yes to keeping what it asks to be kept.
     func say(_ question: String, from way: ThreadWay = .sameConversation, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
-             spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true, keeping: Bool = false) async {
+             spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true, keeping: Bool = false,
+             files: [AskAttachment] = []) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        // Something attached: it goes to Claude's everyday lane and no reader here takes the words (`AppModel+AskFiles.swift`).
+        let attached = files.isEmpty && brain == nil ? takeHeldFiles(for: text) : files
+        if !attached.isEmpty, feature == .ask {
+            return await askWithFiles(text, files: attached, from: way, spoken: spoken, handedOver: handedOver)
+        }
         var settings = brain ?? self.brain(for: feature)
         // "Hey Mary, what's on?" is a question for the assistant, not about someone called Mary.
         let asked = AssistantName.removingAddress(from: text, name: vault.app.assistantName)
@@ -2367,6 +2384,10 @@ final class AppModel {
             }
             // It waits at a spending limit, with the ways on under it.
             guard var result = answered else { return }
+            if let check = result.check {
+                waitForYes(check, question: text, files: [], exchange: exchange.id, handedOver: handedOver, spoken: spoken)
+                return
+            }
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
                 result.reply, refused: result.refused.count,
@@ -2394,8 +2415,7 @@ final class AppModel {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             // You stopped it before the answer was here: that is not a failure, and isn't said.
             guard !Task.isCancelled else {
-                exchanges[index].error = "You stopped this one."
-                exchanges[index].partial = nil
+                keepStopped(exchanges[index].id, question: asked, brain: settings.kind)
                 return
             }
             // The model that was asked last, where one was chosen.
@@ -2533,12 +2553,24 @@ final class AppModel {
         conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy, sawHealth: sawHealth)
     }
 
+    /// Changes one turn of the conversation, for a file that isn't this one.
+    func editExchange(_ id: Exchange.ID, _ change: (inout Exchange) -> Void) {
+        guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        change(&exchanges[index])
+    }
+
+    /// Takes a question that waited for a yes out of the thread, as it is asked again or changed.
+    func removeTurn(_ id: Exchange.ID) { exchanges.removeAll { $0.id == id && $0.waitsForYes } }
+
+    /// The conversation was used just now.
+    func touchThread() { threadTouchedAt = Date() }
+
     /// Whether this turn is still in the conversation that is open.
     func isHere(_ id: Exchange.ID) -> Bool { exchanges.contains { $0.id == id } }
 
     /// The words so far of an answer still being written.
     /// - Parameter aloud: false where only the end of it will be said.
-    private func write(_ words: String, for id: Exchange.ID, spoken: Bool, aloud: Bool = true) {
+    func write(_ words: String, for id: Exchange.ID, spoken: Bool, aloud: Bool = true) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
               exchanges[index].result == nil, exchanges[index].partial != words else { return }
         exchanges[index].partial = words
@@ -2732,6 +2764,7 @@ final class AppModel {
         threadTouchedAt = nil
         handedOverLabels = [:]
         costs.conversationAgreed = 0
+        askFiles.clear()
     }
 
     // MARK: A private chat (`AppModel+PrivateChat.swift`)
@@ -2833,7 +2866,7 @@ final class AppModel {
         }
         let answered = exchanges.compactMap { exchange -> KeptExchange? in
             // One waiting at a spending limit isn't answered: its question goes where an unanswered one does.
-            guard let result = exchange.result, exchange.cost == nil else { return nil }
+            guard let result = exchange.result, exchange.cost == nil, !exchange.waitsForYes else { return nil }
             var kept = KeptExchange(question: exchange.question, feature: exchange.feature, handedOver: exchange.handedOver,
                                 brain: exchange.brain, pasted: exchange.pasted, reply: result.reply,
                                 // What the person said yes to is in the reply already.
@@ -2845,6 +2878,8 @@ final class AppModel {
             kept.spent = result.spent
             kept.plainly = exchange.plainly ? true : nil
             kept.everyday = exchange.everyday != nil ? true : nil
+            kept.attached = exchange.attached
+            kept.sources = exchange.everyday?.sources.isEmpty == false ? exchange.everyday?.sources : nil
             return kept
         }
         // Kept with labels such as "Child B" in place of names, and the names put back on restore.
@@ -2887,7 +2922,8 @@ final class AppModel {
                                 pasted: turn.pasted, at: turn.at)
             back.wasPutBack = true
             back.plainly = turn.plainly == true
-            if turn.everyday == true { back.everyday = EverydayTurn() }
+            if turn.everyday == true { back.everyday = EverydayTurn(sources: turn.sources ?? []) }
+            back.attached = turn.attached
             return back
         }
         readAgain()

@@ -24,6 +24,15 @@ struct ShieldRulesView: View {
     var body: some View {
         let rules = model.vault.shield
         Form {
+            // How everyday questions are checked (Michael's decision, 31 Dec 2026).
+            Section {
+                Text("An ordinary everyday question goes to Claude at once, with contact details, addresses, card numbers, family names and your own words swapped out by fixed rules.")
+                Text("One that looks personal, such as about health, money or someone you know, is also checked by Apple's on-device model and waits for your yes.")
+            } header: {
+                SectionHeader("Everyday questions")
+            }
+            .lookRows()
+
             Section {
                 ForEach(ShieldRules.neverKept, id: \.self) { kind in
                     Picker(kind.settingLabel, selection: Binding(

@@ -65,6 +65,12 @@ public enum AnswerText {
     }
 
     /// The whole answer in plain words.
+    /// A table as text to copy: a line for the header and one for each row, with tabs between cells, which Notes,
+    /// Numbers and a spreadsheet read as columns.
+    public static func tableText(header: [[AnswerSpan]], rows: [[[AnswerSpan]]]) -> String {
+        ([header] + rows).map { row in row.map { words($0) }.joined(separator: "\t") }.joined(separator: "\n")
+    }
+
     public static func plain(_ text: String) -> String {
         parse(text).map(\.plain).joined(separator: "\n\n")
     }
