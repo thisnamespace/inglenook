@@ -1,13 +1,13 @@
 import InglenookCore
 import SwiftUI
 
-/// Calendar's week: seven columns where they fit, an iPad, a Mac or a turned iPhone, and a day
-/// under a day where they don't, on an upright iPhone and at the largest text sizes. Everyone has
-/// their colour, and every event says whose it is in words too.
+/// Calendar's week: seven equal columns where each has room for a whole word, on a large iPad or a Mac, with
+/// the day chosen in full under them, and a day under a day where they don't fit and at the largest text sizes.
+/// Everyone has their colour, and every event says whose it is in words too.
 ///
 /// This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`). As a list, the days
 /// gone wait in one closed row at the end, and with fewer than three days left next week's start
-/// follows. As columns, all seven stay, with the days gone quieter and today wider.
+/// follows. As columns, all seven stay, each a card, with the days gone quieter.
 struct WeekBoardView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -22,9 +22,20 @@ struct WeekBoardView: View {
     @State private var events: [FamilyEvent] = []
     /// "Earlier this week", closed until it is opened.
     @State private var showsEarlier = false
+    /// The day shown in full under the columns. Nil until one is tapped.
+    @State private var chosen: Date?
+    /// The least a column may be: its margins, the person's bar and "Appointment" on one line.
+    @ScaledMetric(relativeTo: .footnote) private var leastColumn: CGFloat = 124
+    /// The widest the list goes, as `ReadingList`'s rows do.
+    @ScaledMetric(relativeTo: .body) private var readingWidth: CGFloat = 672
+    private static let columnGap: CGFloat = 8
 
     private var calendarOn: Bool { model.vault.policy.allows(.read, on: .calendar) }
-    private var columns: Bool { width >= 740 && !typeSize.isAccessibilitySize }
+    /// Not read is not free, so no day says that nothing is on.
+    private var isRead: Bool { calendarOn && !model.systemRefusesCalendars }
+    private var columns: Bool {
+        !typeSize.isAccessibilitySize && WeekBoard.hasColumns(width: width, least: leastColumn, gap: Self.columnGap)
+    }
     private var days: [Date] { WeekBoard.week(of: now, offset: offset, calendar: .current) }
     private var order: WeekFromToday { WeekFromToday.of(now, offset: offset, calendar: .current) }
     /// Every day read from the calendar: the week, and next week's start where it shows.
@@ -47,16 +58,20 @@ struct WeekBoardView: View {
                     .accessibilityIdentifier("board.weekSummary")
             }
             if columns {
-                // Seven columns, today's about 1.6 times as wide, so its titles don't break a word a line.
-                // A day gone by takes about half a column, so the days left get the room (design
-                // pass, round 2).
-                WeightedColumns(spacing: 8, weights: week.days.map { day -> CGFloat in
-                    if day.isToday { return 1.6 }
-                    return order.earlier.contains(day.date) ? 0.5 : 1
-                }) {
+                let shown = week.day(chosen: chosen)
+                // Equal, and as tall as the fullest, so the week reads as one band.
+                HStack(alignment: .top, spacing: Self.columnGap) {
                     ForEach(week.days) { day in
-                        WeekColumn(day: day, past: order.earlier.contains(day.date), clashes: clashes, open: open)
+                        WeekColumn(day: day, past: order.earlier.contains(day.date), isChosen: day.id == shown?.id, clashes: clashes, open: open) {
+                            chosen = day.date
+                        }
                     }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                if let shown, isRead || !shown.isEmpty {
+                    WeekDaySection(day: shown, now: now, clashes: clashes, open: open, isWhole: true)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("week-day-chosen")
                 }
             } else {
                 dayCards(week.days.filter { order.ahead.contains($0.date) }, clashes: clashes)
@@ -85,6 +100,9 @@ struct WeekBoardView: View {
             }
             if shownDays.contains(where: { model.weather(on: $0) != nil }) { AppleWeatherLink() }
         }
+        .frame(maxWidth: columns ? .infinity : readingWidth)
+        .frame(maxWidth: .infinity)
+        .onChange(of: offset) { chosen = nil }
         .onChange(of: shownDays, initial: true) { _, days in read(days) }
         // Again when the calendar changes, and when it is switched on.
         .onChange(of: model.events) { _, _ in read(shownDays) }
@@ -101,7 +119,7 @@ struct WeekBoardView: View {
         ForEach(WeekBoard.cards(days), id: \.[0].id) { card in
             if card.count == 1, let day = card.first, !day.isEmpty {
                 WeekDaySection(day: day, now: now, clashes: clashes, open: open)
-            } else {
+            } else if isRead {
                 EmptyDaysCard(days: card)
             }
         }
@@ -122,67 +140,52 @@ struct WeekBoardView: View {
     }
 }
 
-/// Columns side by side, each as wide as its weight allows of the width offered. Each column is as
-/// tall as its own content, top aligned.
-private struct WeightedColumns: Layout {
-    let spacing: CGFloat
-    let weights: [CGFloat]
-
-    private func widths(_ total: CGFloat, count: Int) -> [CGFloat] {
-        let weights = (0..<count).map { $0 < self.weights.count ? self.weights[$0] : 1 }
-        let room = max(0, total - spacing * CGFloat(max(0, count - 1)))
-        let sum = weights.reduce(0, +)
-        return weights.map { sum > 0 ? room * $0 / sum : 0 }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let total = proposal.width ?? 700
-        let widths = widths(total, count: subviews.count)
-        let height = zip(subviews, widths).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
-        return CGSize(width: total, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        for (subview, width) in zip(subviews, widths(bounds.width, count: subviews.count)) {
-            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: nil))
-            x += width + spacing
-        }
-    }
-}
-
-/// One day as a column. A day gone by is quieter: a muted header and no card.
+/// One day as a column, a card whatever is on it. A tap on its date shows it in full under the week. A day gone by
+/// is quieter.
 private struct WeekColumn: View {
     let day: WeekBoard.Day
     let past: Bool
+    let isChosen: Bool
     let clashes: [Clash]
     let open: ((FamilyEvent) -> Void)?
+    let choose: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(day.date, format: .dateTime.weekday(.abbreviated))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(day.isToday ? Brand.tileInk : Brand.inkMuted)
-                Text(day.date, format: .dateTime.day())
-                    .font(BrandLook.shared.display(.title2, weight: day.isToday ? .bold : .semibold))
-                    .foregroundStyle(past ? Brand.inkMuted : Color.primary)
-                // In words as well as weight, so today doesn't rest on how bold a number is.
-                if day.isToday { Text("Today").font(.caption.weight(.semibold)).foregroundStyle(Brand.tileInk) }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityLabel((day.isToday ? "Today, " : "") + day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            Button(action: choose) { heading }
+                .buttonStyle(.plain)
+                .accessibilityLabel((day.isToday ? "Today, " : "") + day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .accessibilityHint("Shows the day under the week")
+                .accessibilityAddTraits(isChosen ? [.isHeader, .isSelected] : .isHeader)
+                .accessibilityIdentifier("week-column")
             WeatherLine(day: day.date).font(.caption)
             ForEach(day.events) { event in
                 OpensFromWeek(event: event, open: open) { WeekEventCard(event: event, day: day.date, clashes: clashes) }
             }
             WeekExtras(day: day, font: .caption)
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(8)
-        .background(past ? Color.clear : Surface.card, in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Surface.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            if isChosen { RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.tileInk, lineWidth: 2) }
+        }
         .accessibilityElement(children: .contain)
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(day.date, format: .dateTime.weekday(.abbreviated))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(day.isToday ? Brand.tileInk : Brand.inkMuted)
+            Text(day.date, format: .dateTime.day())
+                .font(BrandLook.shared.display(.title2, weight: day.isToday ? .bold : .semibold))
+                .foregroundStyle(past ? Brand.inkMuted : Color.primary)
+            // In words as well as weight, so today doesn't rest on how bold a number is.
+            if day.isToday { Text("Today").font(.caption.weight(.semibold)).foregroundStyle(Brand.tileInk) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -236,21 +239,24 @@ private struct WeekEventCard: View {
     }
 }
 
-/// One day under another.
+/// One day under another, or the one chosen in full under the columns.
 private struct WeekDaySection: View {
     let day: WeekBoard.Day
     let now: Date
     let clashes: [Clash]
     let open: ((FamilyEvent) -> Void)?
+    /// With when each thing ends and where it is, and saying so when nothing is on.
+    var isWhole = false
 
     var body: some View {
         BoardSection((day.isToday ? "Today, " : "") + day.date.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
             VStack(alignment: .leading, spacing: 12) {
                 WeatherLine(day: day.date).font(.subheadline)
+                if isWhole, day.isEmpty { Text("Nothing on").foregroundStyle(Brand.inkMuted) }
                 ForEach(day.events) { event in
                     if event.id != day.events.first?.id { Divider() }
                     OpensFromWeek(event: event, open: open) {
-                        DayEventLine(event: event, now: now, scale: .list, clashes: clashes, day: day.date)
+                        DayEventLine(event: event, now: now, scale: .list, clashes: clashes, showsEnd: isWhole, showsPlace: isWhole, day: day.date)
                     }
                 }
                 WeekExtras(day: day, font: .subheadline)
