@@ -243,11 +243,23 @@ private struct HomeHeader: ViewModifier {
     let sky: HomeSky
     /// Nil at the largest text, where the picture has it.
     let date: String?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// An iPad's bar goes on under the sidebar, which then takes its colour. There the bar is clear, and the sky over
+    /// the day is drawn here, as wide as the day.
+    private var drawsSky: Bool { sizeClass == .regular }
+    private var scheme: ColorScheme { sky.isDark ? .dark : .light }
+    #endif
 
     func body(content: Content) -> some View {
         content
             #if os(iOS)
-            .toolbarBackground(sky.sky, for: .navigationBar)
+            .overlay(alignment: .top) {
+                if drawsSky {
+                    Color.clear.frame(height: 0).background(sky.sky, ignoresSafeAreaEdges: .top).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .toolbarBackground(drawsSky ? Color.clear : sky.sky, for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
             // The clock over it too.
             .toolbarColorScheme(sky.isDark ? .dark : .light, for: .navigationBar)
@@ -256,12 +268,13 @@ private struct HomeHeader: ViewModifier {
                 if let date {
                     ToolbarItem(placement: .topBarLeading) {
                         Text(date).font(.subheadline.weight(.semibold)).fixedSize().accessibilityAddTraits(.isHeader)
+                            .foregroundStyle(Color.primary).environment(\.colorScheme, scheme)
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }
                 // "Home" is for Back on the next page. Here the date says enough.
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-                ToolbarItem(placement: .topBarTrailing) { HomeFace() }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { HomeFace().environment(\.colorScheme, scheme) }.sharedBackgroundVisibility(.hidden)
             }
             #else
             .toolbar {
