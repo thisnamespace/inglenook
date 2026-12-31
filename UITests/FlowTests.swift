@@ -910,7 +910,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testPinningIsAskedForInWords() throws {
         try launch(brain: .scripted, script: ["zebra": ["reply": "Not this."]], arguments: Self.controlledHome)
-        ask("Pin this to the kitchen", expecting: "Tap below to choose the picture or take one.")
+        ask("Pin this to the kitchen", expecting: "Tap below to choose the picture or take one. You see exactly what goes before it does.")
         XCTAssertTrue(find(app.buttons["Open Pin a picture"].firstMatch), "There is no way to the picture.")
         snap("Pin this to the kitchen")
     }
