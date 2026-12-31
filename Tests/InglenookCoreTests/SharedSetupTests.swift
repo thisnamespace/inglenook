@@ -438,6 +438,7 @@ import Testing
 
     @Test func everyVaultFieldIsASectionOrInOneList() {
         let sections = Set(OwnDeviceSection.allCases.map(\.rawValue))
+        for key in [Vault.CodingKeys.moneyMonths, .moneyLock, .healthPlan, .movement, .foodLog] { #expect(VaultSync.staysHere[key] != nil, "\(key) stays on each device") }
         let lists = [VaultSync.shared, VaultSync.byHand, VaultSync.staysHere]
         for key in Vault.CodingKeys.allCases {
             let count = lists.filter { $0[key] != nil }.count

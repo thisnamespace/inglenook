@@ -433,6 +433,8 @@ import Testing
             // Money's own screen, which says the latest month and opens the rest.
             "MoneyView.swift",
             "MoneyMonthsViews.swift", "MoneySavingsView.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift",
+            // Says by name that they stay on each device, and reads nothing.
+            "VaultSync.swift",
             // Puts a half-typed budget back after a lock, once money is open again.
             "KeepsTyped.swift"
         ]

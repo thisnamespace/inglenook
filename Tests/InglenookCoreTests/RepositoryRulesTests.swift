@@ -125,6 +125,8 @@ struct RepositoryRulesTests {
             // The one counted send itself, and in AppModel Check key, which asks for a list of models, and the
             // streamed answer, which is counted beside it.
             "AppModel+Costs.swift": 1, "AppModel.swift": 2,
+            // An everyday answer, counted beside it as it ends, and after an error.
+            "AppModel+Everyday.swift": 1,
             "AppModel+HomeLink.swift": 1, "AppModel+OutsideLists.swift": 1, "AppModel+MailSignIn.swift": 4, "AppModel+MailCleanUp.swift": 1,
             "AppModel+FoodLabels.swift": 1, "AppModel+BookLookUp.swift": 1
         ]
