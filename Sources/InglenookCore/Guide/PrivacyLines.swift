@@ -100,6 +100,8 @@ public enum PrivacyLines {
             manifest.hosts.joined(separator: ", ")
         } else if manifest.userSuppliedHost {
             "Your own network only"
+        } else if let apple = appleGets(manifest.id) {
+            apple
         } else {
             nil
         }
@@ -117,6 +119,18 @@ public enum PrivacyLines {
             return itself.map { "\($0). No cloud AI sees it." } ?? "Nothing. It stays on this device, and no cloud AI sees it."
         }
         return "\(itself ?? "Nothing by itself"). \(brainsGet)"
+    }
+
+    /// The sources that reach out through Apple's own frameworks. They have no host of ours to name, so what goes and to
+    /// whom is said here, as the README's table has it.
+    static func appleGets(_ id: ConnectorID) -> String? {
+        let maps = ConnectorManifest.appleMapsDestination, weather = ConnectorManifest.appleWeatherDestination
+        return switch id {
+        case .travel: "\(maps), which gets the start and end of each journey, and an address you save as home"
+        case .weather: "\(weather), which gets your area to about a kilometre, and any other place you ask about. \(maps) finds a town you type or name"
+        case .daysOut: "\(maps), which gets your area to about a kilometre, the places, and the day and time you'd arrive. With Weather on, \(weather) gets the places too"
+        default: nil
+        }
     }
 
     // MARK: Inglenook may (a source's access picker)

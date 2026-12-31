@@ -173,7 +173,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .shortcuts, name: "Shortcuts",
             reads: "Nothing",
-            writes: "Opens a Shortcut by name, only one on the list you make here",
+            writes: "Opens a Shortcut by name, only one you list here once this is on",
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
             leavesDeviceThrough: "Shortcuts"),
         ConnectorManifest(
@@ -217,8 +217,8 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             ownKeyMaxCloudVisibility: .full),
         ConnectorManifest(
             id: .foodLabels, name: "Food labels",
-            reads: "Nothing of yours. With it on, a barcode you scan or type is looked up at Open Food Facts, which answers with the product's name, brand, figures and allergens. Each answer is kept, so a product is asked for once",
-            writes: "Nothing",
+            reads: "Nothing of yours. With it on, a barcode you scan or type is looked up at Open Food Facts, which answers with the product's name, brand, figures and allergens",
+            writes: "In the vault: each answer, so a product is asked for once, and the item you say it is. Delete one in Family, Shopping list, Food labels",
             // One host, and only the barcode goes. A label is public information about a product,
             // but which products a family buys is theirs, so no brain is shown them.
             hosts: [FoodLabels.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
@@ -315,7 +315,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             ownKeyMaxCloudVisibility: .full),
         ConnectorManifest(
             id: .travel, name: "Travel times",
-            reads: "The place of each event in the next day, and your home if you save it in Travel, under your face on Home, or where this device is while Inglenook is open",
+            reads: "The place of each event in the next day, and your home if you save it in Settings, People and invites, Where home is, or where this device is while Inglenook is open",
             writes: "Nothing. Leave-by times are worked out while Inglenook is open and kept in memory only",
             // MapKit makes the request itself, as Apple Maps does, so there is no host for NetworkGuard
             // (rule 1 names Apple Maps, 13 Dec 2026). Apple gets the start and end of each journey.
@@ -324,7 +324,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .weather, name: "Weather",
-            reads: "The week's forecast for your area: home if you save it in Travel, under your face on Home, or the home area in Family, Days out. In the conversation, any other place you ask about. For a whole day out, each place shown",
+            reads: "The week's forecast for your area: the address or the town in Settings, People and invites, Where home is. In the conversation, any other place you ask about. For a whole day out, each place shown",
             writes: "Nothing. The forecast is kept in memory only, while Inglenook is open, or outside the lock while the Board is up as a screen on an iPad",
             // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
             // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre, or as rough as
@@ -392,7 +392,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [WayStatus.tflHost], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .nationalRail, name: "National Rail",
-            reads: "Nothing of yours. With it on, the next two hours' trains between the two stations in one of your ways, near the time you travel or when you ask",
+            reads: "Nothing of yours. With it on, the next two hours' trains between the two stations of a train journey you've told Inglenook about, near the time you travel or when you ask",
             writes: "In the vault, on this device only: your own National Rail key. What it says is kept in memory only, while Inglenook is open",
             // A provider's own API with the person's key (rule 1): two station codes, and the key to this one host.
             hosts: [WayStatus.railHost], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
