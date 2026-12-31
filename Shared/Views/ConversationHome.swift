@@ -70,7 +70,8 @@ struct ConversationHomeView: View {
             } else if isWide(proxy.size.width) {
                 HStack(spacing: 0) {
                     stage
-                    Divider().ignoresSafeArea()
+                    // From under the tabs down: iOS draws them over both sides, and a line through them cut them in two.
+                    Divider().ignoresSafeArea(edges: .bottom)
                     conversation()
                         .frame(width: conversationWidth(proxy.size.width))
                 }
@@ -85,8 +86,12 @@ struct ConversationHomeView: View {
         .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
         // A lock put a half-done screen back on Home: it opens over the day, and Back from it is the day.
         .onChange(of: model.reopenScreen != nil && model.reopenTab == .today, initial: true) { _, isBack in if isBack { showDay() } }
-        // The Home tab was tapped while on Home, as in Apple's apps: back to the day.
-        .onChange(of: homeTaps) { goHome() }
+        // The Home tab was tapped while on Home, as in Apple's apps: back to the day, from its top. Any other way back
+        // leaves it where it was.
+        .onChange(of: homeTaps) {
+            goHome()
+            door.startAgain()
+        }
         .onChange(of: stageOpen) { _, open in if !open { model.sawAwayAnswers() } }
         // Something was asked. Said to the Talk button, on the day or on another screen, it is answered out
         // loud and the day stays. From a to-do or another screen, the conversation is where it is. A

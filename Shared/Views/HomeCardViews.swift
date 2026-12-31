@@ -333,18 +333,19 @@ private struct HomeHardDayButtons: View {
                 }
                 if rough {
                     Button { door.sheet = .roughDay(model.roughDayProposal()) } label: {
-                        Text("Rough day?").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                        Text("Rough day?").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
                     }
                     .accessibilityHint("Moves what can wait to tomorrow")
                 }
                 if shows {
                     Button { door.sheet = .now } label: {
-                        Text("Now").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                        Text("Now").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
                     }
                     .accessibilityHint("Shows only what is on now and what is next")
                     .accessibilityIdentifier("home-now")
                 }
             }
+            // Their words in the app's colour: in plain ink on iOS's grey they looked turned off.
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .controlSize(.large)

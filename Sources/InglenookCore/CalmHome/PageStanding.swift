@@ -21,6 +21,18 @@ public enum PageStanding: Equatable, Sendable {
     }
 }
 
+/// How far through itself a page is, from 0 at its top to 1 at its end, so that Home can be put back where it was left
+/// after another page had its place.
+public enum PagePlace {
+    /// - Parameters: as `PageStanding.of` has them.
+    public static func through(offset: Double, page: Double, top: Double, bottom: Double, screen: Double) -> Double {
+        let length = page + bottom - screen + top
+        // All of it fits, so there is only its top.
+        guard length > 1 else { return 0 }
+        return min(max((offset + top) / length, 0), 1)
+    }
+}
+
 /// Brings a page back once for each time it is left past its end, so that a page that won't move is never asked over and
 /// over.
 public struct PageReturn: Equatable, Sendable {

@@ -49,6 +49,22 @@ final class HomeDoor {
     var done: HomeDone?
     /// The card asked "Why is this here?", and the answer.
     var why: HomeWhy?
+
+    // Where Home was left, for as long as Inglenook stays unlocked. Another page or the conversation takes Home's place and
+    // not a place over it, so it is drawn afresh as it comes back.
+
+    /// Whether what waits under "more" is open.
+    var isOpen = HomeShot.startsOpen
+    /// How far down it was (`PagePlace`).
+    @ObservationIgnored var through = 0.0
+    /// Goes up as Home's own tab is tapped, which is the one thing that starts Home again from its top.
+    private(set) var starts = 0
+
+    func startAgain() {
+        isOpen = HomeShot.startsOpen
+        through = 0
+        starts += 1
+    }
 }
 
 /// What a tap on Home did, in a few words, and how to take it back.
