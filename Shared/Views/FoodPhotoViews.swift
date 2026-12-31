@@ -157,8 +157,9 @@ struct FoodPhotoModelRow: View {
 
     var body: some View {
         let vault = model.vault
+        let names = BrainRouting.names(vault.foodPhotoModels, of: .claude)
         Picker(label, selection: Binding(get: { vault.foodPhotoModel }, set: { model.setFoodPhotoModel($0) })) {
-            ForEach(vault.foodPhotoModels, id: \.self) { Text($0).tag($0) }
+            ForEach(vault.foodPhotoModels, id: \.self) { Text(names[$0] ?? $0).tag($0) }
         }
         .tint(Brand.inkMuted)
     }

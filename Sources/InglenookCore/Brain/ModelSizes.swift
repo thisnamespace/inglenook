@@ -15,6 +15,11 @@ public enum ModelSizes {
         table[kind]?[size]
     }
 
+    /// Which of the company's three a model is, or nil when it is none of them.
+    public static func size(of model: String, _ kind: BrainKind) -> ModelSize? {
+        ModelSize.allCases.first { standard($0, kind) == model }
+    }
+
     static let table: [BrainKind: [ModelSize: String]] = [
         .claude: [.small: "claude-haiku-5-5", .middle: "claude-sonnet-5-6", .large: "claude-opus-5-6"],
         .openAI: [.small: "gpt-6-luna", .middle: "gpt-6.2-sol", .large: "gpt-6.3-astra"],
@@ -245,12 +250,20 @@ extension Vault {
 
     /// The model for a size, when this key can use it. Nil sends the question to the person's own model.
     public func sizedModel(_ size: ModelSize, _ kind: BrainKind) -> String? {
-        guard let model = sizing.model(size, kind), !sizing.isMissing(model, kind) else { return nil }
+        guard let model = sizing.model(size, kind), mayHave(model, kind) else { return nil }
+        return model
+    }
+
+    /// False once the provider has said this key can't have a model: it turned the name down, or left it off its list.
+    func mayHave(_ model: String, _ kind: BrainKind) -> Bool {
+        // What is on the user's own computer is for them to say.
+        guard kind.usesYourKey else { return true }
+        guard !sizing.isMissing(model, kind) else { return false }
         let listed = offeredModels(for: kind)
         // Nothing listed yet, or a list that was cut short, says nothing about one that isn't on it.
-        guard !listed.isEmpty, listed.count < Self.mostOffered else { return model }
+        guard !listed.isEmpty, listed.count < Self.mostOffered else { return true }
         let plain = ModelPrices.plainName(model)
-        return listed.contains { [ModelPrices.plainName($0), ModelPrices.withoutDate(ModelPrices.plainName($0))].contains(plain) } ? model : nil
+        return listed.contains { [ModelPrices.plainName($0), ModelPrices.withoutDate(ModelPrices.plainName($0))].contains(plain) }
     }
 
     /// The person's own brain with the model of one size in it: the same company, address and access.

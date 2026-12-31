@@ -192,10 +192,11 @@ private struct KeySpending: View {
     }
 
     private func models(_ all: [CostPart<String>], today: CostDay) -> some View {
-        Section {
+        let names = BrainRouting.names(all.map(\.of), of: kind)
+        return Section {
             ForEach(all) { one in
                 VStack(alignment: .leading, spacing: 2) {
-                    ValueRow(one.of.isEmpty ? "Earlier days" : one.of, value: CostWords.sum(one.sum))
+                    ValueRow(one.of.isEmpty ? "Earlier days" : names[one.of] ?? one.of, value: CostWords.sum(one.sum))
                     if let price = model.vault.costs.price(one.of, kind: kind, on: today) {
                         Text("\(CostWords.price(price.rates.input)) read and \(CostWords.price(price.rates.output)) written, for a million tokens\(price.isTyped ? ", as you typed" : "")")
                             .font(.footnote)
@@ -204,7 +205,7 @@ private struct KeySpending: View {
                     }
                 }
                 if !one.of.isEmpty, model.vault.costs.price(one.of, kind: kind, on: today).map(\.isTyped) ?? true {
-                    NavigationLink("Price of \(one.of)") { ModelPriceView(kind: kind, model: one.of) }
+                    NavigationLink("Price of \(names[one.of] ?? one.of)") { ModelPriceView(kind: kind, model: one.of) }
                 }
             }
         } header: {
@@ -543,7 +544,7 @@ struct SpendingDayView: View {
         let searches = use.searches == 0 ? "" : use.searches == 1 ? ", 1 search" : ", \(use.searches) searches"
         return VStack(alignment: .leading, spacing: 2) {
             ValueRow(use.what.name, value: cost)
-            Text("\(use.at.formatted(date: .omitted, time: .shortened)), \(use.model), \(use.tokensIn.formatted()) tokens read and \(use.tokensOut.formatted()) written\(searches)")
+            Text("\(use.at.formatted(date: .omitted, time: .shortened)), \(BrainRouting.name(use.model, of: use.kind)), \(use.tokensIn.formatted()) tokens read and \(use.tokensOut.formatted()) written\(searches)")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)

@@ -137,6 +137,21 @@ public enum SizeWords {
     /// "Claude", for a company's row.
     public static func name(_ kind: BrainKind) -> String { WebSearch.searcher(kind) ?? kind.name }
 
+    /// What each size is good for, after a model's name where one is picked: "Claude Opus 5.6, for hard questions".
+    public static func goodFor(_ size: ModelSize) -> String {
+        switch size {
+        case .small: "quick and cheap"
+        case .middle: "for every day"
+        case .large: "for hard questions"
+        }
+    }
+
+    /// What a model costs, or that it isn't known. A limit for the month asks before one with no known price.
+    public static func price(_ price: ModelPrice?) -> String {
+        guard let price else { return "Price not known. Type it in AI costs." }
+        return "\(CostWords.price(price.rates.input)) read and \(CostWords.price(price.rates.output)) written, for a million tokens"
+    }
+
     /// The model that answered, after the brain's name on the badge: "Sonnet 5.6". Nil for Apple's own, which have one each.
     public static func badge(_ model: String, _ kind: BrainKind) -> String? {
         guard kind.usesYourKey, !model.isEmpty else { return nil }

@@ -21,7 +21,8 @@ import SwiftUI
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
 /// - `emails`, or `schoolemails` as it was (Emails that matter), with "-InglenookSeedEmails", which takes `off` or `none` (`EmailsSeed`), and `emailsfound`, those emails opened on the Capture sheet
 /// - `newsheadlines` (News headlines) and `thenplay` (Then play), with "-InglenookSeedNews" (`NewsSeed`)
-/// - `modelsizes` (Choose the model for me), with "-InglenookSeedSizes" or with nothing (`SizeSeed`), and `sizecheck`
+/// - `modelsizes` (Choose the model for me), with "-InglenookSeedSizes" or with nothing (`SizeSeed`), `sizecheck`, and `everymodel` (See
+///   every model), with "-InglenookSeedSizes" and, to be turned down, "-InglenookSeedModelList refused"
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -78,8 +79,8 @@ enum SettingsScreen: Hashable {
     case placeLook
     /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
     case spending, spendingLimits, spendingDay
-    /// Choose the model for me, with "-InglenookSeedSizes" (`SizeSeed`), and in a Debug build Check sizes.
-    case modelSizes, sizeCheck
+    /// Choose the model for me, with "-InglenookSeedSizes" (`SizeSeed`), and in a Debug build Check sizes and See every model.
+    case modelSizes, sizeCheck, everyModel
     /// Every site Company logos asks. Needs no seed: the list is in the app.
     case companyLogosSites
     /// When the phone goes quiet and the line about tomorrow, with "-InglenookSeedDays" (`DaysSeed`).
@@ -158,6 +159,7 @@ enum SettingsScreen: Hashable {
         case "spendingday": self = .spendingDay
         case "modelsizes": self = .modelSizes
         case "sizecheck": self = .sizeCheck
+        case "everymodel": self = .everyModel
         case "maildates": self = .mailDates
         case "mailcleanup": self = .mailCleanUp
         case "stars": self = .stars
@@ -303,7 +305,7 @@ enum SettingsScreen: Hashable {
              .nextWeek, .nextWeekAsk, .nextWeekOffers, .nextWeekHard, .yourHealth: .you
         case .brain, .connections, .skills, .sent, .knows, .done, .madeByAI, .keep, .help, .screens, .privacy, .people, .addPerson, .source, .visitors, .visitor,
              .onlyMe, .shield, .webSearch, .devices, .family, .familyKey, .dockedBoard, .outsidePlaces, .spending, .spendingLimits, .spendingDay,
-             .modelSizes, .sizeCheck, .emails, .emailsFound, .companyLogosSites, .bundledLogos, .whatIUse, .switchOnSeveral, .calendarsAndLists, .homePlace,
+             .modelSizes, .sizeCheck, .everyModel, .emails, .emailsFound, .companyLogosSites, .bundledLogos, .whatIUse, .switchOnSeveral, .calendarsAndLists, .homePlace,
              .homeLinkNext, .spokenAtHome, .fromHome, .fromHomeRead, .fromHomeChange, .homePeople,
              .familyChats, .familyChat, .familyChatOption, .familyChatStart, .familyChatAbout: .settings
         default: .family
@@ -366,6 +368,12 @@ enum SettingsScreen: Hashable {
         case .sizeCheck:
             #if DEBUG
             SizeCheckView()
+            #else
+            EmptyView()
+            #endif
+        case .everyModel:
+            #if DEBUG
+            SeededModelsScreen()
             #else
             EmptyView()
             #endif
@@ -520,6 +528,19 @@ private struct StatementScreen: View {
             #endif
     }
 }
+
+#if DEBUG
+/// See every model on its invented list, for a shot. Everywhere else only a tap asks for it.
+private struct SeededModelsScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var list = ModelListing()
+
+    var body: some View {
+        EveryModelView(kind: .claude, list: list, chosen: BrainChoice(kind: .claude)) { _ in }
+            .onAppear { if SizeSeed.isOn { list.ask(.claude, model: model) } }
+    }
+}
+#endif
 
 /// The first visitor's page, for a shot.
 private struct FirstVisitorScreen: View {

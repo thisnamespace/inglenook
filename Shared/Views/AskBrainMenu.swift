@@ -4,6 +4,9 @@ import SwiftUI
 /// Which brain answers in Ask, and which of its models, chosen where you ask (Michael, 26 Dec 2026).
 /// The same choice as Settings, AI, Questions, so there is one answer to "who is this going to?". It
 /// also says whether that brain may look things up on the web, with the way to switch it on.
+///
+/// A company's models are by name, with having one chosen first, then its small, middle and large ones, then the rest. See
+/// every model asks the company what the key has, on that tap and no other (Michael, 31 Dec 2026).
 struct AskBrainMenu: View {
     @Environment(AppModel.self) private var model
     /// Words beside the arrow, or only the symbol where there is no room for them.
@@ -12,10 +15,13 @@ struct AskBrainMenu: View {
     var short = false
     @State private var switching: BrainChoice?
     @State private var opened: Screen?
+    /// What the company said its key has, and the one picked from it, which waits for that sheet to go.
+    @State private var list = ModelListing()
+    @State private var picked: BrainChoice?
 
-    private enum Screen: String, Identifiable {
-        case brains, web
-        var id: String { rawValue }
+    private enum Screen: Hashable, Identifiable {
+        case brains, web, every(BrainKind)
+        var id: Self { self }
     }
 
     private var current: BrainChoice {
@@ -36,7 +42,14 @@ struct AskBrainMenu: View {
                     let models = BrainRouting.models(for: kind, in: vault)
                     if models.count > 1 || kind.usesYourKey {
                         Menu {
-                            picker(Self.rows(models, of: kind), title: kind.name) { $0.model }
+                            picker(Self.rows(models, of: kind), title: kind.name) { $0 == Self.forMe(kind) ? $0.model : BrainRouting.row($0, in: vault) }
+                            if vault.brainKey(for: kind) != nil {
+                                Divider()
+                                Button("See every model", systemImage: "list.bullet") {
+                                    list.ask(kind, model: model)
+                                    opened = .every(kind)
+                                }
+                            }
                         } label: {
                             Label(kind.name, systemImage: kind == current.kind ? "checkmark" : Self.symbol(kind))
                         }
@@ -82,12 +95,17 @@ struct AskBrainMenu: View {
         } message: { _ in
             Text("Nothing said in this one goes to the other AI.")
         }
-        .sheet(item: $opened) { screen in
+        .sheet(item: $opened, onDismiss: choosePicked) { screen in
             NavigationStack {
                 Group {
                     switch screen {
                     case .brains: BrainSettingsView()
                     case .web: WebSearchSettingsView()
+                    case .every(let kind):
+                        EveryModelView(kind: kind, list: list, chosen: shown) { choice in
+                            picked = choice
+                            opened = nil
+                        }
                     }
                 }
                 .wayOut(.close)
@@ -114,6 +132,13 @@ struct AskBrainMenu: View {
         .labelsHidden()
     }
 
+    /// Once the list has gone, since the question about a new conversation can't come up over it.
+    private func choosePicked() {
+        guard let choice = picked else { return }
+        picked = nil
+        choose(choice)
+    }
+
     private func choose(_ choice: BrainChoice) {
         guard choice != shown else { return }
         // The same company with its model chosen for you: nothing said goes anywhere new, so the conversation carries on.
@@ -127,8 +152,8 @@ struct AskBrainMenu: View {
     private func apply(_ choice: BrainChoice) {
         if choice.kind.usesYourKey { model.setChoosing(choice == Self.forMe(choice.kind), for: choice.kind) }
         guard choice == Self.forMe(choice.kind) else { return model.setBrain(choice, for: .ask) }
-        // The model it goes by when a size isn't to be had: the first offered, as before.
-        model.setBrain(BrainChoice(kind: choice.kind, model: BrainRouting.models(for: choice.kind, in: model.vault).first), for: .ask)
+        // The model it goes by when a size isn't to be had.
+        model.setBrain(BrainChoice(kind: choice.kind, model: BrainRouting.usualModel(choice.kind, in: model.vault)), for: .ask)
     }
 
     /// What is ticked: the brain and model in use, or the row for having the model chosen.

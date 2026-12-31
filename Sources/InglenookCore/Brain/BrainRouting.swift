@@ -118,9 +118,11 @@ public enum BrainRouting {
         }
     }
 
-    /// The models to offer for one brain, first the one in use: the Standard brain's model when it
-    /// is that brain, the brain's starting model, models already chosen for other features, and
-    /// those the provider listed at the last key check. Apple's models have one each.
+    /// The models to offer for one brain, the most useful first. With a key: the company's small, middle
+    /// and large ones (`ModelSizes`), then those in use, under Standard and for each feature, then the
+    /// brain's starting model, then those the provider listed at the last key check, the newest first.
+    /// One the provider said this key can't have is left out, unless it is in use. Apple's models have
+    /// one each.
     public static func models(for kind: BrainKind, in vault: Vault) -> [String] {
         guard !kind.runsOnAppleModels else { return [kind.defaultModel] }
         var models: [String] = []
@@ -128,13 +130,25 @@ public enum BrainRouting {
             let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty, !models.contains(trimmed) { models.append(trimmed) }
         }
+        if kind.usesYourKey, configured(in: vault).contains(kind) {
+            for size in ModelSize.allCases {
+                if let model = ModelSizes.standard(size, kind), vault.mayHave(model, kind) { add(model) }
+            }
+        }
         if vault.brain.kind == kind { add(vault.brain.model) }
-        add(kind.defaultModel)
         for feature in BrainFeature.allCases {
             if let choice = vault.brainChoice(for: feature), choice.kind == kind { add(choice.model) }
         }
-        vault.offeredModels(for: kind).forEach(add)
-        return models
+        if vault.mayHave(kind.defaultModel, kind) { add(kind.defaultModel) }
+        let listed = vault.offeredModels(for: kind).filter { !vault.sizing.isMissing($0, kind) }
+        (kind.usesYourKey ? newestFirst(listed) : listed).forEach(add)
+        return models.isEmpty ? [kind.defaultModel] : models
+    }
+
+    /// The model a brain goes by when none was picked: the one under Standard when it is that brain, or
+    /// else its starting model.
+    public static func usualModel(_ kind: BrainKind, in vault: Vault) -> String {
+        vault.brain.kind == kind ? vault.brain.model : kind.defaultModel
     }
 
     /// What a feature's picker offers, after Standard: one choice for each brain set up, or one for
@@ -145,21 +159,34 @@ public enum BrainRouting {
         }
     }
 
-    /// The words for one choice: the brain's name, with the model when the brain offers more than one.
+    /// The words for one choice: the brain's name, or the model's when the brain offers more than one.
+    /// "Claude Opus 5.6" says whose it is, so the company isn't named before it. A model on the user's
+    /// own computer can have any name, so it keeps the brain's before it.
     public static func label(_ choice: BrainChoice, in vault: Vault) -> String {
-        models(for: choice.kind, in: vault).count > 1 ? "\(choice.kind.name), \(choice.model)" : choice.kind.name
+        let offered = models(for: choice.kind, in: vault)
+        guard offered.count > 1 else { return choice.kind.name }
+        return choice.kind.usesYourKey ? name(choice.model, of: choice.kind, among: offered) : "\(choice.kind.name), \(choice.model)"
+    }
+
+    /// `label` for a list to pick from, with what the company's three sizes are each good for:
+    /// "Claude Opus 5.6, for hard questions".
+    public static func row(_ choice: BrainChoice, in vault: Vault) -> String {
+        let words = label(choice, in: vault)
+        guard words != choice.kind.name, let size = ModelSizes.size(of: choice.model, choice.kind) else { return words }
+        return "\(words), \(SizeWords.goodFor(size))"
     }
 
     /// `label` in a word or two, for the chip in Ask's box, beside a symbol that says whether it
     /// leaves the device: "On device", "Claude Opus 5.5". VoiceOver still reads `label`.
     public static func shortLabel(_ choice: BrainChoice, in vault: Vault) -> String {
-        let several = models(for: choice.kind, in: vault).count > 1
+        let offered = models(for: choice.kind, in: vault)
+        let several = offered.count > 1
         return switch choice.kind {
         case .onDevice: "On device"
         case .privateCloud: "Private Cloud"
-        case .claude: several ? readable(choice.model) : "Claude"
-        case .openAI: several ? readable(choice.model) : "ChatGPT"
-        case .gemini: several ? readable(choice.model) : "Gemini"
+        case .claude: several ? name(choice.model, of: .claude, among: offered) : "Claude"
+        case .openAI: several ? name(choice.model, of: .openAI, among: offered) : "ChatGPT"
+        case .gemini: several ? name(choice.model, of: .gemini, among: offered) : "Gemini"
         case .ollama: several ? choice.model : "Ollama"
         }
     }
@@ -169,18 +196,21 @@ public enum BrainRouting {
     static func readable(_ model: String) -> String {
         var words: [String] = []
         var lastWasNumber = false
-        for part in model.split(separator: "-") {
+        for part in ModelPrices.withoutDate(ModelPrices.plainName(model)).split(separator: "-") {
             let isNumber = part.allSatisfy(\.isNumber)
             if isNumber, part.count > 2 { continue }
             if isNumber, lastWasNumber, let last = words.popLast() {
                 words.append("\(last).\(part)")
             } else {
-                words.append(part == "gpt" ? "GPT" : part.prefix(1).uppercased() + part.dropFirst())
+                words.append(written[String(part)] ?? (part.prefix(1).uppercased() + part.dropFirst()))
             }
             lastWasNumber = isNumber
         }
         return words.isEmpty ? model : words.joined(separator: " ")
     }
+
+    /// Names their companies write in their own way.
+    private static let written = ["gpt": "GPT", "chatgpt": "ChatGPT", "o1": "o1", "o3": "o3", "o4": "o4"]
 
     /// The other brains set up that could answer instead, after `tried` couldn't, one for each brain.
     /// Each uses its model under Standard, or else its starting model. Nothing is chosen for the

@@ -144,10 +144,11 @@ struct BrainRoutingTests {
     @Test func aBrainWithSeveralModelsOffersEach() {
         var vault = Self.vault(standard: .claude)
         vault.brain.model = "claude-opus-5"
-        #expect(BrainRouting.models(for: .claude, in: vault) == ["claude-opus-5", BrainKind.claude.defaultModel])
+        // The three sizes first, then the one in use.
+        #expect(BrainRouting.models(for: .claude, in: vault) == ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6", "claude-opus-5"])
         vault.setOfferedModels(["claude-haiku-5", "claude-opus-5"], for: .claude)
-        #expect(BrainRouting.models(for: .claude, in: vault) == ["claude-opus-5", BrainKind.claude.defaultModel, "claude-haiku-5"])
-        #expect(BrainRouting.label(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude (Anthropic), claude-haiku-5")
+        #expect(BrainRouting.models(for: .claude, in: vault) == ["claude-opus-5", "claude-haiku-5"], "The key isn't offered the rest")
+        #expect(BrainRouting.label(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude Haiku 5")
         #expect(BrainRouting.label(BrainChoice(kind: .onDevice), in: vault) == "Apple's on-device AI")
         // The chip in Ask's box has room for a word or two.
         #expect(BrainRouting.shortLabel(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude Haiku 5")

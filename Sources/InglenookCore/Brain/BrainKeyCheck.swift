@@ -40,7 +40,7 @@ public enum BrainKeyCheck {
         return request
     }
 
-    /// The models in a provider's answer that can hold a conversation, sorted by name.
+    /// The models in a provider's answer that can hold a conversation, the newest first. Ollama's are by name.
     public static func models(in data: Data, kind: BrainKind) -> [String] {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
         let names: [String]
@@ -50,20 +50,36 @@ public enum BrainKeyCheck {
         case .claude:
             names = (json["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
         case .openAI:
-            // The list also holds models for speech, images and embeddings, which can't answer in Ask.
-            let other = ["embedding", "whisper", "tts", "dall-e", "image", "audio", "realtime", "moderation", "transcribe"]
-            names = (json["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
-                .filter { id in !other.contains { id.contains($0) } }
+            names = (json["data"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }.filter { canAnswer($0, kind) }
         case .gemini:
             names = (json["models"] as? [[String: Any]] ?? []).compactMap { model -> String? in
                 guard let name = model["name"] as? String,
                       (model["supportedGenerationMethods"] as? [String] ?? []).contains("generateContent") else { return nil }
-                return name.hasPrefix("models/") ? String(name.dropFirst("models/".count)) : name
+                let id = name.hasPrefix("models/") ? String(name.dropFirst("models/".count)) : name
+                return canAnswer(id, kind) ? id : nil
             }
         case .ollama:
             names = (json["models"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
         }
-        return Array(Set(names.filter { !$0.isEmpty })).sorted()
+        let found = Array(Set(names.filter { !$0.isEmpty })).sorted()
+        return kind.usesYourKey ? BrainRouting.newestFirst(found) : found
+    }
+
+    /// The lists also hold models for speech, pictures, embeddings and the like, which can't answer in Ask, and some of
+    /// OpenAI's that are only for an address Ask doesn't use. By name, since neither list says it any other way.
+    static func canAnswer(_ id: String, _ kind: BrainKind) -> Bool {
+        let name = id.lowercased()
+        let other = ["embedding", "whisper", "tts", "dall-e", "image", "audio", "realtime", "moderation", "transcribe", "computer-use", "deep-research"]
+        guard !other.contains(where: { name.contains($0) }) else { return false }
+        let words = Set(name.split(whereSeparator: { $0 == "-" || $0 == "." || $0 == ":" }).map(String.init))
+        switch kind {
+        case .openAI:
+            return words.isDisjoint(with: ["sora", "babbage", "davinci", "instruct", "codex", "pro"])
+        case .gemini:
+            return words.isDisjoint(with: ["imagen", "veo", "lyria", "live", "robotics", "aqa", "banana"])
+        case .onDevice, .privateCloud, .claude, .ollama:
+            return true
+        }
     }
 
     /// What Settings says after a check that worked.

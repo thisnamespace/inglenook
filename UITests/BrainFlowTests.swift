@@ -488,7 +488,8 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'For each feature'")).firstMatch)
         let askRow = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Questions,'")).firstMatch
         reach(askRow)
-        reach(app.buttons["Claude (Anthropic)"].firstMatch)
+        // By name, with what it is good for.
+        reach(button(startingWith: "Claude Sonnet 5.6"))
         goBack()
         XCTAssertTrue(find(askRow))
         XCTAssertTrue(askRow.label.contains("Claude"), "Ask's brain was not set to Claude.")

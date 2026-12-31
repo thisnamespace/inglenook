@@ -249,13 +249,16 @@ struct BrainSettingsView: View {
                         set: { value in model.setStandardBrain { $0.model = value } }))
                         .plainInput()
                     // Filled by a check below, so a model's name needn't be typed from memory.
-                    let listed = offered.isEmpty ? model.vault.offeredModels(for: brain.kind) : offered
-                    if !listed.isEmpty {
+                    let known = brain.kind.usesYourKey ? BrainRouting.models(for: brain.kind, in: model.vault) : model.vault.offeredModels(for: brain.kind)
+                    let listed = known + offered.filter { !known.contains($0) }
+                    let names = BrainRouting.names(listed, of: brain.kind)
+                    if listed.contains(where: { $0 != brain.model }) {
                         Picker("From \(brain.kind.name)", selection: Binding(
                             get: { brain.model },
                             set: { value in model.setStandardBrain { $0.model = value } })) {
+                            // Part-way through being typed above.
                             if !listed.contains(brain.model) { Text(brain.model).tag(brain.model) }
-                            ForEach(listed, id: \.self) { Text($0).tag($0) }
+                            ForEach(listed, id: \.self) { Text(names[$0] ?? $0).tag($0) }
                         }
                     }
                 } header: {
@@ -484,7 +487,7 @@ struct FeatureBrainView: View {
             Section {
                 row("Standard, \(vault.brain.kind.name)", chosen: current == nil) { model.setBrain(nil, for: feature) }
                 ForEach(choices, id: \.self) { choice in
-                    row(BrainRouting.label(choice, in: vault), chosen: current == choice) { model.setBrain(choice, for: feature) }
+                    row(BrainRouting.row(choice, in: vault), chosen: current == choice) { model.setBrain(choice, for: feature) }
                 }
             } footer: {
                 FooterText(feature.summary + " " + footer)
