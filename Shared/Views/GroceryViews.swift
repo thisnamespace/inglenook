@@ -17,10 +17,17 @@ private struct InlineAddRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField(prompt, text: $text)
+            // Upright, so the prompt wraps at large text instead of being cut off.
+            TextField(prompt, text: $text, axis: .vertical)
                 .accessibilityLabel(fieldLabel)
                 .focused($focused)
                 .onSubmit(submit)
+                // It takes Return as a new line, so one typed at the end adds instead, as in `AddRow`.
+                .onChange(of: text) { _, new in
+                    guard new.last?.isNewline == true, !new.dropLast().contains(where: \.isNewline) else { return }
+                    text = String(new.dropLast())
+                    submit()
+                }
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button(action: submit) {
                     Image(systemName: "plus.circle.fill")

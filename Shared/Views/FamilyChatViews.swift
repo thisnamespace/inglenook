@@ -598,9 +598,9 @@ struct FamilyChatOptionForm: View {
                 Section {
                     TextField("Name, such as the red one", text: $draft.name, axis: .vertical)
                         .accessibilityIdentifier("option-name")
-                    TextField("Price, if you know it", text: $draft.price)
+                    TextField("Price, if you know it", text: $draft.price, axis: .vertical)
                     TextField("One line about it", text: $draft.line, axis: .vertical)
-                    TextField("Link, starting https://", text: $draft.link)
+                    TextField("Link, starting https://", text: $draft.link, axis: .vertical)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)

@@ -285,7 +285,7 @@ struct PantryItemEditor: View {
             Section {
                 TextField("Food", text: $name)
                     .accessibilityLabel("Food")
-                TextField("How much, if you know", text: $amount)
+                TextField("How much, if you know", text: $amount, axis: .vertical)
                     .accessibilityLabel("How much")
             } footer: {
                 FooterText("Such as 500 g, 2 tins or half.")

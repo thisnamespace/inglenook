@@ -50,8 +50,16 @@ struct AddPersonRows: View {
     private var typed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        TextField(prompt, text: $name)
+        // Upright, so a long name wraps at large text instead of being cut off.
+        TextField(prompt, text: $name, axis: .vertical)
+            .accessibilityLabel(prompt)
             .focused($typing)
+            // It takes Return as a new line, so one typed at the end puts the keyboard away instead.
+            .onChange(of: name) { _, new in
+                guard new.last?.isNewline == true else { return }
+                name = String(new.dropLast())
+                typing = false
+            }
         if asksAtOnce || !typed.isEmpty {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             layout {
