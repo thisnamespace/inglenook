@@ -1089,6 +1089,8 @@ final class AppModel {
     }
 
     func eraseEverything() {
+        // Anything ticked and waiting for its Undo time is written to Reminders now, as at a lock.
+        writeTicksNow()
         eraseStoredFiles()
         // A new vault key, so nothing sealed with the old one opens again. If the Keychain refuses,
         // the key is dropped and Inglenook locks: the next unlock makes a key for the empty vault,
@@ -1103,6 +1105,11 @@ final class AppModel {
             }
         }
         SitWithMeSession.shared.cancel()
+        AnswerSpeaker.shared.stop()
+        #if os(iOS)
+        PlainPaper.putAway()
+        #endif
+        stopSteps()
         clearOutsideNow()
         // Work that was waiting stops here, as at a lock, so nothing of what was erased is written into the new vault.
         lockWatch.locked()
@@ -1113,14 +1120,26 @@ final class AppModel {
         // Nothing from before the erase is left in memory either.
         ResultDesk.shared.putAway()
         pending = []
+        answerConsent(false)
+        answerCost(.notNow)
         outbound = nil
         finishOutbound()
         undone = []
+        skillResults = []
+        justKept = nil
+        splitDone = nil
+        helpTurn = nil
+        lastStar = nil
+        tidiedConversations = []
         unloggedSends = UnloggedSends()
         costs.forget()
         privateEnded = nil
         forgetPrivateChat()
         clearThread()
+        shieldReads.clear()
+        stickerDesk.clear()
+        homeLinkActivity.clear()
+        familyChatDesk.clear()
         movement.clear()
         awayWork.forget()
         collectionJob.clear()
@@ -1137,6 +1156,7 @@ final class AppModel {
         homeControl.clear()
         dayDesk.clear()
         askDraft = ""
+        askDraftPasted = false
         forgetReopened()
         connecting = ConnectingDesk()
         forgetTravel()
