@@ -110,6 +110,17 @@ extension View {
         modifier(LookRows())
     }
 
+    /// On a sheet of rows that opens at half the screen. At that height iOS draws the sheet as glass, and what it is over
+    /// showed through the rows, and their words failed contrast: home's teal Talk bar and cards under What Home shows (29 Dec
+    /// 2026). The choices at a spending limit, over the page that asked, failed the same way on an iPad (31 Dec 2026).
+    func solidSheet() -> some View {
+        #if os(iOS)
+        presentationBackground { Brand.page }
+        #else
+        self
+        #endif
+    }
+
     /// Once, at the root of the app, inside the model's environment.
     func lookRoot() -> some View {
         modifier(LookRoot())
