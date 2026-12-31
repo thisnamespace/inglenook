@@ -82,8 +82,10 @@ extension SearchShield {
 
     /// The text with health words that describe a person taken out, and whether one that describes
     /// a place or a product stayed, in which case who it is for must go too.
+    private static let healthRegex = try? NSRegularExpression(pattern: healthPattern, options: [.caseInsensitive])
+
     static func removingHealth(from text: String) -> (text: String, removed: Bool, keptDescribing: Bool) {
-        guard let regex = try? NSRegularExpression(pattern: healthPattern, options: [.caseInsensitive]) else { return (text, false, false) }
+        guard let regex = healthRegex else { return (text, false, false) }
         var result = text
         var removed = false, kept = false
         for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
