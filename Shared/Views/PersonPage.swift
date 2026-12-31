@@ -94,7 +94,7 @@ struct PersonPage: View {
             .accessibilityIdentifier("person-clothes")
         }
         if model.mayKeepFirsts {
-            NavigationLink { PersonMomentsPage(person: child) } label: { PlaceRow("Firsts and stories", systemImage: "book.pages") }
+            NavigationLink { PersonMomentsPage(person: child) } label: { PlaceRow("Firsts and stories", systemImage: "flag") }
                 .accessibilityIdentifier("person-firsts")
             let waiting = model.vault.firsts.waiting().filter { $0.childID == nil || $0.childID == child.id }.count
             NavigationLink { QuestionsView(who: nil) } label: {
@@ -194,7 +194,7 @@ private struct PersonFoodPage: View {
                         NavigationLink { EatsElsewhereView(person: person.id) } label: { ValueRow("Eats elsewhere", value: count == 0 ? "No" : "\(count)") }
                             .accessibilityIdentifier("person-eats-elsewhere")
                     } footer: {
-                        TipText("Meals they have at nursery, school or work each week. The family meal is planned without them.")
+                        TipText("The family meal is planned without them.")
                     }
                     .lookRows()
                 }

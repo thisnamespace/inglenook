@@ -95,7 +95,7 @@ struct EventRow: View {
                     Text(place).font(.subheadline).foregroundStyle(Brand.inkMuted)
                 }
                 if let made = model.vault.madeByAI.made(calendarItem: event.id) { AIMark(item: made) }
-                if onlyMe { Label("Only me", systemImage: "lock").font(.subheadline).foregroundStyle(Brand.inkMuted) }
+                if onlyMe { Label("Only me", systemImage: "eye.slash").font(.subheadline).foregroundStyle(Brand.inkMuted) }
                 if let clash {
                     // Said in words; the colour and the symbol only support it.
                     Label {

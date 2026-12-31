@@ -13,7 +13,7 @@ public enum HouseFeature: String, CaseIterable, Sendable, Hashable, Identifiable
         case .shopping: "Shopping list"
         case .bills: "Bills and renewals"
         case .money: "Money"
-        case .chores: "Chores and stars"
+        case .chores: "Chore stars"
         case .daysOut: "Days out"
         case .collections: "Collections"
         case .gifts: "Gift ideas"

@@ -37,7 +37,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .meals: "Meals"
         case .shopping: "Shopping list"
         case .house: "The house"
-        case .stars: "Chores and stars"
+        case .stars: "Chore stars"
         case .firsts: "Firsts and questions"
         case .collections: "Collections"
         case .daysOut: "Days out"
