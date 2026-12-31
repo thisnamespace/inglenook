@@ -11,7 +11,7 @@ final class PrivacyFlowTests: FlowTestCase {
         openSettings("ai")
         choose("Claude (Anthropic)", for: "AI")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
-        app.buttons["Save key"].firstMatch.tap()
+        reach(app.buttons["Save key"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         snap("Claude chosen with a key")
         openSettings("privacy")
