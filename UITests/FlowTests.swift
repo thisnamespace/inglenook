@@ -1654,7 +1654,8 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(picker("Calendar", showing: "Sam's calendar").waitForExistence(timeout: 5), "Sam didn't pick Sam's calendar.")
         snap("Who picked Sam's calendar")
 
-        choose("Ella's calendar (Ella)", for: "Calendar")
+        // With its comma: the Calendar tab is a button behind the form.
+        choose("Ella's calendar (Ella)", for: "Calendar, ")
         XCTAssertTrue(picker("Who", showing: "Ella").waitForExistence(timeout: 5), "Ella's calendar didn't show Ella under Who.")
 
         choose("Everyone", for: "Who")
