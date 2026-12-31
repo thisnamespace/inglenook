@@ -104,7 +104,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .meals: "dinner lunch recipes food cooking portions diet"
         case .shopping: "groceries buy list shop"
         case .house: "washing laundry bins filter clothes sizes running low"
-        case .stars: "stickers rewards children kids jobs"
+        case .stars: "chores stickers rewards children kids jobs"
         case .firsts: "child kids baby milestones health visitor doctor nursery"
         case .collections: "toys books stickers cards sets"
         case .daysOut: "trips outings places packing budget"
