@@ -77,7 +77,7 @@ struct MovementTests {
         #expect(Set(opening) == ["AppModel+Movement.swift", "AppModel+Connections.swift", "AppModel.swift"])
         let grant = try #require(OutsideClearingSourceTests.body(of: "func saveGrant(", in: OutsideClearingSourceTests.source(OutsideClearingSourceTests.model)))
         #expect(grant.contains("openMovement([id])"))
-        let run = try #require(OutsideClearingSourceTests.body(of: "func switchOn(", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+Connections.swift")))
+        let run = try #require(OutsideClearingSourceTests.body(of: "func ask(", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+Connections.swift")))
         #expect(run.contains("openMovement(kinds)"))
     }
 

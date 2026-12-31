@@ -97,7 +97,8 @@ enum SettingsScreen: Hashable {
     /// Family, where the search finds every screen. `whatiuse`, or `setupguide` as it was, is the set-up over Help, as the sheet it
     /// is, with "-InglenookSeedUse days,meals" for what was chosen, or "-InglenookSetUpAt connect" or "done" for its later pages.
     case findSetting, whatIUse
-    /// "Switch on several". Add "-InglenookSeedConnected" for how it went, or "-InglenookSeedConnected part" for part-way.
+    /// "Switch on several". Add "-InglenookSeedConnected" for how it went, or "-InglenookSeedConnected part" for part-way,
+    /// or "-InglenookSeedConnected unanswered" for one nobody answered about.
     case switchOnSeveral
     /// Whose each calendar and list is, with "-InglenookSeedConnected" for some, and where home is.
     case calendarsAndLists, homePlace

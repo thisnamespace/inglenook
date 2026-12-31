@@ -443,7 +443,10 @@ final class AppModel {
                 startingPlace = asked.place == .you ? .you : nil
             }
             // "-InglenookSeedConnected" is several sources just switched on together (`ConnectingSeed`).
-            if ConnectingSeed.isOn { connecting = ConnectingSeed.desk }
+            if ConnectingSeed.isOn {
+                connecting = ConnectingSeed.desk
+                vault = ConnectingSeed.vault(vault)
+            }
             // "-InglenookSeedSetUp" is the set-up gone through: three invented people, calendars and
             // reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }

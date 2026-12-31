@@ -28,7 +28,7 @@ struct WhatIUseView: View {
                     }
                 }
             }
-            .switchOnBar(count: page == .connect && model.connecting.progress == nil ? choice.ticks.count : 0, identifier: "use-switch-on") {
+            .switchOnBar(count: page == .connect && model.connecting.progress == nil ? choice.count : 0, identifier: "use-switch-on") {
                 switchOn(model.vault.whatIUse.toList(model.vault.policy))
             }
             // A new list for each page, so it opens at the top.
@@ -38,8 +38,13 @@ struct WhatIUseView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            // On every page. What was chosen is kept, to carry on with from Home.
-            .wayOut(.close)
+            // The question on each page is its title, so the bar says nothing over it.
+            .toolbar(removing: .title)
+            // On every page. What was chosen is kept, to carry on with from Home. Nothing more is asked once it is closed.
+            .wayOut(.close, holdsSwipe: model.connecting.progress != nil) {
+                model.stopSwitchingOn()
+                dismiss()
+            }
             .toolbar {
                 if page == .choose {
                     ToolbarItem(placement: .confirmationAction) {
@@ -170,12 +175,12 @@ struct WhatIUseView: View {
         .listRowBackground(Color.clear)
         .lookRows()
         if let outcome = model.connecting.outcome { ConnectOutcomeSections(outcome: outcome) }
-        let left = model.vault.whatIUse.leftOff(model.vault.policy).filter { model.connecting.outcome?.refused.contains($0) != true }
+        // What came of one just asked for is said above, once.
+        let said = model.connecting.outcome?.now(model.vault.policy).said ?? []
+        let left = ConnectionRun.named(model.vault.whatIUse.leftOff(model.vault.policy).filter { !said.contains($0) })
         if !left.isEmpty {
             Section {
-                ForEach(left, id: \.self) { id in
-                    SourceSettingsLink(id: id) { ValueRow(ConnectionRun.name(of: id), value: "Not now") }
-                }
+                ForEach(left) { ConnectOffRow($0, value: "Not now") }
             } footer: {
                 FooterText("It isn't asked about again.")
             }
@@ -340,6 +345,7 @@ struct WhatIUseSettingsRow: View {
             SettingsRow("Change what I use", value: chosen.map { "\($0.count) of \(HelpArea.allCases.count)" } ?? "Everything",
                         systemImage: "checkmark.square", tint: .accentColor)
                 .foregroundStyle(Color.primary)
+                .opensRow()
         }
         .accessibilityIdentifier("settings-what-i-use")
         .sheet(isPresented: $opens) { WhatIUseView().talksInFront() }

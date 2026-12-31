@@ -6,7 +6,7 @@ import InglenookCore
 extension AppModel {
     /// Past the list of what Inglenook may use, whatever was ticked. Nothing on it is asked about again.
     func passConnections(_ list: [ConnectorID]) {
-        update { $0.passConnections(list, refused: connecting.outcome?.refused ?? []) }
+        update { $0.passConnections(list, refused: connecting.outcome?.notByChoice ?? []) }
     }
 
     /// The end of the short set-up, on a first run or later.

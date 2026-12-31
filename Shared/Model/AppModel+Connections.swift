@@ -1,5 +1,10 @@
 import Foundation
 import InglenookCore
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
 
 // Several sources switched on together (Michael, 30 Dec 2026). What is asked and in what order is `ConnectionRun`, in
 // InglenookCore. Each tick was the person's own yes, iOS still asks for each, and nothing is switched on that wasn't
@@ -17,6 +22,11 @@ struct ConnectingDesk: Equatable {
 
     var progress: Progress?
     var outcome: ConnectionOutcome?
+}
+
+/// The answer to one step, once it has come.
+@MainActor private final class StepAsked {
+    var came: ConnectionOutcome?
 }
 
 extension AppModel {
@@ -38,40 +48,76 @@ extension AppModel {
         ConnectionRun(ticked: ticked, addsToo: addsToo, policy: vault.policy, knowsHome: knowsHome, startsFromHere: vault.travel.start == .currentLocation)
     }
 
-    /// Asks for each in turn, saving it as it is answered, and reads everything again once at the end. A lock part-way
-    /// keeps what was answered, and the list opens again on what is left.
+    /// Asks for each in turn, saving it as it is answered, and reads everything again once at the end. One nobody answers
+    /// is left and said so at the end (`ConnectionWait`). A lock part-way keeps what was answered, and the list opens again
+    /// on what is left.
     /// - Parameter answered: called once the last prompt is answered, before anything is read.
     func switchOn(_ run: ConnectionRun, answered: () -> Void = {}) async {
         guard state == .unlocked, connecting.progress == nil, !run.steps.isEmpty else { return }
         let mark = openMark
         var outcome = ConnectionOutcome()
         for (index, step) in run.steps.enumerated() {
-            connecting = ConnectingDesk(progress: .init(number: index + 1, count: run.steps.count, title: step.title))
-            var problem: String?
-            var isHealth = false
-            switch step {
-            case .source: break
-            case .health(let kinds):
-                isHealth = true
-                problem = await openMovement(kinds)
-            case .location:
-                // A no only means someone types where home is, so what was ticked still goes on.
-                if !isUITest { _ = await locationFinder.allow() }
+            let progress = ConnectingDesk.Progress(number: index + 1, count: run.steps.count, title: step.title)
+            connecting = ConnectingDesk(progress: progress)
+            let asking = StepAsked()
+            // On its own, so an answer that comes late is still saved.
+            Task { asking.came = await ask(step, in: run) }
+            var wait = ConnectionWait(for: step)
+            while asking.came == nil {
+                try? await Task.sleep(for: .milliseconds(100))
+                // Locked, or closed part-way (`stopSwitchingOn`).
+                guard stillOpen(mark), connecting.progress == progress else { return }
+                if asking.came == nil, wait.isOver(after: 0.1, isInFront: Self.isInFront) { break }
             }
-            guard stillOpen(mark) else { return }
-            for id in step.sources {
-                if let problem {
-                    outcome.add(id, isOn: false, problem: problem)
-                    continue
-                }
-                guard await saveGrant(run.grant(for: id, from: vault.policy), for: id, asked: isHealth) else { return }
-                outcome.add(id, isOn: vault.policy.grant(for: id).access > .off)
-            }
+            if let came = asking.came { outcome.add(came) } else { outcome.addUnanswered(step.sources) }
         }
         outcome.needsHome = !knowsHome && outcome.on.contains { ConnectionRun.placeKinds.contains($0) }
         connecting = ConnectingDesk(outcome: outcome)
         answered()
         await refresh()
+    }
+
+    /// Closed part-way: nothing more is asked, and what was answered stays.
+    func stopSwitchingOn() {
+        guard connecting.progress != nil else { return }
+        connecting = ConnectingDesk()
+        Task { await refresh() }
+    }
+
+    /// One step: what it covers, asked for and saved.
+    private func ask(_ step: ConnectionRun.Step, in run: ConnectionRun) async -> ConnectionOutcome {
+        let mark = openMark
+        var outcome = ConnectionOutcome()
+        var problem: String?
+        var isHealth = false
+        switch step {
+        case .source: break
+        case .health(let kinds):
+            isHealth = true
+            problem = await openMovement(kinds)
+        case .location:
+            // A no only means someone types where home is, so what was ticked still goes on.
+            if !isUITest { _ = await locationFinder.allow() }
+        }
+        guard stillOpen(mark) else { return outcome }
+        for id in step.sources {
+            if let problem {
+                outcome.add(id, isOn: false, problem: problem)
+                continue
+            }
+            guard await saveGrant(run.grant(for: id, from: vault.policy), for: id, asked: isHealth) else { return outcome }
+            outcome.add(id, isOn: vault.policy.grant(for: id).access > .off)
+        }
+        return outcome
+    }
+
+    /// Whether Inglenook is the app in front, with none of iOS's prompts over it.
+    private static var isInFront: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .active
+        #else
+        NSApplication.shared.isActive
+        #endif
     }
 
     /// The titles of the calendars and lists that may be read, by id, to find people in. Read live and kept nowhere.
@@ -89,14 +135,16 @@ extension AppModel {
 
 #if DEBUG
 /// "-InglenookSeedConnected" is a run just over: some on, one iOS said no to, a home to say, and calendars named after
-/// people. "-InglenookSeedConnected part" is one part-way. Invented, in a UI test's throwaway vault only (rule 7).
+/// people. Those that are on are switched on. "-InglenookSeedConnected part" is one part-way, and "unanswered" one where
+/// nobody answered about Reminders. Invented, in a UI test's throwaway vault only (rule 7).
 enum ConnectingSeed {
     private static var arguments: [String] { ProcessInfo.processInfo.arguments }
     static var isOn: Bool { arguments.contains("-InglenookUITestMode") && arguments.contains("-InglenookSeedConnected") }
-    private static var isPart: Bool {
+    private static func says(_ word: String) -> Bool {
         guard let flag = arguments.firstIndex(of: "-InglenookSeedConnected"), arguments.indices.contains(flag + 1) else { return false }
-        return arguments[flag + 1] == "part"
+        return arguments[flag + 1] == word
     }
+    private static var isPart: Bool { says("part") }
 
     static var titles: [String: String]? {
         guard isOn else { return nil }
@@ -106,10 +154,22 @@ enum ConnectingSeed {
     static var desk: ConnectingDesk {
         guard !isPart else { return ConnectingDesk(progress: .init(number: 2, count: 5, title: "Reminders")) }
         var outcome = ConnectionOutcome()
-        for id in [ConnectorID.calendar, .reminders, .healthSteps, .weather] { outcome.add(id, isOn: true) }
+        for id in [ConnectorID.calendar, .healthSteps, .healthWeight, .weather] { outcome.add(id, isOn: true) }
+        if says("unanswered") { outcome.addUnanswered([.reminders]) } else { outcome.add(.reminders, isOn: true) }
         outcome.add(.photos, isOn: false)
         outcome.needsHome = true
         return ConnectingDesk(outcome: outcome)
+    }
+
+    /// What the last page says is on is on.
+    static func vault(_ vault: Vault) -> Vault {
+        var vault = vault
+        for id in desk.outcome?.on ?? [] {
+            var grant = vault.policy.grant(for: id)
+            grant.access = max(grant.access, .read)
+            vault.policy.set(grant, for: id)
+        }
+        return vault
     }
 }
 #endif
