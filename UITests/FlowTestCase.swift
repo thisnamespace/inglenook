@@ -94,7 +94,11 @@ class FlowTestCase: XCTestCase {
         let topBar = navigationBar.exists ? navigationBar.frame : .null
         // Contrast is judged only on what is wholly between the bars, clear of both.
         let window = app.windows.firstMatch.frame
-        let top = topBar.isNull ? window.minY : topBar.maxY
+        // Calendar's Day, Week and Everyone stands on its own ground under the bar, with 8 points below it, and what
+        // has scrolled under that can't be seen. One behind a sheet covers nothing in the sheet.
+        let picker = app.descendants(matching: .any)["calendar-show"].firstMatch
+        let pickerFoot = picker.exists && picker.isHittable ? picker.frame.maxY + 8 : window.minY
+        let top = max(topBar.isNull ? window.minY : topBar.maxY, pickerFoot)
         let bottom = tabGlass.isNull ? window.maxY : tabGlass.minY
         let clear = CGRect(x: window.minX, y: top, width: window.width, height: max(0, bottom - top))
         // The box you type in floats over the conversation, taller than the edge above, and has an audit of its own.
@@ -359,12 +363,22 @@ class FlowTestCase: XCTestCase {
         from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: distance > 0 ? start - share : start + share)))
     }
 
+    /// Asking XCTest whether a row with no place on screen can be tapped can fail the test ("Activation point invalid"),
+    /// as with a row a list has made ahead of the scroll. So its place is looked at first. One taller than the screen
+    /// counts while it covers the middle, with its own middle off it.
+    @MainActor
+    private func hasPlaceOnScreen(_ element: XCUIElement) -> Bool {
+        let frame = element.frame, screen = app.frame
+        guard frame.width > 0, frame.height > 0, screen.intersects(frame) else { return false }
+        return (frame.midY < screen.maxY || frame.minY < screen.midY) && (frame.midY > screen.minY || frame.maxY > screen.midY)
+    }
+
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
     /// where a tap or swipe would land on the bar instead.
     @MainActor
     func find(_ element: XCUIElement, swipes: Int = 5) -> Bool {
         func inReach() -> Bool {
-            guard element.exists, element.isHittable, !isUnderTheTop(element) else { return false }
+            guard element.exists, hasPlaceOnScreen(element), element.isHittable, !isUnderTheTop(element) else { return false }
             let bar = app.tabBars.firstMatch
             // A tab bar behind a sheet covers nothing in the sheet: Sit with me's Start is in a
             // bar at the sheet's foot, lower than the tab bar it hides.
