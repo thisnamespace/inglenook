@@ -120,4 +120,10 @@ struct StreamedAnswerTests {
         let plain = "The address is 12 Mill Lane. The movie starts at six. There's a reminder to buy fish food."
         #expect(shown(plain, finished: true) == plain)
     }
+
+    @Test func anAnswerThatCanChangeNothingShowsEachWholeSentence() {
+        let recipe = PartialReply(words: "Put the pan on. Now add the onions. Set a ti", finished: false)
+        #expect(StreamedWords.safe(recipe, canChange: false) == "Put the pan on. Now add the onions.")
+        #expect(StreamedWords.safe(recipe) == "")
+    }
 }
