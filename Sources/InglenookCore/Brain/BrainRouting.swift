@@ -229,9 +229,15 @@ extension BrainRouting {
             return error.code == .timedOut ? "\(name) took too long to answer." : "\(name) can't be reached. Check the connection."
         default:
             // An error with no words of its own is only a type and a number.
-            return (error as? LocalizedError)?.errorDescription
-                ?? (error as NSError).userInfo[NSLocalizedDescriptionKey] as? String
-                ?? "\(name) couldn't answer. Try again in a moment."
+            let words = (error as? LocalizedError)?.errorDescription ?? (error as NSError).userInfo[NSLocalizedDescriptionKey] as? String
+            if let words, !isOnlyANumber(words) { return words }
+            return "\(name) couldn't answer. Try again in a moment."
         }
+    }
+
+    /// iOS's own line for an error that says nothing, which can come as if it were the error's words:
+    /// "The operation couldn't be completed. (Example.Problem error 3.)"
+    private static func isOnlyANumber(_ words: String) -> Bool {
+        words.range(of: #"\([A-Za-z0-9_.]+ error -?[0-9]+\.\)$"#, options: .regularExpression) != nil
     }
 }

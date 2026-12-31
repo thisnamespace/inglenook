@@ -115,11 +115,15 @@ private struct MailSenderRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(sender.name)
-            HostRow(host: sender.domain).font(.footnote).foregroundStyle(Brand.inkMuted)
-            Text("\(sender.provenance), \(sender.addedAt.formatted(date: .abbreviated, time: .omitted))")
-                .font(.footnote)
-                .foregroundStyle(Brand.inkMuted)
+            // Read together, so an address is never heard with nobody's name to it.
+            VStack(alignment: .leading, spacing: 4) {
+                Text(sender.name)
+                HostRow(host: sender.domain).font(.footnote).foregroundStyle(Brand.inkMuted)
+                Text("\(sender.provenance), \(sender.addedAt.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+            }
+            .accessibilityElement(children: .combine)
             DangerButton("Delete", sharesRow: true) { model.removeMailSender(sender.id) }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Delete \(sender.name)")

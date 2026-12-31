@@ -37,8 +37,16 @@ private struct MoneyCovered: ViewModifier {
         content
             .opacity(covers ? 0 : 1)
             .allowsHitTesting(!covers)
+            // While it is covered the page gives VoiceOver no rows, a list's included, and the cover is the only thing there.
+            .accessibilityElement(children: covers ? .ignore : .contain)
             .accessibilityHidden(covers)
-            .overlay { if covers { MoneyCover { sheet = .unlock } } }
+            .overlay {
+                if covers {
+                    MoneyCover { sheet = .unlock }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(.isModal)
+                }
+            }
             .onAppear { covering.seen(locked: model.moneyIsLocked) }
             .onChange(of: model.moneyIsLocked) { _, locked in
                 covering.seen(locked: locked)

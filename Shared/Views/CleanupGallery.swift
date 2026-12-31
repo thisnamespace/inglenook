@@ -47,8 +47,10 @@ struct SelectAllButton: View {
 
     var body: some View {
         let all = !ids.isEmpty && Set(ids).isSubset(of: chosen)
-        Button(all ? "Deselect all" : "Select all") {
+        Button {
             if all { chosen.subtract(ids) } else { chosen.formUnion(ids) }
+        } label: {
+            Text(all ? "Deselect all" : "Select all").tapHeight()
         }
         .buttonStyle(.borderless)
     }

@@ -17,6 +17,9 @@ struct CollectionTableView<Actions: View>: View {
         Table(items.map(CollectionTableRow.init).sorted(using: order), selection: $chosen, sortOrder: $order) {
             TableColumn("Picture") { row in
                 CollectionSquare(item: row.item, corner: 8, longestSide: 160, badges: false).frame(width: 40, height: 40)
+                    // A table gives VoiceOver every cell, so this one says what it is and not the letter drawn in its place.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.item.picture == nil ? "No picture" : "Picture")
             }
             .width(64)
             TableColumn("Name", sortUsing: CollectionOrder(column: .name)) { row in
@@ -37,6 +40,8 @@ struct CollectionTableView<Actions: View>: View {
             .width(min: 60, ideal: 90)
             TableColumn("Price", sortUsing: CollectionOrder(column: .price)) { row in
                 Text(row.price).monospacedDigit().foregroundStyle(Color.primary)
+                    // With what it is, as VoiceOver reads each cell by itself.
+                    .accessibilityLabel(row.price.isEmpty ? "" : "Price \(row.price)")
             }
             .width(min: 60, ideal: 80)
             TableColumn("Note", sortUsing: CollectionOrder(column: .note)) { row in
