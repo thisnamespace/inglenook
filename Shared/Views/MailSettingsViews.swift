@@ -3,6 +3,7 @@ import SwiftUI
 
 /// What Settings, Connections, Gmail adds under the usual rows: who is signed in, with Sign out, the two
 /// screens, the senders to look out for, and the approval for archiving (rule 6: all of it to see and delete).
+/// That a build isn't set up for it is said beside the choice it turns off (`MailNotSetUpRow`).
 struct MailSourceSections: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""
@@ -13,12 +14,7 @@ struct MailSourceSections: View {
     var body: some View {
         let state = model.mailState
         if state == .notSetUp || state == .off { SimplerThanGmailSection() }
-        if state == .notSetUp {
-            Section {
-                NoticeRow("Not set up in this build. Gmail needs a sign-in client from Google, so it can't be switched on here.")
-            }
-            .lookRows()
-        } else {
+        if state != .notSetUp {
             account(state)
             if state == .on {
                 Section {
@@ -156,6 +152,17 @@ struct MailKnownSection: View {
                 FooterText("The sign-in, the senders you listed, and a number for each email you dealt with. Never what an email says or who sent it.")
             }
             .lookRows()
+        }
+    }
+}
+
+/// Under "Inglenook may", in a build with no Google client id: why the choice can't be made.
+struct MailNotSetUpRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.mailState == .notSetUp {
+            NoticeRow("Not set up in this build. Gmail needs a sign-in client from Google, so it can't be switched on here.")
         }
     }
 }

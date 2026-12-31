@@ -288,12 +288,65 @@ class FlowTestCase: XCTestCase {
         day.tap()
     }
 
+    /// Where a page's own bar ends, on an iPhone. A row with its middle above this gives its tap to the bar.
+    private static let topBar: CGFloat = 116
+
+    /// A row the scroll carried under the bar at the top.
+    @MainActor
+    private func isUnderTheTop(_ element: XCUIElement) -> Bool {
+        guard element.elementType == .button else { return false }
+        let frame = element.frame
+        return frame.height > 0 && frame.width > app.frame.width / 2 && frame.midY < Self.topBar
+    }
+
+    /// A row the keyboard, the bar with the conversation or the tab bar covers.
+    @MainActor
+    private func isUnderTheFoot(_ element: XCUIElement) -> Bool {
+        let frame = element.frame
+        guard frame.height > 0, frame.minY < app.frame.height else { return false }
+        let foot = app.buttons["home-conversation"].firstMatch, bar = app.tabBars.firstMatch
+        let edge: CGFloat
+        if app.keyboards.firstMatch.exists {
+            edge = app.keyboards.firstMatch.frame.minY
+        } else if foot.exists, foot.isHittable {
+            edge = foot.frame.minY
+        } else if bar.exists, bar.isHittable {
+            edge = bar.frame.minY
+        } else {
+            return false
+        }
+        return frame.maxY > edge
+    }
+
+    /// How far a row has to go to be in the middle of the screen, when it is just past either end: above zero is down the
+    /// screen. Nil for one that is on show, or so far off that a whole swipe is right.
+    @MainActor
+    private func distanceToReach(_ element: XCUIElement) -> CGFloat? {
+        let frame = element.frame, height = app.frame.height
+        guard frame.height > 0 else { return nil }
+        let isAbove = isUnderTheTop(element) || frame.maxY < height * 0.15 || (frame.midY < Self.topBar && !element.isHittable)
+        guard isAbove || isUnderTheFoot(element) || frame.minY >= height else { return nil }
+        let distance = frame.midY - height * 0.45
+        return abs(distance) < height * 1.3 ? distance : nil
+    }
+
+    /// Moves the list that far, or as far as one drag goes, up or down its left margin. A whole swipe carries a row that
+    /// is nearly in reach past the other end, and the next one brings it back to where it was.
+    @MainActor
+    private func drag(by distance: CGFloat) {
+        let height = app.frame.height, isTyping = app.keyboards.firstMatch.exists
+        let share = min(abs(distance) / height, isTyping ? 0.25 : 0.45)
+        let start: CGFloat = distance > 0 ? (isTyping ? 0.5 : 0.72) : 0.3
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start))
+        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: distance > 0 ? start - share : start + share)))
+    }
+
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
     /// where a tap or swipe would land on the bar instead.
     @MainActor
     func find(_ element: XCUIElement, swipes: Int = 5) -> Bool {
         func inReach() -> Bool {
-            guard element.exists, element.isHittable else { return false }
+            guard element.exists, element.isHittable, !isUnderTheTop(element) else { return false }
             let bar = app.tabBars.firstMatch
             // A tab bar behind a sheet covers nothing in the sheet: Sit with me's Start is in a
             // bar at the sheet's foot, lower than the tab bar it hides.
@@ -318,16 +371,16 @@ class FlowTestCase: XCTestCase {
             }
             return true
         }
-        var done = 0
+        var done = 0, drags = 0
         while !(element.waitForExistence(timeout: 3) && inReach()) && done < swipes {
-            // Under the keyboard: a short drag up the left margin, so it stops between the top and
-            // the keyboard. A whole swipe carries it past the top, and back down puts it under again.
-            let keyboard = app.keyboards.firstMatch
-            if element.exists, keyboard.exists, element.frame.maxY > keyboard.frame.minY {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
-                from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)))
-            // Already scrolled past, as after putting the keyboard away: back down the list, not further on.
-            } else if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
+            // Just past either end, or covered by a bar or the keyboard: only as far as it has to go.
+            if drags < 6, element.exists, let distance = distanceToReach(element) {
+                drag(by: distance)
+                drags += 1
+                continue
+            }
+            // Already scrolled far past, as after putting the keyboard away: back down the list, not further on.
+            if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
                 app.swipeDown()
             } else {
                 app.swipeUp()

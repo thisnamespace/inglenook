@@ -420,8 +420,9 @@ final class BrainFlowTests: FlowTestCase {
     func startSittingWithTheBrain(_ task: String) {
         open("Home")
         reach(app.buttons["Sit with me"].firstMatch)
-        type(task, into: app.textFields.firstMatch)
-        hideKeyboard()
+        // Return puts the keyboard away.
+        type(task + "\n", into: app.textFields.firstMatch)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return left the keyboard up.")
         choose("Spoken lines and the AI", for: "During the session")
         reach(app.buttons["Start"].firstMatch)
         XCTAssertTrue(app.buttons["I've finished"].firstMatch.waitForExistence(timeout: 5), "The session didn't start.")

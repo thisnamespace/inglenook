@@ -487,6 +487,8 @@ private struct FamilyChatOptionCard: View {
         if let chosenBy = option.chosenBy {
             Label("\(chosenBy) said: we're getting this one", systemImage: "checkmark.seal")
                 .fontWeight(.semibold)
+            // Over the buttons: under them it was behind the box you write in.
+            if let done { NoticeRow(done, kind: .note) }
             Button("Add to my shopping list", systemImage: "cart.badge.plus") { done = model.addToShopping(option) }
                 .accessibilityIdentifier("family-chat-shopping")
             let collections = model.vault.collections.collections
@@ -498,7 +500,6 @@ private struct FamilyChatOptionCard: View {
                 }
             }
             Button("Make me a reminder", systemImage: "bell.badge") { done = model.remind(about: option) }
-            if let done { NoticeRow(done, kind: .note) }
             Button("Undo, we're still deciding", systemImage: "arrow.uturn.backward") {
                 done = nil
                 problem = model.choose(nil, in: chatID)

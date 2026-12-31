@@ -48,7 +48,8 @@ struct SitWithMeView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.close)
+            // Pulling the list down to put the keyboard away doesn't close it with a task typed.
+            .wayOut(.close, holdsSwipe: session.phase == .idle && !task.isEmpty)
             // Start is the one prominent button, and stays in reach under the form. A bar, so the
             // form fades out under it and a row never shows through beside the button.
             .safeAreaBar(edge: .bottom) {

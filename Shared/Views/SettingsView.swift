@@ -704,6 +704,7 @@ struct ConnectorView: View {
                 // The value in the muted ink, so Off reads as a choice and not as switched off.
                 .tint(Brand.inkMuted)
                 .disabled(!ready)
+                if manifest.id == .gmail { MailNotSetUpRow() }
             } footer: {
                 FooterText(PrivacyLines.accessFooter(for: manifest))
             }

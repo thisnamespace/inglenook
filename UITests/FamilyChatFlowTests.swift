@@ -65,6 +65,7 @@ extension FlowTests {
         XCTAssertTrue(app.buttons["You like it"].firstMatch.waitForExistence(timeout: 5), "It wasn't liked.")
         reach(app.buttons["family-chat-choose"].firstMatch)
         reach(app.buttons["family-chat-shopping"].firstMatch)
+        // Said over the button just tapped, in view of it.
         XCTAssertTrue(text(containing: "On your shopping list").waitForExistence(timeout: 5), "It isn't on the list.")
         snap("An option chosen")
         reach(app.buttons["Undo, we're still deciding"].firstMatch)

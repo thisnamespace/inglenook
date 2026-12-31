@@ -792,11 +792,19 @@ struct HouseFormScreen: View {
     let form: Which
     @State private var showing = false
 
+    private var chore: FamilyReminder? { model.reminders.first { $0.id == "seed-bins" } }
+
     var body: some View {
         HouseView()
             .task {
                 // A sheet opened as the tabs appear is sometimes dropped.
                 try? await Task.sleep(for: .seconds(0.7))
+                // On a slow Mac the chore isn't read yet, and the form would open as a new reminder.
+                var tries = 0
+                while form == .turns, chore == nil, tries < 100, !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    tries += 1
+                }
                 showing = true
             }
             .sheet(isPresented: $showing) {
@@ -804,7 +812,7 @@ struct HouseFormScreen: View {
                     switch form {
                     case .replace: ReplaceForm(item: model.vault.house.replacing.first, idea: .waterFilter)
                     case .bins: BinsForm()
-                    case .turns: ReminderEditorView(seed: ReminderSeed(existing: model.reminders.first { $0.id == "seed-bins" }))
+                    case .turns: ReminderEditorView(seed: ReminderSeed(existing: chore))
                     }
                 }
                 .talksInFront()
