@@ -700,6 +700,8 @@ struct HomeVisitCard: View {
     let card: HomeCard?
     /// For a home with visitors off it: only a visit with an allergy to say.
     let warningsOnly: Bool
+    /// At night it only says so. What to have in is on the page a tap opens.
+    let isQuiet: Bool
     /// What the last tap did, in the card's place.
     @State private var done: String?
 
@@ -726,7 +728,7 @@ struct HomeVisitCard: View {
                             done = nil
                             model.update { $0.putAwayVisit(plan.id) }
                         }]) {
-            if let words = plan.addWords {
+            if !isQuiet, let words = plan.addWords {
                 Button(words) { done = model.getReady(plan.id, adding: plan.toAdd, eating: plan.visit.eating) }
                     .accessibilityLabel("\(words) to the shopping list")
                     .accessibilityIdentifier("home-visit-add")

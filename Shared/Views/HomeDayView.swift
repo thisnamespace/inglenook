@@ -122,7 +122,7 @@ struct HomeDayView: View {
         if !waiting(deck).onTop.isEmpty { deck = model.homeDeck(today, cards: cards, taken: 1, after: last) }
         let placed = waiting(deck)
         return HomeNow(today: today, cards: Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), deck: deck,
-                       context: HomeCardContext(now: now, rows: rows, toDoCount: today.toDo.count, waiting: placed, show: show, open: { viewing = $0 }),
+                       context: HomeCardContext(now: now, isQuiet: deck.moment == .quiet, rows: rows, toDoCount: today.toDo.count, waiting: placed, show: show, open: { viewing = $0 }),
                        onTop: placed.onTop)
     }
 
@@ -178,7 +178,7 @@ struct HomeDayView: View {
     @ViewBuilder private func underTheDay(_ home: HomeNow) -> some View {
         HomeWaitingCard(items: home.onTop)
         cards(home.deck.cards, home)
-        learned
+        learned(home.deck.moment)
     }
 
     /// One warm line, on a day with little on it.
@@ -204,9 +204,11 @@ struct HomeDayView: View {
         ForEach(ids) { id in HomeCardView(id: id, card: home.cards[id], context: home.context, problem: $problem) }
     }
 
-    /// What Home learned, once, or asks about, with the switch at Ask me.
-    @ViewBuilder private var learned: some View {
-        if model.homeLearning != .off, let news = model.vault.homeHabits.news(now: now, calendar: .current) {
+    /// What Home learned, once, or asks about, with the switch at Ask me. Neither is for the night.
+    @ViewBuilder private func learned(_ moment: HomeMoment) -> some View {
+        if moment == .quiet {
+            EmptyView()
+        } else if model.homeLearning != .off, let news = model.vault.homeHabits.news(now: now, calendar: .current) {
             HomeLearnedLine(learned: news, asks: false)
         } else if let offer = model.homeOffer(now: now) {
             HomeLearnedLine(learned: offer, asks: true)

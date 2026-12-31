@@ -46,7 +46,7 @@ public enum HomeLean: String, Codable, Sendable, CaseIterable, Hashable {
 /// needs a decision, then what is only useful now. What was chosen for a card, and what Home has learned about it, only choose between cards that are
 /// the same in all of that. So nothing learned can go over something due, and nothing that must be seen can be pushed
 /// down. A few at most come forward, and nothing that can wait does unless it was asked for, so a quiet day is a short
-/// screen.
+/// screen. Once the phone has gone quiet only what must be seen about today or tomorrow is there.
 public enum HomeJudge {
     /// Something waiting longer than this goes behind anything newer.
     static let staleAfter: TimeInterval = 48 * 3_600
@@ -70,7 +70,8 @@ public enum HomeJudge {
         func isKept(_ card: HomeCard) -> Bool { !card.mustShow && choices.choice(for: card.id) == .always }
 
         // Each thing once: what must be seen says it first, then what was asked for, then the most useful.
-        let must = ranked.filter(\.mustShow), kept = ranked.filter(isKept)
+        // Once it is quiet, only what is about today or tomorrow has to be seen. The rest is there in the morning.
+        let must = ranked.filter { $0.mustShow && (moment != .quiet || $0.when != .anytime) }, kept = ranked.filter(isKept)
         let others = ranked.filter { !$0.mustShow && !isKept($0) }
         var said = said, repeated = Set<HomeCardID>()
         for card in must + kept + others {

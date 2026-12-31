@@ -95,6 +95,10 @@ extension FlowTests {
         XCTAssertTrue(homeHeadline.label.contains("starts with park run"), "It doesn't say how tomorrow starts: \(homeHeadline.label)")
         XCTAssertFalse(app.buttons["home-event"].firstMatch.exists, "The day is still on show.")
         XCTAssertEqual(moreLine.label, "The rest of Home")
+        // An allergy for tomorrow is said, and asks for nothing at night.
+        XCTAssertTrue(app.buttons["home-visit"].firstMatch.exists, "An allergy for tomorrow isn't said at night.")
+        XCTAssertFalse(app.buttons["home-visit-add"].firstMatch.exists, "The night has a job in it.")
+        XCTAssertFalse(toDos.exists, "The night has the to-dos in it.")
         snap("Once it is quiet")
         moreLine.tap()
         XCTAssertTrue(app.buttons["home-event"].firstMatch.waitForExistence(timeout: 5), "The rest has no day in it.")
