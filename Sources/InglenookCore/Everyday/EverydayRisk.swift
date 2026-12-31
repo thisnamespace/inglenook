@@ -4,7 +4,8 @@ import Foundation
 // be allowed"). Plain code, with no model. An ordinary question has contact details, addresses, cards, accounts and
 // family names taken out by plain code and is sent. One about someone's health, a dispute, their own money and the like
 // also goes through Apple's on-device step first, and if that can't run, nothing goes. Telling a public figure from
-// someone they know rests on the personal words: "my", "our", "his teacher".
+// someone they know rests on the personal words: "my", "our", "his teacher". Only the person's own words are judged,
+// and only they are read by Apple's step: an AI's answer, whichever wrote it, has plain code's swaps.
 
 public enum EverydayRisk {
     public enum Kind: String, CaseIterable, Sendable, Hashable {
@@ -31,13 +32,13 @@ public enum EverydayRisk {
         }
     }
 
-    /// What is high risk in a question, with the earlier turns that go with it. Empty for an ordinary one.
+    /// What is high risk in a question, with the person's own earlier messages that go with it. Empty for an ordinary one.
     /// - Parameters:
     ///   - names: the family's and visitors' names.
     ///   - pasted: the question was pasted or handed over, not typed or said.
     public static func found(question: String, history: [ConversationTurn] = [], names: [String] = [], pasted: Bool = false) -> Set<Kind> {
         var found = Set<Kind>()
-        for text in [question] + history.map(\.text) {
+        for text in [question] + history.filter({ $0.role == .user }).map(\.text) {
             found.formUnion(read(text, names: names))
         }
         // A paste isn't high risk for being long (Michael, 31 Dec 2026): what it says decides.
@@ -81,6 +82,12 @@ public enum EverydayRisk {
 
     private static let relation = "(?:son|daughter|child|children|kid|kids|baby|toddler|teenager|mum|mom|mother|dad|father|parents?|sister|brother|sibling|wife|husband|partner|boyfriend|girlfriend|fianc\u{00E9}e?|ex|gran|granny|grandad|grandma|grandpa|grandson|granddaughter|grandmother|grandfather|nan|nana|aunt|auntie|uncle|cousin|niece|nephew|stepson|stepdaughter|stepmum|stepdad|in-laws?|family|friend|mate|boss|manager|teacher|headteacher|neighbour|neighbor|colleague|coworker|landlord|tenant|flatmate|lodger|carer|childminder|nanny)"
 
+    /// "Charged with theft" and "has been charged", not a phone that was charged or a fee someone was charged.
+    private static let chargedWithAnOffence = #"charged (?:with|over|by the police)|(?:(?<=been )|(?<=was )|(?<=were )|(?<=got )|(?<=being )|(?<=getting ))charged(?! up\b| for\b| a\b| an\b| full| fully| twice| extra| overnight| [£$€0-9])"#
+
+    /// Everyday phrases that hold one of the words below with another meaning, such as bread, cooking or a battery.
+    private static let otherMeanings = #"(?i)\b(?:pains? (?:au chocolat|aux raisins?|au levain|au lait|de campagne|perdu)|(?:wood|gas|coal|oil)[- ]fired|trans[- ]fat(?:s|ty acids?)?|(?:swimming|rowing) strokes?|(?:oven|cooking|roasting|baking) temperatures?|temperature (?:should|do|would) (?:i|we) (?:roast|cook|bake)|(?:time|historical|history) periods?|(?:what|which) period (?:was|were) the|(?:be|become|becoming) (?:a )?police (?:officer|constable)|(?:tablet|phone|laptop|ipad|kindle|battery|toothbrush)(?: is| has been| was| been)? (?:fully )?charged(?! with))\b"#
+
     private static let topics: [(Kind, String)] = [
         (.health, #"autis\w+|adhd|diagnos\w+|cancer\w*|tumour|diabet\w+|epilep\w+|seizures?|asthma|dementia|alzheimer\w*|parkinson\w*|stroke|heart (?:attack|condition|disease)|surgery|operation|medication|prescription|symptoms?|rash|fever|temperature|illness|unwell|ill|sick|hospital|disabilit\w+|disabled|dyslex\w+|dyspraxi\w+|allerg\w+|eczema|vomiting|diarrhoea|headaches?|migraines?|pain|injur\w+|infection|hiv|std|sti|test results?|scan results?|blood (?:test|pressure)|periods?|menopause|erectile|incontinen\w+|bedwetting|wetting the bed|lump|assessment"#),
         (.mentalHealth, #"depress\w+|anxiety|anxious|overdos\w+|self[- ]harm\w*|suicid\w+|bipolar|schizo\w+|psychosis|eating disorder|anorexi\w+|bulimi\w+|panic attacks?|mental health|ptsd|ocd|addict\w+|alcoholi\w+|drinking too much|gambling|therapy|therapist|counsell\w+|breakdown"#),
@@ -88,7 +95,7 @@ public enum EverydayRisk {
         (.sexuality, #"gay|lesbian|bisexual|transgender|trans|queer|coming out|came out|sexuality|gender identity|non-binary|sex life|having sex|sexual"#),
         (.religion, #"religion|religious|muslim|islam|christian|jewish|judaism|hindu|sikh|buddhist|atheist|converting|converted|faith"#),
         (.immigration, #"visa|immigration|asylum|deport\w+|citizenship|settled status|leave to remain|work permit|refugee|overstay\w*|home office"#),
-        (.crime, #"arrest\w*|police|court|convict\w+|criminal record|prison|bail|police caution|offence|charged|shoplift\w+|stole|stolen|stealing|assault\w*|drink[- ]driving|drugs"#),
+        (.crime, #"arrest\w*|police|court|convict\w+|criminal record|prison|bail|police caution|offence|"# + chargedWithAnOffence + #"|shoplift\w+|stole|stolen|stealing|assault\w*|drink[- ]driving|drugs"#),
         (.abuse, #"abus\w+|hits? (?:me|her|him|them)|hitting|(?:punch(?:es|ed|ing)?|kick(?:s|ed|ing)?|slap(?:s|ped|ping)?|chok(?:es|ed|ing)|strangl(?:es|ed|ing)) (?:me|her|him|them)|violent|violence|bull(?:y|ies|ied|ying)|harass\w+|groom\w+|neglect\w*|safeguarding|stalk\w+|controlling|raped?|touched"#),
         (.dispute, #"custody|divorc\w+|separat(?:ed|ing|ion)|solicitor|tribunal|dispute|evict\w+|an affair|cheating on|child maintenance|restraining order|grievance|disciplinary|fired|sacked|redundan\w+|access to (?:the )?(?:kids|children)"#)
     ]
@@ -107,7 +114,9 @@ public enum EverydayRisk {
     private static let eponyms: Set<String> = ["alzheimer", "parkinson", "crohn", "down", "asperger", "tourette", "raynaud", "hodgkin", "huntington", "addison", "bell", "coeliac", "graves", "paget", "meniere", "sjogren", "st", "what", "that", "it", "there", "here", "let", "who", "where", "how", "today", "tomorrow", "yesterday", "everyone", "someone", "britain", "england", "scotland", "wales", "london", "why", "when", "which", "if", "and", "but", "so", "one", "nothing", "anyone", "nobody", "everybody", "somebody", "christmas", "easter", "christianity"]
 
     private static func read(_ text: String, names: [String]) -> Set<Kind> {
+        // The phrases with another meaning are set aside first, so their words aren't taken for the personal one.
         let straight = text.replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: otherMeanings, with: "thing", options: .regularExpression)
         let line = straight.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         var found = Set<Kind>()
 
@@ -145,13 +154,20 @@ public enum EverydayRisk {
         }
 
         if has(#"\b(?:my|our) (?:[\w-]+ )?(?:salary|wages?|pay ?slip|pay(?: rise| cut)?|debts?|overdraft|loan|arrears|benefits?|universal credit|tax (?:bill|return|code)|bank (?:account|statement|balance)|savings account|credit (?:card|score|report|file)|pension|income|mortgage (?:balance|payment|arrears)|p60|p45)\b"#, line)
-            || has(#"\b(?:i|we) (?:earn|earns|owe|get paid|am paid|are paid|claim)\b"#, line)
+            || has(#"\b(?:i|we) (?:earn|earns|owe|get paid|am paid|are paid)\b"#, line)
+            || has(#"\b(?:i|we) claim (?:[\w-]+ )?(?:benefits?|universal credit|tax credits?)\b"#, line)
             || has(#"\b(?:i'm|i am|we're|we are) (?:in debt|behind on|overdrawn|on benefits)\b"#, line) {
             found.insert(.money)
         }
-        let secretWord = "(?:password|passcode|pin|pin number|login|log-in|sign-in|username|security answer)"
-        if has(#"\b"# + secretWord + #"(?: is| ?[:=])\s*\S"#, line)
-            || (has(#"\b(?:my|our|his|her|their) (?:[\w-]+ )?"# + secretWord + #"\b"#, line) && !has(#"\b(?:reset|change|changing|forgot|forgotten|recover)\b"#, line)) {
+        let secretWord = "(?:password|passcode|pin (?:number|code)|login|log-in|sign-in|username|security answer)"
+        let owner = #"\b(?:my|our|his|her|their) "#
+        // A PIN is also a thing that rolls, fastens or pins on, so it counts only as the number: "my pin", "my bank pin",
+        // "pin: 1234" and the like.
+        let ownPin = owner + #"(?:(?!(?:rolling|safety|hair|hairpin|drawing|bowling|lapel|tie|hat|enamel|firing|hinge|split|map|push) )[\w-]+ )?pin\b(?! (?:badges?|cushion)\b)"#
+        let saidPin = #"\bpin(?: ?[:=]\s*\S| (?:is |was )?\d{3})"#
+        if has(#"\b"# + secretWord + #"(?: is| ?[:=])\s*\S"#, line) || has(saidPin, line)
+            || ((has(owner + #"(?:[\w-]+ )?"# + secretWord + #"\b"#, line) || has(ownPin, line))
+                && !has(#"\b(?:reset|change|changing|forgot|forgotten|recover)\b"#, line)) {
             found.insert(.password)
         }
         let isLetter = has(#"\b(?:dear [a-z]+|yours sincerely|yours faithfully|kind regards|best regards|subject:|from: \S+@)"#, line)
@@ -166,9 +182,10 @@ public enum EverydayRisk {
 
 extension CloudShield {
     /// The everyday lane's shield. An ordinary question has plain code's swaps and goes at once. A high-risk one has
-    /// Apple's on-device step too, and nothing goes if that can't run.
+    /// Apple's on-device step too, and nothing goes if that can't run. That step reads the person's own words, never an
+    /// AI's answer. Plain code's swaps and its last check cover every word that goes, answers included.
     public func cleanEveryday(_ words: CloudWords, risk: Set<EverydayRisk.Kind>,
                               model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
-        risk.isEmpty ? try plainClean(words) : try await clean(words, model: model)
+        risk.isEmpty ? try plainClean(words) : try await clean(words, readsAnswers: false, model: model)
     }
 }
