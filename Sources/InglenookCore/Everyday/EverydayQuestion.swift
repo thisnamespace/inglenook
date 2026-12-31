@@ -42,7 +42,7 @@ public enum EverydayQuestion {
         line.range(of: pattern, options: .regularExpression) != nil
     }
 
-    /// Names that are also ordinary words. These count only with a capital, and not as the first word.
+    /// Names that are also ordinary words. These count only with a capital, and as the first word only as "Mark's".
     private static let alsoWords: Set<String> = [
         "will", "may", "june", "april", "summer", "hope", "grace", "mark", "rose", "bill", "art", "bob", "sue", "pat",
         "rich", "frank", "penny", "joy", "faith", "holly", "ivy", "lily", "daisy", "robin", "drew", "miles", "max"
@@ -51,12 +51,21 @@ public enum EverydayQuestion {
     static func isNamed(_ name: String, in said: String) -> Bool {
         let name = ProfileText.oneLine(name)
         guard name.count >= 2, name.lowercased() != "me" else { return false }
-        let word = #"(?<![\p{L}\p{N}])"# + NSRegularExpression.escapedPattern(for: name) + #"(?![\p{L}\p{N}])"#
+        // "Zoe" is "Zoë" typed without its accent.
+        let said = said.folding(options: .diacriticInsensitive, locale: nil)
+        let bare = name.folding(options: .diacriticInsensitive, locale: nil)
+        let word = #"(?<![\p{L}\p{N}])"# + NSRegularExpression.escapedPattern(for: bare) + #"(?![\p{L}\p{N}])"#
         guard alsoWords.contains(name.lowercased()) else {
             return said.range(of: word, options: [.regularExpression, .caseInsensitive]) != nil
         }
-        guard let range = said.range(of: word, options: .regularExpression) else { return false }
-        return range.lowerBound != said.startIndex
+        // "Mark's" or "Miles'" at the start is someone's.
+        let owning = "^" + word + #"(?:['\u2019]s(?![\p{L}\p{N}])|(?<=s)['\u2019](?![\p{L}\p{N}]))"#
+        var from = said.startIndex
+        while let range = said.range(of: word, options: .regularExpression, range: from..<said.endIndex) {
+            if range.lowerBound != said.startIndex || has(owning, said) { return true }
+            from = range.upperBound
+        }
+        return false
     }
 
     private static let when = "(?:today|tonight|tomorrow|this (?:morning|afternoon|evening|week|weekend|month)|next (?:week|weekend|month)|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|at the weekend)"
@@ -86,8 +95,16 @@ public enum EverydayQuestion {
         #"\b(?:at home) (?:on|off|right now)\b"#
     ]
 
+    private static let ownExpressions = own.compactMap { try? NSRegularExpression(pattern: $0) }
+    private static let wordsOnlyExpressions = wordsOnly.compactMap { try? NSRegularExpression(pattern: $0) }
+
+    private static func found(_ expressions: [NSRegularExpression], in line: String) -> Bool {
+        let whole = NSRange(line.startIndex..., in: line)
+        return expressions.contains { $0.firstMatch(in: line, range: whole) != nil }
+    }
+
     private static func asksOfTheirOwn(_ line: String) -> Bool {
-        own.contains { has($0, line) }
+        found(ownExpressions, in: line)
     }
 
     /// Wording, lists and sums that read as an instruction but change nothing of the family's: "Write an email to my
@@ -107,7 +124,7 @@ public enum EverydayQuestion {
 
     private static func isOnlyWords(_ line: String) -> Bool {
         // Unless it says it is for one of their own things.
-        wordsOnly.contains { has($0, line) } && !has(#"\b(?:calendar|diary|reminders?|shopping list|to[- ]?do)\b"#, line)
+        found(wordsOnlyExpressions, in: line) && !has(#"\b(?:calendar|diary|reminders?|shopping list|to[- ]?do)\b"#, line)
     }
 
     /// "Which one?", "And in London?", "Yes please": it says nothing on its own, so it stays where the talk was.
