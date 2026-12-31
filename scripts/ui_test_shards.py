@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deals the UI tests out to CI's jobs, from the tests in UITests, for a run someone asked for (.github/workflows/ci.yml).
+"""Deals the UI tests out to CI's jobs, from the tests in UITests, for the weekly run and a run someone asked for (.github/workflows/ci.yml).
 
   python3 scripts/ui_test_shards.py            each job, how many tests it has, and whether any test is in none
   python3 scripts/ui_test_shards.py matrix audit
