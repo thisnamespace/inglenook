@@ -14,6 +14,24 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForExistence(timeout: 10), "Nothing waits under the answer.", file: file, line: line)
     }
 
+    /// Send puts the keyboard away, and the box comes down to the tabs with it, with no scroll to help it.
+    @MainActor
+    func testTheReplyBoxComesDownWithTheKeyboard() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("An iPad's tabs aren't under the box.") }
+        try launch(brain: .scripted, script: ["volcanoes": ["reply": "Melted rock pushes up."], "whales": ["reply": "Half a brain at a time."]])
+        open("Ask")
+        let box = app.otherElements["ask-box"].firstMatch, tabs = app.tabBars.firstMatch
+        for (question, answer) in [("Why do volcanoes erupt?", "Melted rock"), ("How do whales sleep?", "Half a brain")] {
+            type(question, into: growingField)
+            app.buttons["ask-send"].firstMatch.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Send leaves the keyboard up.")
+            XCTAssertTrue(text(containing: answer).waitForExistence(timeout: 10), "It wasn't answered.")
+            Thread.sleep(forTimeInterval: 1)
+            snap("The box after \(question)")
+            XCTAssertLessThan(tabs.frame.minY - box.frame.maxY, 60, "The box floats over an empty band.")
+        }
+    }
+
     /// An event the brain proposes is not in the calendar until Confirm is tapped.
     @MainActor
     func testAProposedEventWaitsForConfirm() throws {

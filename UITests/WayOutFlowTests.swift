@@ -159,10 +159,27 @@ extension FlowTests {
         goBack()
         XCTAssertTrue(app.buttons["family-toDo"].firstMatch.waitForExistence(timeout: 5), "Back doesn't lead to Family.")
         XCTAssertFalse(bar.exists, "The shopping list opened twice.")
+        let family = app.navigationBars["Family"].firstMatch
+        Thread.sleep(forTimeInterval: 1)
+        let familyHeight = family.frame.height
         open("Shopping list")
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(bar.frame.height, height, accuracy: 1, "Its title isn't the size it is when opened by hand.")
+        // A small title's bar is about 54 points.
+        XCTAssertGreaterThan(height, 80, "Its title is small.")
+        // Family's own bar is one height, whatever it was left for.
+        goBack()
+        for place in ["money", "meals"] {
+            let row = app.buttons["family-\(place)"].firstMatch
+            XCTAssertTrue(find(row), "Family has no \(place).")
+            row.tap()
+            XCTAssertTrue(family.waitForNonExistence(timeout: 5), "\(place) didn't open.")
+            goBack()
+            XCTAssertTrue(family.waitForExistence(timeout: 5), "Back from \(place) doesn't lead to Family.")
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(family.frame.height, familyHeight, accuracy: 1, "Family's bar changed height after \(place).")
+        }
         openTab("Home")
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 5), "Home isn't on the day.")
         XCTAssertFalse(bar.exists, "The shopping list is on Home too.")
