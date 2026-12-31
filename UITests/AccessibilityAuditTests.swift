@@ -2015,7 +2015,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let seed = ["-InglenookUITestMode", "-InglenookSeedToday", "-InglenookSeedDays"]
         for (extra, name) in [(["-InglenookSeedMail", "days", "-InglenookOpenSettings", "maildates"], "Dates held against the calendar"),
                               (["-InglenookOpenSettings", "evenings"], "Mornings and evenings"), (["-InglenookOpenSettings", "sitter"], "Sitter's sheet"),
-                              (["-InglenookTodayDay", "2", "-InglenookOpenEvent"], "An event the family sees as Doctor"),
+                              (["-InglenookOpenTab", "Today", "-InglenookTodayDay", "2", "-InglenookOpenEvent"], "An event the family sees as Doctor"),
                               ([], "Home with days that matter")] {
             for large in [false, true] {
                 let app = XCUIApplication()

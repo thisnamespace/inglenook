@@ -59,7 +59,7 @@ final class DaysFlowTests: FlowTestCase {
     /// before anything changes. The day shows it once.
     @MainActor
     func testTheFamilySeesDoctorInstead() throws {
-        try launch(arguments: Self.seed + ["-InglenookTodayDay", "2", "-InglenookOpenEvent"])
+        try launch(arguments: Self.seed + ["-InglenookOpenTab", "Today", "-InglenookTodayDay", "2", "-InglenookOpenEvent"])
         XCTAssertTrue(text(containing: "Fertility clinic").waitForExistence(timeout: 10), "The day's own event didn't open.")
         let row = app.buttons["show-family-as"].firstMatch
         XCTAssertTrue(find(row), "Its screen doesn't say what the family sees.")
