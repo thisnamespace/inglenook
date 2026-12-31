@@ -90,9 +90,8 @@ struct ThenPlayView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(podcast.name)
                             if podcast.id != podcasts.first?.id {
-                                Button("Offer first") { model.update { $0.mornings.putFirst(podcast.id) } }
+                                Button { model.update { $0.mornings.putFirst(podcast.id) } } label: { Text("Offer first").tapHeight() }
                                     .buttonStyle(.borderless)
-                                    .frame(minHeight: 44)
                                     .accessibilityLabel("Offer \(podcast.name) first")
                             }
                         }
@@ -221,7 +220,7 @@ struct MorningExtrasKnownSection: View {
                         let ids = offsets.map { mornings.podcasts[$0].id }
                         model.update { vault in ids.forEach { vault.mornings.remove($0) } }
                     }
-                Button("Clear", role: .destructive) { model.update { $0.mornings = .none } }
+                DangerButton("Clear") { model.update { $0.mornings = .none } }
                     .accessibilityLabel("Clear the headlines and podcasts choices")
             } header: {
                 SectionHeader("Headlines and podcasts")

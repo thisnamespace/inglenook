@@ -251,10 +251,9 @@ struct DidYouMean: View {
                     .accessibilityIdentifier("did-you-mean")
             }
             if let asTyped {
-                Button("No, add \u{201C}\(asTyped)\u{201D}", action: keep)
+                Button(action: keep) { Text("No, add \u{201C}\(asTyped)\u{201D}").tapHeight() }
                     // Its own tap in a form's row, and not the whole row's.
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
                     .multilineTextAlignment(.leading)
                     .accessibilityIdentifier("did-you-mean-as-typed")
             }

@@ -139,7 +139,7 @@ struct StoryView: View {
                     NavigationLink("Print or save it") { StoryLeaveView(storyID: storyID) }
                 }
                 if !mayChange {
-                    Button("Take it off this device", role: .destructive) { model.changeStories { $0.delete(storyID) } }
+                    DangerButton("Take it off this device") { model.changeStories { $0.delete(storyID) } }
                 }
             }
             .lookRows()
@@ -373,7 +373,7 @@ struct StoryForm: View {
         }
         .lookRows()
         Section {
-            Button("Delete story", role: .destructive) { confirmingDelete = true }
+            DangerButton("Delete story") { confirmingDelete = true }
                 .confirmationDialog("Delete \(story.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) {
                         model.changeStories { $0.delete(story.id) }
@@ -544,7 +544,7 @@ struct StoryMomentForm: View {
                 StoryPictureView(picture: picture, height: 220) { found in
                     pictureProblem = found ? nil : "Inglenook can't show that picture now. It may be only in iCloud, or gone. The words stay either way."
                 }
-                Button("Take the picture off", role: .destructive) {
+                DangerButton("Take the picture off") {
                     self.picture = nil
                     pictureProblem = nil
                 }
@@ -583,7 +583,7 @@ struct StoryMomentForm: View {
         Section {
             Button("Move it earlier", systemImage: "arrow.up") { model.changeStories { $0.move(moment.id, by: -1, now: Date()) } }
             Button("Move it later", systemImage: "arrow.down") { model.changeStories { $0.move(moment.id, by: 1, now: Date()) } }
-            Button("Take it out", role: .destructive) {
+            DangerButton("Take it out") {
                 model.changeStories { $0.takeOut(moment.id) }
                 dismiss()
             }
@@ -689,7 +689,7 @@ struct StoryChapterView: View {
                 Section {
                     Button("Move it earlier", systemImage: "arrow.up") { move(-1) }.disabled(index == 0)
                     Button("Move it later", systemImage: "arrow.down") { move(1) }.disabled(index == chapters.count - 1)
-                    Button("Take the chapter away", role: .destructive) {
+                    DangerButton("Take the chapter away") {
                         model.changeStories { $0.removeChapter(chapterID, from: storyID, now: Date()) }
                         dismiss()
                     }
@@ -750,9 +750,8 @@ struct RememberedView: View {
                     ForEach(book.remembered) { person in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(person.name).foregroundStyle(Color.primary)
-                            Button("This was a mistake") { model.changeStories { $0.unmark(person.id) } }
+                            Button { model.changeStories { $0.unmark(person.id) } } label: { Text("This was a mistake").tapHeight() }
                                 .buttonStyle(.borderless)
-                                .frame(minHeight: 44)
                                 .accessibilityLabel("\(person.name), this was a mistake")
                         }
                     }
@@ -807,7 +806,7 @@ struct StoriesLeftBehindSection: View {
                 Text("\(story.title) is still here, and someone in it isn't in People now. What would you like to do with it?")
                 Button("Keep it as it is") { model.changeStories { $0.keep(story.id, now: Date()) } }
                 Button("Make it the whole family's") { model.changeStories { $0.keep(story.id, asTheFamilys: true, now: Date()) } }
-                Button("Delete it", role: .destructive) { deleting = story }
+                DangerButton("Delete it") { deleting = story }
                     .confirmationDialog("Delete \(story.title)?", isPresented: Binding(get: { deleting?.id == story.id }, set: { if !$0 { deleting = nil } }),
                                         titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { model.changeStories { $0.delete(story.id) } }
@@ -913,7 +912,7 @@ struct StoriesKnownSection: View {
                 } else {
                     Text("Kept for the grown-ups, and out of sight on a child's own device")
                 }
-                Button("Delete all of it", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete all of it") { confirmingDelete = true }
                     .confirmationDialog("Delete every story?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { model.update { $0.stories.deleteAll() } }
                     } message: {
@@ -948,7 +947,7 @@ struct JustMeAsideKnownSection: View {
                         .disabled(asking)
                         .accessibilityHint("Puts them back with your firsts and stories")
                 }
-                Button("Delete them", role: .destructive) { confirmingDelete = true }
+                DangerButton("Delete them") { confirmingDelete = true }
                     .disabled(asking)
                     .confirmationDialog("Delete what someone marked Just me?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { ask { await model.deleteJustMeAside() } }

@@ -44,7 +44,7 @@ struct MailSourceSections: View {
             }
             if state != .off {
                 if !model.vault.mail.address.isEmpty { ValueRow("Account", value: model.vault.mail.address) }
-                Button("Sign out", role: .destructive) { Task { await model.setGrant(.off, for: .gmail) } }
+                DangerButton("Sign out") { Task { await model.setGrant(.off, for: .gmail) } }
                     .disabled(mail.signingIn)
                     .accessibilityHint("Tells Google to forget Inglenook, and deletes the sign-in here")
             }
@@ -120,9 +120,8 @@ private struct MailSenderRow: View {
             Text("\(sender.provenance), \(sender.addedAt.formatted(date: .abbreviated, time: .omitted))")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)
-            Button("Delete", role: .destructive) { model.removeMailSender(sender.id) }
+            DangerButton("Delete", sharesRow: true) { model.removeMailSender(sender.id) }
                 .buttonStyle(.borderless)
-                .frame(minHeight: 44)
                 .accessibilityLabel("Delete \(sender.name)")
         }
         .padding(.vertical, 2)
@@ -143,7 +142,7 @@ struct MailKnownSection: View {
                 }
                 if handled > 0 {
                     ValueRow("Emails added from or skipped", value: String(handled))
-                    Button("Clear", role: .destructive) { model.update { $0.forgetHandledMail() } }
+                    DangerButton("Clear") { model.update { $0.forgetHandledMail() } }
                         .accessibilityLabel("Clear emails added from or skipped")
                 }
             } header: {

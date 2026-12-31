@@ -76,7 +76,7 @@ struct WhatWeHaveView: View {
 
             if pantry.knowsSomething || pantry.lunches.knowsSomething {
                 Section {
-                    Button("Delete all of it", role: .destructive) { confirmingDelete = true }
+                    DangerButton("Delete all of it") { confirmingDelete = true }
                         .confirmationDialog("Delete everything noted here?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                             Button("Delete all of it", role: .destructive) { model.setMeals { $0.pantry.clear() } }
                         } message: {
@@ -311,7 +311,7 @@ struct PantryItemEditor: View {
             }
             .lookRows()
             Section {
-                Button("Delete", role: .destructive) {
+                DangerButton("Delete") {
                     model.setMeals { $0.pantry.remove(item.id) }
                     dismiss()
                 }
@@ -398,7 +398,7 @@ private struct LeftoverRows: View {
             Button("Freeze it") { model.setMeals { $0.pantry.freeze(leftover.id, today: today) } }
                 .accessibilityLabel("Freeze the \(leftover.title)")
         }
-        Button("It's gone", role: .destructive) { model.setMeals { $0.pantry.removeLeftover(leftover.id) } }
+        DangerButton("It's gone") { model.setMeals { $0.pantry.removeLeftover(leftover.id) } }
             .accessibilityLabel("The \(leftover.title) is gone")
     }
 
@@ -500,10 +500,9 @@ struct HaveInSection: View {
                 ForEach(covers) { cover in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(cover.line).fixedSize(horizontal: false, vertical: true)
-                        Button("It isn't there") { model.setMeals { book in for id in cover.items { book.pantry.remove(id) } } }
+                        Button { model.setMeals { book in for id in cover.items { book.pantry.remove(id) } } } label: { Text("It isn't there").tapHeight() }
                             .font(.footnote)
                             .buttonStyle(.borderless)
-                            .frame(minHeight: 44)
                             .accessibilityLabel("The \(cover.name) isn't there")
                             .accessibilityHint("Buys it")
                     }
