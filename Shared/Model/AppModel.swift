@@ -2304,12 +2304,13 @@ final class AppModel {
         if feature == .ask, brain == nil, !aboutHealth, !aboutBooks, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Anything that isn't about the family goes to Claude's everyday lane, which is told nothing of theirs
         // (`AppModel+Everyday.swift`).
-        let mayBeEveryday = feature == .ask && brain == nil && !aboutHealth && !aboutBooks
+        // One asked again of Claude, such as of a stronger model, is in the lane it was in.
+        let mayBeEveryday = feature == .ask && (brain == nil || brain?.kind == .claude) && !aboutHealth && !aboutBooks
         if mayBeEveryday, answerWhatEverydaySent(asked, exchange: exchange.id, spoken: spoken) { return }
         let isEveryday = mayBeEveryday && goesEveryday(asked, settings: settings, exchange: exchange.id, from: way, handedOver: handedOver)
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
-        if mayBeEveryday, !isEveryday,
+        if mayBeEveryday, brain == nil, !isEveryday,
            await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A spending limit, looked at before anything goes. The question waits in the thread with the ways on.
         let history = aboutBooks ? [] : isEveryday ? everydayHistory(before: exchange.id, brain: settings.kind)
@@ -2537,8 +2538,9 @@ final class AppModel {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
               exchanges[index].result == nil, exchanges[index].partial != words else { return }
         exchanges[index].partial = words
+        // An everyday answer that wasn't asked aloud may be laid out in lists, so it is read once it is whole.
         // Read out as it comes too, so a spoken question is answered from the first sentence.
-        if aloud, spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
+        if aloud, spoken || (vault.readAnswersAloud && exchanges[index].everyday == nil) { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
     }
 
     /// Says on screen, and on the dimmed call screen, what is being done.

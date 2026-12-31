@@ -9,10 +9,13 @@ struct BoundaryBadge: View {
     /// Who it came from, such as the brain that answered, said first. Under an answer in Ask the
     /// badge is the one place the brain is named (AGENTS.md, The name).
     let by: String?
+    /// All that shows of something that left, such as "Claude Sonnet 5.6". VoiceOver still hears where it went.
+    let showing: String?
 
-    init(leavesTo destination: String?, by: String? = nil) {
+    init(leavesTo destination: String?, by: String? = nil, showing: String? = nil) {
         self.destination = destination
         self.by = by
+        self.showing = showing
     }
 
     /// The brand's `radius-sm`, the corners of every badge, at every text size, on one line or
@@ -28,7 +31,12 @@ struct BoundaryBadge: View {
             Image(systemName: leaves ? "arrow.up.right" : "lock")
                 .foregroundStyle(leaves ? Brand.brassInk : Brand.tileInk)
                 .accessibilityHidden(true)
-            if let destination {
+            if destination != nil, let showing {
+                Text(showing)
+                    .foregroundStyle(Color.primary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(words)
+            } else if let destination {
                 // Where it goes is never split: not hyphenated, and not broken at a dot ("api." then
                 // "anthropic.com" read as two things at the largest sizes on iPad, 28 Dec 2026). Beside
                 // the words when it fits, else on a line of its own under them, shortened in the

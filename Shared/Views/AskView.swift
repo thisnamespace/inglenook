@@ -503,19 +503,25 @@ struct ConversationThread: View {
         if let result = exchange.result {
             let reply = result.reply.isEmpty ? "No answer." : result.reply
             Bubble(side: .inglenook) {
-                // The label goes on a wrapper, not on the text. On the Mac, selectable text
-                // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
-                // each other for it until the app ran out of stack (found by the Mac flows, 13 Dec 2026).
-                VStack(alignment: .leading) {
-                    // A host in the answer is kept whole at the accessibility sizes, where iOS
-                    // hyphenated it. Only there: the invisible characters that do it would be
-                    // copied with a selection, and at smaller sizes an address fits on a line.
-                    Text(typeSize.isAccessibilitySize ? reply.addressesKeptWhole : reply)
-                        .textSelection(.enabled)
+                if exchange.everyday != nil {
+                    AnswerView(text: reply, spoken: AskAttribution.spoken(exchange))
+                        .modifier(AnswerMenu(reply: reply))
+                } else {
+                    // The label goes on a wrapper, not on the text. On the Mac, selectable text
+                    // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
+                    // each other for it until the app ran out of stack (found by the Mac flows, 13 Dec 2026).
+                    VStack(alignment: .leading) {
+                        // A host in the answer is kept whole at the accessibility sizes, where iOS
+                        // hyphenated it. Only there: the invisible characters that do it would be
+                        // copied with a selection, and at smaller sizes an address fits on a line.
+                        Text(typeSize.isAccessibilitySize ? reply.addressesKeptWhole : reply)
+                            .textSelection(.enabled)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel("\(AskAttribution.spoken(exchange)): \(reply)")
+                    .modifier(AnswerMenu(reply: reply))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityLabel("\(AskAttribution.spoken(exchange)): \(reply)")
             }
             .id(Self.answerRow(exchange.id))
             // Under every answer, once: which brain gave it, and whether the question left this
@@ -555,13 +561,25 @@ struct ConversationThread: View {
             // The answer so far, as it is written. VoiceOver hears the whole of it once it is here.
             Bubble(side: .inglenook) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(partial)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ThinkingRow(words: "Still writing")
+                    if exchange.everyday != nil {
+                        AnswerView(text: partial)
+                    } else {
+                        Text(partial)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ThinkingRow(words: exchange.everyday != nil ? lookingUp ?? "Still writing" : "Still writing")
                 }
             }
         } else {
             Bubble(side: .inglenook) { ThinkingRow(words: model.askStep?.words) }
+        }
+    }
+
+    /// What Claude is searching for or reading, while it is.
+    private var lookingUp: String? {
+        switch model.askStep {
+        case .searchingFor?, .reading?: model.askStep?.words
+        default: nil
         }
     }
 
@@ -571,7 +589,7 @@ struct ConversationThread: View {
     /// The sources an answered question was about that Inglenook may not read. Said once, under the
     /// latest answer about each, and not where the answer's refused change already names the source.
     private func unseen(by exchange: AppModel.Exchange) -> [ConnectorID] {
-        guard !exchange.pasted, let result = exchange.result else { return [] }
+        guard !exchange.pasted, exchange.everyday == nil, let result = exchange.result else { return [] }
         let refused = Set(result.refusedSources.values)
         return AskSourcesOff.unseen(by: exchange.question, policy: model.vault.policy).filter { id in
             !refused.contains(id) && model.exchanges.last { turn in
@@ -583,7 +601,7 @@ struct ConversationThread: View {
     /// The sources an answered question was about that iOS won't let Inglenook read, said under the
     /// latest answer about each, as `unseen` does for a source off by choice.
     private func refusedBySystem(_ exchange: AppModel.Exchange) -> [ConnectorID] {
-        guard !exchange.pasted, exchange.result != nil else { return [] }
+        guard !exchange.pasted, exchange.everyday == nil, exchange.result != nil else { return [] }
         var refused: Set<ConnectorID> = []
         if model.systemRefusesCalendars { refused.insert(.calendar) }
         if model.systemRefusesReminders { refused.insert(.reminders) }
@@ -597,13 +615,14 @@ struct ConversationThread: View {
     /// True when a turn has rows to show under its bubbles.
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
         if model.keepOffer == exchange.id { return true }
-        if !exchange.pasted, exchange.calendarCheck == nil, let shortcut = AskShortcut.match(exchange.question),
+        if !exchange.pasted, exchange.everyday == nil, exchange.calendarCheck == nil, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
-        if !exchange.pasted, FreeTimeRow.offered(in: exchange, model: model) || FreeTimeRow.time(of: exchange, model: model) != nil { return true }
+        if !exchange.pasted, exchange.everyday == nil, FreeTimeRow.offered(in: exchange, model: model) || FreeTimeRow.time(of: exchange, model: model) != nil { return true }
         guard let result = exchange.result else {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield || exchange.offersOwnKey)
         }
         if model.helpTurn?.turn == exchange.id { return true }
+        if let everyday = exchange.everyday, !everyday.sources.isEmpty || everyday.offersWebSearch { return true }
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
         if exchange.collection != nil || (exchange.firsts ?? .plain) != .plain || exchange.nextWeek?.hasRows == true
@@ -615,7 +634,7 @@ struct ConversationThread: View {
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if model.homeAbilitySession.turns[exchange.id] != nil { return true }
         if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
-        if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
+        if exchange.web == nil, exchange.everyday == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         if StrongerRows.hasAny(exchange, model: model) { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
             || result.proposedSkills > 0
@@ -633,7 +652,7 @@ struct ConversationThread: View {
 
     @ViewBuilder private func answerRows(under exchange: AppModel.Exchange) -> some View {
         if model.keepOffer == exchange.id { PrivateKeepRows(turn: exchange.id, disabled: thinking) }
-        if !exchange.pasted {
+        if !exchange.pasted, exchange.everyday == nil {
             // A screen of Inglenook's own that does this, if the question asks for one. A look through the
             // calendar offers Tidy itself, and only when it has something to do there.
             if exchange.calendarCheck == nil { AskShortcutRow(question: exchange.question) }
@@ -655,6 +674,9 @@ struct ConversationThread: View {
         if let eat = exchange.eat { EatTurnRows(exchange: exchange, turn: eat, disabled: thinking) }
         // What the family's own home answered, with its pictures, or a change waiting for a tap.
         HomeTurnRows(turnID: exchange.id, isInConversation: true)
+        if let everyday = exchange.everyday, exchange.result != nil {
+            EverydaySourceRows(turn: everyday, isLatest: exchange.id == model.exchanges.last?.id)
+        }
         if let result = exchange.result {
             // By position: the same message can come back twice, such as two unusable facts.
             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
@@ -686,7 +708,7 @@ struct ConversationThread: View {
             // Something out of sight that this was about, offered once, or the way to change what is used.
             if let help = model.helpTurn, help.turn == exchange.id { HelpTurnRows(turn: help) }
             // Web search is on, and the brain answered: the same question can go to the web instead.
-            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.news == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.news == nil, exchange.everyday == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }
