@@ -259,7 +259,6 @@ extension FlowTests {
         open("Home")
         let row = app.buttons.matching(NSPredicate(format: "identifier == 'home-event' AND label CONTAINS %@", title)).firstMatch
         reach(row)
-        reach(app.buttons["Edit"].firstMatch)
         reach(app.buttons["Delete event"].firstMatch)
         let alert = app.alerts["Delete \(title)?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "Delete did not ask first.")

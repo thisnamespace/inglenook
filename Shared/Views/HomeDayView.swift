@@ -39,7 +39,6 @@ struct HomeDayView: View {
     }
 
     var body: some View {
-        let _ = model.tickMoments
         @Bindable var door = door
         let home = arranged(after: last)
         let scene = model.homeScene(now: now)
@@ -105,8 +104,7 @@ struct HomeDayView: View {
         .opensEvents($viewing)
         .navigationDestination(item: $door.page) { $0.destination }
         .stageProblem($problem)
-        .undoesDeletedReminder()
-        .undoesTick()
+        .saysWhatHappened()
         .saysWhatHomeDid()
         .refreshable { await model.refresh() }
     }

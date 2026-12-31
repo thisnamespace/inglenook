@@ -1,0 +1,34 @@
+import InglenookCore
+import SwiftUI
+
+/// Deleting a reminder always takes a second tap, as it does for an event: a shared list loses it on every device too.
+/// From its row or its form, the same question. What happened is said by `AppModel.deleteReminder`, with Undo.
+private struct AsksToDeleteReminder: ViewModifier {
+    let reminder: FamilyReminder?
+    @Binding var isAsking: Bool
+    let delete: () -> Void
+
+    func body(content: Content) -> some View {
+        // An alert, not a dialog: on an iPhone a dialog has no Cancel.
+        content.alert("Delete \(reminder?.title ?? "reminder")?", isPresented: $isAsking) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete reminder", role: .destructive, action: delete)
+        } message: {
+            Text(reach)
+        }
+    }
+
+    private var reach: String {
+        guard let reminder else { return "" }
+        let list = reminder.listTitle.isEmpty ? "its list" : reminder.listTitle
+        let text = "It goes from \(list), on every device that shares it."
+        return reminder.repeats == .never ? text : text + " It repeats, and every repeat goes with it."
+    }
+}
+
+extension View {
+    /// Asks before `reminder` is deleted, and calls `delete` once that is said. Nil for a form with none to delete.
+    func asksToDelete(_ reminder: FamilyReminder?, isAsking: Binding<Bool>, delete: @escaping () -> Void) -> some View {
+        modifier(AsksToDeleteReminder(reminder: reminder, isAsking: isAsking, delete: delete))
+    }
+}

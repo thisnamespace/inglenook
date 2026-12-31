@@ -57,6 +57,7 @@ struct YouView: View {
                     }
                 }
             }
+            .saysWhatHappened()
             .wayOut(.close)
             // Test mode only: "-InglenookOpenSettings look" opens that page here, for a screenshot.
             .opensAskedScreen(in: .you)

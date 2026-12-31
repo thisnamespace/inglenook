@@ -226,7 +226,7 @@ private struct HomeToDoRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            // Felt as it is made. "Done: Bins out", with Undo, follows (`undoesTick`).
+            // Felt as it is made. "Done: Bins out", with Undo, follows (`saysWhatHappened`).
             .sensoryFeedback(trigger: isTicked) { _, done in done ? .success : nil }
             .accessibilityLabel(isTicked ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")
             .accessibilityHint(model.canWriteReminders ? "" : "Shows how to let Inglenook tick it off")
@@ -234,7 +234,7 @@ private struct HomeToDoRow: View {
                 if wordsOpen == .edit { door.sheet = .reminder(ReminderSeed(existing: reminder)) } else { openToDo() }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(reminder.title).fontWeight(.semibold).strikethrough(reminder.isDone).foregroundStyle(Color.primary)
+                    Text(reminder.title).fontWeight(.semibold).strikethrough(isTicked).foregroundStyle(Color.primary)
                     if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted) }
                 }
                 .multilineTextAlignment(.leading)
@@ -465,15 +465,17 @@ extension HomeChoice {
 /// What the last tap on Home did, with Undo, for a few seconds, and why a card is there.
 private struct HomeSays: ViewModifier {
     @Environment(HomeDoor.self) private var door
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var screen = UUID()
 
     func body(content: Content) -> some View {
         content
-            .resultBanner(Binding(get: { door.done?.words }, set: { if $0 == nil { door.done = nil } }), undo: door.done.map(\.undo))
-            .task(id: door.done?.id) {
-                guard let shown = door.done?.id, !voiceOver else { return }
-                try? await Task.sleep(for: .seconds(8))
-                if !Task.isCancelled, door.done?.id == shown { door.done = nil }
+            .showsLine(of: screen, undo: door.done.map(\.undo))
+            // By what was done and not by its words, which can be the same twice.
+            .onChange(of: door.done?.id, initial: true) {
+                guard let done = door.done else { return ResultDesk.shared.putAway(from: screen) }
+                ResultDesk.shared.say(done.words, on: screen, undo: done.undo) {
+                    if door.done?.id == done.id { door.done = nil }
+                }
             }
             .alert("Why is this here?", isPresented: Binding(get: { door.why != nil }, set: { if !$0 { door.why = nil } }), presenting: door.why) { _ in
                 Button("OK") { door.why = nil }

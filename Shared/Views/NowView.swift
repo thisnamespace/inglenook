@@ -99,7 +99,7 @@ struct NowView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 24)
             }
-            .undoesDeletedReminder()
+            .saysWhatHappened()
             .navigationTitle("Now")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

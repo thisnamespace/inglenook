@@ -34,6 +34,8 @@ struct ToDoView: View {
     /// The row at the foot of the list: a title typed there is added on Return.
     @State private var quickTitle = ""
     @FocusState private var quickFocused: Bool
+    /// The reminders there were as one was added on the form, until the new one is read and scrolled to.
+    @State private var beforeAdding: Set<String>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The sections with only the reminders that match the search, by title or by whose they are.
@@ -66,6 +68,15 @@ struct ToDoView: View {
                         withAnimation { proxy.scrollTo(first, anchor: .top) }
                     }
                 }
+                // One added on the form may belong further down, so the list goes to it.
+                .onChange(of: model.reminders.map(\.id)) { _, now in
+                    guard let before = beforeAdding, let added = now.first(where: { !before.contains($0) }) else { return }
+                    beforeAdding = nil
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(added, anchor: .center) }
+                    }
+                }
         }
     }
 
@@ -87,14 +98,9 @@ struct ToDoView: View {
         let board = model.toDoBoard(for: shown)
         // Grouped as the person last chose. The choice is in the vault; the reminders are read live (rule 6).
         let grouping = model.vault.app.toDoGrouping
-        // A row ticked a moment ago stays, ticked, then leaves until Reminders is written.
-        let _ = model.tickMoments
+        // A row ticked a moment ago stays where it is, struck through, until Reminders is written.
         let sections = matching(ToDoBoardBuilder.groups(of: board, by: grouping, people: model.vault.people))
-            .compactMap { group -> ToDoGroup? in
-                var group = group
-                group.items = model.ticks.listed(group.items, now: Date())
-                return group.items.isEmpty ? nil : group
-            }
+        let empty = ToDoEmpty.of(hasAny: !board.sections.isEmpty, showsAny: !sections.isEmpty, search: search)
         // With everything on screen in one list, its name on every row says nothing. Nor does it
         // under a header that names the list, or a name under a header that names the person.
         let showsList = grouping != .list && Set(sections.flatMap(\.items).map(\.listTitle)).count > 1
@@ -123,7 +129,7 @@ struct ToDoView: View {
                             SystemRefusedRows(id: .reminders, chooseAgain: false)
                         }
                         .lookRows()
-                    } else if board.sections.isEmpty {
+                    } else if empty == .nothingToDo {
                         Section {
                             EmptyState(
                                 title: "Nothing to do",
@@ -139,10 +145,10 @@ struct ToDoView: View {
                         .lookRows()
                     }
 
-                    if !board.sections.isEmpty && sections.isEmpty {
+                    if case .noMatches(let words) = empty {
                         Section {
                             EmptyState(title: "No matches", systemImage: "magnifyingglass",
-                                       message: "No reminder or chore matches \u{201C}\(search)\u{201D}.")
+                                       message: "No reminder or chore matches \u{201C}\(words)\u{201D}.")
                         }
                         .lookRows()
                     }
@@ -205,15 +211,21 @@ struct ToDoView: View {
             #endif
             .modifier(ToDoSearch(isOn: model.remindersOn, text: $search, isPresented: $searching))
             .safeAreaInset(edge: .bottom) {
-                if let award = model.lastStar {
+                // One bar at a time.
+                if let award = model.lastStar, ResultDesk.shared.line == nil {
                     StarBanner(award: award)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .animation(.default, value: model.lastStar?.id)
             .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in awarded == nil ? nil : .success }
-            .undoesDeletedReminder()
-            .undoesTick()
+            .saysWhatHappened()
+            // What is ticked, added or deleted moves the rows calmly. A search changes them at once, as you type.
+            .animation(reduceMotion ? nil : .default, value: board.sections.map { $0.items.map(\.id) })
+            // Nothing ticked moves under a finger.
+            .onScrollPhaseChange { _, phase in model.holdTicks(phase != .idle, for: "to-do-list") }
+            .onDisappear { model.holdTicks(false, for: "to-do-list") }
+            .scrollDismissesKeyboard(.immediately)
             .toolbar {
                 if model.remindersOn {
                     viewMenu(grouping, choices: choices, shown: shown)
@@ -228,7 +240,10 @@ struct ToDoView: View {
                 }
             }
             .sheet(item: $seed, onDismiss: { if seed == nil { model.sheetTurns.closed(.asked) } }) { seed in
-                ReminderEditorView(seed: seed).talksInFront()
+                ReminderEditorView(seed: seed, onSaved: {
+                    if seed.existing == nil { beforeAdding = Set(model.reminders.map(\.id)) }
+                })
+                .talksInFront()
             }
             .refreshable { await model.refreshReminders() }
             // Find from the menu, or Command-F, opens Search with the cursor in it. The view may be
@@ -421,7 +436,8 @@ struct ReminderRow: View {
             .disabled(!model.canWriteReminders)
             .accessibilityLabel(isTicked ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")
 
-            if let onEdit, model.canWriteReminders, !reminder.isDone {
+            // One that is done opens as well: Delete is on its form.
+            if let onEdit, model.canWriteReminders {
                 Button(action: onEdit) { text }
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens it to change")
@@ -447,11 +463,11 @@ struct ReminderRow: View {
         // Swipe right to tick off, as in Apple's Reminders.
         .swipeActions(edge: .leading) {
             if model.canWriteReminders {
-                Button(reminder.isDone ? "Not done" : "Done", systemImage: reminder.isDone ? "circle" : "checkmark.circle",
+                Button(isTicked ? "Not done" : "Done", systemImage: isTicked ? "circle" : "checkmark.circle",
                        action: toggleDone)
                     .tint(.accentColor)
             }
-            if !reminder.isDone {
+            if !isTicked {
                 Button("Timer", systemImage: "timer") { choosingTimer = true }
             }
         }
@@ -465,20 +481,20 @@ struct ReminderRow: View {
         }
         // The same actions as the swipes, for a long press or a right click.
         .contextMenu {
-            if !reminder.isDone {
+            if !isTicked {
                 Button("Start a timer", systemImage: "timer") { choosingTimer = true }
             }
             if model.canWriteReminders {
-                Button(reminder.isDone ? "Mark as not done" : "Mark as done",
-                       systemImage: reminder.isDone ? "circle" : "checkmark.circle", action: toggleDone)
-                if let onEdit, !reminder.isDone {
+                Button(isTicked ? "Mark as not done" : "Mark as done",
+                       systemImage: isTicked ? "circle" : "checkmark.circle", action: toggleDone)
+                if let onEdit {
                     Button("Edit", systemImage: "pencil", action: onEdit)
                 }
                 Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             }
             // Part of Extra support: your own steps, or a brain's drafts, in a sheet over this screen. Each
             // waits for a tap.
-            if model.canWriteReminders, model.extraSupport.has(.breakDown), !reminder.isDone,
+            if model.canWriteReminders, model.extraSupport.has(.breakDown), !isTicked,
                DayShaping.breakDown(title: reminder.title) != nil {
                 Button("Break this down", systemImage: "list.bullet.indent") { breakingDown = true }
             }
@@ -488,13 +504,9 @@ struct ReminderRow: View {
                 .environment(model)
                 .talksInFront()
         }
-        // Deleting always takes a second tap, as it does for an event: a shared list loses it on
-        // every device too.
-        .confirmationDialog("Delete \(reminder.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete reminder", role: .destructive, action: delete)
-        } message: {
-            Text(deleteMessage)
-        }
+        .asksToDelete(reminder, isAsking: $confirmingDelete, delete: delete)
+        // The row stays while it asks something: moving would take the question with it.
+        .holdsTicks(confirmingDelete || choosingTimer || breakingDown, for: reminder.id)
         // A timer is the person's own tap and changes nothing in Reminders.
         .confirmationDialog("Timer on \(reminder.title)", isPresented: $choosingTimer, titleVisibility: .visible) {
             ForEach(TaskTimer.presets, id: \.self) { minutes in
@@ -522,16 +534,10 @@ struct ReminderRow: View {
         do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
     }
 
-    private var deleteMessage: String {
-        var text = "It goes from \(reminder.listTitle.isEmpty ? "its list" : reminder.listTitle), on every device that shares it."
-        if reminder.repeats != .never { text += " It repeats, and every repeat goes with it." }
-        return text
-    }
-
     private var text: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(reminder.title)
-                .strikethrough(reminder.isDone)
+                .strikethrough(isTicked)
             if !detail.isEmpty {
                 Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
             }
@@ -543,65 +549,21 @@ struct ReminderRow: View {
     }
 }
 
-/// "Done: Bins out", with Undo, once a ticked row has left the list. Undo is offered until
-/// Reminders is written (`TickQueue.undoFor`); a tick that couldn't be written says why.
-private struct TickBanner: ViewModifier {
+private struct HoldsTicks: ViewModifier {
     @Environment(AppModel.self) private var model
+    let isHeld: Bool
+    let id: String
 
     func body(content: Content) -> some View {
-        // Read so the line comes and goes as each tick's moment passes.
-        let _ = model.tickMoments
-        let newest = model.ticks.undoable(now: Date())
-        let tick = newest?.id == model.tickLineHidden ? nil : newest
-        content.resultBanner(
-            // Put away, the line goes; the tick is still written when its time is up.
-            Binding(get: { tick.map(TickQueue.line) ?? model.tickProblem },
-                    set: { new in
-                        guard new == nil else { return }
-                        model.tickProblem = nil
-                        if let tick { model.tickLineHidden = tick.id }
-                    }),
-            problem: tick == nil && model.tickProblem != nil,
-            undo: tick.map { tick -> () -> Void in { model.undoTick(tick.id) } })
+        content
+            .onChange(of: isHeld) { _, held in model.holdTicks(held, for: id) }
+            .onDisappear { model.holdTicks(false, for: id) }
     }
 }
 
 extension View {
-    /// Shows the reminder just ticked off, with Undo, until it is written to Reminders.
-    func undoesTick() -> some View { modifier(TickBanner()) }
-}
-
-/// "Deleted Bins out", with Undo, after a reminder is deleted from its row, as for an event.
-private struct DeletedReminderBanner: ViewModifier {
-    @Environment(AppModel.self) private var model
-    /// What Undo did.
-    @State private var result: String?
-
-    func body(content: Content) -> some View {
-        let deleted = model.deletedReminder
-        content.resultBanner(
-            // Putting the banner away, by Dismiss or by Undo, lets go of what was deleted. Undo
-            // keeps its own hold on it below.
-            Binding(get: { deleted?.message ?? result },
-                    set: { new in
-                        guard new == nil else { return }
-                        result = nil
-                        model.dismissDeletedReminder()
-                    }),
-            undo: undo(deleted))
-    }
-
-    private func undo(_ deleted: AppModel.DeletedReminder?) -> (() -> Void)? {
-        guard let deleted else { return nil }
-        return {
-            Task { result = await model.undoDeleteReminder(deleted) }
-        }
-    }
-}
-
-extension View {
-    /// Shows what was just deleted from a reminder's row, with Undo.
-    func undoesDeletedReminder() -> some View { modifier(DeletedReminderBanner()) }
+    /// On a row that is asking something: what is ticked is written, and moves, only once it has been answered.
+    func holdsTicks(_ isHeld: Bool, for id: String) -> some View { modifier(HoldsTicks(isHeld: isHeld, id: id)) }
 }
 
 /// The form for a new reminder or chore, or for changing one.
@@ -635,6 +597,10 @@ struct ReminderEditorView: View {
     @State private var baseline: KeptReminder?
     /// Told once the reminder is saved, as Capture takes its draft off the list.
     private var onSaved: (() -> Void)?
+    /// The reminder being changed, to delete from here. Nil for a new one, and for a form put back after a lock.
+    private let existing: FamilyReminder?
+    @State private var confirmingDelete = false
+    @FocusState private var titleFocused: Bool
 
     /// Something typed or picked would be lost by Cancel or a swipe down. A form put back after a
     /// lock always has: it was kept because it held changes.
@@ -650,7 +616,7 @@ struct ReminderEditorView: View {
             hasTime: seed.existing?.dueHasTime ?? seed.dueHasTime,
             due: seed.existing?.due ?? seed.due ?? QuickEntry.nextHour(after: Date(), calendar: .current),
             repeats: seed.existing?.repeats ?? seed.repeats ?? .never, listID: seed.existing?.listID ?? "")
-        self.init(kept: opened, started: opened, onSaved: onSaved)
+        self.init(kept: opened, started: opened, existing: seed.existing, onSaved: onSaved)
     }
 
     /// The form as it was left when Inglenook locked.
@@ -658,8 +624,9 @@ struct ReminderEditorView: View {
         self.init(kept: kept, started: nil, onSaved: onSaved)
     }
 
-    private init(kept: KeptReminder, started: KeptReminder?, onSaved: (() -> Void)? = nil) {
+    private init(kept: KeptReminder, started: KeptReminder?, existing: FamilyReminder? = nil, onSaved: (() -> Void)? = nil) {
         self.onSaved = onSaved
+        self.existing = existing
         existingID = kept.existingID
         person = kept.person
         offersOtherRepeat = (started ?? kept).repeats == .other
@@ -710,6 +677,7 @@ struct ReminderEditorView: View {
 
                 Section {
                     TextField("Title", text: $title)
+                        .focused($titleFocused)
                     Toggle("Due date", isOn: $hasDue)
                     if hasDue {
                         Toggle("At a time", isOn: $hasTime)
@@ -756,15 +724,23 @@ struct ReminderEditorView: View {
                     .lookRows()
                 }
 
+                if existing != nil, model.canWriteReminders {
+                    Section { DangerButton("Delete reminder") { confirmingDelete = true } }
+                        .lookRows()
+                }
+
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.octagon") }
                     .lookRows()
                 }
             }
+            .asksToDelete(existing, isAsking: $confirmingDelete, delete: delete)
             .navigationTitle(existingID == nil ? "New reminder" : "Reminder")
             .wayOut(.cancel(hasChanges: hasChanges))
             .saveButton(existingID == nil ? "Add" : "Save", missing: WhatIsMissing.reminder(draft, mayAdd: model.canWriteReminders)) { save() }
             .onAppear {
+                // A new one starts in its title, as a new event does.
+                if existingID == nil && title.isEmpty { titleFocused = true }
                 // Once, as it first opens, after the list below is picked: coming back from a
                 // picker shows it again.
                 defer { if baseline == nil { baseline = kept } }
@@ -809,7 +785,19 @@ struct ReminderEditorView: View {
     private func save() {
         do {
             try model.saveReminder(draft, from: original, listID: listID.isEmpty ? nil : listID, id: existingID, turns: turns)
+            // First, so that a screen with words of its own for it has the last word.
+            ResultDesk.shared.say((existingID == nil ? "Added " : "Saved ") + draft.cleanTitle)
             onSaved?()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func delete() {
+        guard let existing else { return }
+        do {
+            try model.deleteReminder(existing)
             dismiss()
         } catch {
             self.error = error.localizedDescription

@@ -552,24 +552,15 @@ final class AppModel {
     @ObservationIgnored var testMoney = TestMoney()
     /// A UI test's collection pictures, sealed, in place of files.
     @ObservationIgnored var testPictures: [ItemPicture.ID: Data] = [:]
-    /// The event just deleted from Today, held so the delete can be undone. In memory only, for
-    /// `undoWindow`, and dropped on lock (rule 6).
-    private(set) var deletedEvent: DeletedEvent?
-    /// The reminder just deleted by hand, held so the delete can be undone. In memory only, for
-    /// `undoWindow`, and dropped on lock (rule 6).
-    private(set) var deletedReminder: DeletedReminder?
-    /// The profile just swiped away in Settings, held so the delete can be undone. In memory only,
-    /// for `undoWindow`, and dropped on lock (rule 6).
-    private(set) var deletedProfile: DeletedProfile?
-    /// Reminders and chores just ticked off, shown ticked, then gone with Undo, and written to
+    /// Reminders and chores just ticked off, shown ticked in their place with Undo, and written to
     /// Reminders once Undo has had its time (`TickQueue`). In memory only (rule 6).
-    private(set) var ticks = TickQueue(undoLasts: AppModel.undoLasts)
-    /// Goes up as a tick's moment passes, so the lists read `ticks` again and the row leaves.
-    private(set) var tickMoments = 0
-    /// Why a tick couldn't be written, for the line at the foot of To do and Today.
-    var tickProblem: String?
-    /// The tick whose line was put away with its cross. It is still written when its time is up.
-    var tickLineHidden: String?
+    private(set) var ticks = TickQueue()
+    /// Waits for the last Undo to be over, then writes the ticks.
+    @ObservationIgnored private var writingTicks: Task<Void, Never>?
+    /// The line that offers Undo for the newest tick, which goes as the tick is undone or written.
+    @ObservationIgnored private var tickLine: (reminder: String, line: UUID)?
+    /// What a move would get in the way of: a list being scrolled, or a question open on a row. The ticks wait for it.
+    @ObservationIgnored private var tickHolds: Set<String> = []
     /// Goes up each time the calendars are read again because something else changed them, so a
     /// week paged to on Today is read again with them.
     private(set) var calendarReads = 0
@@ -620,16 +611,15 @@ final class AppModel {
         lockWatch.stillOpen(since: mark, unlocked: state == .unlocked)
     }
 
+    /// What was just deleted, for Undo. Only the line that offers Undo holds it (`ResultDesk`): in memory, until the
+    /// line goes or Inglenook locks (rule 6).
     struct DeletedEvent {
-        /// What Today said when it went, so Undo is offered beside that message only.
-        let message: String
         let date: Date
         /// Each copy deleted: one, or every copy of an event that was in several calendars.
         fileprivate let copies: [DeviceSources.EventCopy]
     }
 
     struct DeletedReminder {
-        let message: String
         let date: Date
         fileprivate let copy: DeviceSources.ReminderCopy
         /// Inglenook's own note, when it was a bill or a renewal, so Undo brings its price back too.
@@ -718,7 +708,9 @@ final class AppModel {
     func lock() {
         guard !isUITest, state == .unlocked else { return }
         // Anything ticked and waiting for its Undo time is written now, so a lock loses no tick.
-        for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
+        writeTicksNow()
+        // What was deleted goes from memory with the line that offers to undo it.
+        ResultDesk.shared.putAway()
         // And what was typed on a page that saves as it goes.
         placeKeeper.saveAll()
         stickerDesk.clear()
@@ -742,11 +734,6 @@ final class AppModel {
         locksLater?.cancel()
         leftForegroundAt = nil
         unlockedWhileAway = false
-        deletedEvent = nil
-        deletedReminder = nil
-        deletedProfile = nil
-        tickProblem = nil
-        tickLineHidden = nil
         saveProblem = nil
         key = nil
         vault = .fresh
@@ -928,8 +915,9 @@ final class AppModel {
             lock()
             return
         }
-        // Still unlocked for the grace, but iOS may end the app before it comes back: the thread
-        // goes into the vault now, so it is there at the next unlock either way.
+        // Still unlocked for the grace, but iOS may end the app before it comes back: what was ticked is written now.
+        writeTicksNow()
+        // And the thread goes into the vault, so it is there at the next unlock either way.
         vault.keptThread = packKeptThread()
         saveNow()
         AnswerSpeaker.shared.stop()
@@ -1094,9 +1082,7 @@ final class AppModel {
         hasReadWeek = false
         reminders = []
         // Nothing from before the erase is left in memory either.
-        deletedEvent = nil
-        deletedReminder = nil
-        deletedProfile = nil
+        ResultDesk.shared.putAway()
         pending = []
         outbound = nil
         finishOutbound()
@@ -1275,28 +1261,52 @@ final class AppModel {
         canWriteCalendar && sources.writableEventCalendarIDs().contains(event.calendarID)
     }
 
-    /// Delete from an event's row. The person's own tap in the confirmation is the confirm that
+    /// Delete, from an event's row, the event itself or its form, after the second tap a delete always takes. What
+    /// happened is said at the foot of the screen, with Undo while it is there.
+    /// - Parameter after: after the delete and after its Undo, for a screen that holds a week of its own.
+    func delete(_ asked: EventDelete, after: @escaping () -> Void = {}) {
+        Task {
+            let mark = openMark
+            let gone = await deleting(asked)
+            after()
+            guard stillOpen(mark) else { return }
+            ResultDesk.shared.say(gone.message, isProblem: gone.refused, undo: gone.held.map { held -> () -> Void in
+                {
+                    Task {
+                        let said = await self.undoDeleteEvent(held)
+                        after()
+                        if self.stillOpen(mark) { ResultDesk.shared.say(said) }
+                    }
+                }
+            })
+        }
+    }
+
+    /// The same for a screen that says what happened in its own row, with no Undo.
+    func deleteEvent(_ event: FamilyEvent) async -> String { await deleting(EventDelete(event: event)).message }
+
+    /// The person's own tap in the confirmation is the confirm that
     /// `calendar.delete` always needs (rule 4); the grant is still checked, as Tidy does.
     ///
-    /// - Parameter allCopies: also deletes the event's copies in the other calendars Inglenook may
-    ///   change, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
-    ///   birthday calendars are left.
-    /// - Parameter span: for a repeating event, this one or this and later ones. This and later
-    ///   ones is not offered Undo: iOS lets no app put the later days back into the series.
-    func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false, span: EventSpan = .thisEvent) async -> String {
-        let targets = allCopies && !event.changeableCopies.isEmpty ? event.changeableCopies : [CalendarCopy(of: event)]
-        let actions = targets.map { span.applied(to: ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id])) }
+    /// All copies deletes the event's copies in the other calendars Inglenook may
+    /// change too, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
+    /// birthday calendars are left. This and later ones of a repeating event
+    /// is not offered Undo: iOS lets no app put the later days back into the series.
+    private func deleting(_ asked: EventDelete) async -> (message: String, refused: Bool, held: DeletedEvent?) {
+        let event = asked.event
+        let targets = asked.allCopies && !event.changeableCopies.isEmpty ? event.changeableCopies : [CalendarCopy(of: event)]
+        let actions = targets.map { asked.span.applied(to: ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id])) }
         for action in actions {
-            if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
+            if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return (reason, true, nil) }
         }
-        return await deleteCopies(Array(zip(targets, actions)), title: event.title, undoable: span == .thisEvent).message
+        return await deleteCopies(Array(zip(targets, actions)), title: event.title, undoable: asked.span == .thisEvent)
     }
 
     /// Deletes each copy, each its own `calendar.delete` already checked by `ActionValidator`.
-    /// Apple's Calendar has no bin, so what each copy held is kept in memory for Undo. Each copy is
+    /// Apple's Calendar has no bin, so what each copy held is handed back for Undo. Each copy is
     /// found by its own id and occurrence date; one that can't be found is named and left.
     private func deleteCopies(_ targets: [(CalendarCopy, ProposedAction)], title: String,
-                              undoable: Bool = true) async -> (message: String, refused: Bool) {
+                              undoable: Bool = true) async -> (message: String, refused: Bool, held: DeletedEvent?) {
         let mark = openMark
         var copies: [DeviceSources.EventCopy] = []
         var outcome = CopiesOutcome()
@@ -1316,10 +1326,10 @@ final class AppModel {
         } else if let refusal = outcome.refused.first {
             message = refusal.message
         }
-        // Locked meanwhile: the copies kept for Undo don't stay in memory.
-        if !copies.isEmpty, stillOpen(mark) { deletedEvent = DeletedEvent(message: message, date: Date(), copies: copies) }
+        let date = Date()
         await refresh()
-        return (message, !outcome.refused.isEmpty)
+        // Locked meanwhile: the copies kept for Undo don't stay in memory.
+        return (message, !outcome.refused.isEmpty, copies.isEmpty || !stillOpen(mark) ? nil : DeletedEvent(date: date, copies: copies))
     }
 
     /// The copies a waiting change or delete may offer, the one it names first: an event in several
@@ -1345,7 +1355,8 @@ final class AppModel {
             }
         }
         if item.action.tool == "calendar.delete" {
-            return await deleteCopies(Array(zip(copies, actions)), title: title)
+            let gone = await deleteCopies(Array(zip(copies, actions)), title: title, undoable: false)
+            return (gone.message, gone.refused)
         }
         do {
             let outcome = try sources.updateEventCopies(item.action.arguments, copies: copies, title: title)
@@ -1356,11 +1367,9 @@ final class AppModel {
         }
     }
 
-    /// Adds back the event just deleted from Today, within `undoWindow`. The person's own tap, on
+    /// Adds back the event just deleted, within `undoWindow`. The person's own tap, on
     /// their own delete. Guests can't be added back: iOS lets no app set them.
-    func undoDeleteEvent() async -> String {
-        guard let deleted = deletedEvent else { return "There is nothing to undo." }
-        deletedEvent = nil
+    private func undoDeleteEvent(_ deleted: DeletedEvent) async -> String {
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else {
             return "This can no longer be undone here."
         }
@@ -1598,35 +1607,45 @@ final class AppModel {
         Task { await refreshReminders() }
     }
 
-    /// Ticks a reminder or chore off from its circle: shown ticked at once, gone from the list a
-    /// moment later with Undo, and written to Reminders once Undo has had its time.
+    /// Ticks a reminder or chore off from its circle: shown ticked at once, where it is, with Undo, and
+    /// written to Reminders once Undo has had its time.
     func tick(_ reminder: FamilyReminder) {
-        guard canWriteReminders else { return tickProblem = DeviceSourceError.remindersReadOnly.localizedDescription }
-        ticks.tick(reminder, at: Date())
+        guard canWriteReminders else {
+            ResultDesk.shared.say(DeviceSourceError.remindersReadOnly.localizedDescription, isProblem: true)
+            return
+        }
+        ticks.tick(reminder, at: Date(), undoLasts: ResultDesk.undoLasts)
         askForSticker(reminder)
-        Task {
-            try? await Task.sleep(for: .seconds(TickQueue.leaveAfter))
-            tickMoments += 1
-            try? await Task.sleep(for: .seconds(ticks.undoLasts - TickQueue.leaveAfter))
+        // A tap on a row is done with typing, and Undo isn't shown over a keyboard.
+        putKeyboardAway()
+        tickLine = (reminder.id, ResultDesk.shared.say(TickQueue.line(for: reminder), undo: { self.undoTick(reminder.id) }))
+        writingTicks?.cancel()
+        writingTicks = Task {
+            while let wait = ticks.wait(now: Date()), wait > 0 || !tickHolds.isEmpty {
+                try? await Task.sleep(for: .seconds(max(wait, 0.5)))
+                // Another was ticked, and waits for them all.
+                if Task.isCancelled { return }
+            }
+            writingTicks = nil
             await writeTicks()
         }
     }
 
-    /// "-InglenookUndoFor 20" beside "-InglenookUITestMode" offers Undo for that long.
-    private static var undoLasts: TimeInterval {
-        #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-InglenookUITestMode"), let flag = arguments.firstIndex(of: "-InglenookUndoFor"), flag + 1 < arguments.count,
-           let seconds = TimeInterval(arguments[flag + 1]) { return max(seconds, TickQueue.undoFor) }
-        #endif
-        return TickQueue.undoFor
+    /// While `isHeld`, nothing ticked moves: a list is being scrolled, or a question is open on a row.
+    func holdTicks(_ isHeld: Bool, for id: String) {
+        if isHeld { tickHolds.insert(id) } else { tickHolds.remove(id) }
     }
 
-    /// Undo, or a second tap before it leaves: nothing was written, so nothing changes.
+    /// Undo, or a second tap while it waits: nothing was written, so nothing changes.
     func undoTick(_ id: String) {
         ticks.undo(id)
         takeBackSticker(id)
-        tickMoments += 1
+        if tickLine?.reminder == id { putTickLineAway() }
+    }
+
+    private func putTickLineAway() {
+        if let tickLine { ResultDesk.shared.putAway(line: tickLine.line) }
+        tickLine = nil
     }
 
     /// Writes the ticks whose Undo time is over, then reads Reminders again before they leave the
@@ -1634,33 +1653,54 @@ final class AppModel {
     private func writeTicks() async {
         let due = ticks.due(now: Date())
         guard state == .unlocked, !due.isEmpty else { return }
+        // Once written there is nothing left for its Undo to take back.
+        putTickLineAway()
         for tick in due {
             do {
                 try setReminder(tick.reminder, done: true)
             } catch {
                 takeBackSticker(tick.id)
-                tickProblem = "\(tick.reminder.title) wasn't ticked off. \(error.localizedDescription)"
+                ResultDesk.shared.say("\(tick.reminder.title) wasn't ticked off. \(error.localizedDescription)", isProblem: true)
             }
         }
         await refreshReminders()
         for tick in due { ticks.written(tick.id) }
-        tickMoments += 1
     }
 
-    /// Deletes a reminder, after the person's own second tap. What it held stays in memory for Undo.
+    /// Writes every tick without waiting for its Undo, as Inglenook is left or locks. The line that offers it goes.
+    private func writeTicksNow() {
+        guard !ticks.ticks.isEmpty else { return }
+        writingTicks?.cancel()
+        writingTicks = nil
+        putTickLineAway()
+        for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
+    }
+
+    /// Deletes a reminder, after the person's own second tap. What it held stays in memory for Undo, while that is offered.
     func deleteReminder(_ reminder: FamilyReminder) throws {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         let copy = sources.copyOfReminder(id: reminder.id)
         try sources.deleteReminder(id: reminder.id)
+        // One just ticked has nothing left to write to.
+        ticks.undo(reminder.id)
         let note = billNotes[reminder.noteKey] ?? billNotes[reminder.id]
-        deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0, billNote: note) }
+        let held = copy.map { DeletedReminder(date: Date(), copy: $0, billNote: note) }
+        putKeyboardAway()
+        ResultDesk.shared.say("Deleted \(reminder.title)", undo: held.map { held -> () -> Void in
+            {
+                Task {
+                    let mark = self.openMark
+                    let said = await self.undoDeleteReminder(held)
+                    if self.stillOpen(mark) { ResultDesk.shared.say(said) }
+                }
+            }
+        })
         if note != nil { update { $0.due[reminder.noteKey] = nil; $0.due[reminder.id] = nil } }
         Task { await refreshReminders() }
     }
 
     /// Adds back the reminder just deleted, within `undoWindow`. The person's own tap, on their own delete.
-    func undoDeleteReminder(_ deleted: DeletedReminder) async -> String {
-        deletedReminder = nil
+    private func undoDeleteReminder(_ deleted: DeletedReminder) async -> String {
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return "This can no longer be undone here." }
         guard canWriteReminders else { return DeviceSourceError.remindersReadOnly.localizedDescription }
         let message: String
@@ -1676,11 +1716,7 @@ final class AppModel {
         return message
     }
 
-    /// Puts the line about a deleted reminder away, and what it held with it.
-    func dismissDeletedReminder() { deletedReminder = nil }
-
     struct DeletedProfile {
-        let message: String
         let date: Date
         let removed: ProfileBook.Removed
         /// The days out as they were, with that person's ratings in them.
@@ -1692,7 +1728,8 @@ final class AppModel {
         let calendars: [String: String]
     }
 
-    /// Deletes a profile, after the person's own second tap and `mayDeleteProfile`. What it held stays in memory for Undo.
+    /// Deletes a profile, after the person's own second tap and `mayDeleteProfile`. What it held stays in memory
+    /// for Undo, while that is offered.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
         let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
@@ -1702,15 +1739,14 @@ final class AppModel {
             $0.outings.forget(id)
             $0.wishes.forget(id)
         }
-        deletedProfile = removed.map {
-            DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings, wishes: wishes,
-                           clothes: clothes, sitter: sitter, calendars: calendars)
-        }
+        guard let removed else { return }
+        let held = DeletedProfile(date: Date(), removed: removed, outings: outings, wishes: wishes,
+                                  clothes: clothes, sitter: sitter, calendars: calendars)
+        ResultDesk.shared.say("Deleted \(removed.profile.name)'s profile", undo: { self.undoDeleteProfile(held) })
     }
 
     /// Puts back the profile just deleted, within `undoWindow`.
-    func undoDeleteProfile(_ deleted: DeletedProfile) {
-        deletedProfile = nil
+    private func undoDeleteProfile(_ deleted: DeletedProfile) {
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return }
         update {
             $0.restoreProfile(deleted.removed)
@@ -1724,9 +1760,6 @@ final class AppModel {
             }
         }
     }
-
-    /// Puts the line about a deleted profile away, and what it held with it.
-    func dismissDeletedProfile() { deletedProfile = nil }
 
     func refreshReminders() async {
         let mark = openMark

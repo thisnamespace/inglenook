@@ -1042,8 +1042,19 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(opened.waitForExistence(timeout: 5), "Edit on the opened event didn't open the form.")
         XCTAssertEqual(opened.value as? String, "\(title) moved")
         snap("Form opened from the event")
+        // Cancel comes back to the event, and not to the day behind it.
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(opened.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 5), "Cancel on the form didn't come back to the event.")
+        // Delete is on the event itself, and its own Cancel leaves you there.
+        reach(app.buttons["Delete event"].firstMatch)
+        let asks = app.alerts.firstMatch
+        XCTAssertTrue(asks.waitForExistence(timeout: 5), "Delete on the event did not ask first.")
+        asks.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(asks.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Event"].exists, "Cancel left the event.")
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForNonExistence(timeout: 5))
 
         // Delete always takes a second tap (rule 4).
         swipe(moved, toShow: "Delete")
@@ -1061,8 +1072,7 @@ final class FlowTests: FlowTestCase {
     /// Reminders on, a reminder added, ticked off, then deleted.
     @MainActor
     func testAddTickOffAndDeleteAReminder() throws {
-        // Undo goes after 6 seconds, which is less than a busy Mac can take to look for it once.
-        try launch(arguments: ["-InglenookUndoFor", "20"])
+        try launch()
         open("To do")
         let tick = app.buttons["tick-what-it-may-use"].firstMatch
         XCTAssertTrue(tick.waitForExistence(timeout: 5) && tick.label.contains("Reminders are off"),
@@ -1074,15 +1084,47 @@ final class FlowTests: FlowTestCase {
         snap("Reminder on To do")
         app.buttons["Mark \(title) as done"].firstMatch.tap()
 
-        // Ticked at once, then gone a moment later with Undo, and written once Undo has had its time.
+        // Ticked at once and still in its place, with Undo, and written once Undo has had its time.
         XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 10), "Ticking off offers no Undo.")
+        XCTAssertTrue(app.buttons["Mark \(title) as not done"].firstMatch.exists, "A ticked reminder left the list.")
+        XCTAssertFalse(app.staticTexts["No matches"].exists, "Ticking the only reminder says nothing matches.")
+        snap("Reminder just ticked, in its place")
         XCTAssertTrue(app.staticTexts["Done today"].waitForExistence(timeout: 40), "A ticked-off reminder is not under Done today.")
         let untick = app.buttons["Mark \(title) as not done"].firstMatch
         XCTAssertTrue(find(untick), "The reminder was not ticked off.")
         snap("Reminder ticked off")
 
+        // One that is done opens as any other does, with Delete in view. Cancel stays on the form.
+        text(containing: title).tap()
+        XCTAssertTrue(app.navigationBars["Reminder"].waitForExistence(timeout: 5), "A done reminder doesn't open.")
+        reach(app.buttons["Delete reminder"].firstMatch)
+        let asks = app.alerts["Delete \(title)?"]
+        XCTAssertTrue(asks.waitForExistence(timeout: 5), "Delete did not ask first.")
+        asks.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Reminder"].exists, "Cancel left the form.")
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Reminder"].waitForNonExistence(timeout: 5))
+
         deleteReminder(title)
         snap("Reminder deleted")
+        // The bar goes by itself, and doesn't follow to another tab.
+        let bar = app.descendants(matching: .any)["result.text"].firstMatch
+        XCTAssertTrue(bar.exists, "Deleting says nothing.")
+        open("Home")
+        XCTAssertFalse(bar.waitForExistence(timeout: 2), "What was deleted on To do is said on Home.")
+    }
+
+    /// What a tap on Home did is said at the foot of the screen, clear of the headline, and goes by itself.
+    @MainActor
+    func testWhatHappenedGoesByItself() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedHomeDay", "-InglenookHomeCalm", "day"])
+        let kit = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'home-need' AND label == 'PE kit'")).firstMatch
+        XCTAssertTrue(kit.waitForExistence(timeout: 8), "School has no kit in its row.")
+        kit.tap()
+        let bar = app.descendants(matching: .any)["result.text"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "A tick on Home says nothing.")
+        XCTAssertGreaterThan(bar.frame.minY, homeHeadline.frame.maxY, "The bar is over the headline.")
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 40), "The bar doesn't go by itself.")
     }
 
     /// A timer started on a to-do shows at the top of To do and on Home, passes the audit, and

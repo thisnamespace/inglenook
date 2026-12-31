@@ -14,13 +14,13 @@ extension AppModel {
 
     /// What is inside its notice now, for Today and the Board. The words carry no amount.
     var billsComingUp: [DueLine] {
-        let open = ticks.listed(reminders, now: Date())
+        let open = ticks.stillToDo(reminders)
         return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: billNotes)), now: Date(), calendar: .current)
     }
 
     /// The same for the Board, which is on show: nothing from a list that is Only me.
     var billsForBoard: [DueLine] {
-        let open = ticks.listed(remindersForOthers, now: Date())
+        let open = ticks.stillToDo(remindersForOthers)
         return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: billNotes)), now: Date(), calendar: .current)
     }
 

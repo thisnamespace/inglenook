@@ -34,7 +34,8 @@ class FlowTestCase: XCTestCase {
                 resetting: [XCUIProtectedResource] = []) throws {
         app = XCUIApplication()
         for resource in resetting { app.resetAuthorizationStatus(for: resource) }
-        app.launchArguments = ["-InglenookUITestMode"] + arguments
+        // Undo is offered for a few seconds, which is less than a busy Mac can take to look for it once.
+        app.launchArguments = ["-InglenookUITestMode"] + arguments + ["-InglenookUndoFor", "20"]
         // A text size for a flow's pictures, such as "UICTContentSizeCategoryAccessibilityXXXL",
         // passed to xcodebuild as TEST_RUNNER_INGLENOOK_TEXT_SIZE. The simulator's own setting
         // doesn't reach a run on a simulator picked by name when two share it (28 Dec 2026).
@@ -575,6 +576,8 @@ class FlowTestCase: XCTestCase {
         add.tap()
         type(title, into: app.textFields["Title"].firstMatch, file: file, line: line)
         app.buttons["Add"].firstMatch.tap()
+        // It says so at the foot of the screen, and is put away from over the rows.
+        dismissResult(file: file, line: line)
         XCTAssertTrue(find(eventRow(title)), "\(title) is not in Calendar.", file: file, line: line)
     }
 
@@ -616,6 +619,7 @@ class FlowTestCase: XCTestCase {
         type(title, into: app.textFields["Title"].firstMatch, file: file, line: line)
         fillIn()
         app.buttons["Add"].firstMatch.tap()
+        dismissResult(file: file, line: line)
         XCTAssertTrue(find(app.buttons["Mark \(title) as done"].firstMatch), "\(title) is not on To do.", file: file, line: line)
     }
 
@@ -670,7 +674,7 @@ class FlowTestCase: XCTestCase {
         return message
     }
 
-    /// Puts away the banner that says what just happened to an event, and returns what it said.
+    /// Puts away the bar that says what was just added, changed or deleted, and returns what it said.
     @MainActor
     @discardableResult
     func dismissResult(file: StaticString = #filePath, line: UInt = #line) -> String {

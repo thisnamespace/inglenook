@@ -314,8 +314,7 @@ private struct StageDayList: View {
     var body: some View {
         let now = Date()
         let events = calendarOn ? WeekStrip.events(inHeldWeek ? model.events : otherWeek, on: day, calendar: .current) : []
-        let _ = model.tickMoments
-        let due = model.ticks.listed(WeekStrip.reminders(model.reminders, on: day, calendar: .current), now: now)
+        let due = WeekStrip.reminders(model.reminders, on: day, calendar: .current)
         let rows = Set(events.map { StagePlacement.Anchor.event($0.id) } + due.map { .reminder($0.id) })
         let waiting = StageWaiting(pending: model.pending, rows: rows)
         List {
@@ -353,6 +352,7 @@ private struct StageDayList: View {
         .lookPage()
         .opensEvents($viewing, clashes: inHeldWeek ? nil : ClashDetector.clashes(in: otherWeek))
         .stageProblem($problem)
+        .saysWhatHappened()
         .onAppear(perform: load)
         .onChange(of: model.calendarReads) { load() }
     }
@@ -375,7 +375,6 @@ private struct StageToDoList: View {
     @State private var problem: String?
 
     var body: some View {
-        let _ = model.tickMoments
         let board = model.toDoBoard()
         let sections = board.sections.filter { $0.kind != .done && !$0.items.isEmpty }
         let rows = Set(sections.flatMap(\.items).map { StagePlacement.Anchor.reminder($0.id) })
@@ -398,7 +397,7 @@ private struct StageToDoList: View {
             }
             ForEach(sections) { section in
                 Section {
-                    ForEach(model.ticks.listed(section.items, now: Date())) { reminder in
+                    ForEach(section.items) { reminder in
                         ReminderRow(reminder: reminder, onError: { problem = $0 })
                         StageRowWaiting(items: waiting.under(.reminder(reminder.id)))
                     }
@@ -410,6 +409,7 @@ private struct StageToDoList: View {
         }
         .lookPage()
         .stageProblem($problem)
+        .saysWhatHappened()
     }
 }
 
@@ -423,7 +423,6 @@ private struct StagePersonList: View {
     var body: some View {
         let events = model.vault.policy.allows(.read, on: .calendar)
             ? model.events.filter { $0.person == profile.name } : []
-        let _ = model.tickMoments
         let board = model.toDoBoard(for: profile.name)
         let toDo = board.sections.filter { $0.kind != .done }.flatMap(\.items)
         List {
@@ -458,6 +457,7 @@ private struct StagePersonList: View {
         .lookPage()
         .opensEvents($viewing)
         .stageProblem($problem)
+        .saysWhatHappened()
     }
 }
 
@@ -493,6 +493,7 @@ private struct StageMentionedList: View {
         }
         .lookPage()
         .stageProblem($problem)
+        .saysWhatHappened()
     }
 }
 

@@ -448,6 +448,8 @@ private struct WindowTabs: View {
         .onChange(of: window.selected, initial: true) { before, tab in
             if before != tab, before == model.reopenTab { model.putAwayReopenedScreen() }
             if model.selectedTab != tab { model.selectedTab = tab }
+            // What was said on one tab doesn't follow you to the next.
+            if before != tab { ResultDesk.shared.putAway() }
         }
         // Find in To do: Family, on To do, with its search open.
         .onChange(of: findRequest) { window.open(.finding) }

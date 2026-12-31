@@ -3,19 +3,28 @@ import SwiftUI
 
 /// One event, opened from its row to read: what it is and when, whose and where, then a clash,
 /// then what can be done with it, then which calendar and its notes. Nothing
-/// here changes it. Edit, where Inglenook may change the event, opens the form. It shows the
+/// here changes it. Edit and Move, where Inglenook may change the event, open the form over it, so Cancel comes
+/// back here. Saving there, or deleting it, closes both. It shows the
 /// event as it was read from the calendar, and keeps no copy (rule 6).
 struct EventDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     let event: FamilyEvent
-    /// Opens the form once this sheet has closed. Nil for an event Inglenook may not change.
-    var onEdit: (() -> Void)?
+    /// Whether Inglenook may change it.
+    let mayChange: Bool
     /// The clashes of the week the event is in. Nil for those of the week Inglenook holds.
     var clashes: [Clash]?
-    /// Opens the form at a new time once this sheet has closed, for Find a time and Move on a clash.
-    var onMove: ((EditorSeed) -> Void)?
+    /// Told when it now starts, once it is saved.
+    var onSaved: ((Date) -> Void)?
+    /// Deletes it, once the question has been answered here. Nil where the screen behind has no room to offer Undo.
+    var onDelete: ((EventDelete) -> Void)?
+    /// The form, over this: Edit, or a new time for a clash.
+    @State private var form: EditorSeed?
+    /// It was saved or deleted on the form, so this goes with it: what it shows is out of date.
+    @State private var isOver = false
+    /// Asked about, before it is deleted.
+    @State private var deleting: FamilyEvent?
     /// A person picked under "Who is it for?" for a repeating event, while the card asks whether
     /// it is every day of it or only this one.
     @State private var pickedOwner: FamilyProfile.ID?
@@ -77,33 +86,24 @@ struct EventDetailView: View {
                 // contrast check. A maps app opens only on the tap of a way of travelling (rule 1).
                 // Find a time and Move are plain code (rule 12); both open the form, and the change
                 // is the user's own Save. Move shows once the event can be changed.
-                let fixesClash = clash != nil && onMove != nil && (onEdit != nil || !model.canWriteCalendar)
-                if onEdit != nil || place != nil || fixesClash {
+                let fixesClash = clash != nil && (mayChange || !model.canWriteCalendar)
+                if mayChange || place != nil || fixesClash {
                     Section {
-                        if let onEdit {
-                            Button("Edit") {
-                                onEdit()
-                                dismiss()
-                            }
-                            .accessibilityHint("Opens it to change")
+                        if mayChange {
+                            Button("Edit") { form = EditorSeed(editing: event) }
+                                .accessibilityHint("Opens it to change")
                         }
                         if place != nil {
                             DirectionsMenu(event: event, fillsRow: true)
                         }
-                        if fixesClash, let onMove {
+                        if fixesClash {
                             NavigationLink("Find a time") {
-                                ClashTimesView(event: event) { start in
-                                    onMove(EditorSeed(moving: event, to: start))
-                                    dismiss()
-                                }
+                                ClashTimesView(event: event) { start in form = EditorSeed(moving: event, to: start) }
                             }
                             .accessibilityHint("Lists free times of the same length")
-                            if onEdit != nil {
-                                Button("Move") {
-                                    onMove(EditorSeed(moving: event))
-                                    dismiss()
-                                }
-                                .accessibilityHint("Opens it with its time ready to change")
+                            if mayChange {
+                                Button("Move") { form = EditorSeed(moving: event) }
+                                    .accessibilityHint("Opens it with its time ready to change")
                             }
                         }
                     }
@@ -115,7 +115,7 @@ struct EventDetailView: View {
                 // Which calendar, then the notes. The same event in several calendars is shown
                 // once, and says which (`SameEvent`). An event in a calendar nothing in Inglenook
                 // changes, a subscribed or birthday one, says so last, as the footer.
-                let readOnlyHere = onEdit == nil && model.canWriteCalendar
+                let readOnlyHere = !mayChange && model.canWriteCalendar
                 if !event.calendarTitles.isEmpty || copiesLine != nil || notes != nil || readOnlyHere {
                     Section {
                         if event.calendarTitles.count > 1 {
@@ -143,14 +143,23 @@ struct EventDetailView: View {
 
                 // Calendars are read only in Inglenook: says so, with the change in place or one
                 // tap away. A clash offers the change itself, as the form does, so Move can follow.
-                if onEdit == nil && !model.canWriteCalendar {
+                if !mayChange && !model.canWriteCalendar {
                     Section {
-                        AllowWritingRows(id: .calendar, always: clash != nil && onMove != nil)
+                        AllowWritingRows(id: .calendar, always: clash != nil)
                     }
                     .lookRows()
                 }
+
+                if mayChange, onDelete != nil {
+                    Section { DangerButton("Delete event") { deleting = event } }
+                        .lookRows()
+                }
             }
             .lookPage()
+            .asksToDelete($deleting) { asked in
+                onDelete?(asked)
+                dismiss()
+            }
             .confirmationDialog("Who is it for?", isPresented: $askingOwnerDays, titleVisibility: .visible) {
                 Button("Every day it repeats") { setOwner(wholeSeries: true) }
                 Button("Only this one") { setOwner(wholeSeries: false) }
@@ -162,6 +171,18 @@ struct EventDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .wayOut(.close)
+        }
+        .sheet(item: $form, onDismiss: { if isOver { dismiss() } }) { seed in
+            EventEditorView(seed: seed, onDelete: onDelete.map { delete -> (EventDelete) -> Void in
+                { asked in
+                    isOver = true
+                    delete(asked)
+                }
+            }, onSaved: { start in
+                isOver = true
+                onSaved?(start)
+            })
+            .talksInFront()
         }
         // Full height: at half height the day behind shows cut off above the sheet, and the
         // audit reports those rows as clipped.
