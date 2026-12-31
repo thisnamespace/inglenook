@@ -67,8 +67,11 @@ extension AppModel {
         var words = CloudWords(question: asked, history: history, questionTyped: !handedOver)
         var shielded: CloudShielded?
         if let shield = vault.cloudShield(for: settings.kind) {
-            doing(.checkingWords)
-            shielded = try await shield.clean(words, model: shieldStep)
+            // An ordinary question goes at once. One about someone's health, a dispute, their money and the like is looked at
+            // by Apple's on-device model first, as every question about the family is.
+            let risk = EverydayRisk.found(question: asked, history: history, names: vault.everydayNames, pasted: handedOver)
+            if !risk.isEmpty { doing(.checkingWords) }
+            shielded = try await shield.cleanEveryday(words, risk: risk, model: shieldStep)
             guard stillOpen(mark), privateChat?.id == chat else { throw LockedMeanwhile() }
         }
         words = shielded?.words ?? words

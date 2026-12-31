@@ -2312,6 +2312,12 @@ final class AppModel {
         let mayBeEveryday = feature == .ask && (brain == nil || brain?.kind == .claude) && !aboutHealth && !aboutBooks
         if mayBeEveryday, answerWhatEverydaySent(asked, exchange: exchange.id, spoken: spoken) { return }
         let isEveryday = mayBeEveryday && goesEveryday(asked, settings: settings, exchange: exchange.id, from: way, handedOver: handedOver)
+        // A game, an app or a whole book: the Claude app's kind of job. Nothing is sent.
+        if isEveryday, brain == nil, let big = EverydayTooBig.read(asked) {
+            answer(exchange.id, reply: big.words, web: nil, plainly: true)
+            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(big.words, voice: vault.voice) }
+            return
+        }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if mayBeEveryday, brain == nil, !isEveryday,
