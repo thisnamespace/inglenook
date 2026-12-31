@@ -83,7 +83,6 @@ enum StageTitle {
         case .person(let id): return model.vault.profiles.profile(id)?.name ?? "Person"
         case .collection(let id):
             return model.vault.collections.collections.first { $0.id == id }?.name ?? "Collection"
-        case .mentioned: return "In the answer"
         }
     }
 }
@@ -139,8 +138,6 @@ struct StageContent: View {
         case .collection(let id):
             StageWaitingAbove { CollectionView(collectionID: id) }
                 .id(id)
-        case .mentioned(let items):
-            StageMentionedList(items: items)
         }
     }
 }
@@ -201,16 +198,16 @@ struct StagePendingRow: View {
 struct StageWaitingSection: View {
     let items: [AppModel.PendingAction]
     @State private var feedback: ConfirmFeedback?
-    @State private var outcome: String?
+    @State private var outcome: ChangeOutcome?
 
     var body: some View {
         if !items.isEmpty || outcome != nil {
             Section {
-                if let outcome { Label(outcome, systemImage: "checkmark.circle") }
+                if let outcome { NoticeRow(outcome) }
                 ForEach(items) { item in
                     StagePendingRow(item: item, onResult: { message, refused in
                         feedback = ConfirmFeedback(refused: refused)
-                        outcome = message
+                        outcome = ChangeOutcome(message, refused: refused)
                     })
                 }
             } header: {
@@ -266,14 +263,14 @@ struct StageWaiting {
 struct StageRowWaiting: View {
     let items: [AppModel.PendingAction]
     @State private var feedback: ConfirmFeedback?
-    @State private var outcome: String?
+    @State private var outcome: ChangeOutcome?
 
     var body: some View {
-        if let outcome { Label(outcome, systemImage: "checkmark.circle") }
+        if let outcome { NoticeRow(outcome) }
         ForEach(items) { item in
             StagePendingRow(item: item, onResult: { message, refused in
                 feedback = ConfirmFeedback(refused: refused)
-                outcome = message
+                outcome = ChangeOutcome(message, refused: refused)
             }, showsWaitingLabel: true)
         }
         .sensoryFeedback(trigger: feedback) { _, feedback in feedback.map { $0.refused ? .warning : .success } }
@@ -416,42 +413,6 @@ private struct StagePersonList: View {
         }
         .lookPage()
         .opensEvents($viewing)
-        .stageProblem($problem)
-        .saysWhatHappened()
-    }
-}
-
-/// The events, reminders and facts an answer is about, as the rows under it show them: found by id
-/// in what Inglenook has read, so the brain can't make one up or change how it reads.
-private struct StageMentionedList: View {
-    @Environment(AppModel.self) private var model
-    let items: [ContextItem]
-    @State private var problem: String?
-
-    var body: some View {
-        let rows = Set(items.compactMap { item -> StagePlacement.Anchor? in
-            switch item.source {
-            case .calendar: .event(item.id)
-            case .reminders: .reminder(item.id)
-            default: nil
-            }
-        })
-        let waiting = StageWaiting(pending: model.pending, rows: rows)
-        List {
-            StageWaitingSection(items: waiting.onTop)
-            Section {
-                ForEach(items) { item in
-                    MentionedItemRow(item: item) { problem = $0 }
-                    switch item.source {
-                    case .calendar: StageRowWaiting(items: waiting.under(.event(item.id)))
-                    case .reminders: StageRowWaiting(items: waiting.under(.reminder(item.id)))
-                    default: EmptyView()
-                    }
-                }
-            }
-            .lookRows()
-        }
-        .lookPage()
         .stageProblem($problem)
         .saysWhatHappened()
     }

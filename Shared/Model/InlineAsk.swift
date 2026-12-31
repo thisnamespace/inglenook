@@ -20,7 +20,7 @@ final class InlineAsk {
     /// The brain it was sent to, named under the answer.
     private(set) var brain: BrainSettings?
     /// What happened to each change that was confirmed or skipped here.
-    var outcomes: [AppModel.PendingAction.ID: String] = [:]
+    var outcomes: [AppModel.PendingAction.ID: ChangeOutcome] = [:]
 
     @ObservationIgnored private var prompt = ""
     @ObservationIgnored private var feature = BrainFeature.ask

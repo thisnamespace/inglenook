@@ -113,9 +113,12 @@ public struct KeptExchange: Codable, Sendable, Equatable {
     /// What the answer cost on the user's own key, for its badge and the conversation's limit (`CostSum`).
     /// Nil for an answer that cost nothing, and for one kept before this was added.
     public var cost: String?
+    /// True when plain code answered it, so its badge names no brain. Nil for any other answer, and for one kept before
+    /// this was added.
+    public var plainly: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at, cost
+        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at, cost, plainly
     }
 
     /// The same, as a sum.
@@ -161,6 +164,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         sawOthers = try c.decode(Bool.self, forKey: .sawOthers)
         at = try? c.decodeIfPresent(Date.self, forKey: .at)
         cost = try? c.decodeIfPresent(String.self, forKey: .cost)
+        plainly = try? c.decodeIfPresent(Bool.self, forKey: .plainly)
     }
 }
 

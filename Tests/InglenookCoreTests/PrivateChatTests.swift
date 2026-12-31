@@ -86,6 +86,15 @@ import Testing
         #expect(try Self.source("Shared/Views/PrivateChatViews.swift").contains("model.brainAvailable && model.vault.offersPrivateChats"))
     }
 
+    /// Ending one goes back to the conversation it was started from, and another private one still does.
+    @Test func endingOneGoesBackToTheConversationBefore() throws {
+        let chat = try Self.source("Shared/Model/AppModel+PrivateChat.swift"), model = try Self.source("Shared/Model/AppModel.swift")
+        #expect(try Self.body("startPrivateChat(", in: chat).contains("cameFrom: left.cameFrom"))
+        #expect(try Self.body("endPrivateChat(", in: chat).contains("bringBack(to: chat.cameFrom"))
+        #expect(try Self.body("newConversation(", in: model).contains("cameFrom: chat.cameFrom"))
+        #expect(try Self.body("bringBack(", in: model).contains("$0.conversations.open(id, now: now)"))
+    }
+
     // MARK: Nothing of it is written
 
     /// It can't be put in the vault by mistake: there is no way to encode one.
@@ -249,7 +258,12 @@ import Testing
         // What was kept before is never said to be unsaved.
         #expect(PrivateChatWords.before(.listed)?.contains("as it was") == true && PrivateChatWords.before(.nothing) == nil)
         #expect(PrivateChatWords.sentLog.contains("without the words of a web search") && PrivateChatWords.changes.contains("stays"))
-        #expect(PrivateChat.Ended.byPerson(changes: 0, before: .listed).words == "The private chat has ended. None of it was saved.")
+        #expect(PrivateChat.Ended.byPerson(changes: 0, before: .nothing).words == "The private chat has ended. None of it was saved.")
+        // Whichever way the conversation before was kept, it is said to come back, and to be back.
+        for before in [PrivateChat.Before.listed, .setAside] {
+            #expect(PrivateChatWords.before(before)?.contains("comes back when you end it") == true)
+            #expect(PrivateChat.Ended.byPerson(changes: 0, before: before).words.hasSuffix("This is the conversation from before."))
+        }
         #expect(PrivateChat.Ended.byPerson(changes: 1, before: .nothing).words.contains("1 change you hadn't confirmed went with it."))
         #expect(PrivateChat.Ended.byLock.words.contains("when Inglenook locked"))
         #expect(ConversationButton.label(started: true, waiting: 0, assistant: "Inglenook", isPrivate: true) == "Open the private chat")

@@ -196,9 +196,12 @@ struct ConversationThread: View {
     /// True in the sheet over another screen: the field takes the keyboard at once, so its button is
     /// one tap to typing. Not on Home, where the thread is what you came to read.
     var focusesOnAppear = false
-    @State private var confirmed: [String] = []
+    @State private var confirmed: [ChangeOutcome] = []
     /// What happened to each change confirmed or skipped under an answer.
-    @State private var outcomes: [AppModel.PendingAction.ID: String] = [:]
+    @State private var outcomes: [AppModel.PendingAction.ID: ChangeOutcome] = [:]
+    /// An event under an answer, opened to read, and a reminder opened to change.
+    @State private var viewing: FamilyEvent?
+    @State private var editing: ReminderSeed?
     @State private var problem: String?
     /// Shared with the foot of every screen: words held back by the distress card are shown by whatever
     /// is in front, so they aren't lost if this thread has gone by the time they are said.
@@ -326,11 +329,11 @@ struct ConversationThread: View {
 
                 if !waitingElsewhere.isEmpty || !confirmed.isEmpty {
                     Section {
-                        ForEach(Array(confirmed.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+                        ForEach(Array(confirmed.enumerated()), id: \.offset) { NoticeRow($0.element) }
                         ForEach(waitingElsewhere) { item in
                             PendingRow(item: item) { message, refused in
                                 confirmFeedback = ConfirmFeedback(refused: refused)
-                                confirmed.append(message)
+                                confirmed.append(ChangeOutcome(message, refused: refused))
                             }
                         }
                     } header: {
@@ -380,6 +383,8 @@ struct ConversationThread: View {
                 feedback.map { $0.refused ? .warning : .success }
             }
             .showsWhatWasSent(for: $sentFor)
+            // Here and not on the rows, which leave the list as it scrolls.
+            .modifier(OpensAnswerRows(viewing: $viewing, editing: $editing))
             // Send puts the keyboard away. So does dragging the thread down, as in Messages.
             .scrollDismissesKeyboard(.interactively)
             // A chat keeps its end in view: when the Reply field grows a line, the keyboard comes
@@ -400,8 +405,9 @@ struct ConversationThread: View {
                 // Part of Extra support: type or say everything on your mind, then sort it into
                 // tasks. In words, over the box, and only once there is something to sort: a
                 // list symbol in the toolbar didn't say what it opened, and a word there sits on
-                // glass and fails the contrast audit.
-                if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown),
+                // glass and fails the contrast audit. Not over a question, which has no tasks in it: there it only
+                // took room as the keyboard came up.
+                if !SpokenYes.readsAsQuestion(question), model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown),
                    let prompt = DayShaping.brainDump(question) {
                     Button {
                         let typed = question
@@ -661,18 +667,18 @@ struct ConversationThread: View {
             }
             // The events, reminders and facts the answer is about, drawn from Inglenook's own data.
             ForEach(result.mentions) { item in
-                MentionedItemRow(item: item) { problem = $0 }
+                MentionedItemRow(item: item, onOpen: { viewing = $0 }, onEdit: { editing = ReminderSeed(existing: $0) }) { problem = $0 }
             }
             // The changes this answer proposed, waiting here for Confirm or Skip.
             ForEach(result.proposed, id: \.self) { id in
                 if let item = model.pending.first(where: { $0.id == id }) {
                     PendingRow(item: item, onResult: { message, refused in
                         confirmFeedback = ConfirmFeedback(refused: refused)
-                        outcomes[id] = message
+                        outcomes[id] = ChangeOutcome(message, refused: refused)
                     }, showsWaitingLabel: true)
                     .id(item.id)
                 } else if let outcome = outcomes[id] {
-                    Label(outcome, systemImage: "checkmark.circle")
+                    NoticeRow(outcome)
                 }
             }
             // The same question to the next model up, where one was chosen for it.
@@ -879,31 +885,59 @@ struct ThinkingRow: View {
     }
 }
 
+/// What a tap on a row under an answer opens: the event to read, or the reminder to change.
+private struct OpensAnswerRows: ViewModifier {
+    @Binding var viewing: FamilyEvent?
+    @Binding var editing: ReminderSeed?
+
+    func body(content: Content) -> some View {
+        content
+            // The box is at the foot, where a deleted event's Undo would go, so Delete is left to Calendar.
+            .opensEvents($viewing, mayDelete: false)
+            .sheet(item: $editing) { seed in ReminderEditorView(seed: seed).talksInFront() }
+    }
+}
+
 /// One event, reminder or fact an answer talks about. Events and reminders are the real rows from
 /// Today and To do, found by id in what Inglenook has read, so the brain can't make one up or
 /// change how it reads; anything else shows its title and time as Inglenook read them.
 struct MentionedItemRow: View {
     @Environment(AppModel.self) private var model
     let item: ContextItem
+    let onOpen: (FamilyEvent) -> Void
+    let onEdit: (FamilyReminder) -> Void
     let onError: (String) -> Void
 
     var body: some View {
         if item.source == .calendar, let event = model.events.first(where: { $0.id == item.id }) {
             // The row says any clash itself, in words.
-            EventRow(event: event, showsDay: true)
+            EventRow(event: event, showsDay: true, onOpen: { onOpen(event) })
         } else if item.source == .reminders, let reminder = model.reminders.first(where: { $0.id == item.id }) {
-            ReminderRow(reminder: reminder, onError: onError)
-        } else {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                    if let when = item.when { Text(when).font(.footnote) }
-                }
-            } icon: {
-                Image(systemName: symbol)
+            ReminderRow(reminder: reminder, onEdit: { onEdit(reminder) }, onError: onError)
+        } else if item.source == .calendar {
+            // On a day outside the week Inglenook holds: read as it is opened.
+            Button {
+                if let event = model.eventToOpen(id: item.id) { onOpen(event) } else { onError("That event is no longer there.") }
+            } label: {
+                plain.contentShape(Rectangle())
             }
-            .accessibilityElement(children: .combine)
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens it")
+        } else {
+            plain
         }
+    }
+
+    private var plain: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                if let when = item.when { Text(when).font(.footnote) }
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var symbol: String {

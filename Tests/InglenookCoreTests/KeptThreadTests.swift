@@ -43,6 +43,17 @@ struct KeptThreadTests {
         try JSONDecoder().decode(KeptThread.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
+    /// A turn plain code answered says so after a lock, and one kept before that was written still opens.
+    @Test func aTurnPlainCodeAnsweredKeepsItsBadge() throws {
+        var plain = KeptExchange(question: "What's on this week?", brain: .onDevice, reply: "Nothing this week.")
+        #expect(!String(decoding: try JSONEncoder().encode(plain), as: UTF8.self).contains("plainly"))
+        plain.plainly = true
+        let back = try JSONDecoder().decode(KeptExchange.self, from: JSONEncoder().encode(plain))
+        #expect(back.plainly == true && back == plain)
+        let older = try Self.decoded(Self.json(Self.thread))
+        #expect(older.exchanges.first?.plainly == nil && older.exchanges.count == 1)
+    }
+
     // MARK: How long
 
     @Test func eachChoiceLastsItsTimeAndNoLonger() {

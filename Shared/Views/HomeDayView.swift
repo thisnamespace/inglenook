@@ -349,19 +349,19 @@ private struct HomeHeader: ViewModifier {
 private struct HomeWaitingCard: View {
     let items: [AppModel.PendingAction]
     @State private var feedback: ConfirmFeedback?
-    @State private var outcome: String?
+    @State private var outcome: ChangeOutcome?
 
     var body: some View {
         Group {
             if !items.isEmpty || outcome != nil {
                 VStack(alignment: .leading, spacing: 10) {
                     WaitingForYouLabel().font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
-                    if let outcome { Label(outcome, systemImage: "checkmark.circle") }
+                    if let outcome { NoticeRow(outcome) }
                     ForEach(items) { item in
                         if item.id != items.first?.id { Divider() }
                         StagePendingRow(item: item, onResult: { message, refused in
                             feedback = ConfirmFeedback(refused: refused)
-                            outcome = message
+                            outcome = ChangeOutcome(message, refused: refused)
                         })
                     }
                 }

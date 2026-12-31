@@ -75,6 +75,39 @@ final class BrainFlowTests: FlowTestCase {
         deleteEvent(title)
     }
 
+    /// A plain question brings no change and no skill with its answer, whatever the AI sends with it.
+    @MainActor
+    func testAQuestionBringsNoChangeWithItsAnswer() throws {
+        try launch(brain: .scripted, script: [
+            "what's on": ["reply": "Nothing tomorrow.",
+                          "actions": [["tool": "reminders.create", "arguments": ["title": "Buy stamps"]]],
+                          "skills": [["name": "Weekly check", "instruction": "Every Monday, check the week"]]]
+        ])
+        turnOn("Reminders")
+        ask("What's on tomorrow?", expecting: "Nothing tomorrow.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "A question came with a change.")
+        XCTAssertFalse(text(containing: "Not done").exists, "It says what nobody asked for wasn't done.")
+        XCTAssertFalse(text(containing: "skill proposed").exists, "A question came with a skill.")
+        snap("A question and only its answer")
+    }
+
+    /// A change with no name is filled in from the person's own words, or refused with its reason. Never offered as it is.
+    @MainActor
+    func testAChangeWithNoNameIsNeverOffered() throws {
+        let nameless: [String: Any] = ["tool": "reminders.create", "arguments": [String: String]()]
+        try launch(brain: .scripted, script: [
+            "parcel": ["reply": "I can add that.", "actions": [nameless]],
+            "sort a reminder": ["reply": "I can add that.", "actions": [nameless]]
+        ])
+        turnOn("Reminders")
+        ask("Sort a reminder out for me", expecting: "That change wasn't made. The reason is below.")
+        XCTAssertTrue(text(containing: "It had no name").waitForExistence(timeout: 5), "It doesn't say why.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "A change with no name was offered.")
+        askForAChange("Remind me about the parcel")
+        XCTAssertTrue(text(containing: "Add reminder: Parcel").waitForExistence(timeout: 5), "Its name wasn't taken from the words.")
+        reach(app.buttons["Skip"].firstMatch)
+    }
+
     /// Skip drops a proposal: nothing is added and nothing is left waiting.
     @MainActor
     func testSkipDropsAProposal() throws {

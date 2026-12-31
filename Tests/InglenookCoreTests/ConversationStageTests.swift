@@ -33,19 +33,13 @@ struct ConversationStageTests {
         pick(StageAnswer(question: question))
     }
 
-    static func event(_ id: String) -> ContextItem {
-        ContextItem(id: id, source: .calendar, title: "Swimming")
-    }
-
     // MARK: The words of the question
 
     @Test func aDayNamedInTheQuestionShowsThatDay() {
         #expect(Self.ask("What's on Thursday?") == .day("2027-01-07"))
         #expect(Self.ask("Anything tomorrow?") == .day("2027-01-07"))
-        #expect(Self.ask("What's on today") == .day("2027-01-06"))
         #expect(Self.ask("And yesterday?") == .day("2027-01-05"))
-        // Today is a Wednesday: "Wednesday" is today, and "next Wednesday" a week on.
-        #expect(Self.ask("What about Wednesday?") == .day("2027-01-06"))
+        // Today is a Wednesday, and "next Wednesday" a week on.
         #expect(Self.ask("What about next Wednesday?") == .day("2027-01-13"))
         #expect(Self.ask("What's on Monday") == .day("2027-01-11"))
     }
@@ -56,7 +50,7 @@ struct ConversationStageTests {
         #expect(Self.ask("When is the car insurance due?") == .bills)
         #expect(Self.ask("What's on my to-do list?") == .toDos)
         #expect(Self.ask("Any chores left") == .toDos)
-        #expect(Self.ask("How busy is the week?") == .week)
+        #expect(Self.ask("Show me the week") == .week)
         #expect(Self.ask("What's Sammy up to?") == .person(Self.sam))
         #expect(Self.ask("Has she got the whole Lego Botanical set?") == .collection(Self.lego))
     }
@@ -76,20 +70,23 @@ struct ConversationStageTests {
 
     // MARK: What the answer names
 
-    @Test func eventsAllOnOneDayShowThatDaysTimeline() {
-        let answer = StageAnswer(question: "Is anything clashing?", mentions: [Self.event("E1"), Self.event("E2")])
-        #expect(Self.pick(answer) == .day("2027-01-07"))
+    /// Home has today and what is coming, so asking about either keeps it.
+    @Test func aQuestionAboutTodayOrTheWeekKeepsHome() {
+        for question in ["What's on today", "What's on this week?", "How busy is the week?", "What about Wednesday?", "Anything on tonight?", "What are we doing at the weekend?"] {
+            #expect(Self.ask(question) == .today, "\(question)")
+        }
     }
 
-    @Test func itemsOnSeveralDaysShowAsTheyWereNamed() {
-        let reminder = ContextItem(id: "R1", source: .reminders, title: "Pack kit")
-        let answer = StageAnswer(question: "What's coming up?", mentions: [Self.event("E1"), Self.event("E3"), reminder])
-        #expect(Self.pick(answer) == .mentioned([Self.event("E1"), Self.event("E3"), reminder]))
+    /// Nothing moves to a day nobody named: the events an answer is about are rows under it.
+    @Test func anAnswerDoesNotMoveToADayNobodyNamed() {
+        for question in ["Is anything clashing?", "What's coming up?", "When is swimming?", "When is the next bank holiday?"] {
+            #expect(Self.ask(question) == nil, "\(question)")
+        }
     }
 
     @Test func aChangeProposedWinsSoConfirmIsNextToIt() {
         let move = ProposedAction(tool: "calendar.update", arguments: ["eventID": "E3"])
-        let answer = StageAnswer(question: "What's for dinner?", mentions: [Self.event("E1")], proposed: [move])
+        let answer = StageAnswer(question: "What's for dinner?", proposed: [move])
         #expect(Self.pick(answer) == .day("2027-01-09"))
     }
 

@@ -17,6 +17,10 @@ public enum SaidToAdd {
         if take(#"^(?:can|could|will|would) you (?:please )?"#, from: &line) != nil, line.hasSuffix("?") { line = tidied(String(line.dropLast())) }
         guard !line.contains("?") else { return nil }
         line = line.trimmingCharacters(in: ends)
+        // "Add this to the calendar: dentist Friday at 9", as Siri's own words put it.
+        if take(#"^(?:please )?(?:add|put) (?:this|that|it) (?:to|in|on) (?:the |my |our )?(?:family )?(?:calendar|diary) ?: "#, with: "put ", from: &line) != nil {
+            line += " in the calendar"
+        }
         if take(#"^(?:please )?(?:(?:add|set|create|make|put in)(?: me)? (?:a |another )?(?:new )?reminder (?:to|for|about) |remind me (?:to|about) )"#, from: &line) != nil {
             return reminder(line, now: now, calendar: calendar)
         }
@@ -178,8 +182,8 @@ public enum SaidToAdd {
         return isWeekday && calendar.isDate(day, inSameDayAs: now) ? calendar.date(byAdding: .day, value: 7, to: date) : nil
     }
 
-    private static func stamp(_ date: Date, _ calendar: Calendar) -> String { ProposedDate.format(date, "yyyy-MM-dd'T'HH:mm", calendar) }
-    private static func dayStamp(_ date: Date, _ calendar: Calendar) -> String { ProposedDate.format(date, "yyyy-MM-dd", calendar) }
+    static func stamp(_ date: Date, _ calendar: Calendar) -> String { ProposedDate.format(date, "yyyy-MM-dd'T'HH:mm", calendar) }
+    static func dayStamp(_ date: Date, _ calendar: Calendar) -> String { ProposedDate.format(date, "yyyy-MM-dd", calendar) }
 
     private static let hours = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12]
 
@@ -223,7 +227,7 @@ public enum SaidToAdd {
     /// Something of the family's own that isn't the calendar, or a second thing asked for.
     private static let elsewhere = #"(?i)\b(?:list|lists|story|stories|collection|wants|questions|books?|plan|menu|photos?|home screen|stars?|stickers?)\b|\b(?:and|then) (?:add|put|remind|tell|ask|send|text|email|invite|call|ring|delete|cancel|move|book|set)\b|\binvite\b"#
 
-    private static func title(_ text: String) -> String? {
+    static func title(_ text: String) -> String? {
         var title = text.trimmingCharacters(in: ends)
         _ = take(#"^(?:an?|the|my|our|some) (?=\S)"#, from: &title)
         guard !vague.contains(title.lowercased()), title.contains(where: \.isLetter), title.split(separator: " ").count <= 8,
@@ -233,10 +237,10 @@ public enum SaidToAdd {
 
     // MARK: Words
 
-    private static let ends = CharacterSet(charactersIn: " ,.!;:-")
+    static let ends = CharacterSet(charactersIn: " ,.!;:-")
 
     /// One line with single spaces and plain apostrophes, without "please" and "thanks" at the end.
-    private static func tidied(_ text: String) -> String {
+    static func tidied(_ text: String) -> String {
         var line = text.replacingOccurrences(of: "\u{2019}", with: "'").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         while take(#"[ ,.!]+(?:please|thanks|thank you|cheers)[.!]*$"#, from: &line) != nil {}
         return line
@@ -244,7 +248,7 @@ public enum SaidToAdd {
 
     /// Takes the first match out, putting `new` in its place. Nil when there is none.
     @discardableResult
-    private static func take(_ pattern: String, with new: String = "", from line: inout String) -> String? {
+    static func take(_ pattern: String, with new: String = "", from line: inout String) -> String? {
         guard let match = CaptureReader.match(pattern, in: line) else { return nil }
         let taken = String(line[match.range])
         line.replaceSubrange(match.range, with: new)

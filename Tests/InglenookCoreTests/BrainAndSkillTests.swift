@@ -210,6 +210,27 @@ struct SkillTests {
         #expect(skills[0].draft.schedule.hour == 7)
     }
 
+    /// "Every Monday" is Monday on the card, whatever day the brain filled in.
+    @Test(arguments: [("Every Monday, check for bank holidays", 2), ("Look at the week ahead each Sunday", 1), ("Check the bins on Tuesdays", 3), ("Every Friday, say what is on next Monday", 6)])
+    func aSkillsDayIsTheOneItsWordsSay(words: String, day: Int) {
+        for wrong in [1, 4, nil] {
+            #expect(SkillSchedule(kind: .weekly, weekday: wrong, hour: 9).matching(words).weekday == day, "\(words)")
+        }
+        var skills: [Skill] = []
+        SkillBook.propose([SkillDraft(name: "Weekly check", instruction: words, schedule: SkillSchedule(kind: .weekly, weekday: 7, hour: 9))], into: &skills)
+        #expect(skills.first?.draft.schedule.weekday == day)
+    }
+
+    @Test func wordsThatNameNoOneDayLeaveTheScheduleAlone() {
+        let weekly = SkillSchedule(kind: .weekly, weekday: 3, hour: 9)
+        for words in ["Summarise the week ahead", "Every Monday and every Thursday, check for clashes", "Every day, say what is on", "Check on Mondays and on Fridays"] {
+            #expect(weekly.matching(words) == weekly, "\(words)")
+        }
+        // A daily one that says "Every Monday" is a weekly one, and one that never runs by itself gets a day to go with its time.
+        #expect(SkillSchedule(kind: .daily, hour: 9).matching("Every Monday, check for clashes") == SkillSchedule(kind: .weekly, weekday: 2, hour: 9))
+        #expect(SkillSchedule(kind: .manual).matching("Every Monday, check for clashes").needs == [.time])
+    }
+
     @Test func aNewProposalReplacesOneWaitingWithTheSameName() {
         var skills: [Skill] = []
         SkillBook.propose([SkillDraft(name: "Sunday plan", instruction: "Plan", schedule: SkillSchedule(kind: .weekly, hour: 18))],

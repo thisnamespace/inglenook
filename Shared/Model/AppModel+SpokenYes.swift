@@ -201,7 +201,9 @@ extension AppModel {
     /// "Add dentist Friday at 9" and "Remind me to ring Gran at 6", and "Make it ten" to one just read back. The words
     /// are the person's own and nothing else is looked at, so a yes can add it. False for anything not wholly
     /// understood, or where the calendar or Reminders may not be written to: that goes on as it always did.
-    func answerOwnAdd(_ asked: String, exchange id: Exchange.ID, spoken: Bool) async -> Bool {
+    /// - Parameter handedOver: the words were pasted, or came from Siri or a Shortcut, so they may be someone else's. They
+    ///   are read the same way, and go on a card that only a tap adds, whatever was chosen (rule 4).
+    func answerOwnAdd(_ asked: String, exchange id: Exchange.ID, spoken: Bool, handedOver: Bool = false) async -> Bool {
         #if DEBUG
         // A UI test's scripted brain is there to be asked, but for the one about this.
         if isUITest, UITestBrain.mode == .scripted, !ProcessInfo.processInfo.arguments.contains("-InglenookReadsAdds") { return false }
@@ -210,8 +212,8 @@ extension AppModel {
         let index = exchanges.firstIndex { $0.id == id } ?? 0
         let before = index > 0 ? exchanges[index - 1].id : nil
         var replaced: PendingAction?
-        let action: ProposedAction
-        if let live = liveOffer, let asks = live.asks, asks.ids.count == 1, live.after == before,
+        var action: ProposedAction
+        if !handedOver, let live = liveOffer, let asks = live.asks, asks.ids.count == 1, live.after == before,
            let item = pending.first(where: { $0.id == asks.ids[0] }), let changed = SaidToAdd.corrected(asked, item.action, now: now, calendar: calendar) {
             replaced = item
             action = changed
@@ -220,6 +222,7 @@ extension AppModel {
         } else {
             return false
         }
+        if handedOver { action.fromOthers = true }
         let decision = ActionValidator.decide(action, policy: vault.policy, from: replaced?.proposer ?? .onDeviceBrain)
         switch decision {
         case .denied, .run: return false
