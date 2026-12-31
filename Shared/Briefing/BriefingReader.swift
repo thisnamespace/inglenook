@@ -24,6 +24,13 @@ enum CalendarReader {
         return SameEvent.merge(read(store.events(matching: predicate), personTags: personTags).filter { !onlyMe.contains($0.calendarID) }, hidden: hidden)
     }
 
+    /// The same, off the main thread: the store answers while the caller waits, so a big calendar would hold up the screen.
+    /// Only plain values come back, and no EventKit object crosses to another thread.
+    static func eventsAway(store: EKEventStore, from start: Date, to end: Date, personTags: [String: String],
+                           hidden: [String: String]) async -> [FamilyEvent] {
+        events(store: store, from: start, to: end, personTags: personTags, hidden: hidden)
+    }
+
     /// Events as plain values, each on its own: not yet shown once.
     static func read(_ found: [EKEvent], personTags: [String: String]) -> [FamilyEvent] {
         found.map { event -> FamilyEvent in

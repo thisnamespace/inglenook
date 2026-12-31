@@ -239,8 +239,15 @@ extension AppModel {
         moneyCloses?.cancel()
         if isUITest { testMoney.openings += 1 }
         let staysOpen = moneyStaysOpen
+        #if DEBUG
+        let waitsForTest = moneyClosesWhenAsked
+        #endif
         moneyCloses = Task { [weak self] in
+            #if DEBUG
+            if waitsForTest { await MoneyTestSignal.wait() } else { try? await Task.sleep(for: .seconds(staysOpen)) }
+            #else
             try? await Task.sleep(for: .seconds(staysOpen))
+            #endif
             guard !Task.isCancelled else { return }
             self?.closeMoney()
         }
@@ -255,6 +262,16 @@ extension AppModel {
         #endif
         return MoneyLock.staysOpen
     }
+
+    #if DEBUG
+    /// "-InglenookMoneyCloses asked": the first time money opens in a UI test, it locks when the test says
+    /// (`MoneyTestSignal`), so a slow Mac has as long as it needs to find an amount first.
+    private var moneyClosesWhenAsked: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isUITest, testMoney.openings == 1, let flag = arguments.firstIndex(of: "-InglenookMoneyCloses"), flag + 1 < arguments.count else { return false }
+        return arguments[flag + 1] == "asked"
+    }
+    #endif
 
     /// Locks it now. Its key and every amount leave memory, and every screen at once: no row slides or fades away, on
     /// the screen in front or on one under a sheet (`MoneyCovering`).

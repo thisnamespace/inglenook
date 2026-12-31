@@ -43,12 +43,15 @@ struct LeftBehindRows: View {
 
 /// Offered once: one long conversation as separate ones. Then what was made, with Undo.
 struct SplitThreadRows: View {
+    /// What was made, by name in the thread, to scroll to.
+    static let done = "split-done"
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let done = model.splitDone {
             Section {
                 Label("Split into \(done.parts) conversations. They are in Past conversations.", systemImage: "checkmark.circle")
+                    .id(Self.done)
                 Button("Undo") { model.joinConversations(done.whole) }
                     .accessibilityIdentifier("split-undo")
                 Button("OK") { model.splitDone = nil }
