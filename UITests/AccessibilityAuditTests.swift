@@ -206,9 +206,9 @@ final class AccessibilityAuditTests: XCTestCase {
         return area.intersects(element.frame) && element.frame != bar.frame
     }
 
-    /// A button in each bar a page has at its foot, over Talk's or in its place: a collection's, beside Add, and Finished on
-    /// the sitter's sheet.
-    private static let footButtons = ["collection-look-up", "collections-look-up", "sitter-finished"]
+    /// A button in each bar a page has at its foot, over Talk's or in its place: a collection's, beside Add, Finished on
+    /// the sitter's sheet, and Archive in Clean up email.
+    private static let footButtons = ["collection-look-up", "collections-look-up", "sitter-finished", "mail-archive"]
 
     /// True when a row has scrolled under one of them. They are drawn on the page's own colour, so the audit reads the
     /// bar's buttons or nothing at all in the row's place: on an iPhone 17 Pro a collection's bar starts at 653 points, and
@@ -224,7 +224,7 @@ final class AccessibilityAuditTests: XCTestCase {
             guard button.exists else { continue }
             if element.label == button.label { return false }
             // At the largest text sizes a collection's buttons are at the end of the page, and not a bar on Talk's.
-            if identifier != "sitter-finished", !(talk.exists && abs(talk.frame.minY - button.frame.maxY - 20) < 4) { continue }
+            if identifier.hasPrefix("collection"), !(talk.exists && abs(talk.frame.minY - button.frame.maxY - 20) < 4) { continue }
             let top = button.frame.minY - 12
             if CGRect(x: window.minX, y: top, width: window.width, height: window.maxY - top).intersects(element.frame) { return true }
         }
@@ -235,6 +235,13 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func visibleArea(of app: XCUIApplication) -> CGRect {
         let window = app.windows.firstMatch.frame
+        // On an iPad a sheet with a page that scrolls and no list in it, such as what a catalogue showed: it floats clear of
+        // the window's edges, and what has scrolled past its foot is still in the tree (31 Dec 2026).
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let inside = window.insetBy(dx: 20, dy: 20)
+            let pages = app.scrollViews.allElementsBoundByIndex.filter(\.exists).map { $0.frame }
+            if let sheet = pages.first(where: { $0.width > 400 && $0.height > 400 && inside.contains($0) }) { return sheet }
+        }
         let list = app.collectionViews.allElementsBoundByIndex.filter(\.exists)
             .min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })
         return list.map { $0.frame.intersection(window) } ?? window
@@ -811,10 +818,9 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "A slot, with a dish", into: &findings)
 
         open("Home", in: app)
-        // Tonight's dish is on Meals' row, in Around the house, since the design pass (26 Dec 2026).
-        XCTAssertTrue(reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals' AND label CONTAINS 'Takeaway'")).firstMatch,
-                             in: app, below: true),
-                      "Home shows tonight's meal")
+        // Tonight's dish is a row of the day's card (30 Dec 2026).
+        let tonight = app.buttons["home-dinner"].firstMatch
+        XCTAssertTrue(reveal(tonight, in: app, below: true) && tonight.label.contains("Takeaway"), "Home shows tonight's meal")
         try auditAtLargeText(app, "Home, with meals", into: &findings)
 
         // Everyone is the family's, so the dish says who it is for.
@@ -865,7 +871,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
         pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(recipePicker(in: app), in: app)
         tapWhenVisible(app.buttons["Satay noodles"].firstMatch, in: app)
         settle(app)
         // A warning is a notice row: its symbol and its words read as one element.
@@ -940,7 +946,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
         pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(recipePicker(in: app), in: app)
         tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
         // The new dish is a sheet, which closes back onto the week.
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
@@ -1022,7 +1028,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
         pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(recipePicker(in: app), in: app)
         tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
         // The new dish is a sheet, which closes back onto the week.
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
@@ -1539,7 +1545,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
         pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(recipePicker(in: app), in: app)
         tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
         // The new dish is a sheet, which closes back onto the week.
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
@@ -2322,6 +2328,7 @@ final class AccessibilityAuditTests: XCTestCase {
                     XCTAssertTrue(app.navigationBars["Bank statement"].waitForExistence(timeout: 10), "\(name) didn't open.")
                     if seed.contains("-InglenookMoneyCloses") {
                         XCTAssertTrue(app.buttons["money-cover-unlock"].firstMatch.waitForExistence(timeout: 15), "Nothing covers the statement.")
+                        XCTAssertFalse(app.staticTexts["Card statement 1"].exists, "What is under the cover is still there for VoiceOver.")
                     }
                 } else {
                     closeSidebarOverContent(app)
@@ -3080,6 +3087,14 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    /// "December 2025" on a day in December 2026: the stories a test opens are made for the day it runs.
+    private static let lastYearsMonth: String = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "MMMM yyyy"
+        return formatter.string(from: Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date())
+    }()
+
     /// Findings looked at in the audit's pictures and found whole and readable (29 Dec 2026).
     private static let wholeByEye: [(screen: String, label: String, type: XCUIAccessibilityAuditType)] = [
         ("Food photos", "Log a meal from a photo", .textClipped),
@@ -3115,6 +3130,17 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Family, no invite", "Change the family's keys", 50),
         ("A fridge photo, before a send", "These words can be read in it", 280),
         ("Fridge photos, off, with Use what we have off", "Photos of the fridge are part of", 190),
+        // On an iPad mini (31 Dec 2026). One line beside a symbol that is taller than it: 207 points wide where the words need
+        // 165, and 137 where they need 100.
+        ("A statement", "Add more statements", 25), ("What it could become", "Ask for ideas", 24),
+        // Two lines, and five at the large size, in a frame that is the whole row, 548 points wide, with its margins.
+        ("A chore that takes turns", "Reminders are set to Read only in Inglenook", 70),
+        ("A chore that takes turns, large text", "Reminders are set to Read only in Inglenook", 220),
+        // Footers, one line and two, 716 points wide with their margins. The words need about 500 and 1,000.
+        ("Dates in email, further down", "Nothing is added until you save it.", 28),
+        ("Gmail, further down", "Such as Riverside School", 45),
+        // One line beside a symbol: 558 points wide, 29 of them the symbol's, and the words need the other 529.
+        ("Family, no invite", "iCloud needs you to sign in again.", 20),
         // Fields whose label for VoiceOver is longer than the words they show, "Name or code" and "A name or a code".
         ("One collection", "Search by name or code", 20), ("One collection, large text", "Search by name or code", 46),
         ("Has Percy got it?", "A name or a code to look up", 20),
@@ -3144,7 +3170,18 @@ final class AccessibilityAuditTests: XCTestCase {
         // Each on an iPad, and none of them on an iPhone: ember ink on a card, black on the wash, and muted ink on the page.
         ("A chosen home on a full day, large text", "Clashes with Call the plumber", 40),
         ("An answer", "You asked: Is there anything to buy", 60),
-        ("Brain, with a model chosen", "Your key", 40),
+        ("Brain, with a model chosen", "Your key", 40), ("Brain, with AI costs", "Your key", 40),
+        // The same row of the same day, on every home it is on.
+        ("Home with questions, on a birthday, large text", "Clashes with Call the plumber", 40),
+        ("Home with the question, large text", "Clashes with Call the plumber", 40),
+        ("Home with the house, large text", "Clashes with Call the plumber", 40),
+        // A question on the wash, as under An answer, and the first line of what a private chat is, black on a card.
+        ("A private chat with an answer", "You asked: How do I tell Ella", 60), ("A private chat with an answer, large text", "You asked: How do I tell Ella", 110),
+        ("Shall I keep it?", "You asked: We've run out of glue", 50), ("Shall I keep it?", "Apple's on-device AI answers", 60),
+        // Muted ink on a card, over the moment's picture: 201 points for the two.
+        ("A story", lastYearsMonth, 190),
+        // The letter or code drawn where there is no picture, in tile ink on its wash, 7.7 to 1, in a square of 40 points.
+        ("A collection as a table", "No picture", 38), ("What a shelf showed", "No picture", 38),
     ]
 
     /// Whether a text the audit calls clipped has the room for all its words, measured here.
@@ -3653,6 +3690,13 @@ final class AccessibilityAuditTests: XCTestCase {
         field.typeText(name)
         tapWhenVisible(app.buttons["add-person-\(stage)"].firstMatch, in: app)
         XCTAssertTrue(app.buttons["people-add"].firstMatch.waitForExistence(timeout: 5), "\(name) wasn't added.")
+    }
+
+    /// Which recipe a new dish is. On an iPad the dish is a sheet with the week still behind it, and the week's own
+    /// "Recipes and choices" came first (31 Dec 2026).
+    @MainActor
+    private func recipePicker(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe' AND NOT label BEGINSWITH 'Recipes'")).firstMatch
     }
 
     /// Taps an option in a menu that has just opened. A menu closes on a swipe, so unlike
