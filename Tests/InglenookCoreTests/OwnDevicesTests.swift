@@ -9,6 +9,8 @@ import Testing
     struct Device {
         var vault: Vault
         let client: FakePrivateZone.Client
+        /// What this device has said changed here.
+        var news: [String] = []
 
         init(_ name: String, zone: FakePrivateZone, vault: Vault = Vault()) {
             self.vault = vault
@@ -31,9 +33,10 @@ import Testing
             let ready = try #require(vault.readyToSync())
             var state = ready.state
             let local = ready.local
-            let report = await OwnDeviceSync.run(&state, local: local, over: client, now: now)
+            let report = await OwnDeviceSync.run(&state, local: local, setup: vault.setupValues(), over: client, now: now)
             vault.ownDevices = state
             OwnDeviceSync.applyArrivals(to: &vault, now: now)
+            news += OwnDeviceSync.applySetup(to: &vault, now: now)
             if let line = report.sentLog(at: Date()) { vault.record(line) }
             return report
         }
@@ -349,7 +352,8 @@ import Testing
         phoneVault.record(EgressRecord(host: "api.example.invalid", purpose: "canary-sent-line", sources: [.memory], bytesSent: 12))
         let (phone, pad) = try await Self.inStep(zone, phone: phoneVault)
         #expect(pad.memory == ["Ottilie swims on Tuesdays"])
-        #expect(pad.vault.brainKey(for: .claude) == nil)
+        // The person's own AI keys go to their approved devices (31 Dec 2026). No other token or password does.
+        #expect(pad.vault.brainKey(for: .claude) == "sk-test-canary")
         #expect(pad.vault.homeAssistantToken.isEmpty)
         #expect(pad.vault.localConnectorEnabled == false)
         #expect(!pad.vault.ledger.contains { $0.purpose == "canary-sent-line" })

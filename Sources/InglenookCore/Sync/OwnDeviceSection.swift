@@ -5,11 +5,11 @@ import Foundation
 /// coding key, so a new section is a line here and nothing else.
 ///
 /// What is never in it, whatever is added here (pinned by `SealedZoneFormatTests`):
-/// - everything `Vault.forAnotherDevice()` leaves behind: brain keys, the Home Assistant token, the
+/// - everything `Vault.forAnotherDevice()` leaves behind: the Home Assistant token, the
 ///   Sent log, the changes made without asking, consents, Capture's inbox key, the Mac connector
 ///   switch, a running timer, where you were, kept and past conversations, which profile is you;
-/// - the grants (`policy`) and the brain choices, which each device sets for itself until Michael
-///   says otherwise;
+/// - the grants (`policy`), the brain choices and the person's own AI keys, which are not sections: they are
+///   part of the setup record, a setting at a time (`SetupBook`, `Vault.setupValues()`);
 /// - the family's state and this zone's own state, which hold this device's private key;
 /// - what guards one device: the briefing and the nudges, which decide what shows outside its lock, and
 ///   when it locks, how long it keeps conversations and how it looks (`stays`);

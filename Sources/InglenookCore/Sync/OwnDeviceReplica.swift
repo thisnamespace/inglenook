@@ -135,6 +135,7 @@ extension OwnDeviceState {
         phase = .member
         adopted = true
         founding = true
+        setup.stage = .settled
         queue(FamilyCloudRecord(name: Self.epochClaimName(key.epoch), type: .deviceWrappedKey, payload: Data("{}".utf8)))
         queue(Self.cloudRecord(try key.wrap(forDevice: deviceID, publicKey: mine.publicKey, by: mine, senderDeviceID: deviceID,
                                             purpose: .ownDevices)))
@@ -152,6 +153,7 @@ extension OwnDeviceState {
         seenSelf = false
         devices = [:]
         sections = [:]
+        setup = SetupState()
         trusted = [:]
         outbox = [:]
     }
@@ -344,6 +346,7 @@ extension OwnDeviceState {
         guard phase == .member else { return }
         let known = held.values.filter { newerVersion.contains($0.name) && OwnDeviceSection(recordName: $0.name) != nil }
         for record in known.sorted(by: { $0.name < $1.name }) { ingestItem(record) }
+        openSetup()
     }
 
     // MARK: Noting what changed here
@@ -460,6 +463,8 @@ extension OwnDeviceState {
         }
         openKeys()
         let gone = recomputeTrust()
+        // After the approved devices are known, since only one of them may have written it.
+        openSetup()
         // The device with the lowest id changes the key when one goes, so it happens once, unless
         // the device that removed it already plans to.
         if phase == .member, !gone.isEmpty, rotationExcluding == nil,
@@ -504,6 +509,11 @@ extension OwnDeviceState {
     /// changed, or from a device that was removed, and is held until it is sealed again.
     mutating func ingestItem(_ record: FamilyCloudRecord) {
         let name = record.name
+        // The setup is opened on its own, once the approved devices are known (`openSetup`).
+        if name == SetupRecord.name {
+            held[name] = record
+            return
+        }
         let section = OwnDeviceSection(recordName: name)
         let isDevice = name.hasPrefix("approved.")
         guard section != nil || isDevice else {
@@ -749,9 +759,9 @@ extension OwnDeviceState {
 
     /// Something was combined here that the other devices haven't seen, so another sync is due.
     public var hasCombined: Bool {
-        phase == .member && sections.contains { name, entry in
+        phase == .member && (setup.needsSend(epoch: epoch) || sections.contains { name, entry in
             entry.localDigest == nil && !entry.arrivedWaiting && !entry.pending && !entry.deleted && !newerVersion.contains(name)
-        }
+        })
     }
 
     mutating func arrivalRefused(_ section: OwnDeviceSection) {
@@ -790,7 +800,9 @@ extension OwnDeviceState {
     public var otherDevices: [OwnDevice] { approvedDevices.filter { $0.id != deviceID } }
 
     /// Changes made here and not sent yet.
-    public var waitingToSend: Int { sections.values.filter(\.pending).count + devices.values.filter(\.pending).count }
+    public var waitingToSend: Int {
+        sections.values.filter(\.pending).count + devices.values.filter(\.pending).count + (setup.needsSend(epoch: epoch) ? 1 : 0)
+    }
 
     /// Parts held because this version can't read them. Never deleted, never shown as empty.
     public var updateNote: String? {

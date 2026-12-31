@@ -42,8 +42,8 @@ public enum OwnDeviceSync {
     /// Notes what changed in `local` (this vault's `ownDeviceRecords()`), pulls what changed in the
     /// zone, settles it, and pushes what is waiting. Never throws for a lost connection or a signed
     /// out account: the report says offline, and everything waits for next time.
-    public static func run(_ state: inout OwnDeviceState, local: [OwnDeviceSection: Data], over transport: some SealedZoneTransport,
-                           now: Date = Date()) async -> OwnDeviceSyncReport {
+    public static func run(_ state: inout OwnDeviceState, local: [OwnDeviceSection: Data], setup: SetupValues? = nil,
+                           over transport: some SealedZoneTransport, now: Date = Date()) async -> OwnDeviceSyncReport {
         var report = OwnDeviceSyncReport()
         if case .stopped = state.phase { report.stopped = true; return report }
         do {
@@ -58,6 +58,7 @@ public enum OwnDeviceSync {
                 if state.phase == .joining { try state.queueJoinIfNeeded() }
                 if state.phase == .member, !state.adopted, state.seenSelf { state.adopted = true }
                 state.noteLocal(local, now: now)
+                if let setup { state.noteSetup(setup, now: now) }
                 if let excluding = state.rotationExcluding, state.phase == .member {
                     try? state.rotate(excluding: excluding, local: local)
                 }
@@ -250,6 +251,18 @@ public enum OwnDeviceSync {
                 } catch SealedTransportError.serverRecordChanged(let server) {
                     state.ingestItem(server)
                 }
+            }
+        }
+        // The setup, merged with the server's copy and sent again when another device wrote first.
+        for _ in 0..<5 {
+            guard let going = state.outgoingSetup() else { break }
+            do {
+                let saved = try await transport.save(going.record)
+                report.sends.append(FamilySend(type: .deviceItem, bytes: going.record.payload.count))
+                state.setupSaved(saved, digest: going.digest, epoch: going.epoch)
+            } catch SealedTransportError.serverRecordChanged(let server) {
+                state.ingestItem(server)
+                state.openSetup()
             }
         }
         return true

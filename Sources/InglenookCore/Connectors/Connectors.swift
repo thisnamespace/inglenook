@@ -341,8 +341,8 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .ownDevices, name: "Your devices",
-            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, family aims, days out, bills, meals, gift ideas, wish lists, your books, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
-            writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never your grants, AI choices or keys, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
+            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, family aims, days out, bills, meals, gift ideas, wish lists, your books, collections, your settings for voice, travel and the week, and your setup: what each source may do, which AI answers, what Home shows and your own AI keys",
+            writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never another sign-in or password, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed records go: Apple sees sizes and times, never the contents. Each sync is a
             // Sent log line (`OwnDeviceSyncReport.sentLog`). No brain is shown it as a source.
