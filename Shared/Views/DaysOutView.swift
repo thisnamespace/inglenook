@@ -301,8 +301,7 @@ private struct GoingDisc: View {
     var body: some View {
         Button { going.toggle() } label: {
             VStack(spacing: 6) {
-                PersonAvatar(person: name, slot: slot)
-                    .opacity(going ? 1 : 0.35)
+                PersonAvatar(person: name, slot: slot, isFaint: !going)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: going ? "checkmark.circle.fill" : "circle")
                             .font(.body)

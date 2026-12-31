@@ -169,13 +169,15 @@ struct PersonAvatar: View {
     let slot: Int
     /// On Home's rows, where there is one at the end of each.
     var isSmall = false
+    /// Someone who isn't picked, in a row of faces to pick from. The colour fades and the letter doesn't, so it still reads.
+    var isFaint = false
     @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 44
 
     var body: some View {
         // Grows with the text, up to a point, so the title keeps the room at the largest sizes.
         let side = isSmall ? min(size * 0.73, 48) : min(size, 64)
         ZStack {
-            Circle().fill(Brand.person(slot))
+            Circle().fill(Brand.person(slot).opacity(isFaint ? 0.35 : 1))
             if let initial = EventRowStyle.initial(for: person) {
                 Text(initial)
                     .font(.system(size: side * 0.42, weight: .semibold))
