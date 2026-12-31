@@ -10,36 +10,53 @@ public struct HomeSkyColours: Sendable, Equatable {
     /// The words on it: the date, the sentence and the line under it.
     public var ink: LookColour { LookInk.ink.colour(dark: isDark) }
 
-    public init(_ scene: HomeScene, darkMode: Bool) {
+    /// - Parameter look: one with a tint of its own has the sky, the hills and the roof in it. The sun, the walls and the
+    ///   door are the same in every look.
+    public init(_ scene: HomeScene, darkMode: Bool, look: Look = .standard) {
         isDark = darkMode || scene.isDark
         wall = LookColour("#F4F2ED")
-        roof = LookColour(isDark ? "#06282B" : "#0E5A61")
+        let blue = look.setsAccent
+        roof = LookColour(isDark ? (blue ? "#06132E" : "#06282B") : (blue ? "#1F4FC0" : "#0E5A61"))
+        let ground = blue ? Self.blue(scene, darkMode) : Self.tile(scene, darkMode)
+        sky = LookColour(ground.sky)
+        far = LookColour(ground.far)
+        near = LookColour(ground.near)
         switch scene {
         case .morning:
-            sky = LookColour(darkMode ? "#35747A" : "#CFE6E4")
             orb = LookColour(darkMode ? "#FFA27C" : "#FFB38F")
-            far = LookColour(darkMode ? "#1C666D" : "#9CCBC7")
-            near = LookColour(darkMode ? "#0E5A61" : "#6FAFAB")
             door = LookColour("#C9481C")
         case .day:
-            sky = LookColour(darkMode ? "#2A7A80" : "#D8EAE8")
             orb = LookColour(darkMode ? "#EBC65C" : "#E0B43C")
-            far = LookColour(darkMode ? "#1C666D" : "#9CCBC7")
-            near = LookColour(darkMode ? "#0E5A61" : "#6FAFAB")
             door = LookColour("#C9481C")
         case .evening:
-            sky = LookColour("#0B2A2E")
             orb = LookColour("#F4F2ED")
-            far = LookColour("#123D42")
-            near = LookColour("#0E5A61")
             // Someone is in.
             door = LookColour("#FF8656")
         case .night:
-            sky = LookColour("#06282B")
             orb = LookColour("#F4F2ED")
-            far = LookColour("#0E3438")
-            near = LookColour("#143A3D")
-            door = LookColour("#123D42")
+            door = LookColour(blue ? "#142450" : "#123D42")
+        }
+    }
+
+    private typealias Ground = (sky: String, far: String, near: String)
+
+    /// Standard's and Warm's, whose tint is the tile.
+    private static func tile(_ scene: HomeScene, _ darkMode: Bool) -> Ground {
+        switch scene {
+        case .morning: darkMode ? ("#35747A", "#1C666D", "#0E5A61") : ("#CFE6E4", "#9CCBC7", "#6FAFAB")
+        case .day: darkMode ? ("#2A7A80", "#1C666D", "#0E5A61") : ("#D8EAE8", "#9CCBC7", "#6FAFAB")
+        case .evening: ("#0B2A2E", "#123D42", "#0E5A61")
+        case .night: ("#06282B", "#0E3438", "#143A3D")
+        }
+    }
+
+    /// Future's, whose tint is a bright blue.
+    private static func blue(_ scene: HomeScene, _ darkMode: Bool) -> Ground {
+        switch scene {
+        case .morning: darkMode ? ("#3A62AE", "#2A52A8", "#1A43A6") : ("#CFDCF7", "#A9C0F2", "#7F9FE6")
+        case .day: darkMode ? ("#3E6AC2", "#2A52A8", "#1A43A6") : ("#D9E3FA", "#A9C0F2", "#7F9FE6")
+        case .evening: ("#0B1838", "#142450", "#1A3A8A")
+        case .night: ("#06132E", "#0E1D42", "#1A2A55")
         }
     }
 }
