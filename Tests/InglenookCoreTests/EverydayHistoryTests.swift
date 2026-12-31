@@ -168,9 +168,106 @@ struct EverydayOwnWordsTests {
         #expect(read.contains("my sister"))
         #expect(read.contains("Henry VIII"))
         #expect(!read.contains("A king of England"))
-        // Plain code's swaps still cover the answer.
+        // An answer that doesn't say what was put back into it is cleaned as any words are.
         #expect(passed.words.history.count == 2)
         #expect(!passed.words.history.contains { $0.text.contains("900123") })
+    }
+}
+
+@Suite("Everyday questions: an AI's own answer goes back as it wrote it")
+struct EverydayAnswerBackTests {
+    private let shop = "Try Thimble Tools at 22 Beech Road, LS6 2AB, on 0113 496 0000. Ask about dust if anyone has asthma. It costs £12.50."
+    private let phone = "07700 900123"
+
+    /// An answer with what Inglenook put back into it.
+    private func answer(_ text: String, putBack: [String] = []) -> ConversationTurn {
+        ConversationTurn(role: .assistant, text: text, putBack: putBack)
+    }
+
+    private func clean(_ question: String, _ history: [ConversationTurn], risk: Set<EverydayRisk.Kind> = [],
+                       found: [ShieldFinding] = []) async throws -> CloudShielded {
+        try await CloudShieldTests.shield().cleanEveryday(CloudWords(question: question, history: history, questionTyped: true),
+                                                          risk: risk, model: CloudShieldTests.pointing(at: found))
+    }
+
+    @Test(arguments: [[], [.dispute]] as [Set<EverydayRisk.Kind>])
+    func whatOnlyTheAIWroteStays(_ risk: Set<EverydayRisk.Kind>) async throws {
+        let passed = try await clean("Are they open late?", [user("Who sells sanders?"), answer(shop)], risk: risk)
+        #expect(passed.words.history == [user("Who sells sanders?"), assistant(shop)])
+        #expect(passed.words.question == "Are they open late?")
+        #expect(passed.removed.isEmpty)
+    }
+
+    @Test func aDetailOfThePersonsHasOneLabelInTheQuestionAndTheAnswer() async throws {
+        // Given in a later message than the answer it was put back into.
+        let passed = try await clean("Can you ring me on \(phone)?", [user("Can you ring people?"), answer("I can't ring \(phone).", putBack: [phone])])
+        #expect(passed.words.question == "Can you ring me on [phone number 1]?")
+        #expect(passed.words.history.last?.text == "I can't ring [phone number 1].")
+        #expect(passed.restoring.unmasking("Is it [phone number 1]?") == "Is it \(phone)?")
+        // Taken out of the person's words is enough: the answer needn't say it was put back.
+        let unsaid = try await clean("Thanks", [user("Ring \(phone)"), answer("I can't ring \(phone). Try 0113 496 0000.")])
+        #expect(unsaid.words.history.map(\.text) == ["Ring [phone number 1]", "I can't ring [phone number 1]. Try 0113 496 0000."])
+    }
+
+    @Test func aDetailPutBackIsTakenOutWhenItsMessageIsNotAmongThem() async throws {
+        let passed = try await clean("Thanks", [user("And a poster?"), answer("Lost cat. Ring \(phone), or 0113 496 0000.", putBack: [phone])])
+        #expect(passed.words.history.last?.text == "Lost cat. Ring [private detail 1], or 0113 496 0000.")
+        #expect(passed.restoring.unmasking("[private detail 1]") == phone)
+    }
+
+    @Test func aNameApplesModelPointsAtHasOneLabelToo() async throws {
+        let passed = try await clean("What next?", [user("My friend Juno is getting divorced"), answer("Juno could see a solicitor.", putBack: ["Juno"])],
+                                     risk: [.dispute], found: [ShieldFinding("Juno", .otherName)])
+        #expect(passed.words.history.map(\.text) == ["My friend [person 1] is getting divorced", "[person 1] could see a solicitor."])
+    }
+
+    @Test func theFamilysNamesAndWordsAreLabels() async throws {
+        let named = try await clean("Thanks", [user("A name badge, please"), answer("Percy, of Thimble Tools, 0113 496 0000")])
+        #expect(named.words.history.last?.text == "Child B, of Thimble Tools, 0113 496 0000")
+        var rules = ShieldRules.standard
+        rules.setWord(ShieldWord(text: "Project Heron"))
+        let words = CloudWords(question: "Thanks", history: [user("A title, please"), answer("Project Heron: 0113 496 0000")], questionTyped: true)
+        let own = try await CloudShieldTests.shield(rules: rules).cleanEveryday(words, risk: [], model: nil)
+        #expect(own.words.history.last?.text == "[private detail 1]: 0113 496 0000")
+    }
+
+    @Test func anAmountIsNotTheStartOfAnother() async throws {
+        let passed = try await clean("And for lunch?", [user("What can I cook for £5?"), answer("For £5, eggs. A chicken is £5.50.")])
+        #expect(passed.words.history.map(\.text) == ["What can I cook for [amount 1]?", "For [amount 1], eggs. A chicken is £5.50."])
+    }
+
+    @Test func thePersonsOwnMessagesAreCleanedInFull() async throws {
+        let passed = try await clean("Thanks", [user("Percy has asthma. Ring 0113 496 0000."), answer("Noted.")])
+        #expect(passed.words.history.map(\.text) == ["Child B has [health detail 1]. Ring [phone number 1].", "Noted."])
+    }
+
+    @Test func aSecurityCodeIsNeverPassedOn() async throws {
+        let passed = try await clean("Thanks", [user("What does a text from a bank look like?"), answer("Your verification code is 482913")])
+        #expect(passed.words.history == [user("What does a text from a bank look like?")])
+    }
+
+    /// Outside the everyday lane no turn says what was put back, so every pattern reads an answer.
+    @Test func theFamilysLaneCleansAnAnswerInFull() async throws {
+        let words = CloudWords(question: "Is Percy free after Alex's meeting?", history: [user("Who sells sanders?"), assistant(shop)])
+        let shield = CloudShieldTests.shield()
+        let plain = try shield.plainClean(words)
+        let read = try await shield.clean(words, model: CloudShieldTests.pointing(at: []))
+        for passed in [plain, read] {
+            #expect(passed.words.question == "Is Child B free after Adult A's meeting?")
+            let told = passed.words.history.last?.text ?? ""
+            for gone in ["22 Beech Road", "LS6 2AB", "0113 496 0000", "asthma", "£12.50"] { #expect(!told.contains(gone), "\(gone)") }
+            #expect(told.contains("[phone number 1]"))
+        }
+        #expect(try shield.plainClean(CloudWords(question: "The policy is 1234 5678 9012")).words.question == "The policy is [account number 1]")
+    }
+
+    @Test func anAnswerSaysWhatIsPutBackIntoIt() {
+        let passed = CloudShielded(words: CloudWords(question: "Thanks"),
+                                   labels: ["[phone number 1]": phone, "[postcode 1]": "LS6 2AB", "Child B": "Percy"], removed: [])
+        #expect(passed.putBack(in: "Child B can ring [Phone number 1].") == [phone])
+        #expect(passed.putBack(in: "Hello.") == [])
+        let told = EverydayHistory.told([EverydayHistory.Said(words: "Hi", isEveryday: true, reply: "Ring \(phone).", putBack: [phone])])
+        #expect(told.turns.last?.putBack == [phone])
     }
 }
 
