@@ -273,6 +273,13 @@ public enum SpokenYes {
         return ["never", "cancel", "delete", "remove"].contains(words[0])
     }
 
+    /// Whether a typed line asks something, for the button under it where there is no AI: "Has the school emailed?" is
+    /// asked, and "Swimming Tuesday 5pm for Ella" is something to add.
+    public static func readsAsQuestion(_ said: String) -> Bool {
+        let words = OfferAnswer.tidied(said)
+        return !words.isEmpty && (said.contains("?") || isQuestion(words))
+    }
+
     private static func isQuestion(_ words: [String]) -> Bool {
         let rest = words.drop { ["ok", "okay", "so", "and", "hey", "hi", "inglenook", "ingle", "please"].contains($0) }
         guard let first = rest.first else { return false }

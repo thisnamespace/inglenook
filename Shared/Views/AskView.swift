@@ -24,6 +24,7 @@ struct AskPage: View {
 
     /// With no brain: a letter or a photo to read, by plain code (rule 12).
     @State private var readsLetter = false
+    @Environment(HomeTalk.self) private var talk
 
     /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
     /// after Face ID (Michael's decision, 23 Dec 2026). The conversation is kept apart from it: see `KeptThread`.
@@ -118,6 +119,20 @@ struct AskPage: View {
             Section {
                 TextField("For example: Swimming Tuesday 5pm for Ella", text: questionBinding, axis: .vertical)
                     .lineLimit(2...6)
+                    // As in the conversation's own box: pasted words may be someone else's (rule 4).
+                    .onChange(of: question) { old, text in
+                        if text.isEmpty {
+                            model.askDraftPasted = false
+                        } else if PasteGuess.isOn(isUITest: model.isUITest, arguments: ProcessInfo.processInfo.arguments),
+                                  PasteGuess.isPasted(from: old, to: text, inputMode: keyboardInputMode()) {
+                            model.askDraftPasted = true
+                        }
+                    }
+                // Plenty is answered by plain code: what's on, what's for dinner, whether the school has emailed.
+                if SpokenYes.readsAsQuestion(question) {
+                    Button("Ask", action: askPlainly)
+                        .accessibilityIdentifier("quick-add-ask")
+                }
                 if let shopping = HouseWords.shopping(question, book: model.vault.house) {
                     Button("Add to the shopping list") {
                         shopped = model.shopAsAsked(shopping)
@@ -145,12 +160,22 @@ struct AskPage: View {
             } header: {
                 SectionHeader("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. \u{201C}Add milk to the shopping list\u{201D} goes straight on the list. Another AI can answer questions.")
+                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. \u{201C}Add milk to the shopping list\u{201D} goes straight on the list. Ask \u{201C}What's on tomorrow?\u{201D} and it answers what it can by itself. Another AI can answer more.")
             }
             .lookRows()
         }
         .lookPage()
         .sheet(isPresented: $readsLetter) { CaptureView().talksInFront() }
+    }
+
+    /// A question with no brain: it opens the conversation, where plain code answers it or says that it can't.
+    private func askPlainly() {
+        let text = question, pasted = model.askDraftPasted
+        question = ""
+        model.askDraftPasted = false
+        putKeyboardAway()
+        let send: () -> Void = { Task { await model.say(text, from: .reply, handedOver: pasted) } }
+        if let card = DistressCardRequest.holding(text, send: send) { talk.distressCard = card } else { send() }
     }
 
     private func quickAdd(_ phrase: String) {
@@ -224,6 +249,8 @@ struct ConversationThread: View {
                     PrivateChatIntro()
                 } else if model.exchanges.isEmpty {
                     PrivateEndedRow()
+                    // The open conversation was just split, which leaves none open: what became of it, with Undo, comes first.
+                    if model.splitDone != nil { SplitThreadRows() }
                     // Calendars or reminders that are off, said by Inglenook under the empty state
                     // with the switch in place (`SwitchOnInPlace.swift`). The footer goes last.
                     let off = Self.diarySources.filter { model.vault.whyOff($0) != nil }
@@ -317,7 +344,7 @@ struct ConversationThread: View {
                 if !model.pickedUp.isEmpty, !thinking { PickedUpRows(found: model.pickedUp) }
 
                 // Offered once, where the long one is, or where there is nothing else to read.
-                if !thinking, model.splitOffer?.id == nil || model.exchanges.isEmpty { SplitThreadRows() }
+                if !thinking, model.exchanges.isEmpty ? model.splitDone == nil : model.splitOffer?.id == nil { SplitThreadRows() }
 
                 if !model.exchanges.isEmpty {
                     // An answer has its badge, and what was sent is behind it (`AnswerBadge`). A turn that
@@ -417,6 +444,10 @@ struct ConversationThread: View {
             .onChange(of: thinking) { _, _ in
                 withAnimation { scrollToNewest(proxy) }
             }
+            // A past conversation split from here changes nothing else on the screen.
+            .onChange(of: model.splitDone) { _, done in
+                if done != nil { withAnimation { scrollToNewest(proxy) } }
+            }
             // VoiceOver hears a question go, and its answer or its failure come back, in a few
             // plain words. The answer itself is the next thing to read on screen.
             .onChange(of: lastTurn) { before, after in
@@ -480,6 +511,7 @@ struct ConversationThread: View {
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel("\(AskAttribution.spoken(exchange)): \(reply)")
             }
+            .id(Self.answerRow(exchange.id))
             // Under every answer, once: which brain gave it, and whether the question left this
             // device. The badge names the brain, so no line above it says so again. A tap on it says what
             // was sent, what was swapped for labels first and what is kept.
@@ -690,14 +722,23 @@ struct ConversationThread: View {
         if model.privateChat == nil, model.privateEnded != nil {
             return proxy.scrollTo(PrivateEndedRow.top, anchor: model.exchanges.isEmpty ? .top : .center)
         }
-        guard !model.exchanges.isEmpty else { return proxy.scrollTo("start", anchor: .top) }
-        let waiting = model.exchanges.last?.result?.proposed.last { id in model.pending.contains { $0.id == id } }
+        guard let last = model.exchanges.last else {
+            return proxy.scrollTo(model.splitDone == nil ? "start" : SplitThreadRows.done, anchor: .top)
+        }
+        let waiting = last.result?.proposed.last { id in model.pending.contains { $0.id == id } }
         if let waiting {
             proxy.scrollTo(waiting, anchor: .bottom)
+        } else if last.eat?.isOpen == true || model.helpTurn?.turn == last.id {
+            // Dinners to choose from, or an offer to add something, are more than a small screen holds: the answer over them
+            // is read first. Where it all fits, this is the end of the thread as well.
+            proxy.scrollTo(Self.answerRow(last.id), anchor: .top)
         } else {
             proxy.scrollTo("end", anchor: .bottom)
         }
     }
+
+    /// An answer's bubble, to scroll to.
+    private static func answerRow(_ id: AppModel.Exchange.ID) -> String { "answer-\(id)" }
 
     private func send() {
         let text = question

@@ -322,6 +322,13 @@ import Testing
     }
 
     /// The last question is always Inglenook's own.
+    /// With no AI, a line that asks something has Ask under it, and one that is something to add doesn't.
+    @Test(arguments: ["Has the school emailed about the trip?", "What's on tomorrow", "What shall we eat tonight?", "Is anyone free on Friday"])
+    func theseAsk(said: String) { #expect(SpokenYes.readsAsQuestion(said), "\(said)") }
+
+    @Test(arguments: ["", "  ", "Swimming Tuesday 5pm for Ella", "Add milk to the shopping list", "Can you add dentist Friday at 9", "Do not forget the bins"])
+    func theseDoNotAsk(said: String) { #expect(!SpokenYes.readsAsQuestion(said), "\(said)") }
+
     @Test func theAnswerEndsWithTheQuestion() {
         let question = "I'll add Dentist. Shall I?"
         #expect(SpokenYes.reply("Adding it now.", to: "Add dentist Friday at 9", then: question) == question)

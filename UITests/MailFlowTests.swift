@@ -102,7 +102,10 @@ final class MailFlowTests: FlowTestCase {
         try launch(arguments: ["-InglenookSeedMail"])
         open("Ask")
         type("Has the school emailed about the trip?", into: growingField)
-        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        // With no AI the bar is Quick add, which has Ask for a line that asks something.
+        let ask = app.buttons["quick-add-ask"].firstMatch
+        XCTAssertTrue(find(ask), "Quick add has no way to ask.")
+        ask.tap()
         XCTAssertTrue(text(containing: "Year 3 trip to the farm").waitForExistence(timeout: 10), "The email isn't named in the answer.")
         snap("Answered from email")
     }

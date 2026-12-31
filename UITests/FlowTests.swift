@@ -536,15 +536,19 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Months and budgets"].waitForExistence(timeout: 5))
     }
 
-    /// A statement being read when money locks itself: no amount stays, and unlocking puts it back as it was.
+    /// A statement being read when money locks: no amount stays, and unlocking puts it back as it was. Money locks when
+    /// the test says, once the amount has been seen, however long that took. That it locks itself in time is in the
+    /// audit of a covered statement (`testMoneysOwnScreenPassesTheAudit`).
     @MainActor
     func testAStatementIsCoveredOnceMoneyLocks() throws {
-        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookMoneyCloses", "20", "-InglenookOpenSettings", "statement"])
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookMoneyCloses", "asked", "-InglenookOpenSettings", "statement"])
         XCTAssertTrue(app.navigationBars["Bank statement"].waitForExistence(timeout: 10), "The statement didn't open.")
         XCTAssertTrue(find(text(containing: "£10.99 a month"), swipes: 8), "Apple's dearer payment isn't asked about.")
         snap("A statement being read")
         let unlock = app.buttons["money-cover-unlock"].firstMatch
-        XCTAssertTrue(unlock.waitForExistence(timeout: 40), "Nothing covers the statement once money locks.")
+        XCTAssertFalse(unlock.exists, "It is covered while money is open.")
+        tellApp("com.thisnamespace.inglenook.uitest.money-closes")
+        XCTAssertTrue(unlock.waitForExistence(timeout: 20), "Nothing covers the statement once money locks.")
         // Every amount goes as the cover comes up, on Money under the sheet too.
         XCTAssertFalse(text(containing: "£").exists, "An amount shows once money is locked.")
         snap("The statement covered")
@@ -1857,8 +1861,10 @@ final class FlowTests: FlowTestCase {
         type("Yes please", into: growingField)
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         XCTAssertTrue(app.buttons["carry-on-from-it"].firstMatch.waitForNonExistence(timeout: 5), "A yes didn't take it up.")
-        XCTAssertTrue(find(text(containing: "Is there anything to buy before Saturday?")) || text(containing: "Add the vet for Percy").exists,
-                      "It didn't go back to the earlier conversation.")
+        hideKeyboard()
+        // Asked again at the end of the earlier conversation, so what was said there before is above.
+        XCTAssertTrue(answer("Ella asked for blue ones.").waitForExistence(timeout: 10), "It wasn't asked again there.")
+        XCTAssertTrue(findAbove(text(containing: "Is there anything to buy before Saturday?")), "It didn't go back to the earlier conversation.")
         app.terminate()
 
         try launch(brain: .scripted, arguments: ["-InglenookSeedCalendarCheck", "-InglenookOpenTab", "Ask"])
