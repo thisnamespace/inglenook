@@ -91,6 +91,7 @@ final class FlowTests: FlowTestCase {
         if find(more) { more.tap() }
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertLessThanOrEqual(more.frame.maxY, talk.frame.minY + 1, "The end stops under the bar.")
+        XCTAssertGreaterThan(more.frame.maxY, talk.frame.minY - 160, "It scrolls on past the end, with nothing on screen.")
         snap("The end of a quiet day")
     }
 

@@ -33,6 +33,12 @@ extension FlowTests {
         XCTAssertTrue(findAbove(moreLine), "Show less is out of reach.")
         moreLine.tap()
         XCTAssertTrue(bills.waitForNonExistence(timeout: 5), "Show less leaves the rest open.")
+        // Home got much shorter while it was scrolled down, and its end has to come back with it.
+        let foot = app.buttons["home-conversation"].firstMatch.frame.minY
+        XCTAssertTrue(moreLine.waitForExistence(timeout: 5) && moreLine.isHittable, "Show less leaves nothing on screen.")
+        for _ in 0..<4 { app.swipeUp() }
+        XCTAssertTrue((foot - 160...foot + 1).contains(moreLine.frame.maxY), "Home scrolls on past its end.")
+        snap("Shorter again, at its end")
     }
 
     /// Someone coming tomorrow: who and when, what they can't have, and one button. The rest is in the menu a touch and

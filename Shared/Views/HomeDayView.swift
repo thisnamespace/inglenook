@@ -80,6 +80,7 @@ struct HomeDayView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .staysOnWhatThereIs()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Brand.page.ignoresSafeArea())
         .modifier(HomeHeader(sky: HomeSky(scene, darkMode: colorScheme == .dark), date: isLarge ? nil : dateWords(home.deck.moment)))
@@ -236,6 +237,30 @@ struct HomeDayView: View {
 }
 
 // MARK: Parts
+
+/// On something that scrolls and can get shorter under you, such as when "Show less" is tapped at its foot: it goes back
+/// to its end, where it stayed past it with nothing on screen (Michael's iPhone, 31 Dec 2026).
+private struct StaysOnWhatThereIs: ViewModifier {
+    @State private var position = ScrollPosition()
+    @State private var isStill = true
+    @State private var isPast = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollPhaseChange { _, phase in isStill = phase == .idle }
+            .onScrollGeometryChange(for: Bool.self) { shape in
+                let end = shape.contentSize.height + shape.contentInsets.bottom - shape.containerSize.height
+                return shape.contentOffset.y > max(end, -shape.contentInsets.top) + 1
+            } action: { _, past in isPast = past }
+            // Never while a finger is on it or it is springing back.
+            .onChange(of: isStill && isPast) { _, stuck in if stuck { position.scrollTo(edge: .bottom) } }
+    }
+}
+
+private extension View {
+    func staysOnWhatThereIs() -> some View { modifier(StaysOnWhatThereIs()) }
+}
 
 /// The header in the colour of the sky, so the picture goes up to the top of the screen, with the date at one end and
 /// your face at the other.
