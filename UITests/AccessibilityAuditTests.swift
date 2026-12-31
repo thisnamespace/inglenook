@@ -64,8 +64,10 @@ final class AccessibilityAuditTests: XCTestCase {
                 // Contrast with no element, as auditOnce allows: on an iPhone 17 Pro the Ask bar's
                 // scroll edge fade and the tab bar's glass over the last rows of Ask and Settings are
                 // read from the screenshot, with nothing to point at (three runs, 27 Dec 2026). A
-                // screenshot shows the rows in plain ink once scrolled clear of the bars.
-                if issue.auditType == .contrast, issue.element == nil, tab == "Ask" || tab == "Settings" { return true }
+                // screenshot shows the rows in plain ink once scrolled clear of the bars. The bar has been at the
+                // foot of all four tabs since 30 Dec 2026, so Home and Family have the same fade.
+                if issue.auditType == .contrast, issue.element == nil,
+                   tab == "Ask" || tab == "Settings" || app.buttons["home-conversation"].firstMatch.exists { return true }
                 // The audit enlarges the text, and a row it saw that is then pushed off screen is
                 // reported as not scaling, whether it does or not. Which rows that hits depends on the
                 // screen size and how full the list is. So a Dynamic Type finding on named text is
@@ -107,10 +109,12 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for text in texts {
             open(text.tab, in: app)
+            // Family's faces are rows at this size, and the one that adds a person says all of it.
+            let label = text.tab == "Family" && text.label == "Add" ? "Add someone" : text.label
             // Any kind of element: the audit also reports a button's words, such as Sit with me,
             // and a button has no static text of its own to find (25 Dec 2026).
             let element = text.identifier.isEmpty
-                ? self.text(labelled: text.label, in: app.descendants(matching: .any))
+                ? self.text(labelled: label, in: app.descendants(matching: .any))
                 : app.descendants(matching: .any)[text.identifier].firstMatch
             // The audit doesn't list findings top to bottom, so look down the screen, then back up.
             var swipes = 0
@@ -209,8 +213,12 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// A button in each bar a page has at its foot, over Talk's or in its place: a collection's, beside Add, Finished on
-    /// the sitter's sheet, and Archive in Clean up email.
-    private static let footButtons = ["collection-look-up", "collections-look-up", "sitter-finished", "mail-archive"]
+    /// the sitter's sheet, Archive in Clean up email, and the way out of the docked Board.
+    private static let footButtons = ["collection-look-up", "collections-look-up", "sitter-finished", "mail-archive", "docked-open"]
+
+    /// The same on the sheet for Fix, Find pictures and Check prices, but only at the usual sizes: at the largest text the
+    /// button is in the page.
+    private static let sheetFootButtons = ["collection-job-add", "collection-job-done", "picture-sites-use"]
 
     /// True when a row has scrolled under one of them. They are drawn on the page's own colour, so the audit reads the
     /// bar's buttons or nothing at all in the row's place: on an iPhone 17 Pro a collection's bar starts at 653 points, and
@@ -221,12 +229,13 @@ final class AccessibilityAuditTests: XCTestCase {
         let window = app.windows.firstMatch.frame
         let talk = app.buttons["home-conversation"].firstMatch
         if element.label == "Add" { return false }
-        for identifier in Self.footButtons {
+        let isLarge = app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXL")
+        for identifier in Self.footButtons + (isLarge ? [] : Self.sheetFootButtons) {
             let button = app.buttons[identifier].firstMatch
             guard button.exists else { continue }
             if element.label == button.label { return false }
             // At the largest text sizes a collection's buttons are at the end of the page, and not a bar on Talk's.
-            if identifier.hasPrefix("collection"), !(talk.exists && abs(talk.frame.minY - button.frame.maxY - 20) < 4) { continue }
+            if identifier.hasSuffix("look-up"), !(talk.exists && abs(talk.frame.minY - button.frame.maxY - 20) < 4) { continue }
             let top = button.frame.minY - 12
             if CGRect(x: window.minX, y: top, width: window.width, height: window.maxY - top).intersects(element.frame) { return true }
         }
@@ -3152,7 +3161,7 @@ final class AccessibilityAuditTests: XCTestCase {
         // On a sheet over half the screen, which iOS draws a little smaller, so its lines are 21 and 46 points.
         ("At today's share", "You've used today's", 20), ("At today's share, large text", "You've used today's", 136),
         ("At today's share", "At this rate, the month's", 41), ("At today's share, large text", "At this rate, the month's", 136),
-        ("Family while it speaks, large text", "Add someone", 46),
+        ("Family while it speaks, large text", "Add someone", 46), ("Family, large text", "Add someone", 46),
         // One line beside a symbol that is taller than it, so the frame is 26 or 27 points high: 131 wide where the words
         // need about 95, and 141 where they need about 100.
         ("Up at home", "Pin a picture", 25), ("Up at home, further down", "Pin a picture", 25),
@@ -3162,6 +3171,10 @@ final class AccessibilityAuditTests: XCTestCase {
         ("An event the family sees as Doctor", "Directions", 17),
         // A section's header, three words in a line 370 points wide.
         ("Pin a picture, further down", "Also on it", 40),
+        // Another of its headers, one line at both sizes, and the footer under the details, one line of it. Both are 548
+        // points wide, with their margins above and below.
+        ("Pin a picture, no words, further down", "Before it goes up", 40), ("Pin a picture, no words, further down, large text", "Before it goes up", 68),
+        ("Pin a picture, no words, further down", "It stays up until someone takes it down.", 28),
         // What was said over what it means, a line each, in a row as wide as the screen.
         ("Names you've chosen, large text", "\u{201C}wet tower\u{201D}, Water tower", 120),
     ]
@@ -3178,6 +3191,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Family, with some of it in use", "Sam", 60), ("Family, with some of it in use", "Ella", 60), ("Family, with some of it in use", "Percy", 60),
         ("Family while it speaks", "Sam", 60), ("Family while it speaks", "Ella", 60), ("Family while it speaks", "Percy", 60),
         ("Family", "Ella", 60), ("Family", "Percy", 60), ("Family", "Juno", 60), ("Family", "Robin", 60), ("Family", "Ottilie", 60),
+        ("Family", "You", 60),
         // Black on a card, under the theme's own picture, and the 86 points are the two together. The name has 20 of them.
         ("Theme and frame", "Space", 80), ("Theme and frame", "Meadow", 80),
         ("Theme and frame, nothing yet", "Space", 80), ("Theme and frame, nothing yet", "Meadow", 80),
@@ -3185,8 +3199,9 @@ final class AccessibilityAuditTests: XCTestCase {
         ("What Fix found", "From sidings.example", 190),
         // The same faces, to pick who is going.
         ("Days out", "Sam", 60), ("Days out", "Ella", 60), ("Days out", "Percy", 60), ("Days out", "Juno", 60),
-        // Black on a card, on a sheet that is over a page with a card of its own. At the usual size it passes.
-        ("At today's share, large text", "You've used today's", 136),
+        // Muted ink on the page, 6.6 to 1: a number in one line of small text, 17 points high. The same line passes under every
+        // other picture on the sheet.
+        ("What Check prices found", "4535", 16),
         // Each on an iPad, and none of them on an iPhone: ember ink on a card, black on the wash, and muted ink on the page.
         ("A chosen home on a full day, large text", "Clashes with Call the plumber", 40),
         ("An answer", "You asked: Is there anything to buy", 60),
@@ -3202,6 +3217,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Home with details from Siri waiting, large text", "Clashes with Call the plumber", 40),
         ("Home with aims, large text", "Clashes with Call the plumber", 40),
         ("Home with steps shared, large text", "Clashes with Call the plumber", 40),
+        ("Home with a problem on the way, large text", "Clashes with Call the plumber", 40),
         // A question on the wash, as under An answer, and the first line of what a private chat is, black on a card.
         ("A private chat with an answer", "You asked: How do I tell Ella", 60), ("A private chat with an answer, large text", "You asked: How do I tell Ella", 110),
         ("The offer to split", "You asked: Ideas for Ella's class picnic?", 50), ("The offer to split", "You asked: How do you clean a fish tank?", 50),
@@ -3247,6 +3263,9 @@ final class AccessibilityAuditTests: XCTestCase {
         default: return false
         }
         let label = element.label, height = element.frame.height
+        // The letter on a person's disc in a day of Calendar, one of them alone and 26 points across. It is black on their pale
+        // colour, 15 to 1 on each of the six, and its name is beside it. "P" was reported and no other letter (31 Dec 2026).
+        if issue.auditType == .contrast, ["Calendar, a week", "Calendar, a day"].contains(screen), label.count == 1, (25...28).contains(height) { return true }
         if issue.auditType == .textClipped, screen == "Calendar, a day, large text", weekStripDays.contains(label), height >= 37 { return true }
         return known.contains { $0.screen == screen && label.hasPrefix($0.startsWith) && height >= $0.height }
     }
