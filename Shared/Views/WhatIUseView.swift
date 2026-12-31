@@ -28,6 +28,9 @@ struct WhatIUseView: View {
                     }
                 }
             }
+            .switchOnBar(count: page == .connect && model.connecting.progress == nil ? choice.ticks.count : 0, identifier: "use-switch-on") {
+                switchOn(model.vault.whatIUse.toList(model.vault.policy))
+            }
             // A new list for each page, so it opens at the top.
             .id(model.connecting.progress == nil ? Self.name(page) : "asking")
             .lookPage()
@@ -139,15 +142,12 @@ struct WhatIUseView: View {
         .lookRows()
         ConnectTickSections(offered: offered, choice: $choice)
         Section {
+            // With something ticked, the button that counts is at the foot of the page (`switchOnBar`).
             if choice.ticks.isEmpty {
                 MainButton("Not now") { model.passConnections(list) }.accessibilityIdentifier("use-not-now")
-            } else {
-                MainButton(ConnectionRun.button(choice.ticks.count)) { switchOn(list) }.accessibilityIdentifier("use-switch-on")
             }
             Button("Back to what you'd like a hand with") { model.update { $0.whatIUse.goBack() } }
                 .frame(maxWidth: .infinity)
-        } footer: {
-            FooterText(ConnectTickSections.footer)
         }
         .listRowBackground(Color.clear)
         .lookRows()
@@ -177,7 +177,7 @@ struct WhatIUseView: View {
                     SourceSettingsLink(id: id) { ValueRow(ConnectionRun.name(of: id), value: "Not now") }
                 }
             } footer: {
-                FooterText("What you chose would use it. It isn't asked about again.")
+                FooterText("It isn't asked about again.")
             }
             .lookRows()
         }
@@ -351,7 +351,7 @@ struct WhatIUseSettingsRow: View {
         let chosen = model.vault.whatIUse.chosen
         Button { opens = true } label: {
             SettingsRow("Change what I use", value: chosen.map { "\($0.count) of \(HelpArea.allCases.count)" } ?? "Everything",
-                        systemImage: "slider.horizontal.3", tint: .accentColor)
+                        systemImage: "checkmark.square", tint: .accentColor)
                 .foregroundStyle(Color.primary)
         }
         .accessibilityIdentifier("settings-what-i-use")
@@ -374,7 +374,7 @@ struct WhatIUseKnownSection: View {
             } header: {
                 SectionHeader("What you use")
             } footer: {
-                FooterText("What you want a hand with, on this device only. It changes what shows, and never what may be read.")
+                FooterText("It changes what shows, and never what may be read.")
             }
             .lookRows()
         }

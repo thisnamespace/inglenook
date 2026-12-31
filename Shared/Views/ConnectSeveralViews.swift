@@ -14,7 +14,6 @@ struct ConnectSeveralView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var choice = ConnectionChoice()
     @State private var opened = false
-    @State private var nothingTicked = false
 
     var body: some View {
         let offered = model.offeredConnections
@@ -35,17 +34,9 @@ struct ConnectSeveralView: View {
                 ConnectNeedsSection()
             } else {
                 ConnectTickSections(offered: offered, choice: $choice)
-                Section {
-                    if nothingTicked, choice.ticks.isEmpty { NoticeRow("Tick at least one first.") }
-                    MainButton(choice.ticks.isEmpty ? "Switch on" : ConnectionRun.button(choice.ticks.count)) { switchOn() }
-                        .accessibilityIdentifier("connect-switch-on")
-                } footer: {
-                    FooterText(ConnectTickSections.footer)
-                }
-                .listRowBackground(Color.clear)
-                .lookRows()
             }
         }
+        .switchOnBar(count: choice.ticks.count, identifier: "connect-switch-on") { switchOn() }
         .pushedTitle("Switch on several")
         .lookPage()
         .onAppear {
@@ -60,13 +51,37 @@ struct ConnectSeveralView: View {
     }
 
     private func switchOn() {
-        guard !choice.ticks.isEmpty else {
-            nothingTicked = true
-            return AccessibilityNotification.Announcement("Tick at least one first").post()
-        }
         let run = model.connectionRun(ticked: choice.ticks, addsToo: choice.addsToo)
         choice = ConnectionChoice()
         Task { await model.switchOn(run) }
+    }
+}
+
+/// The button that counts what is ticked. It is in view at the foot of the list, over the bar to ask, from the first tick
+/// on, and gone with the last.
+private struct SwitchOnBar: ViewModifier {
+    let count: Int
+    let identifier: String
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if count > 0 {
+                MainButton(ConnectionRun.button(count), action: action)
+                    .accessibilityIdentifier(identifier)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    // Solid, so no row shows through beside it.
+                    .background(Surface.page)
+            }
+        }
+    }
+}
+
+extension View {
+    func switchOnBar(count: Int, identifier: String, action: @escaping () -> Void) -> some View {
+        modifier(SwitchOnBar(count: count, identifier: identifier, action: action))
     }
 }
 
@@ -82,8 +97,6 @@ struct ConnectTickSections: View {
     let offered: [ConnectorID]
     @Binding var choice: ConnectionChoice
     @State private var showsHealth = false
-
-    static let footer = "iOS asks about each, one after the other. You can change any of them in Settings, Connections."
 
     var body: some View {
         let health = ConnectionRun.healthKinds.filter { offered.contains($0) }
@@ -107,6 +120,8 @@ struct ConnectTickSections: View {
             ForEach(offered.filter { !health.contains($0) || $0 == health.first }, id: \.self) { id in
                 if id == health.first { healthRows(health) } else { row(id) }
             }
+        } footer: {
+            FooterText("iOS asks about each, one after the other.")
         }
         .lookRows()
     }
@@ -137,7 +152,7 @@ struct ConnectTickSections: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Apple Health").foregroundStyle(Color.primary)
-                    Text(ticked == 0 ? "Steps, food and more, for the adult whose device this is. Read here, and no AI off this device sees it." : "\(ticked) of \(kinds.count) ticked")
+                    Text(ticked == 0 ? "Your own steps, food and more. No AI off this device sees it." : "\(ticked) of \(kinds.count) ticked")
                         .font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
                 .multilineTextAlignment(.leading)
@@ -267,7 +282,7 @@ private struct ClaudeSourcesView: View {
                     }
                 }
             } footer: {
-                FooterText("Each is off until you switch it on, and its own screen says what goes to Claude and when. Web search also works with a ChatGPT or Gemini key.")
+                FooterText("Each is off until you switch it on, and its own screen says what goes to Claude and when.")
             }
             .lookRows()
         }
