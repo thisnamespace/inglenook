@@ -168,8 +168,12 @@ public enum LeaveByPlanner {
 
     /// "Leave by 16:35", in the 24 hour clock as the briefing words times.
     public static func label(_ date: Date, calendar: Calendar) -> String {
-        "Leave by " + BriefingBuilder.time(date, calendar)
+        label(date) { BriefingBuilder.time($0, calendar) }
     }
+
+    /// The same inside Inglenook.
+    /// - Parameter time: how a time is written, so the device's 12 or 24 hour setting decides.
+    public static func label(_ date: Date, time: (Date) -> String) -> String { "Leave by " + time(date) }
 
     // MARK: Nudge
 

@@ -119,7 +119,10 @@ struct HouseView: View {
                 }
                 Button("Something else") { sheet = .replace(nil, nil) }
             } label: {
+                // The whole row opens the menu, not only the words.
                 Label("Add something", systemImage: "plus")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("house-add-replacing")
         } header: {

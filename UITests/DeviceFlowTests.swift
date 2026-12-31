@@ -184,8 +184,10 @@ final class DeviceFlowTests: FlowTestCase {
         XCTAssertTrue(app.buttons["Add Shortcut"].firstMatch.isEnabled, "Add Shortcut is off with a name typed.")
         // Return adds it, as Add Shortcut does, and puts the keyboard away.
         let isTyped = NSPredicate(format: "value == %@", name)
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isTyped, object: field)], timeout: 5), .completed,
-                       "The name isn't in the field as typed: \(field.value ?? "nothing")")
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isTyped, object: field)], timeout: 10)
+        // Read once more: on a busy Mac one look can take 4 seconds, so the wait can end with the name there.
+        let typed = field.value as? String
+        XCTAssertEqual(typed, name, "The name isn't in the field as typed.")
         field.typeText("\n")
         let listed = app.staticTexts[name].firstMatch
         // A busy Mac can lose a key pressed on its own. Pressed again only while the name is still waiting in the field.

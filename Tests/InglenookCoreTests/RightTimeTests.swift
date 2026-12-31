@@ -125,9 +125,10 @@ struct RightTimeTests {
 
     @Test func theDayBeforeSaysTheTimeAndWhereItCameFrom() {
         let event = Self.visit(notes: "Be there by 09:45\nTime from an email from bookings@museum.example.com, 3 December")
-        #expect(BookedVisits.line(event, calendar: Self.calendar)
+        let clock: (Date) -> String = { BriefingBuilder.time($0, Self.calendar) }
+        #expect(BookedVisits.line(event, calendar: Self.calendar, time: clock)
             == "Science Museum is tomorrow at 10:00. Be there by 09:45. The time is from an email from bookings@museum.example.com, 3 December.")
-        #expect(BookedVisits.line(Self.visit(), calendar: Self.calendar) == "Science Museum is tomorrow at 10:00. The time is from your Family calendar.")
+        #expect(BookedVisits.line(Self.visit(), calendar: Self.calendar, time: clock) == "Science Museum is tomorrow at 10:00. The time is from your Family calendar.")
         #expect(!BookedVisits.isBooked(Self.visit(title: "Swimming"), calendar: Self.calendar))
     }
 

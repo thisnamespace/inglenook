@@ -140,6 +140,7 @@ struct ChildClothesView: View {
                         .foregroundStyle(Color.primary)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityHint("Bought it, or where to put it")
             }

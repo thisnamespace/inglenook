@@ -30,7 +30,9 @@ extension FlowTests {
         XCTAssertTrue(findAbove(badge) || find(badge), "The answer has no badge.")
         badge.tap()
         XCTAssertTrue(app.staticTexts["\u{201C}wellies size 12\u{201D}"].waitForExistence(timeout: 5), "It doesn't show the words that went.")
-        XCTAssertTrue(app.buttons["Sent log"].firstMatch.exists, "There is no way to the Sent log.")
+        // The sheet opens over half the screen, with this under what went.
+        openFully("What was sent")
+        XCTAssertTrue(find(app.buttons["Sent log"].firstMatch), "There is no way to the Sent log.")
         snap("What was sent, for a search")
         try auditElements(labelled: ["Claude searched the web", "Sent log"], on: "What was sent")
         app.buttons["Close"].firstMatch.tap()

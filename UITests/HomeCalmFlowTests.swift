@@ -42,7 +42,9 @@ extension FlowTests {
         try launch(arguments: Self.calm + ["day", "-InglenookSeedBoard", "-InglenookSeedExtras"])
         let card = app.buttons["home-visit"].firstMatch
         XCTAssertTrue(find(card), "Nobody is coming.")
-        for words in ["Auntie Ottilie", "Tomorrow at 14:00", "Allergic to nuts"] { XCTAssertTrue(card.label.contains(words), "The card doesn't say \(words): \(card.label)") }
+        // As this device writes it: 14:00, or 2:00 PM.
+        let two = try XCTUnwrap(Calendar.current.date(bySettingHour: 14, minute: 0, second: 0, of: Date())).formatted(.dateTime.hour().minute())
+        for words in ["Auntie Ottilie", "Tomorrow at \(two)", "Allergic to nuts"] { XCTAssertTrue(card.label.contains(words), "The card doesn't say \(words): \(card.label)") }
         let add = app.buttons["home-visit-add"].firstMatch
         XCTAssertEqual(add.label, "Add oat milk and ginger beer to the shopping list")
         for gone in ["Look and change first", "Not now"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) is on the card.") }

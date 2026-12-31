@@ -227,14 +227,26 @@ class FlowTestCase: XCTestCase {
         XCTAssertTrue(opened(within: 10), "The \(tab) tab did not open.", file: file, line: line)
     }
 
-    /// The keyboard covers the tab bar. Dragging the list down puts it away, as a person would.
+    /// The keyboard covers the tab bar. Dragging the list down puts it away, as a person would. After Send it goes by
+    /// itself, a moment later on a busy Mac, and a drag then would carry the new answer off the foot of the screen.
     @MainActor
     func hideKeyboard() {
-        guard app.keyboards.firstMatch.exists else { return }
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists, !keyboard.waitForNonExistence(timeout: 3) else { return }
         // Down the list's left margin: a drag that starts on a text field in a row moves nothing.
         let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25))
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.98))
         top.press(forDuration: 0.1, thenDragTo: bottom)
+    }
+
+    /// Pulls a sheet that opens over half the screen up to its full height, by its title, as a person does. A swipe in the
+    /// middle of the screen starts above such a sheet and moves nothing in it. One that is tall already is left alone.
+    @MainActor
+    func openFully(_ title: String) {
+        let bar = app.navigationBars[title].firstMatch
+        guard bar.exists, bar.frame.minY > app.frame.height * 0.25 else { return }
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
     }
 
     /// Swipes a row left until its action shows. The countdown on an event's row changes each minute, and

@@ -119,8 +119,9 @@ public enum WayNews {
     }
 
     /// One line for an event: when to leave, and why that is sooner. Nil with neither.
-    public static func line(leaveBy: Date?, trouble: WayTrouble?, calendar: Calendar) -> String? {
-        let leave = leaveBy.map { LeaveByPlanner.label($0, calendar: calendar) }
+    /// - Parameter time: how a time is written, so the device's 12 or 24 hour setting decides.
+    public static func line(leaveBy: Date?, trouble: WayTrouble?, time: (Date) -> String) -> String? {
+        let leave = leaveBy.map { LeaveByPlanner.label($0, time: time) }
         guard let trouble else { return leave }
         guard let leave else { return trouble.words }
         let sooner = trouble.extraMinutes > 0 ? ", \(trouble.extraMinutes) minutes sooner than usual" : ""

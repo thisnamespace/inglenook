@@ -85,7 +85,7 @@ struct ToDoTests {
 
     @Test func dueLabelsReadLikeAPersonWouldSayThem() {
         func label(_ due: String, timed: Bool = false) -> String? {
-            ToDoBoardBuilder.dueLabel(for: reminder("z", "Z", due: due, timed: timed), now: now, calendar: utc)
+            ToDoBoardBuilder.dueLabel(for: reminder("z", "Z", due: due, timed: timed), now: now, calendar: utc) { BriefingBuilder.time($0, utc) }
         }
         #expect(label("2026-12-09T00:00:00Z") == "Today")
         #expect(label("2026-12-09T17:00:00Z", timed: true) == "Today 17:00")
@@ -93,7 +93,10 @@ struct ToDoTests {
         #expect(label("2026-12-08T00:00:00Z") == "Yesterday")
         #expect(label("2026-12-11T08:15:00Z", timed: true) == "Fri 11 Dec 08:15")
         #expect(label("2027-02-01T00:00:00Z") == "Mon 1 Feb 2027")
-        #expect(ToDoBoardBuilder.dueLabel(for: reminder("g", "Buy stamps"), now: now, calendar: utc) == nil)
+        #expect(ToDoBoardBuilder.dueLabel(for: reminder("g", "Buy stamps"), now: now, calendar: utc, time: { _ in "" }) == nil)
+        // On a device set to 12 hours.
+        let afternoon = reminder("z", "Z", due: "2026-12-09T17:00:00Z", timed: true)
+        #expect(ToDoBoardBuilder.dueLabel(for: afternoon, now: now, calendar: utc, time: { _ in "5:00 PM" }) == "Today 5:00 PM")
     }
 
     @Test func filtersAreOfferedOnlyWhenThereIsAChoice() {
