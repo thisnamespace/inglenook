@@ -14,9 +14,9 @@ struct EverydayAnswered {
 }
 
 extension AppModel {
-    /// Whether this question goes to the everyday lane.
-    func goesEveryday(_ asked: String, settings: BrainSettings, exchange id: Exchange.ID, from way: ThreadWay, handedOver: Bool) -> Bool {
-        guard settings.kind == .claude, vault.brainKey(for: .claude) != nil || vault.asksBeforeFamilyKey(.claude) else { return false }
+    /// Whether this is an everyday question, whichever AI answers it. Claude's own lane is below; another AI's is
+    /// `ask(everyday:)`, which holds the same line without the web: nothing of the family's goes, and words come back.
+    func isEverydayQuestion(_ asked: String, exchange id: Exchange.ID, from way: ThreadWay, handedOver: Bool) -> Bool {
         // A UI test asks for it, so the flows written for web search stay as they are.
         if isUITest, !ProcessInfo.processInfo.arguments.contains("-InglenookSeedEveryday") { return false }
         // Siri and Shortcuts keep to the family's lane. Words pasted into the box may come here, since nothing can be changed by them.
@@ -25,10 +25,16 @@ extension AppModel {
         if waitingWebTurn(before: id) != nil, WebSearchIntent.answer(asked) != nil { return false }
         let previous = turnBefore(id)
         if previous?.web?.asksWhat == true { return false }
-        if previous?.everyday == nil, WebSearchIntent.read(asked) == .whatWasSent { return false }
+        // "What did you send?" is answered on this device, and never by an AI.
+        if WebSearchIntent.read(asked) == .whatWasSent { return false }
         let before = AskedForChange.Before(reply: previous?.result?.reply ?? "", proposed: !(previous?.result?.proposed.isEmpty ?? true))
         return EverydayQuestion.lane(asked, names: vault.everydayNames,
                                      previous: previous.map { $0.everyday == nil ? .family : .everyday }, before: before) == .everyday
+    }
+
+    /// Claude's everyday lane, which has the web as well: Claude is the AI asked, on a key that can pay for it.
+    func hasClaudesEveryday(_ settings: BrainSettings) -> Bool {
+        settings.kind == .claude && (vault.brainKey(for: .claude) != nil || vault.asksBeforeFamilyKey(.claude))
     }
 
     private func turnBefore(_ id: Exchange.ID) -> Exchange? {
@@ -38,25 +44,33 @@ extension AppModel {
 
     /// "What did you send?" straight after an everyday answer.
     func answerWhatEverydaySent(_ asked: String, exchange id: Exchange.ID, spoken: Bool) -> Bool {
-        guard let turn = turnBefore(id)?.everyday, WebSearchIntent.read(asked) == .whatWasSent else { return false }
+        // Only after an answer Claude's everyday lane gave: one that failed sent nothing, and another AI's went elsewhere.
+        guard let before = turnBefore(id), let turn = before.everyday, before.result?.sentTo == EverydayRequest.host,
+              WebSearchIntent.read(asked) == .whatWasSent else { return false }
         let words = EverydayWords.sentReadBack(privateChat == nil ? turn.searched : [])
         answer(id, reply: words, web: nil, plainly: true)
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
         return true
     }
 
-    /// The everyday turns before this one, as plain words. No answer from the family's lane is ever among them, so
-    /// nothing read from the family's calendar or lists goes with an everyday question.
-    func everydayHistory(before id: Exchange.ID, brain: BrainKind) -> [ConversationTurn] {
+    /// What was said before this turn that may go with an everyday question (`EverydayHistory`). The person's own
+    /// everyday messages always go, whichever AI answered and whether or not it worked. An answer goes only to the AI
+    /// that gave it. Nothing asked or answered in the family's lane is ever among them, so nothing read from the family's
+    /// calendar or lists goes with an everyday question.
+    /// - Parameter withStopped: false leaves out the messages the shield stopped.
+    func everydayTold(before id: Exchange.ID, brain: BrainKind, withStopped: Bool = true) -> EverydayHistory.Told {
         let end = exchanges.firstIndex { $0.id == id } ?? exchanges.count
-        return exchanges[..<end].filter { $0.everyday != nil && $0.brain?.kind == brain }.flatMap { turn -> [ConversationTurn] in
-            guard let reply = turn.result?.reply, !reply.isEmpty else { return [] }
-            return [ConversationTurn(role: .user, text: turn.instruction ?? turn.question), ConversationTurn(role: .assistant, text: reply)]
+        let said = exchanges[..<end].map { turn -> EverydayHistory.Said in
+            let words = turn.instruction ?? turn.question
+            return EverydayHistory.Said(words: turn.handedOver ? ScreenWords.tidied(words) : words,
+                                        isEveryday: turn.everyday != nil && !turn.pasted, reply: turn.result?.reply,
+                                        sameBrain: turn.brain?.kind == brain, wasStopped: turn.stoppedByShield)
         }
+        return EverydayHistory.told(said, withStopped: withStopped)
     }
 
     /// Asks Claude an everyday question, carrying on a search that paused.
-    func askEveryday(_ asked: String, using settings: BrainSettings, exchange id: Exchange.ID, history: [ConversationTurn],
+    func askEveryday(_ asked: String, using settings: BrainSettings, exchange id: Exchange.ID, told said: EverydayHistory.Told,
                      spoken: Bool, handedOver: Bool, sendMark: SendMark, away: AwayQuestion?, handsUp: Bool,
                      progress: @escaping (String) -> Void) async throws -> EverydayAnswered {
         try checkReady(settings)
@@ -64,23 +78,44 @@ extension AppModel {
         let chat = privateChat?.id
         try await requireConsent(from: .ask, settings: settings)
         guard stillOpen(mark), privateChat?.id == chat else { throw LockedMeanwhile() }
-        var words = CloudWords(question: asked, history: history, questionTyped: !handedOver)
+        // Text copied from a screenshot brings the phone's own clock and buttons with it, which are nobody's words.
+        let question = handedOver ? ScreenWords.tidied(asked) : asked
+        var told = said
+        var words = CloudWords(question: question, history: told.turns, questionTyped: !handedOver)
         var shielded: CloudShielded?
         if let shield = vault.cloudShield(for: settings.kind) {
-            // An ordinary question goes at once. One about someone's health, a dispute, their money and the like is looked at
-            // by Apple's on-device model first, as every question about the family is.
-            let risk = EverydayRisk.found(question: asked, history: history, names: vault.everydayNames, pasted: handedOver)
-            if !risk.isEmpty { doing(.checkingWords) }
-            shielded = try await shield.cleanEveryday(words, risk: risk, model: shieldStep)
+            // What was said before goes too. When the check can't pass with all of it, the messages it stopped before are
+            // left out, and then everything before this question: less goes, never more, and Claude is told so below.
+            var tries = [told]
+            let passed = everydayTold(before: id, brain: settings.kind, withStopped: false)
+            if passed.turns != told.turns { tries.append(passed) }
+            if !passed.turns.isEmpty { tries.append(EverydayHistory.Told(leftOut: exchanges.firstIndex(where: { $0.id == id }) ?? 0)) }
+            for (index, attempt) in tries.enumerated() {
+                words.history = attempt.turns
+                // An ordinary question goes at once. One about someone's health, a dispute, their money and the like is looked
+                // at by Apple's on-device model first, as every question about the family is.
+                let risk = EverydayRisk.found(question: question, history: attempt.turns, names: vault.everydayNames, pasted: handedOver)
+                if !risk.isEmpty { doing(.checkingWords) }
+                do {
+                    shielded = try await shield.cleanEveryday(words, risk: risk, model: shieldStep)
+                    told = attempt
+                    break
+                } catch let stop as CloudShieldStop {
+                    // A security code is in the question itself, so leaving out what came before wouldn't help.
+                    guard stop != .securityCode, index < tries.count - 1, stillOpen(mark), privateChat?.id == chat else { throw stop }
+                }
+            }
             guard stillOpen(mark), privateChat?.id == chat else { throw LockedMeanwhile() }
         }
+        // An earlier message with a security code in it is dropped by the shield itself.
+        if let cleaned = shielded?.words.history, cleaned.count < told.turns.count { told.leftOut += 1 }
         words = shielded?.words ?? words
         let labels = shielded?.restoring
         doing(.asking(settings.kind.name))
         // Pasted words may be someone else's, so only a pasted link is opened or searched from.
         let mayUseWeb = !handedOver || EverydayQuestion.isLink(asked)
         let allowance = mayUseWeb && vault.webSearchOn && vault.webSearch.kind == .claude ? vault.searchLimits.allowance(on: Date()) : 0
-        let system = [EverydayRequest.system(web: allowance > 0, spoken: spoken), shielded?.note,
+        let system = [EverydayRequest.system(web: allowance > 0, spoken: spoken), shielded?.note, told.note,
                       chat == nil ? nil : PrivateChatWords.manner, handsUp ? HandUp.note : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
 
@@ -183,7 +218,8 @@ extension AppModel {
         // An answer that used the web is someone else's words, so a change asked for after it waits for a tap.
         let usedWeb = !stream.sources.isEmpty || !stream.searched.isEmpty
         result.sawOthers = usedWeb
-        if history.isEmpty && !handedOver { threadSawOthers = false }
+        // Only the first turn of a conversation clears it: an earlier turn in the family's lane may have seen an email.
+        if exchanges.first?.id == id, !handedOver { threadSawOthers = false }
         if usedWeb { threadSawOthers = true }
         setEveryday(EverydayTurn(sources: stream.sources, searched: stream.searched.map { labels?.unmasking($0) ?? $0 },
                                  offersWebSearch: !vault.webSearchOn && EverydayQuestion.wantsTheWeb(asked)), for: id)
