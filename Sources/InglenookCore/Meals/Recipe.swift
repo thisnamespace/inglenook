@@ -130,7 +130,7 @@ public enum RecipeSource: String, Codable, Sendable, CaseIterable, Hashable {
         switch self {
         case .you: "Added by you"
         case .capture: "From something you shared"
-        case .brain: "Suggested by a brain"
+        case .brain: "Suggested by an AI"
         case .family: "Shared by your family"
         case .book: "From a cookery book"
         }

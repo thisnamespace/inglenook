@@ -114,7 +114,7 @@ struct AIMoreSections: View {
         } header: {
             SectionHeader("AI apps on this Mac")
         } footer: {
-            FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources switched on in Settings, Connections, each at its cloud brain setting, using your normal plan. Anything it proposes waits for you on Home. It only works while Inglenook is open and unlocked.")
+            FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources switched on in Settings, Connections, each at its cloud AI setting, using your normal plan. Anything it proposes waits for you on Home. It only works while Inglenook is open and unlocked.")
         }
         .lookRows()
         #endif

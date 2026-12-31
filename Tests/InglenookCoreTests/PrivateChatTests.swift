@@ -235,7 +235,7 @@ import Testing
     // MARK: What it says
 
     @Test func itSaysWhoAnswersAndWhoMayHoldIt() {
-        #expect(PrivateChatWords.brain(.onDevice) == "Apple's on-device brain answers, on this device.")
+        #expect(PrivateChatWords.brain(.onDevice) == "Apple's on-device AI answers, on this device.")
         #expect(PrivateChatWords.brain(.claude) == "Claude (Anthropic) answers. Anthropic may still hold what it was sent.")
         #expect(PrivateChatWords.brain(.claude, asked: [.claude, .onDevice]) == PrivateChatWords.brain(.claude))
         // Asked before the brain was changed or stood in for: that company may hold it too.

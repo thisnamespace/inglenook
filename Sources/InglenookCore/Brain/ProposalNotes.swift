@@ -8,8 +8,8 @@ public enum ProposalNotes {
     public static func unread(_ count: Int) -> String? {
         switch count {
         case ..<1: nil
-        case 1: "The brain proposed a change Inglenook couldn't read. Ask again if you want it"
-        default: "The brain proposed \(count) changes Inglenook couldn't read. Ask again if you want them"
+        case 1: "The AI proposed a change Inglenook couldn't read. Ask again if you want it"
+        default: "The AI proposed \(count) changes Inglenook couldn't read. Ask again if you want them"
         }
     }
 
@@ -18,8 +18,8 @@ public enum ProposalNotes {
     public static func skillsNotKept(_ count: Int) -> String? {
         switch count {
         case ..<1: nil
-        case 1: "The brain proposed a skill that couldn't be kept: it was too long, has the name of one you have, or Settings, AI, Skills is full"
-        default: "The brain proposed \(count) skills that couldn't be kept: too long, named like ones you have, or Settings, AI, Skills is full"
+        case 1: "The AI proposed a skill that couldn't be kept: it was too long, has the name of one you have, or Settings, AI, Skills is full"
+        default: "The AI proposed \(count) skills that couldn't be kept: too long, named like ones you have, or Settings, AI, Skills is full"
         }
     }
 
@@ -34,7 +34,7 @@ public enum ProposalNotes {
 /// there was of it, then that it was cut off, so half an answer is never shown as a whole one, and
 /// the changes it didn't get to are not lost without a word.
 public enum CutOffReply {
-    public static let note = "This answer was cut off before the end, so it may be missing something, including changes the brain was about to propose. Ask again, or ask for less at once."
+    public static let note = "This answer was cut off before the end, so it may be missing something, including changes the AI was about to propose. Ask again, or ask for less at once."
 
     /// - Parameter words: the readable part of the answer, if any.
     public static func words(_ words: String) -> String {

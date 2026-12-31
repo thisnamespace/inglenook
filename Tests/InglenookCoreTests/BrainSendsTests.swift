@@ -12,7 +12,7 @@ struct BrainSendsTests {
 
     @Test func theOnDeviceBrainSendsNothing() {
         let line = Self.line([.onDevice])
-        #expect(line == "The brain runs on this device and sends nothing.")
+        #expect(line == "The AI runs on this device and sends nothing.")
         #expect(BrainSends.reach(of: .onDevice, hasKey: false) == .staysOnDevice)
     }
 
@@ -27,7 +27,7 @@ struct BrainSendsTests {
 
     @Test func aCloudBrainWithoutAKeySendsNothing() {
         let line = Self.line([BrainSettings(kind: .claude)])
-        #expect(line == "The brain sends nothing. Claude (Anthropic) has no key yet, so nothing is sent to it.")
+        #expect(line == "The AI sends nothing. Claude (Anthropic) has no key yet, so nothing is sent to it.")
         // Not on the device either: the line doesn't claim where a brain with no key runs.
         #expect(!line.contains("runs on this device"))
         #expect(!line.contains("api.anthropic.com"))
@@ -61,7 +61,7 @@ struct BrainSendsTests {
 
     @Test func ollamaNamesItsAddressOnceThereIsOne() {
         let none = Self.line([BrainSettings(kind: .ollama)])
-        #expect(none == "The brain sends nothing. Ollama on your network has no address yet, so nothing is sent to it.")
+        #expect(none == "The AI sends nothing. Ollama on your network has no address yet, so nothing is sent to it.")
         let typed = Self.line([BrainSettings(kind: .ollama, ollamaHost: "192.168.1.20:11434")])
         #expect(typed.contains("goes to your Ollama computer on your network."))
         #expect(!typed.contains("192.168.1.20"))

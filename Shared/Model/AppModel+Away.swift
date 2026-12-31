@@ -331,7 +331,7 @@ extension AppModel {
                 result.refuse(reason, changeIn: RefusedChangeWords.source(refusing: action, policy: vault.policy))
                 continue
             }
-            switch summary(for: action, askedBy: "The brain") {
+            switch summary(for: action, askedBy: "The AI") {
             case .success(let words):
                 let waiting = PendingAction(action: action, summary: words, from: nil, proposer: answer.brain.proposer, by: answer.brain.kind.name)
                 pending.append(waiting)

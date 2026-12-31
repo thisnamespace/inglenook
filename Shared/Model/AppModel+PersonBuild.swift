@@ -25,7 +25,7 @@ extension AppModel {
                 : "Added to \(build.name)'s profile in Settings, People and invites."
             return (message, .restoreProfile(id: made.id, before: made.before))
         } catch let problem as PersonBuild.Problem {
-            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+            throw DeviceSourceError.invalid("The AI \(problem.reason).")
         }
     }
 

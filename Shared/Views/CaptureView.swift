@@ -150,7 +150,7 @@ struct CaptureView: View {
                 }
 
                 if readingOnDevice {
-                    Section { ProgressView("Apple's on-device brain is reading it") }
+                    Section { ProgressView("Apple's on-device AI is reading it") }
                     .lookRows()
                 }
 
@@ -452,7 +452,7 @@ struct CaptureView: View {
         } catch {
             // Not read in full, so its picture isn't offered for deleting.
             if let index = origins.firstIndex(where: { $0.id == origin }) { origins[index].complete = false }
-            say("Apple's on-device brain couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
+            say("Apple's on-device AI couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
         }
     }
 

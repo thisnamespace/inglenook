@@ -26,7 +26,7 @@ struct ProfilesSection: View {
         } header: {
             SectionHeader("Family")
         } footer: {
-            FooterText("One page each, for their calendars, food, allergies and likes. Kept on this device. What a brain may see is set in Settings, Connections, Profiles.")
+            FooterText("One page each, for their calendars, food, allergies and likes. Kept on this device. What an AI may see is set in Settings, Connections, Profiles.")
         }
         .lookRows()
         // Below the list, as on To do, so the people come first and adding one by name stays in view.
@@ -485,7 +485,7 @@ struct ProfileEditor: View {
             SectionHeader(field.name)
         } footer: {
             FooterText(field == .allergies
-                ? "\(field.example). Allergies go to a brain whenever it may see ages and interests, so no suggestion ignores one."
+                ? "\(field.example). Allergies go to an AI whenever it may see ages and interests, so no suggestion ignores one."
                 : "\(field.example).")
         }
         .lookRows()
@@ -658,8 +658,8 @@ struct KnowsProfilesSections: View {
             SectionHeader("People")
         } footer: {
             FooterText(model.vault.policy.grant(for: .profiles).access >= .read
-                ? "Tap a profile to change or delete anything in it. Brains see profiles as far as Profiles allows in Settings, Connections."
-                : "Profiles is off in Settings, Connections, so no brain sees these and none can add to them.")
+                ? "Tap a profile to change or delete anything in it. AI sees profiles as far as Profiles allows in Settings, Connections."
+                : "Profiles is off in Settings, Connections, so no AI sees these and none can add to them.")
         }
         .lookRows()
 

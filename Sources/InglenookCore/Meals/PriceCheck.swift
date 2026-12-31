@@ -93,12 +93,12 @@ public enum PriceCheck {
     /// Why this brain can't check prices, or nil when it can.
     public static func problem(kind: BrainKind, hasKey: Bool, policy: AccessPolicy) -> String? {
         guard let name = searcher(kind) else {
-            return "Checking prices needs Claude, ChatGPT or Gemini on your own key, chosen in Settings, AI. Apple's brains and Ollama can't search the web from Inglenook."
+            return "Checking prices needs Claude, ChatGPT or Gemini on your own key, chosen in Settings, AI. Apple's AI and Ollama can't search the web from Inglenook."
         }
         guard hasKey else { return "Add your \(name) key in Settings, AI." }
         guard mayShowItems(to: kind, policy: policy) else {
             let everything = ConnectorManifest.manifest(for: .meals).label(for: visibilityNeeded)
-            return "A check sends item names to \(name). To allow it, switch Meals on in Settings, Connections, and set A cloud brain may see to \(everything)."
+            return "A check sends item names to \(name). To allow it, switch Meals on in Settings, Connections, and set A cloud AI may see to \(everything)."
         }
         return nil
     }

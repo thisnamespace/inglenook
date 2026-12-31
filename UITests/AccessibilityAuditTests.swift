@@ -450,7 +450,7 @@ final class AccessibilityAuditTests: XCTestCase {
             if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { task.tap() }
             task.typeText("Washing up\n")
             tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "During the session")).firstMatch, in: app)
-            let level = app.buttons["Spoken lines and the brain"].firstMatch
+            let level = app.buttons["Spoken lines and the AI"].firstMatch
             XCTAssertTrue(level.waitForExistence(timeout: 5))
             level.tap()
             tapWhenVisible(app.buttons["Start"].firstMatch, in: app)
@@ -2953,7 +2953,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["settings-ai"].firstMatch, in: app)
         settle(app)
         // At this size the brains are rows that wrap: a menu cut the name to "Apple…brain".
-        XCTAssertTrue(app.buttons["Apple's on-device brain"].firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons["Apple's on-device AI"].firstMatch.waitForExistence(timeout: 5),
                       "The Standard brain is not offered as rows at an accessibility size.")
         try auditAtLargeText(app, "AI", into: &findings)
 

@@ -27,21 +27,21 @@ public enum PrivateCloudStatus: String, Sendable, Equatable, CaseIterable {
     public var message: String {
         switch self {
         case .ready:
-            return "Apple's larger brain, on Apple's Private Cloud Compute servers. Free to use within Apple's daily allowance. Your question and only the sources you share with cloud brains are sent, and Apple says nothing is stored."
+            return "Apple's larger AI, on Apple's Private Cloud Compute servers. Free to use within Apple's daily allowance. Your question and only the sources you share with cloud AI are sent, and Apple says nothing is stored."
         case .needsNewerSystem:
-            return "Private Cloud Compute needs iOS 27 or macOS 27. Choose another brain in Settings until this device is updated."
+            return "Private Cloud Compute needs iOS 27 or macOS 27. Choose another AI in Settings until this device is updated."
         case .deviceNotEligible:
-            return "This device doesn't support Apple Intelligence, so it can't use Private Cloud Compute. Choose another brain in Settings."
+            return "This device doesn't support Apple Intelligence, so it can't use Private Cloud Compute. Choose another AI in Settings."
         case .notReady:
             return "Private Cloud Compute isn't ready yet. Check that Apple Intelligence is on in the Settings app under Apple Intelligence & Siri, then try again in a little while."
         case .dailyLimitReached:
-            return "You've used today's Private Cloud Compute allowance. It resets tomorrow; until then, choose another brain in Settings or add events by hand."
+            return "You've used today's Private Cloud Compute allowance. It resets tomorrow; until then, choose another AI in Settings or add events by hand."
         case .networkFailure:
             return "Couldn't reach Private Cloud Compute. Check the connection and try again."
         case .serviceUnavailable:
             return "Private Cloud Compute is busy or unavailable right now. Try again shortly."
         case .unknown:
-            return "Private Cloud Compute isn't available to Inglenook right now. This copy may not have Apple's permission to use it yet. Choose another brain in Settings."
+            return "Private Cloud Compute isn't available to Inglenook right now. This copy may not have Apple's permission to use it yet. Choose another AI in Settings."
         }
     }
 
@@ -52,6 +52,6 @@ public enum PrivateCloudStatus: String, Sendable, Equatable, CaseIterable {
         let day = calendar.isDate(reset, inSameDayAs: now) ? "today at \(time)"
             : calendar.isDate(reset, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now) ?? now) ? "tomorrow at \(time)"
             : reset.formatted(Date.FormatStyle(date: .abbreviated, timeZone: calendar.timeZone).hour().minute())
-        return "You've used today's Private Cloud Compute allowance. It resets \(day); until then, choose another brain in Settings or add events by hand."
+        return "You've used today's Private Cloud Compute allowance. It resets \(day); until then, choose another AI in Settings or add events by hand."
     }
 }

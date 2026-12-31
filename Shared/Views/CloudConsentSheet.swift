@@ -32,7 +32,7 @@ struct CloudConsentSheet: View {
                 } header: {
                     SectionHeader("With each question")
                 } footer: {
-                    FooterText("Change what each brain sees in Settings, Connections. Each send is listed in Settings, Privacy, Sent log, without the text.")
+                    FooterText("Change what each AI sees in Settings, Connections. Each send is listed in Settings, Privacy, Sent log, without the text.")
                 }
                 .lookRows()
                 Section {

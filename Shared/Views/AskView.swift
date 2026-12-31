@@ -141,11 +141,11 @@ struct AskPage: View {
                         .accessibilityIdentifier("quick-add-letter")
                 }
                 // The brain's own screen, from here, in place of a trip through Settings.
-                NavigationLink("Choose another brain") { BrainSettingsView() }
+                NavigationLink("Choose another AI") { BrainSettingsView() }
             } header: {
                 SectionHeader("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device brain, so Inglenook reads the date and time itself and shows you the event to check before it's added. \u{201C}Add milk to the shopping list\u{201D} goes straight on the list. Another brain can answer questions.")
+                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. \u{201C}Add milk to the shopping list\u{201D} goes straight on the list. Another AI can answer questions.")
             }
             .lookRows()
         }

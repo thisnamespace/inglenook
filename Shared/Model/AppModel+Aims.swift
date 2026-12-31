@@ -96,7 +96,7 @@ extension AppModel {
             changeAims { $0 = book }
             return build.done
         } catch let problem as AimBuild.Problem {
-            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+            throw DeviceSourceError.invalid("The AI \(problem.reason).")
         }
     }
 

@@ -37,7 +37,7 @@ struct HomeControlSwitchSection: View {
         } header: {
             SectionHeader("Control")
         } footer: {
-            FooterText(on ? "Allow and tell me is for Apple's on-device brain. \(PrivacyLines.homeAlwaysWaits) No AI is told what is in your home or how it is."
+            FooterText(on ? "Allow and tell me is for Apple's on-device AI. \(PrivacyLines.homeAlwaysWaits) No AI is told what is in your home or how it is."
                        : "Lights, music, heating, blinds, scenes, locks, the garage and the alarm, as far as your home allows this phone. Never a camera.")
         }
         .lookRows()

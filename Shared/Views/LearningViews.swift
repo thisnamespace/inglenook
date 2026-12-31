@@ -49,7 +49,7 @@ struct CheckInNoticed: View {
                         }
                         .disabled(suggesting.isWorking)
                         .hosts(suggesting, model: model)
-                        .accessibilityHint("Asks your brain. Anything it suggests waits here for you")
+                        .accessibilityHint("Asks your AI. Anything it suggests waits here for you")
                     }
                     InlineAskRows(ask: suggesting)
                 } header: {
@@ -70,7 +70,7 @@ struct CheckInNoticed: View {
         if canAsk {
             text += " Ask for a suggestion asks \(model.brain(for: .checkInSuggestions).kind.noun), which sees this check-in as far as Settings, Connections allows. Anything it suggests waits here for your tap."
         } else if model.brainAvailable(for: .checkInSuggestions), !model.vault.policy.allows(.write, on: .checkIns) {
-            text += " To ask your brain as well, set Check-ins to Read and write in Settings, Connections."
+            text += " To ask your AI as well, set Check-ins to Read and write in Settings, Connections."
         }
         return text
     }
@@ -153,7 +153,7 @@ struct CheckInDayEditor: View {
                     } header: {
                         SectionHeader("Note")
                     } footer: {
-                        FooterText("Your own words, kept in the vault and listed in Settings, Privacy, What Inglenook knows. A brain sees notes only if you set Check-ins to Everything in Settings, Connections.")
+                        FooterText("Your own words, kept in the vault and listed in Settings, Privacy, What Inglenook knows. An AI sees notes only if you set Check-ins to Everything in Settings, Connections.")
                     }
                     .lookRows()
                 }

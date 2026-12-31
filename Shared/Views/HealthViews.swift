@@ -129,7 +129,7 @@ struct HealthSourceSection: View {
                 "Read and write also lets you mark a planned meal as eaten, which writes its figures to Health.",
                 "If you log meals in another app that writes to Health, choose Read only, or Health will hold those meals twice.",
                 "Turning this off leaves what Inglenook wrote in Health until you remove it here or in the Health app.",
-                "No brain sees any of it."
+                "No AI sees any of it."
             ])
             Button("Remove what Inglenook wrote", role: .destructive) { confirming = true }
                 .confirmationDialog("Remove every meal Inglenook wrote to Apple Health?", isPresented: $confirming, titleVisibility: .visible) {
@@ -138,7 +138,7 @@ struct HealthSourceSection: View {
                     }
                 }
         } footer: {
-            FooterText("Read only shows what you ate beside what you planned. No brain sees any of it.")
+            FooterText("Read only shows what you ate beside what you planned. No AI sees any of it.")
         }
         .lookRows()
     }

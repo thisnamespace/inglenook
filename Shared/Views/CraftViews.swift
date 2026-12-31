@@ -164,7 +164,7 @@ private struct CraftRows: View {
             Text(craft.needWords)
             if hasSaid { Label(idea.missingWords, systemImage: idea.missing.isEmpty && craft.alsoNeeds.isEmpty ? "checkmark" : "bag").foregroundStyle(Brand.tileInk) }
             ForEach(idea.safety, id: \.self) { Text($0).font(.footnote).foregroundStyle(Brand.inkMuted) }
-            if let by = craft.by { Text("Thought of by \(by)").font(.footnote).foregroundStyle(Brand.inkMuted) }
+            if let by = craft.by { Text("Thought of by \(BrainKind.inSentence(by))").font(.footnote).foregroundStyle(Brand.inkMuted) }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -300,7 +300,7 @@ struct CraftsKnownView: View {
                     ForEach(book.kept) { craft in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(craft.name)
-                            Text("Thought of by \(craft.by ?? "a brain")").font(.footnote).foregroundStyle(Brand.inkMuted)
+                            Text("Thought of by \(craft.by.map(BrainKind.inSentence) ?? "an AI")").font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                         .accessibilityElement(children: .combine)
                     }

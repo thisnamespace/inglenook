@@ -36,7 +36,7 @@ struct ShieldRulesView: View {
             } header: {
                 SectionHeader("Always taken out")
             } footer: {
-                FooterText("With a label, a brain sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back on this device. Account numbers include card numbers. Security codes are never sent.")
+                FooterText("With a label, an AI sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back on this device. Account numbers include card numbers. Security codes are never sent.")
             }
             .lookRows()
 
@@ -52,7 +52,7 @@ struct ShieldRulesView: View {
             } header: {
                 SectionHeader("Other details")
             } footer: {
-                FooterText("Standard uses labels, unless Profiles is set to Everything for a brain on your own key: then they are sent as they are. Allergies always go at Standard, so an answer about food is safe. Family names follow Profiles in Settings, Connections.")
+                FooterText("Standard uses labels, unless Profiles is set to Everything for an AI on your own key: then they are sent as they are. Allergies always go at Standard, so an answer about food is safe. Family names follow Profiles in Settings, Connections.")
             }
             .lookRows()
 

@@ -75,7 +75,7 @@ struct PrivacyLinesTests {
         for brains in [[BrainKind.onDevice], [.claude], [.onDevice, .ollama]] {
             let line = PrivacyLines.readLine(for: .calendar, policy: policy(), brains: brains)
             #expect(line.contains("Nothing is copied"))
-            #expect(line.contains("none of it goes to a cloud brain unless you allow it"))
+            #expect(line.contains("none of it goes to a cloud AI unless you allow it"))
         }
     }
 
@@ -93,8 +93,8 @@ struct PrivacyLinesTests {
 
     @Test func aBrainOnThisDeviceIsNotSaidToBeSentAnythingButTheChoiceIsNotHidden() {
         let line = PrivacyLines.readLine(for: .reminders, policy: policy(.reminders, cloud: .full), brains: [.onDevice])
-        #expect(line.contains("No brain you use now is sent them"))
-        #expect(line.contains("A cloud brain you choose later may see everything"))
+        #expect(line.contains("No AI you use now is sent them"))
+        #expect(line.contains("A cloud AI you choose later may see everything"))
         #expect(!line.contains("on this device only"))
     }
 
@@ -145,7 +145,7 @@ struct PrivacyLinesTests {
     @Test func sendsToSaysItStaysOnlyWhileNoCloudBrainMaySeeIt() {
         let memory = ConnectorManifest.manifest(for: .memory)
         let closed = PrivacyLines.sendsTo(memory, policy: policy(.memory, cloud: .none), brains: [.claude])
-        #expect(closed == "Nothing. It stays on this device, and no cloud brain sees it.")
+        #expect(closed == "Nothing. It stays on this device, and no cloud AI sees it.")
     }
 
     @Test func sendsToNamesTheCloudBrainThatMaySeeIt() {
@@ -163,8 +163,8 @@ struct PrivacyLinesTests {
         let calendars = ConnectorManifest.manifest(for: .calendar)
         let line = PrivacyLines.sendsTo(calendars, policy: policy(cloud: .summary), brains: [.onDevice])
         #expect(!line.contains("stays on this device"))
-        #expect(line.contains("No brain you use now is sent it"))
-        #expect(line.contains("A cloud brain you choose later may see what you allow"))
+        #expect(line.contains("No AI you use now is sent it"))
+        #expect(line.contains("A cloud AI you choose later may see what you allow"))
     }
 
     @Test func sendsToNeverSaysItStaysWhileABrainInUseMaySeeTheSource() {
@@ -177,7 +177,7 @@ struct PrivacyLinesTests {
                     let line = PrivacyLines.sendsTo(manifest, policy: policy, brains: [brain])
                     if seen && !manifest.actsOnly {
                         #expect(!line.contains("stays on this device"), "\(manifest.name), \(brain.name)")
-                        #expect(!line.contains("No cloud brain sees it"), "\(manifest.name), \(brain.name)")
+                        #expect(!line.contains("No cloud AI sees it"), "\(manifest.name), \(brain.name)")
                         #expect(line.contains(brain.noun), "\(manifest.name), \(brain.name)")
                     }
                 }
@@ -294,7 +294,7 @@ struct SettingsPrivacyLinesTests {
             let manifest = ConnectorManifest.manifest(for: id)
             let line = PrivacyLines.accessFooter(for: manifest)
             #expect(line.hasPrefix("Off hides"), "\(id)")
-            #expect(line.contains("every brain, Apple's on-device brain too"), "\(id)")
+            #expect(line.contains("every AI, Apple's on-device AI too"), "\(id)")
             #expect(line.contains("still kept") || line.contains("still keeps them"), "\(id)")
             #expect(!line.contains("doesn't read it"), "\(id)")
 
@@ -330,7 +330,7 @@ struct SettingsPrivacyLinesTests {
         }
     }
 
-    /// "Applies to every brain that leaves the device" only where every such brain gets the same,
+    /// "Applies to every AI that leaves the device" only where every such brain gets the same,
     /// and the list names each one. Otherwise the line says only an own key gets that much.
     @Test func theCloudSettingSaysWhichBrainsItCovers() {
         let named = ["Claude", "ChatGPT", "Gemini", "Private Cloud Compute", "Ollama", "the Claude app", "AI apps on the Mac"]
@@ -339,7 +339,7 @@ struct SettingsPrivacyLinesTests {
                 let grant = policy(manifest.id, access: .read, sees: visibility)
                 let same = grant.cloudVisibility(for: manifest.id, yourKey: true) == grant.cloudVisibility(for: manifest.id, yourKey: false)
                 let lines = PrivacyLines.cloudPicker(for: manifest, visibility: visibility)
-                #expect(lines.footer.contains("every brain that leaves the device") == same, "\(manifest.id) at \(visibility)")
+                #expect(lines.footer.contains("every AI that leaves the device") == same, "\(manifest.id) at \(visibility)")
                 #expect(lines.footer.contains("only to Claude, ChatGPT or Gemini on your own key") == !same)
                 let all = lines.paragraphs.joined(separator: " ")
                 for name in named { #expect(all.contains(name), "\(manifest.id) leaves out \(name)") }

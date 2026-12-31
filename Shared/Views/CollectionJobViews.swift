@@ -255,7 +255,7 @@ private struct CollectionJobSetUp: View {
                     NavigationLink("Let AI fix this") { ConnectorView(manifest: ConnectorManifest.manifest(for: .profiles)) }
                         .buttonStyle(CollectionFootButtonStyle(prominent: true))
                 } else {
-                    NavigationLink("Choose a brain") { BrainSettingsView() }
+                    NavigationLink("Choose an AI") { BrainSettingsView() }
                         .buttonStyle(CollectionFootButtonStyle(prominent: true))
                 }
                 Button("I've done that") { start(false) }.buttonStyle(CollectionFootButtonStyle(prominent: false))
@@ -292,7 +292,7 @@ struct ProductPictureFacts: View {
         let searcher = WebSearch.searcher(model.brain(for: .ask).kind)
         VStack(alignment: .leading, spacing: 10) {
             fact("A thing with a barcode is looked up at \(PictureLookUp.name) by the barcode and nothing else.")
-            fact("For the rest, \(searcher ?? "the brain you search the web with") finds the page of each. It is sent the range's name, each thing's name and its maker's number, with Web search on.")
+            fact("For the rest, \(searcher ?? "the AI you search the web with") finds the page of each. It is sent the range's name, each thing's name and its maker's number, with Web search on.")
             fact("Inglenook then opens that page for its picture and its price, only on sites you agree to by name.")
             fact("Nobody is sent whose collection it is, a price, a note or what you've bought.")
             fact("The pictures are saved encrypted on this device, never linked to, so nothing is asked for when you look at them. They are never shared, and your own photos are never replaced.")

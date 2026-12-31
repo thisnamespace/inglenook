@@ -111,13 +111,13 @@ struct HealthPlanMealsSection: View {
             .disabled(!settings.usesGoalInMealPlans && model.mealGoalPreview == nil)
             .mealGoalSheet($asking)
             if model.mealGoalNeedsAsking {
-                NoticeRow("Your goal isn't being sent: the brain for meal ideas, or what would be said, has changed since you agreed.", kind: .warning)
+                NoticeRow("Your goal isn't being sent: the AI for meal ideas, or what would be said, has changed since you agreed.", kind: .warning)
                 Button("Look at what would go") { asking = true }
             }
         } footer: {
             FooterText(settings.usesGoalInMealPlans
                        ? "Ask for meal ideas tells \(model.brain(for: .mealIdeas).kind.noun) the goal and portion size of each adult who agreed, as Adult 1 and Adult 2. Never a name, a weight, steps or workouts."
-                       : "Off, no brain is told that there is a goal. On, Ask for meal ideas may use it, after you've seen exactly what goes and who to.")
+                       : "Off, no AI is told that there is a goal. On, Ask for meal ideas may use it, after you've seen exactly what goes and who to.")
         }
         .lookRows()
     }
@@ -155,7 +155,7 @@ private struct OtherAdultView: View {
 
             if adult.words != nil {
                 Section {
-                    Toggle("\(name) agrees to a brain being told this", isOn: Binding(get: { adult.agreesToBrain }, set: { on in
+                    Toggle("\(name) agrees to an AI being told this", isOn: Binding(get: { adult.agreesToBrain }, set: { on in
                         var next = adult
                         next.agreesToBrain = on
                         save(next)
@@ -267,7 +267,7 @@ private struct MealGoalSheet: View {
                     } header: {
                         SectionHeader("What \(MealGoalNote.recipient(brain)) keeps")
                     } footer: {
-                        FooterText("Each send is in Settings, Privacy, Sent log. Switch this off at any time in your health plan. You'll be asked again if the brain changes, or what would be sent.")
+                        FooterText("Each send is in Settings, Privacy, Sent log. Switch this off at any time in your health plan. You'll be asked again if the AI changes, or what would be sent.")
                     }
                     .lookRows()
                     Section {

@@ -124,7 +124,7 @@ struct MadeByAIView: View {
         case .askMe, .learnAndShow:
             "After three or more decisions about the same kind of thing, Inglenook can tell AI what you tend to do. "
                 + "It counts your decisions and keeps no names or titles. "
-                + (using ? "The sentences above are given to the brain you use, word for word. Swipe one to forget it."
+                + (using ? "The sentences above are given to the AI you use, word for word. Swipe one to forget it."
                          : "You'll see the exact sentence here.")
         }
     }

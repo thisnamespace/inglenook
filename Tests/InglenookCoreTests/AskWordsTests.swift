@@ -28,7 +28,7 @@ struct AskFooterWordsTests {
 
     @Test func applesOnDeviceBrainSaysNothingLeftTheDevice() {
         let answered = words(.onDevice, .answered)
-        #expect(answered.text == "Answered on this device by Apple's on-device brain. Nothing left this device.")
+        #expect(answered.text == "Answered on this device by Apple's on-device AI. Nothing left this device.")
         #expect(!answered.listedInSentLog)
         for outcome in [AskFooterWords.Outcome.notAsked, .asking, .failed] {
             let text = words(.onDevice, outcome).text
@@ -51,7 +51,7 @@ struct AskFooterWordsTests {
     @Test func aCloudAnswerPutBackAfterALockStillNamesWhereItWent() {
         // The sources that went are not kept with the thread, so the words don't name them.
         let answered = words(.openAI, .answered, sentTo: "api.openai.com")
-        #expect(answered.text.contains("only the sources you've shared with cloud brains went to OpenAI's servers"))
+        #expect(answered.text.contains("only the sources you've shared with cloud AI went to OpenAI's servers"))
     }
 
     @Test func aCloudAnswerWithNoSourcesSaysOnlyTheQuestionWent() {

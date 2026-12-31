@@ -117,7 +117,7 @@ struct BackupView: View {
                 if let madeResult { NoticeRow(madeResult, kind: madeWorked ? .done : .problem) }
                 HowThisWorksLink("What the copy holds", paragraphs: [
                     "The copy holds what Inglenook has stored: your settings, people and profiles, skills, check-ins and their history, and what Inglenook knows.",
-                    "It leaves out your brain keys, the Sent log and the list of changes made without asking.",
+                    "It leaves out your AI keys, the Sent log and the list of changes made without asking.",
                     "With the money lock on, what your bills cost, monthly totals and budgets go in only while money is unlocked. In the copy, the passphrase guards them, not the lock.",
                     OwnerChange.copyLine,
                     "It is sealed with your passphrase and saved where you choose.",
@@ -145,7 +145,7 @@ struct BackupView: View {
             } header: {
                 SectionHeader("Restore from a copy")
             } footer: {
-                FooterText("Restoring replaces what Inglenook has stored on this device with what the copy holds. This device's brain keys and logs stay as they are. iOS asks again for calendars, reminders and photos, because its permissions don't travel.")
+                FooterText("Restoring replaces what Inglenook has stored on this device with what the copy holds. This device's AI keys and logs stay as they are. iOS asks again for calendars, reminders and photos, because its permissions don't travel.")
             }
             .lookRows()
         }

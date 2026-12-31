@@ -157,7 +157,7 @@ struct SitWithMeView: View {
                 Toggle("Ask if I'm still on it every 10 minutes", isOn: $stillOn)
             }
             if level == .conversation && !model.brainAvailable(for: .sitWithMe) {
-                NavigationLink("Choose a brain") { BrainSettingsView() }
+                NavigationLink("Choose an AI") { BrainSettingsView() }
             }
         } footer: {
             FooterText(levelFooter)
@@ -295,7 +295,7 @@ struct SitWithMeView: View {
         } footer: {
             FooterText(model.brainAvailable(for: .sitWithMe)
                 ? whereItGoes + " Nothing said here is kept."
-                : "\u{201C}I'm stuck\u{201D} needs a brain, chosen in Settings, AI. The countdown and the spoken lines carry on without one.")
+                : "\u{201C}I'm stuck\u{201D} needs an AI, chosen in Settings, AI. The countdown and the spoken lines carry on without one.")
         }
         .lookRows()
     }
@@ -323,9 +323,9 @@ struct SitWithMeView: View {
         let brain = model.brain(for: .sitWithMe)
         switch brain.kind {
         case .onDevice:
-            return "\u{201C}I'm stuck\u{201D} asks Apple's on-device brain for the next small step. Nothing is sent anywhere."
+            return "\u{201C}I'm stuck\u{201D} asks Apple's on-device AI for the next small step. Nothing is sent anywhere."
         case .privateCloud:
-            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with cloud brains, to Apple's Private Cloud Compute. Every send is listed in Settings, Privacy, Sent log."
+            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with cloud AI, to Apple's Private Cloud Compute. Every send is listed in Settings, Privacy, Sent log."
         default:
             return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with it, to \(brain.kind.name) at \(brain.hosts.joined(separator: ", ")). Every send is listed in Settings, Privacy, Sent log."
         }
@@ -335,7 +335,7 @@ struct SitWithMeView: View {
         switch level {
         case .quiet: "Countdown only"
         case .prompts: "Spoken lines"
-        case .conversation: "Spoken lines and the brain"
+        case .conversation: "Spoken lines and the AI"
         }
     }
 
@@ -348,7 +348,7 @@ struct SitWithMeView: View {
         case .conversation:
             return model.brainAvailable(for: .sitWithMe)
                 ? "As spoken lines, with \u{201C}I'm stuck\u{201D}, which asks \(model.brain(for: .sitWithMe).kind.noun) for the next small step, and a box to say something. Answers are read aloud. Nothing said is kept."
-                : "Talking to a brain needs one, chosen in Settings, AI. Without one the session runs with spoken lines."
+                : "Talking to an AI needs one, chosen in Settings, AI. Without one the session runs with spoken lines."
         }
     }
 

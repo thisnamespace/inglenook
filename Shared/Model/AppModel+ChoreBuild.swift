@@ -38,7 +38,7 @@ extension AppModel {
             let list = chore.newList.map { " in \($0)" } ?? ""
             return ("Added a chore\(whose)\(list): \(made.title), \(chore.repeats.label.lowercased()).", .removeReminder(id: made.id))
         } catch let problem as ChoreBuild.Problem {
-            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+            throw DeviceSourceError.invalid("The AI \(problem.reason).")
         }
     }
 

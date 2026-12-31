@@ -33,7 +33,7 @@ struct EmailsThatMatterView: View {
         "What it picks out is one line for each thing, such as an event, a bill or a refund. Plain code reads each line on this device, and a day or an amount it can't read is left empty for you. What comes waits sealed, so only Inglenook can open it, for up to 3 days. At most 20 wait at once, or fewer if you keep less in Settings, Connections, Capture, and the oldest gives way when something you saved yourself or a payment needs the room. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
         "Nothing goes in a calendar, a list or Bills until you add it. If a bill or an event is there already, Inglenook says so and offers to change it. Payments made are offered only with Save payments as you spend on, and while money is unlocked.",
         "Links in an email are never opened. A one-time code or a sign-in message is never kept. Bank account numbers, sort codes and card numbers are left out of every email, and links are left out of one about money, though a web name on its own stays.",
-        "No AI off this device is shown them. With Apple's on-device brain chosen for Capture, it looks for dates in them here.",
+        "No AI off this device is shown them. With Apple's on-device AI chosen for Capture, it looks for dates in them here.",
         "Inglenook can't check who really sent an email. If one asks for money, look at it in Mail first, and pay on the company's own website or app. No amount shows outside Inglenook, or on these cards while money is locked.",
         "To stop, turn the automation off in Shortcuts. Switching Capture off deletes anything waiting."
     ]

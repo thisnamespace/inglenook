@@ -139,7 +139,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .memory, name: "Memory",
             reads: "Facts and preferences Inglenook has saved",
-            writes: "New facts the brain proposes",
+            writes: "New facts the AI proposes",
             hosts: [], userSuppliedHost: false, status: .ready),
         ConnectorManifest(
             id: .photos, name: "Photos",
@@ -245,8 +245,8 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [FoodPhotoAsk.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .myBooks, name: "My books",
-            reads: "The books you've logged and what you thought of them, only for a question about your books that Inglenook can't answer by itself. A book marked Only me, as each is to start with, is never shown to a brain off this device",
-            writes: "Nothing. No brain can add to your books or change one",
+            reads: "The books you've logged and what you thought of them, only for a question about your books that Inglenook can't answer by itself. A book marked Only me, as each is to start with, is never shown to an AI off this device",
+            writes: "Nothing. No AI can add to your books or change one",
             // Kept in the vault, so no host. Only a brain on the user's own key may be given any, and only what isn't
             // Only me (`BookBrief`, `ContextGate`). Mac apps, Private Cloud Compute, Ollama and the Claude app never are.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
@@ -275,30 +275,30 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .healthSteps, name: "Apple Health: steps",
-            reads: "On iPhone and iPad: your steps for today and the last 7 days. Read when you look, never kept. Apple's on-device brain sees them when you ask it about them, and no other brain ever does. Another adult sees today's, with your goal, only if you share them in Steps together, which needs Family",
+            reads: "On iPhone and iPad: your steps for today and the last 7 days. Read when you look, never kept. Apple's on-device AI sees them when you ask it about them, and no other AI ever does. Another adult sees today's, with your goal, only if you share them in Steps together, which needs Family",
             writes: "Nothing in Health. In the vault, on this device only: the goal you set and when the afternoon nudge comes",
             // On the device, so no host. Capped at Nothing for every brain that leaves it, on the user's
             // own key and in Private Cloud Compute too (Michael, 28 Dec 2026).
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .healthStanding, name: "Apple Health: standing",
-            reads: "On iPhone and iPad: the stand hours your Apple Watch counted, for today and the last 7 days, and the times of your calendar's events, to keep reminders out of their way. Read when you look, never kept. Apple's on-device brain sees your stand hours when you ask it about them, and no other brain ever does",
+            reads: "On iPhone and iPad: the stand hours your Apple Watch counted, for today and the last 7 days, and the times of your calendar's events, to keep reminders out of their way. Read when you look, never kept. Apple's on-device AI sees your stand hours when you ask it about them, and no other AI ever does",
             writes: "Nothing in Health. In the vault, on this device only: the hours and days you choose for reminders to stand",
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .healthActivity, name: "Apple Health: activity",
-            reads: "On iPhone and iPad, for a health plan: your workouts and exercise minutes for this week and the four before; and, only if you switch it on in Family aims, the last 7 days' workouts, to offer to count one. Read when you look, never kept. Apple's on-device brain sees each week's totals when you ask it about them, and no other brain ever does",
+            reads: "On iPhone and iPad, for a health plan: your workouts and exercise minutes for this week and the four before; and, only if you switch it on in Family aims, the last 7 days' workouts, to offer to count one. Read when you look, never kept. Apple's on-device AI sees each week's totals when you ask it about them, and no other AI ever does",
             writes: "Nothing in Health. In the vault, on this device only: your health plan's goal and targets",
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .healthWeight, name: "Apple Health: weight",
-            reads: "On iPhone and iPad, for a health plan: your weight for the last 4 weeks, shown only as a trend. Read when you look, never kept. Apple's on-device brain sees the trend in words when you ask it about it, and no other brain ever does",
+            reads: "On iPhone and iPad, for a health plan: your weight for the last 4 weeks, shown only as a trend. Read when you look, never kept. Apple's on-device AI sees the trend in words when you ask it about it, and no other AI ever does",
             writes: "Nothing",
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .meals, name: "Meals",
             reads: "The meals planned for the next two weeks and who each is for, and your recipes. The names of foods you have in, only when you ask for a dish for them. Never what anyone tracks, the shopping list, your shops or prices",
-            writes: "Puts a dish on the plan, saves a recipe, or adds to the shopping list, when you say yes. Each recipe a brain suggests is marked as its own in Family, Meals, Recipes",
+            writes: "Puts a dish on the plan, saves a recipe, or adds to the shopping list, when you say yes. Each recipe an AI suggests is marked as its own in Family, Meals, Recipes",
             // Kept in the vault, so no host. A cloud brain gets at most titles, with people as labels
             // such as "Child B"; ingredients go only to a brain on the user's own key, if they choose
             // Everything. Off until switched on: meals work with no brain (rule 12).
@@ -342,7 +342,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .ownDevices, name: "Your devices",
             reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, family aims, days out, bills, meals, gift ideas, wish lists, your books, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
-            writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never your grants, brain choices or keys, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
+            writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never your grants, AI choices or keys, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed records go: Apple sees sizes and times, never the contents. Each sync is a
             // Sent log line (`OwnDeviceSyncReport.sentLog`). No brain is shown it as a source.

@@ -43,7 +43,7 @@ struct VisitorsView: View {
                 AddRow("Name", text: $newName, addLabel: "Add someone who visits", add: add)
                 if let error { NoticeRow(error, kind: .problem) }
             } footer: {
-                FooterText("Kept apart from your family, on this device. No AI is shown what you note about them. A visitor's name you type in the conversation goes to a cloud brain as your family's names do.")
+                FooterText("Kept apart from your family, on this device. No AI is shown what you note about them. A visitor's name you type in the conversation goes to a cloud AI as your family's names do.")
             }
             .lookRows()
             SitterSheetLink()
