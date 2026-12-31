@@ -10,11 +10,17 @@ public struct ConversationTurn: Codable, Sendable, Equatable {
     /// Apple Health's figures may be in it, or were behind it. Such a turn goes to nobody but Apple's
     /// on-device brain, and is never written down: `Conversation` leaves it out when it is encoded.
     public var sawHealth = false
+    /// For an everyday answer from an AI off the device: the details Inglenook put back into it in place of labels, such
+    /// as a phone number for "[phone number 1]" (`CloudShielded.putBack(in:)`). Empty when there were none. `CloudShield`
+    /// then takes out only those and what is the family's, and leaves the AI's own words as they are. Nil where that
+    /// isn't known, and for every other turn: it is cleaned as any words are. Never sent or written down.
+    public var putBack: [String]? = nil
 
-    public init(role: Role, text: String, sawHealth: Bool = false) {
+    public init(role: Role, text: String, sawHealth: Bool = false, putBack: [String]? = nil) {
         self.role = role
         self.text = text
         self.sawHealth = sawHealth
+        self.putBack = putBack
     }
 
     enum CodingKeys: String, CodingKey { case role, text }
