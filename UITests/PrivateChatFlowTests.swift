@@ -33,7 +33,8 @@ extension FlowTests {
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "It didn't end.")
         XCTAssertFalse(text(containing: "How do I tell Ella").exists, "Its words are still there.")
         XCTAssertTrue(find(text(containing: "The private chat has ended. None of it was saved.")), "It doesn't say it ended.")
-        XCTAssertTrue(find(text(containing: "Add the vet for Percy")), "The conversation from before didn't come back.")
+        // The screen is on how it ended, at the foot of the thread, so the old question is above.
+        XCTAssertTrue(findAbove(text(containing: "Add the vet for Percy")), "The conversation from before didn't come back.")
         snap("After a private chat")
         app.buttons["Past conversations"].firstMatch.tap()
         let open = app.descendants(matching: .any).matching(identifier: "conversation-open-now").firstMatch
