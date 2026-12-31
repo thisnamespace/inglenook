@@ -112,8 +112,7 @@ struct MailCleanUpView: View {
             if mail.unsubscribed.contains(group.id) {
                 Text("Asked them to unsubscribe you").font(.footnote).foregroundStyle(Brand.inkMuted)
             } else if group.unsubscribe != nil || group.unsubscribePage != nil {
-                Button("Unsubscribe") { leaving = group }
-                    .frame(minHeight: 44)
+                Button { leaving = group } label: { Text("Unsubscribe").tapHeight() }
                     .accessibilityLabel("Unsubscribe from \(group.name)")
             }
         }

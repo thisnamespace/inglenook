@@ -387,8 +387,17 @@ struct HomePlaceView: View {
         let home = model.vault.travel.home
         Form {
             Section {
-                TextField("Town, or first half of a postcode", text: $area)
+                // Upright, so the prompt wraps at large text instead of being cut off.
+                TextField("Town, or first half of a postcode", text: $area, axis: .vertical)
+                    .accessibilityLabel("Town, or first half of a postcode")
                     .onSubmit(saveArea)
+                    // It takes Return as a new line, so one typed at the end saves instead, as in `AddRow`.
+                    .onChange(of: area) { _, new in
+                        guard new.last?.isNewline == true, !new.dropLast().contains(where: \.isNewline) else { return }
+                        area = String(new.dropLast())
+                        saveArea()
+                        putKeyboardAway()
+                    }
                     .accessibilityIdentifier("home-area")
             } header: {
                 SectionHeader("Town")
