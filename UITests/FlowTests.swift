@@ -123,6 +123,7 @@ final class FlowTests: FlowTestCase {
         list.press(forDuration: 1.2)
         app.buttons["What Home shows"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["What Home shows"].waitForExistence(timeout: 5), "What Home shows doesn't open.")
+        openFully("What Home shows")
         let row = app.descendants(matching: .any)["home-shows-part-shopping"].firstMatch
         XCTAssertTrue(find(row), "What Home shows doesn't list the card.")
         snap("What Home shows")
