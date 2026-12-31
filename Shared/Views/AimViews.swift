@@ -507,7 +507,7 @@ struct HomeAimsCard: View {
             if let aim = front(aims) {
                 let asked = offer?.aim == aim.id ? offer : nil
                 let question = asked.map { [$0.question(now: now, calendar: .current)] } ?? []
-                HomeNote(card, title: aim.title, lines: lines([AimWords.line(aim, today: today, calendar: .current)] + question + others(aims, but: aim) + steps),
+                HomeNoteCard(card, title: aim.title, lines: lines([AimWords.line(aim, today: today, calendar: .current)] + question + others(aims, but: aim) + steps),
                          identifier: "home-aims", open: { door.page = .aims }, also: choices(aim, asked)) {
                     if let asked {
                         Button("Yes, count it") { count(aim, on: asked.day) }
@@ -521,7 +521,7 @@ struct HomeAimsCard: View {
                 }
             } else {
                 // Only what another adult shared.
-                HomeNote(card, title: "Steps today", lines: lines(steps), identifier: "home-aims", open: { door.page = .aims })
+                HomeNoteCard(card, title: "Steps today", lines: lines(steps), identifier: "home-aims", open: { door.page = .aims })
             }
         }
         .task(id: hasSteps) { if hasSteps { await model.refreshSteps() } }

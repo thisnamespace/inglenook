@@ -289,13 +289,13 @@ struct HomeWhatIUseCard: View {
     var body: some View {
         let use = model.vault.whatIUse, supports = model.vault.supportsToOffer
         if use.isOffered || use.isPartWay(model.vault.policy) {
-            HomeNote(card, title: "A calmer Home", also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.whatIUse.skip() } }]) {
+            HomeNoteCard(card, title: "A calmer Home", also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.whatIUse.skip() } }]) {
                 Button(use.isPartWay(model.vault.policy) ? "Carry on choosing what you want a hand with" : "Choose what you want a hand with") { door.sheet = .whatIUse }
                     .accessibilityHint("Under two minutes. Everything else goes out of sight")
                     .accessibilityIdentifier("home-what-i-use")
             }
         } else if !supports.isEmpty {
-            HomeNote(card, title: "A little extra help",
+            HomeNoteCard(card, title: "A little extra help",
                      lines: [HomeNoteLine(words: "\(ExtraSupportFeature.list(supports)) \(supports.count == 1 ? "goes" : "go") with what you chose.")],
                      also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.answerSupportOffer(yes: false) } }]) {
                 Button(supports.count == 1 ? "Switch it on" : "Switch them on") { model.update { $0.answerSupportOffer(yes: true) } }

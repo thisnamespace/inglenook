@@ -16,7 +16,7 @@ struct HomeDayMatterCard: View {
         switch aside {
         case .sitter:
             if let sitter = model.vault.sitterToday(now: now, calendar: .current) {
-                HomeNote(card, title: "Sitter's sheet for \(sitter.name)", lines: [HomeNoteLine(words: "Bedtime, meals, allergies and who to call")],
+                HomeNoteCard(card, title: "Sitter's sheet for \(sitter.name)", lines: [HomeNoteLine(words: "Bedtime, meals, allergies and who to call")],
                          identifier: "home-sitter", open: { door.page = .sitter })
             }
         case .goodMorning:
@@ -32,11 +32,11 @@ struct HomeDayMatterCard: View {
             if let ask = desk.asks.first {
                 HomeCoverCard(card: card, ask: ask).id(ask.id)
             } else if let note = desk.note {
-                HomeNote(card, title: note, also: []) { Button("OK") { desk.note = nil } }
+                HomeNoteCard(card, title: note, also: []) { Button("OK") { desk.note = nil } }
             }
         case .occasions:
             if let occasion = model.occasionsToSort.first {
-                HomeNote(card, title: Occasions.line(occasion, now: now, calendar: .current), also: []) {
+                HomeNoteCard(card, title: Occasions.line(occasion, now: now, calendar: .current), also: []) {
                     Button("Sorted") { model.update { $0.daysThatMatter.sort(occasion, now: now) } }
                         .accessibilityHint("\(occasion.title) isn't said again this time")
                 }

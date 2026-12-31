@@ -707,18 +707,18 @@ struct HomeVisitCard: View {
         switch warningsOnly ? model.visitWarning : model.visitCard {
         case .ready(let plan): ready(plan)
         case .offer(let offer):
-            HomeNote(card, title: "Is \(offer.name) coming \(VisitText.on(offer.day))?", lines: [HomeNoteLine(words: "Your calendar has \u{201C}\(offer.title)\u{201D}.")],
+            HomeNoteCard(card, title: "Is \(offer.name) coming \(VisitText.on(offer.day))?", lines: [HomeNoteLine(words: "Your calendar has \u{201C}\(offer.title)\u{201D}.")],
                      also: [HomeNoteChoice("No, they're not", "xmark") { model.update { $0.visitors.dismiss(offer) } }]) {
                 Button("Yes, they're coming") { model.update { _ = try? $0.accept(offer, now: HomeClock.now, calendar: .current) } }
             }
         case nil:
-            if let done { HomeNote(card, title: done) }
+            if let done { HomeNoteCard(card, title: done) }
         }
     }
 
     private func ready(_ plan: VisitPlan) -> some View {
         // What they can't have before anything to buy.
-        HomeNote(card, title: plan.visitor.name,
+        HomeNoteCard(card, title: plan.visitor.name,
                  lines: [HomeNoteLine(words: VisitText.when(plan.visit))] + (plan.warning.map { [HomeNoteLine(words: $0, warns: true)] } ?? []),
                  identifier: "home-visit", open: { door.page = .visit(plan.id) },
                  also: [HomeNoteChoice("Look and change first", "pencil") { door.page = .visit(plan.id) },

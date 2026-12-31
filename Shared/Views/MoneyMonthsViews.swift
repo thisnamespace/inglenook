@@ -408,7 +408,7 @@ struct HomeStatementCard: View {
     var body: some View {
         let today = StatementDay(now, calendar: .current)
         if model.vault.statementReminder.shows(on: today) {
-            HomeNote(card, title: StatementReminder.line, identifier: "home-statement", open: openBills,
+            HomeNoteCard(card, title: StatementReminder.line, identifier: "home-statement", open: openBills,
                      also: [HomeNoteChoice("Not now", "clock") { model.update { $0.statementReminder.answer(on: today) } }])
         }
     }

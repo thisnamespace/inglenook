@@ -423,7 +423,7 @@ struct HomeAfterDinnerCard: View {
 
     var body: some View {
         if !changed.isEmpty {
-            HomeNote(card, title: "Not enough left",
+            HomeNoteCard(card, title: "Not enough left",
                      lines: [HomeNoteLine(words: "\(changed.formatted(.list(type: .and))) will be cooked afresh. Add what the meals need to the shopping list to buy for it.")],
                      also: []) {
                 Button("OK") { changed = [] }
@@ -431,7 +431,7 @@ struct HomeAfterDinnerCard: View {
         } else if let kept, let leftover = model.meals.pantry.leftover(of: kept) {
             HomeLeftoverCard(card: card, leftover: leftover) { self.kept = nil }
         } else if let eaten = model.dinnerToAsk() {
-            HomeNote(card, title: "Any left of the \(eaten.name)?", also: []) {
+            HomeNoteCard(card, title: "Any left of the \(eaten.name)?", also: []) {
                 HomeAnswers(title: "Say how much", identifier: "any-left") {
                     ForEach(AnyLeft.allCases, id: \.self) { left in
                         Button(left.label) { answer(left, for: eaten) }

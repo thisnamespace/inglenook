@@ -188,7 +188,7 @@ struct HomeCoverCard: View {
     @State private var problem: String?
 
     var body: some View {
-        HomeNote(card, title: question, lines: problem.map { [HomeNoteLine(words: $0, warns: true)] } ?? [],
+        HomeNoteCard(card, title: question, lines: problem.map { [HomeNoteLine(words: $0, warns: true)] } ?? [],
                  also: [HomeNoteChoice("Leave theirs as it is", "xmark") { model.leaveCover(ask) }]) {
             Button(confirm) {
                 Task {

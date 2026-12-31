@@ -44,7 +44,7 @@ struct HomeExtraSupportCard: View {
 
     var body: some View {
         if !model.extraSupport.asked {
-            HomeNote(card, title: "Do you want extra help with remembering and starting things?", lines: [HomeNoteLine(words: "Designed with ADHD in mind")],
+            HomeNoteCard(card, title: "Do you want extra help with remembering and starting things?", lines: [HomeNoteLine(words: "Designed with ADHD in mind")],
                      also: [HomeNoteChoice("Not now", "clock") { Task { await model.setExtraSupport(on: false) } }]) {
                 Button("Yes, switch it on") { Task { await model.setExtraSupport(on: true) } }
             }

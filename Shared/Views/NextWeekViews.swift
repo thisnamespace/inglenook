@@ -16,14 +16,14 @@ struct HomeNextWeekCard: View {
         switch model.nextWeekAsking(now: now) {
         case .helped(let answer):
             // What was said isn't kept, whichever it is, and the answer goes.
-            HomeNote(card, title: NextWeekWords.helped(answer), also: []) {
+            HomeNoteCard(card, title: NextWeekWords.helped(answer), also: []) {
                 HomeAnswers(title: "Answer", identifier: "home-did-it-help") {
                     ForEach(["Yes", "No", "Skip"], id: \.self) { words in Button(words) { model.setNextWeek { $0.forgetAnswer() } } }
                 }
             }
         case .question:
             // Over the whole of home, not from this card, which goes as soon as it is answered.
-            HomeNote(card, title: NextWeekBook.question, lines: [HomeNoteLine(words: "Say it in a line")], identifier: "home-next-week", open: { door.sheet = .nextWeek },
+            HomeNoteCard(card, title: NextWeekBook.question, lines: [HomeNoteLine(words: "Say it in a line")], identifier: "home-next-week", open: { door.sheet = .nextWeek },
                      also: [HomeNoteChoice("Not this week", "clock") { model.setNextWeek { $0.skip(now: now, calendar: .current) } }])
         case nil:
             EmptyView()

@@ -61,7 +61,7 @@ struct HomeHiddenCalendarsCard: View {
 
     var body: some View {
         if let note = model.hiddenCalendarsNote {
-            HomeNote(card, title: "The same calendar twice", lines: [HomeNoteLine(words: note)],
+            HomeNoteCard(card, title: "The same calendar twice", lines: [HomeNoteLine(words: note)],
                      also: [HomeNoteChoice("Undo", "arrow.uturn.backward") { Task { await model.undoHiddenCalendars() } }]) {
                 Button("OK") { model.hiddenCalendarsTold() }
             }

@@ -701,7 +701,7 @@ struct HomeHouseCard: View {
     }
 
     private func note<Action: View>(_ title: String, _ lines: [String?] = [], also: [HomeNoteChoice] = [], @ViewBuilder action: () -> Action) -> some View {
-        HomeNote(card, title: title, lines: lines.compactMap { $0 }.filter { !$0.isEmpty }.prefix(2).map { HomeNoteLine(words: $0) },
+        HomeNoteCard(card, title: title, lines: lines.compactMap { $0 }.filter { !$0.isEmpty }.prefix(2).map { HomeNoteLine(words: $0) },
                  identifier: "home-house", open: { door.page = .house }, also: also, action: action)
     }
 

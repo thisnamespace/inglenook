@@ -19,6 +19,8 @@ struct HomeNoteChoice: Identifiable {
     let systemImage: String
     let act: () -> Void
     var id: String { title }
+    /// A no, or not now. It is on the card too, as a cross, so nobody has to know about the menu to be rid of it.
+    var isNo: Bool { systemImage == "xmark" || systemImage == "clock" }
 
     init(_ title: String, _ systemImage: String, act: @escaping () -> Void) {
         self.title = title
@@ -27,7 +29,7 @@ struct HomeNoteChoice: Identifiable {
     }
 }
 
-struct HomeNote<Action: View>: View {
+struct HomeNoteCard<Action: View>: View {
     let card: HomeCard?
     let title: String
     let lines: [HomeNoteLine]
@@ -52,18 +54,38 @@ struct HomeNote<Action: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let open {
-                Button(action: open) { words(opens: true) }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Opens it")
-                    .accessibilityIdentifier(identifier)
-            } else {
-                words(opens: false).accessibilityElement(children: .combine).accessibilityIdentifier(identifier)
+            HStack(alignment: .top, spacing: 4) {
+                if let open {
+                    Button(action: open) { words(opens: true) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens it")
+                        .accessibilityIdentifier(identifier)
+                } else {
+                    words(opens: false).accessibilityElement(children: .combine).accessibilityIdentifier(identifier)
+                }
+                if let no = also.first(where: \.isNo) { cross(no) }
             }
             action.buttonStyle(.bordered).controlSize(.large).multilineTextAlignment(.leading)
         }
         .homeCard(padding: 14)
         .homeMenu(card, also: also)
+    }
+
+    /// Its own words for VoiceOver: "Not now", "Skip".
+    private func cross(_ no: HomeNoteChoice) -> some View {
+        Button(action: no.act) {
+            Image(systemName: "xmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Brand.inkMuted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // The symbol lines up with the card's edge, and what can be tapped goes past it.
+        .padding(.top, -10)
+        .padding(.trailing, -14)
+        .accessibilityLabel(no.title)
+        .accessibilityIdentifier("home-note-no")
     }
 
     private func words(opens: Bool) -> some View {
@@ -90,7 +112,7 @@ struct HomeNote<Action: View>: View {
     }
 }
 
-extension HomeNote where Action == EmptyView {
+extension HomeNoteCard where Action == EmptyView {
     /// One that is only opened.
     init(_ card: HomeCard?, title: String, lines: [HomeNoteLine] = [], identifier: String = "home-note", open: (() -> Void)? = nil,
          also: [HomeNoteChoice] = []) {

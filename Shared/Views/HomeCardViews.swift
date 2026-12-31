@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 
 // The cards on Home: which there are is `HomeJudge`, and how each is drawn is here (30 Dec 2026). Most are one thing, a
-// line or two and one button (`HomeNote`). A list of things to tick is a section made for a list, as a card (`HomeCards`).
+// line or two and one button (`HomeNoteCard`). A list of things to tick is a section made for a list, as a card (`HomeCards`).
 // A card that only leads somewhere is a symbol, its name and one line.
 // Holding any of them says why it is there and lets the person ask for more or less of it.
 

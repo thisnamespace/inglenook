@@ -230,7 +230,7 @@ struct HomePackingCard: View {
         if let outing = model.outingToPack(now: now), let pack = outing.pack {
             let left = pack.count { !$0.isIn }
             let leave = outing.leaveAt.map { [HomeNoteLine(words: "Leave at \(CheckInText.clock($0))")] } ?? []
-            HomeNote(card, title: "To take to \(outing.place.name)",
+            HomeNoteCard(card, title: "To take to \(outing.place.name)",
                      lines: leave + [HomeNoteLine(words: left == 0 ? "Everything is in the bag." : "\(left) still to go in")],
                      identifier: "home-packing", open: { door.page = .packing })
         }

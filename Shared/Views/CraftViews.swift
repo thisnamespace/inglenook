@@ -327,7 +327,7 @@ struct HomeCraftCard: View {
 
     var body: some View {
         if let made = model.craftBook.toAsk(now: now, calendar: .current) {
-            HomeNote(card, title: "How was \(made.name.prefix(1).lowercased() + made.name.dropFirst())?", also: []) {
+            HomeNoteCard(card, title: "How was \(made.name.prefix(1).lowercased() + made.name.dropFirst())?", also: []) {
                 HomeAnswers(title: "Say how it was", identifier: "home-craft") {
                     ForEach(OutingRating.allCases) { rating in
                         Button(rating == .notForMe ? "Not for us" : rating.label) { model.update { $0.outings.crafts.rate(made.id, rating) } }

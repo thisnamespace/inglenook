@@ -655,11 +655,11 @@ struct HomeFirstsCard: View {
 
     var body: some View {
         if !isLookBack, let visit = model.questionsVisit(now: now) {
-            HomeNote(card, title: visit.line, lines: [HomeNoteLine(words: "Questions to ask")], identifier: "home-questions", open: { door.page = .questions(visit.who) },
+            HomeNoteCard(card, title: visit.line, lines: [HomeNoteLine(words: "Questions to ask")], identifier: "home-questions", open: { door.page = .questions(visit.who) },
                      also: [HomeNoteChoice("Not now", "clock") { model.putAwayFirstsCard(visit.id) }])
         }
         if isLookBack, let child = model.birthdayLookBack(now: now) {
-            HomeNote(card, title: "It's \(Possessive.of(child.name)) birthday", lines: [HomeNoteLine(words: "Look back a year")], identifier: "home-look-back",
+            HomeNoteCard(card, title: "It's \(Possessive.of(child.name)) birthday", lines: [HomeNoteLine(words: "Look back a year")], identifier: "home-look-back",
                      open: { door.page = .lookBack(child.id) },
                      also: [HomeNoteChoice("Not now", "clock") { model.putAwayFirstsCard(FirstsBook.birthdayKey(child.id, now: now, calendar: .current)) }])
         }

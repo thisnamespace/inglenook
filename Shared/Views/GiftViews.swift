@@ -414,7 +414,7 @@ struct HomeGiftCard: View {
 
     var body: some View {
         if let prompt = model.giftPrompt {
-            HomeNote(card, title: prompt.text, lines: [HomeNoteLine(words: "Only you see this")], identifier: "home-gift", open: { door.page = .gifts(prompt.personID) },
+            HomeNoteCard(card, title: prompt.text, lines: [HomeNoteLine(words: "Only you see this")], identifier: "home-gift", open: { door.page = .gifts(prompt.personID) },
                      also: [HomeNoteChoice("Not now", "clock") { model.update { GiftPrompts.dismiss(prompt, in: &$0.gifts) } }])
         }
     }

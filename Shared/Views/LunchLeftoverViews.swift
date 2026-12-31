@@ -156,11 +156,11 @@ struct HomeLeftoverCard: View {
         let note = HomeNoteLine(words: leftover.note(today: today))
         if let planned = model.meals.plannedUse(of: leftover.id) {
             let safely = model.meals.lunchNotes(for: planned.dish, on: planned.day, at: planned.slot, people: people, calendar: .current)
-            HomeNote(card, title: "On the plan for \(planned.when)", lines: [note] + safely.map { HomeNoteLine(words: $0.text, warns: $0.isWarning) }, also: []) {
+            HomeNoteCard(card, title: "On the plan for \(planned.when)", lines: [note] + safely.map { HomeNoteLine(words: $0.text, warns: $0.isWarning) }, also: []) {
                 Button("Done", action: finish)
             }
         } else if leftover.frozenOn != nil {
-            HomeNote(card, title: "On the freezer list", lines: [note], also: []) { Button("Done", action: finish) }
+            HomeNoteCard(card, title: "On the freezer list", lines: [note], also: []) { Button("Done", action: finish) }
         } else {
             let next = model.meals.nextUses(of: leftover.id, people: people, now: now, calendar: .current)
             let freeze: [HomeNoteChoice] = leftover.mayBeFrozen(on: today) ? [HomeNoteChoice("Freeze it", "snowflake") { self.freeze(on: today) }] : []
@@ -169,7 +169,7 @@ struct HomeLeftoverCard: View {
                 // Only what is safe is offered, so where they have it comes first.
                 let skip = HomeNoteChoice("Don't ask about \(person.name)", "xmark") { model.setMeals { $0.pantry.skipLunchQuestion(for: person.id) } }
                 let also: [HomeNoteChoice] = next.uses.map(choice) + freeze + [skip] + leave
-                HomeNote(card, title: "Can \(person.name)'s lunch be heated there?", lines: [note], also: also) {
+                HomeNoteCard(card, title: "Can \(person.name)'s lunch be heated there?", lines: [note], also: also) {
                     HomeAnswers(title: "Answer for \(person.name)", identifier: "lunch-place") {
                         ForEach(LunchPlace.allCases.filter { $0 != .home || !model.meals.eatsLunchOut(person.id) }, id: \.self) { place in
                             Button(place.answer) { model.setMeals { $0.pantry.setLunchPlace(place, for: person.id) } }
@@ -177,14 +177,14 @@ struct HomeLeftoverCard: View {
                     }
                 }
             } else if let use = next.uses.first {
-                HomeNote(card, title: "In the fridge", lines: [note], also: next.uses.dropFirst().map(choice) + freeze + leave) {
+                HomeNoteCard(card, title: "In the fridge", lines: [note], also: next.uses.dropFirst().map(choice) + freeze + leave) {
                     Button(title(use)) { model.setMeals { $0.use(use) } }
                         .accessibilityIdentifier("use-leftover-\(use.slot.rawValue)")
                 }
             } else if !freeze.isEmpty {
-                HomeNote(card, title: "In the fridge", lines: [note], also: leave) { Button("Freeze it") { self.freeze(on: today) } }
+                HomeNoteCard(card, title: "In the fridge", lines: [note], also: leave) { Button("Freeze it") { self.freeze(on: today) } }
             } else {
-                HomeNote(card, title: "In the fridge", lines: [note], also: []) { Button("Done", action: finish) }
+                HomeNoteCard(card, title: "In the fridge", lines: [note], also: []) { Button("Done", action: finish) }
             }
         }
     }

@@ -361,17 +361,17 @@ struct HomeOutingCard: View {
 
     var body: some View {
         if let outing = model.outingToAsk(now: now) {
-            HomeNote(card, title: "How was \(outing.place.name)?", also: [HomeNoteChoice("Skip", "xmark") { model.update { $0.outings.set(Self.asked(outing)) } }]) {
+            HomeNoteCard(card, title: "How was \(outing.place.name)?", also: [HomeNoteChoice("Skip", "xmark") { model.update { $0.outings.set(Self.asked(outing)) } }]) {
                 Button("Say how it was") { door.sheet = .outing(Self.asked(outing)) }
                     .accessibilityHint("For each person who went. It makes the next ideas better")
             }
         } else if let offer = model.likeToOffer {
-            HomeNote(card, title: "Add \u{201C}\(offer.kind.plural)\u{201D} to \(offer.person.name)'s likes?", lines: [HomeNoteLine(words: "From your days out")],
+            HomeNoteCard(card, title: "Add \u{201C}\(offer.kind.plural)\u{201D} to \(offer.person.name)'s likes?", lines: [HomeNoteLine(words: "From your days out")],
                      also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.outings.declineLike(offer.kind, for: offer.person.id) } }]) {
                 Button("Add") { model.acceptLike(offer.kind, for: offer.person.id) }
             }
         } else if let offer = model.dislikeToOffer {
-            HomeNote(card, title: "Add \u{201C}\(offer.kind.plural)\u{201D} to what \(offer.person.name) doesn't like?", lines: [HomeNoteLine(words: "From your days out")],
+            HomeNoteCard(card, title: "Add \u{201C}\(offer.kind.plural)\u{201D} to what \(offer.person.name) doesn't like?", lines: [HomeNoteLine(words: "From your days out")],
                      also: [HomeNoteChoice("No thanks", "xmark") { model.update { $0.outings.declineDislike(offer.kind, for: offer.person.id) } }]) {
                 Button("Add") { model.acceptDislike(offer.kind, for: offer.person.id) }
             }
