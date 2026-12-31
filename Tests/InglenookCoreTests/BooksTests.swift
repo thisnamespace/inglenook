@@ -368,8 +368,8 @@ struct BooksTests {
         #expect(kept.lowerBound < asked.lowerBound && kept.lowerBound < web.lowerBound)
         #expect(app.contains("if !result.staysHere { conversation.record(question: asked"))
         #expect(app.contains("let showsBooks = aboutBooks && vault.booksMayGo(to: kind)"))
-        #expect(app.contains("let history = aboutBooks ? [] : isEveryday ? everydayHistory("))
-        #expect(app.contains("let mayBeEveryday = feature == .ask && (brain == nil || brain?.kind == .claude) && !aboutHealth && !aboutBooks"))
+        #expect(app.contains("let history = aboutBooks ? [] : saidBefore.map {"))
+        #expect(app.contains("let mayBeEveryday = feature == .ask && !aboutHealth && !aboutBooks"))
         let books = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Books.swift")
         #expect(books.contains("if handedOver { return finish(BookAnswers.handedOver(book), .maybe(book)) }"), "A Shortcut's words wait for a tap (rule 4)")
         for word in ["GuardedHTTP", "OnDeviceBrain", "UNUserNotification", "remember(id"] { #expect(!books.contains(word), "\(word)") }
