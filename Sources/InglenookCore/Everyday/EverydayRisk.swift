@@ -5,7 +5,8 @@ import Foundation
 // family names taken out by plain code and is sent. One about someone's health, a dispute, their own money and the like
 // also goes through Apple's on-device step first, and if that can't run, nothing goes. Telling a public figure from
 // someone they know rests on the personal words: "my", "our", "his teacher". Only the person's own words are judged,
-// and only they are read by Apple's step: an AI's answer, whichever wrote it, has plain code's swaps.
+// and only they are read by Apple's step. An AI's own answer goes back to it as it wrote it, but for the family's names
+// and words and the details Inglenook put back into it, which plain code takes out again.
 
 public enum EverydayRisk {
     public enum Kind: String, CaseIterable, Sendable, Hashable {
@@ -183,7 +184,10 @@ public enum EverydayRisk {
 extension CloudShield {
     /// The everyday lane's shield. An ordinary question has plain code's swaps and goes at once. A high-risk one has
     /// Apple's on-device step too, and nothing goes if that can't run. That step reads the person's own words, never an
-    /// AI's answer. Plain code's swaps and its last check cover every word that goes, answers included.
+    /// AI's answer. The person's words have all of plain code's swaps and its last check. An answer that says what Inglenook
+    /// put back into it (`ConversationTurn.putBack`) goes back as the AI wrote it, with only those details, any this
+    /// request takes out of the person's words, and the family's own words and names as labels. An answer that doesn't say
+    /// is cleaned as the person's words are. A line with a security code goes from either.
     public func cleanEveryday(_ words: CloudWords, risk: Set<EverydayRisk.Kind>,
                               model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
         risk.isEmpty ? try plainClean(words) : try await clean(words, readsAnswers: false, model: model)
