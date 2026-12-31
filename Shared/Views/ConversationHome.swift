@@ -233,8 +233,7 @@ struct ConversationHomeView: View {
         // unlock, once you had asked about it (Michael's iPhone, 31 Dec 2026).
         guard !exchange.wasPutBack else { return }
         let proposed = result.proposed.compactMap { id in model.pending.first { $0.id == id }?.action }
-        let answer = StageAnswer(question: exchange.pasted ? "" : exchange.question,
-                                 mentions: result.mentions, proposed: proposed)
+        let answer = StageAnswer(question: exchange.pasted ? "" : exchange.question, proposed: proposed)
         follower.answered(StagePicker.view(for: answer, in: directory, now: Date(), calendar: .current))
     }
 

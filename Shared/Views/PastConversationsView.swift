@@ -47,6 +47,20 @@ struct PastConversationsView: View {
             }
             if query.isEmpty, showsShelves, shelfShown == .family { FamilyChatsSection() }
             if query.isEmpty { SplitThreadRows() }
+            // The one that is open isn't in the list below, so it is said where it is.
+            if query.isEmpty, shelfShown == .mine, let open = model.openNow {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(open.title).lineLimit(2)
+                        Text("Open now, \(open.count) \(open.count == 1 ? "question" : "questions")")
+                            .font(.footnote)
+                            .foregroundStyle(Brand.inkMuted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("conversation-open-now")
+                }
+                .lookRows()
+            }
             if !suggested.isEmpty {
                 Section {
                     Text("\(suggested.count) old conversations look finished with.")

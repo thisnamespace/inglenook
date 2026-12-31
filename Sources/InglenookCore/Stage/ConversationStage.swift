@@ -21,9 +21,6 @@ public enum StageView: Hashable, Sendable {
     /// A person in Settings, People and invites, by their profile's id.
     case person(UUID)
     case collection(UUID)
-    /// The events, reminders and facts an answer is about, from what the brain was shown. Each is
-    /// found again by id in what Inglenook has read before it is drawn.
-    case mentioned([ContextItem])
 
     /// The fixed list a view can be named from, in the order the stage's Show menu lists them. A
     /// day, a person and a collection take a name after a colon: "day:tomorrow", "person:Sam".
@@ -73,20 +70,17 @@ public struct StageDirectory: Sendable, Equatable {
     }
 }
 
-/// One answer, as the stage sees it: the question, the items the answer named that Inglenook
-/// found in what it showed the brain, and the changes it proposed.
+/// One answer, as the stage sees it: the question and the changes it proposed. The events and reminders an
+/// answer names are rows under it, which open there, so they move nothing here (31 Dec 2026).
 public struct StageAnswer: Sendable, Equatable {
     public var question: String
-    /// Already checked against what the brain was shown (`BrainReply.mentioned(in:)`).
-    public var mentions: [ContextItem]
     public var proposed: [ProposedAction]
     /// A view from the fixed list, as a brain named it. Checked against the list and the
     /// directory, so a made-up one shows nothing. Brains aren't asked for one yet.
     public var named: String?
 
-    public init(question: String, mentions: [ContextItem] = [], proposed: [ProposedAction] = [], named: String? = nil) {
+    public init(question: String, proposed: [ProposedAction] = [], named: String? = nil) {
         self.question = question
-        self.mentions = mentions
         self.proposed = proposed
         self.named = named
     }
@@ -95,20 +89,14 @@ public struct StageAnswer: Sendable, Equatable {
 /// Works out what the stage shows for an answer. Plain code, on the device.
 public enum StagePicker {
     /// The view for an answer, or nil to leave the stage as it is. In order: where a change it
-    /// proposed would go, so Confirm sits next to it; a view a brain named from the fixed list; the
-    /// items it named (one day's timeline when they are all events on that day); then the words of
-    /// the question.
+    /// proposed would go, so Confirm sits next to it; a view a brain named from the fixed list; then the
+    /// words of the question.
     public static func view(for answer: StageAnswer, in directory: StageDirectory, now: Date, calendar: Calendar) -> StageView? {
         for action in answer.proposed {
             if let view = view(for: action, in: directory, calendar: calendar) { return view }
         }
         if let named = answer.named, let view = view(named: named, in: directory, now: now, calendar: calendar) {
             return view
-        }
-        if !answer.mentions.isEmpty {
-            let days = Set(answer.mentions.map { item in item.source == .calendar ? directory.eventDays[item.id] : nil })
-            if days.count == 1, let only = days.first, let day = only { return .day(day) }
-            return .mentioned(answer.mentions)
         }
         return view(forQuestion: answer.question, in: directory, now: now, calendar: calendar)
     }
@@ -185,7 +173,8 @@ public enum StagePicker {
     }
 
     /// The view the words of a question point at, or nil. A collection or person named, then
-    /// the shopping list, meals, bills, to-dos, a day and the week.
+    /// the shopping list, meals, bills, to-dos, a day and the week. Home has today and what is coming, so a
+    /// question about either keeps it, unless the week is asked to be shown.
     public static func view(forQuestion question: String, in directory: StageDirectory, now: Date, calendar: Calendar) -> StageView? {
         let words = StageWords.words(question)
         guard !words.isEmpty else { return nil }
@@ -202,8 +191,10 @@ public enum StagePicker {
         if StageWords.containsAny(words, ["to do", "to dos", "todo", "todos", "reminder", "reminders", "chore", "chores", "tasks"]) {
             return .toDos
         }
-        if let day = StageDays.day(in: words, now: now, calendar: calendar) { return .day(day) }
-        if StageWords.containsAny(words, ["week", "weekend"]) { return .week }
+        if let day = StageDays.day(in: words, now: now, calendar: calendar) {
+            return day == MealDay.stamp(now, calendar: calendar) ? .today : .day(day)
+        }
+        if StageWords.containsAny(words, ["week", "weekend"]) { return ["show", "open"].contains(words[0]) ? .week : .today }
         if let person = directory.people.first(where: { person in
             person.names.contains { StageWords.contains(words, StageWords.words($0)) }
         }) {

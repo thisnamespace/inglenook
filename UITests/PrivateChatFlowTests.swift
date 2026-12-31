@@ -22,7 +22,7 @@ extension FlowTests {
         tell("Don't save this")
         XCTAssertTrue(bar.waitForExistence(timeout: 5), "Nothing says that it is private.")
         XCTAssertFalse(text(containing: "Add the vet for Percy").exists, "The ordinary conversation is still on screen.")
-        XCTAssertTrue(find(text(containing: "in Past conversations, as it was")), "It doesn't say where the old one is.")
+        XCTAssertTrue(find(text(containing: "comes back when you end it, as it was")), "It doesn't say where the old one is.")
         XCTAssertFalse(app.buttons["Past conversations"].exists)
         snap("A private chat, as it starts")
         tell("How do I tell Ella we might move house?")
@@ -33,9 +33,11 @@ extension FlowTests {
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "It didn't end.")
         XCTAssertFalse(text(containing: "How do I tell Ella").exists, "Its words are still there.")
         XCTAssertTrue(find(text(containing: "The private chat has ended. None of it was saved.")), "It doesn't say it ended.")
+        XCTAssertTrue(find(text(containing: "Add the vet for Percy")), "The conversation from before didn't come back.")
         snap("After a private chat")
         app.buttons["Past conversations"].firstMatch.tap()
-        XCTAssertTrue(button(startingWith: "What's on this week?").waitForExistence(timeout: 5), "The old one isn't in Past conversations.")
+        let open = app.descendants(matching: .any).matching(identifier: "conversation-open-now").firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5) && open.label.contains("What's on this week?"), "Past conversations doesn't say which is open.")
         XCTAssertFalse(button(startingWith: "How do I tell Ella").exists, "The private one is in Past conversations.")
         snap("Past conversations after a private chat")
     }

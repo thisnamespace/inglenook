@@ -18,14 +18,14 @@ extension AppModel {
     /// Starts one, from the conversation's menu or in words. The conversation that was open stays as it was.
     func startPrivateChat(now: Date = Date()) {
         guard state == .unlocked, privateChat == nil, vault.offersPrivateChats else { return }
-        let before = makeWayForPrivateChat(now: now)
+        let left = makeWayForPrivateChat(now: now)
         // Offers about ordinary conversations wait for one.
         splitOffer = nil
         splitDone = nil
         liveOffer = nil
         helpTurn = nil
         privateEnded = nil
-        privateChat = PrivateChat(before: before, waitingSince: vault.keptThread?.touchedAt)
+        privateChat = PrivateChat(before: left.before, cameFrom: left.cameFrom, waitingSince: vault.keptThread?.touchedAt)
     }
 
     /// Ends it: its words, and the changes nobody confirmed, go from memory. There is nothing of it anywhere else to delete.
@@ -33,8 +33,8 @@ extension AppModel {
         guard let chat = privateChat else { return }
         let changes = dropPrivateThread()
         privateChat = nil
-        bringBack(waitingSince: chat.waitingSince)
-        let ended = PrivateChat.Ended.byPerson(changes: changes, before: chat.before)
+        bringBack(to: chat.cameFrom, waitingSince: chat.waitingSince)
+        let ended = PrivateChat.Ended.byPerson(changes: changes, before: exchanges.isEmpty ? .nothing : chat.before)
         privateEnded = ended
         // A spoken conversation hears it, and listens again. Otherwise an answer still being read out stops.
         if spoken || vault.readAnswersAloud || VoicePresence.shared.handsFree {

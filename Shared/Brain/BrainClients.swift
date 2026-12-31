@@ -59,15 +59,28 @@ enum OnDeviceBrain {
     }
 
     /// An answer in `BrainReply`'s shape through guided generation, so it can't be malformed.
+    /// - Parameter wordsOnly: a question with nothing to propose, so only words are asked for (`GuidedWords`).
     /// - Parameter progress: given the words so far each time there are more, to show as they are written.
     @MainActor
-    static func reply(system: String, user: String, progress: ((String) -> Void)? = nil) async throws -> BrainReply {
+    static func reply(system: String, user: String, wordsOnly: Bool = false, progress: ((String) -> Void)? = nil) async throws -> BrainReply {
         #if DEBUG
         if UITestBrain.mode == .scripted { return UITestBrain.reply(to: user) }
         #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = OnDeviceModel.session(instructions: system)
+            if wordsOnly {
+                guard let progress else {
+                    return try await session.respond(to: user, generating: GuidedWords.self, options: GuidedReply.options).content.brainReply
+                }
+                var latest: GeneratedContent?
+                for try await snapshot in session.streamResponse(to: user, generating: GuidedWords.self, options: GuidedReply.options) {
+                    latest = snapshot.rawContent
+                    if let words = snapshot.content.reply { progress(words) }
+                }
+                guard let latest else { throw BrainError.unreadableResponse("no text in reply") }
+                return try GuidedWords(latest).brainReply
+            }
             if let progress {
                 var latest: GeneratedContent?
                 for try await snapshot in session.streamResponse(to: user, generating: GuidedReply.self, options: GuidedReply.options) {

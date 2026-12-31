@@ -39,6 +39,21 @@ struct GuidedReply {
     }
 }
 
+/// The answer to a question that asks for nothing to be changed (`AskedForChange`): words, and what they are about. The
+/// model has far less to read and nowhere to put a change, so it answers sooner.
+@available(iOS 26.0, macOS 26.0, *)
+@Generable(description: "Inglenook's answer to the family")
+struct GuidedWords {
+    @Guide(description: "The answer in a few brief, plain sentences of British English that read well aloud. No JSON, lists or markdown.")
+    var reply: String
+
+    @Guide(description: "Ids of the events, reminders or facts the reply talks about, copied from the square brackets in the context, without the source.",
+           .maximumCount(6))
+    var mentions: [String]
+
+    var brainReply: BrainReply { BrainReply(reply: reply, mentions: mentions) }
+}
+
 /// One proposed change. Each argument any action takes has its own field, so the model can only
 /// fill real argument names. The list is `GuidedActionFields.names` in InglenookCore, which a test
 /// keeps in step with `ToolDescriptor`: add a field here when a tool gains an argument.

@@ -48,19 +48,22 @@ struct InlineAskRows: View {
         ForEach(result.proposed, id: \.self) { id in
             if let item = model.pending.first(where: { $0.id == id }) {
                 if item.action.tool == CollectionBuild.tool {
-                    CollectionDraftRow(item: into.map { item.naming($0) } ?? item) { message, _ in ask.outcomes[id] = message }
+                    CollectionDraftRow(item: into.map { item.naming($0) } ?? item) { message, refused in ask.outcomes[id] = ChangeOutcome(message, refused: refused) }
                 } else {
-                    PendingRow(item: item) { message, _ in ask.outcomes[id] = message }
+                    PendingRow(item: item) { message, refused in ask.outcomes[id] = ChangeOutcome(message, refused: refused) }
                 }
             } else if let outcome = ask.outcomes[id] {
-                NoticeRow(outcome, kind: .done)
+                NoticeRow(outcome)
             }
         }
         // Every one is on screen above, and each only adds. Checked again one by one (rule 4).
         if AddTogether.allows(waiting.map(\.action)) {
             Button(AddTogether.title(waiting.count), systemImage: "checkmark.circle") {
                 Task {
-                    for item in waiting { ask.outcomes[item.id] = await model.confirm(item).message }
+                    for item in waiting {
+                        let result = await model.confirm(item)
+                        ask.outcomes[item.id] = ChangeOutcome(result.message, refused: result.refused)
+                    }
                 }
             }
             .accessibilityIdentifier("inline-ask-add-all")

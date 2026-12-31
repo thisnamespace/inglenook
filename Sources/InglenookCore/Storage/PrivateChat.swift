@@ -11,7 +11,7 @@ public struct PrivateChat: Sendable, Equatable, Identifiable {
     /// What became of the conversation that was open before it.
     public enum Before: Sendable, Equatable, CaseIterable {
         case nothing
-        /// On the list of past conversations, as it was.
+        /// On the list of past conversations, as it was. It opens again when this one ends.
         case listed
         /// Held in memory until this one ends, since conversations last only until a lock.
         case setAside
@@ -20,6 +20,8 @@ public struct PrivateChat: Sendable, Equatable, Identifiable {
     /// A new one for each chat, so an answer that comes late is never put in another.
     public let id = UUID()
     public var before: Before
+    /// Which past conversation was open before it, to go back to. Nil when none was, or it was only set aside.
+    public var cameFrom: PastConversation.ID?
     /// When the ordinary changes still waiting for a tap were first kept.
     public var waitingSince: Date?
     /// The changes its answers proposed. They go with it, unless they were confirmed.
@@ -27,8 +29,9 @@ public struct PrivateChat: Sendable, Equatable, Identifiable {
     /// Its last web search with the words that went, for "What did you send?".
     public var lastSearch: EgressRecord?
 
-    public init(before: Before = .nothing, waitingSince: Date? = nil) {
+    public init(before: Before = .nothing, cameFrom: PastConversation.ID? = nil, waitingSince: Date? = nil) {
         self.before = before
+        self.cameFrom = cameFrom
         self.waitingSince = waitingSince
     }
 
@@ -238,8 +241,7 @@ public enum PrivateChatWords {
     public static func before(_ before: PrivateChat.Before) -> String? {
         switch before {
         case .nothing: nil
-        case .listed: "What you said before this is in Past conversations, as it was."
-        case .setAside: "What you said before this comes back when you end it."
+        case .listed, .setAside: "What you said before this comes back when you end it, as it was."
         }
     }
 
@@ -279,7 +281,7 @@ extension PrivateChat {
             case .byPerson(let changes, let before):
                 var words = "The private chat has ended. None of it was saved."
                 if changes > 0 { words += " \(changes) \(changes == 1 ? "change" : "changes") you hadn't confirmed went with it." }
-                if before == .setAside { words += " This is the conversation from before." }
+                if before != .nothing { words += " This is the conversation from before." }
                 return words
             }
         }

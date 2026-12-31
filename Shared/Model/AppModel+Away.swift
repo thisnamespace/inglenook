@@ -314,7 +314,9 @@ extension AppModel {
         let read = await context(for: answer.question).items
         guard stillOpen(mark) else { return nil }
         let shown = ContextGate.filter(read, policy: vault.policy, brain: answer.brain.kind)
-        let reply = answer.reply.unmasking(NameMask(labels: answer.labels))
+        var reply = answer.reply.unmasking(NameMask(labels: answer.labels))
+        // What nobody asked for goes no further, as in `ask`.
+        if ShownAsk.short(answer.question) == answer.question { reply = AskedForChange.kept(reply, for: answer.question, after: lastAnswer) }
         result.reply = vault.profiles.labels.restoringNames(in: reply.readable(shown: shown), people: vault.profiles.people)
         if answer.isCutOff { result.reply = CutOffReply.words(result.reply) }
         result.mentions = reply.mentioned(in: shown.filter { $0.source != .profiles && !UnreadableSource.isNote($0) })

@@ -704,6 +704,7 @@ final class AppModel {
             syncConnector()
             syncDevicesIfOn()
             await refresh()
+            readAgain()
             // Once the calendar has been read, since an answer may be about it.
             await placeAwayAnswers()
             #if DEBUG
@@ -2196,13 +2197,16 @@ final class AppModel {
         if feature == .ask, brain == nil, answerBooks(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // "Add dentist Friday at 9" and "Make it ten": the person's own words, read by plain code, so nothing anyone else
         // wrote has a part in what they add.
-        if feature == .ask, brain == nil, !handedOver, await answerOwnAdd(asked, exchange: exchange.id, spoken: spoken) { return }
+        // Pasted words and Siri's are read the same way, and then only a tap adds what they ask for.
+        if feature == .ask, brain == nil, await answerOwnAdd(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // The one question about next week, and what this person says to it.
         if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // How the family gets somewhere, and "How are the trains?": no brain is ever told a way.
         if feature == .ask, brain == nil, await answerWay(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // What this person has a hand with, said in words: it only changes what shows here.
         if feature == .ask, brain == nil, !handedOver, answerWhatIUse(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "What can you do?": from what is switched on here. A brain would only guess.
+        if feature == .ask, brain == nil, answerWhatICanDo(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to make at home, "next" while making it, and "We've run out of glue": plain code, nothing sent.
         if feature == .ask, brain == nil, !handedOver, answerCraft(asked, exchange: exchange.id, spoken: spoken) { return }
         // A whole day out, or something small, and "the next one" said to it: plain code and Apple Maps, no brain.
@@ -2242,7 +2246,7 @@ final class AppModel {
         // "What shall we eat?", from the family's own recipes and favourites: no brain.
         if feature == .ask, brain == nil, !handedOver, answerWhatToEat(asked, exchange: exchange.id, spoken: spoken) { return }
         // What's on and what's left to do, read here by plain code: no brain, and no wait.
-        if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
+        if feature == .ask, brain == nil, answerDiary(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // The weather, from Apple Weather: no brain, and no web search.
         if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something the family's own home can tell or do, such as what to watch or a photo: matched here, and no brain off
@@ -2531,7 +2535,7 @@ final class AppModel {
     func newConversation(now: Date = Date()) -> PastConversation.ID? {
         if let chat = privateChat {
             dropPrivateThread()
-            privateChat = PrivateChat(before: chat.before, waitingSince: chat.waitingSince)
+            privateChat = PrivateChat(before: chat.before, cameFrom: chat.cameFrom, waitingSince: chat.waitingSince)
             return nil
         }
         let thread = exchanges.isEmpty ? nil : packKeptThread(now: now)
@@ -2551,7 +2555,10 @@ final class AppModel {
 
     /// Opens one again in Ask, where it carries on. What was in Ask goes on the list.
     func openConversation(_ id: PastConversation.ID, now: Date = Date()) {
+        let wasPrivate = privateChat != nil
         endPrivateChat()
+        // Another conversation than the one from before is about to be on screen.
+        if wasPrivate, case .byPerson(let changes, _)? = privateEnded { privateEnded = .byPerson(changes: changes, before: .nothing) }
         newConversation(now: now)
         var opened: KeptThread?
         update { opened = $0.conversations.open(id, now: now) }
@@ -2657,13 +2664,16 @@ final class AppModel {
     }
     @ObservationIgnored private var setAside: SetAside?
 
-    /// Makes way for a private chat, leaving the conversation that is open as it was. Says where it is now.
-    func makeWayForPrivateChat(now: Date) -> PrivateChat.Before {
-        guard vault.app.keepConversations == .untilLock, !exchanges.isEmpty else { return newConversation(now: now) == nil ? .nothing : .listed }
+    /// Makes way for a private chat, leaving the conversation that is open as it was. Says where it is now, and which it is.
+    func makeWayForPrivateChat(now: Date) -> (before: PrivateChat.Before, cameFrom: PastConversation.ID?) {
+        guard vault.app.keepConversations == .untilLock, !exchanges.isEmpty else {
+            let left = newConversation(now: now)
+            return (left == nil ? .nothing : .listed, left)
+        }
         setAside = SetAside(exchanges: exchanges.filter { $0.result != nil || $0.error != nil }, conversation: conversation, sawOthers: threadSawOthers,
                             touchedAt: threadTouchedAt, lastSearch: lastCleanSearch, handedOverLabels: handedOverLabels)
         clearThread()
-        return .setAside
+        return (.setAside, nil)
     }
 
     /// The changes a private chat proposed, wherever they show.
@@ -2685,11 +2695,16 @@ final class AppModel {
         return waiting - pending.count
     }
 
-    /// After a private chat: the conversation that was set aside for it, as it was, and the ordinary changes still
+    /// After a private chat: the conversation that was open before it, as it was, and the ordinary changes still
     /// waiting timed from when they were first kept.
-    func bringBack(waitingSince: Date?) {
+    /// - Parameter id: which past conversation it is, where it went on the list. One deleted since stays gone.
+    func bringBack(to id: PastConversation.ID?, waitingSince: Date?, now: Date = Date()) {
         guard let setAside else {
             if !pending.isEmpty { threadTouchedAt = waitingSince }
+            guard let id else { return }
+            var back: KeptThread?
+            update { back = $0.conversations.open(id, now: now) }
+            if let back { putThread(back.named()) }
             return
         }
         self.setAside = nil
@@ -2744,6 +2759,7 @@ final class AppModel {
                                 // Something from an email is left out of what is kept, as Health's figures are.
                                 sawHealth: result.sawHealth || result.sawMail || result.staysHere, at: exchange.at)
             kept.spent = result.spent
+            kept.plainly = exchange.plainly ? true : nil
             return kept
         }
         // Kept with labels such as "Child B" in place of names, and the names put back on restore.
@@ -2785,8 +2801,10 @@ final class AppModel {
                                                   proposed: turn.proposed, sawOthers: turn.sawOthers, spent: turn.spent),
                                 pasted: turn.pasted, at: turn.at)
             back.wasPutBack = true
+            back.plainly = turn.plainly == true
             return back
         }
+        readAgain()
         threadSawOthers = kept.sawOthers
         threadTouchedAt = kept.touchedAt
         let already = Set(pending.map(\.id))
@@ -2794,6 +2812,26 @@ final class AppModel {
             PendingAction(id: $0.id, action: $0.restoredAction, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
         }
         pending = waiting + pending
+    }
+
+    /// The events under an answer aren't kept (rule 6). Where plain code gave the answer, the same question is put to the
+    /// calendar again as the conversation comes back, so they show as they are now, and "And Sunday?" still follows it.
+    private func readAgain() {
+        guard state == .unlocked, vault.policy.allows(.read, on: .calendar), !systemRefusesCalendars else { return }
+        let names = Dictionary(vault.profiles.people.map { ($0.name, $0.alsoCalled) }, uniquingKeysWith: { first, _ in first })
+        var before: DiaryQuestion?
+        for index in exchanges.indices {
+            let turn = exchanges[index]
+            guard turn.wasPutBack, turn.plainly, turn.diary == nil, let asked = turn.at,
+                  let question = DiaryQuestion.read(turn.question, after: before, people: names, now: asked, calendar: .current), question.about == .events else {
+                before = turn.diary
+                continue
+            }
+            before = question
+            exchanges[index].diary = question
+            let found = DiaryAnswer.events(question, in: events(from: question.days.start, to: question.days.end), now: asked, calendar: .current)
+            exchanges[index].result?.mentions = found.prefix(6).map { $0.contextItem() }
+        }
     }
 
     /// Back in front without a lock, on the Mac or within the grace: a conversation whose time ran
@@ -2951,10 +2989,19 @@ final class AppModel {
         if ownThreadSawOthers == nil, skill == nil { doing(.asking(kind.name)) }
         let words = shielded?.words ?? CloudWords(question: question, items: visible, history: history)
 
+        // Whether the person's own words ask for a change. Not looked at for an instruction Inglenook wrote, or a skill's.
+        let isOwnWords = isTurn && feature == .ask && ShownAsk.short(question) == question
+        let answerBefore = isOwnWords ? lastAnswer : AskedForChange.Before()
+        let isOnlyAsked = isOwnWords && !AskedForChange.mayPropose(question, after: answerBefore)
+        // Apple's on-device model, with its small window, isn't told of changes a question didn't ask for.
+        let asksInWords = isOnlyAsked && kind == .onDevice
+        let looksForPhotos = AskedForChange.looksForPhotos(question) && vault.policy.allows(.read, on: .photos)
+
         let guided = kind.runsOnAppleModels
         let instructions = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
                                                 guided: guided, seen: seen, assistant: vault.app.assistantName,
-                                                lessons: vault.madeByAI.lessons(vault.policy.learning.mode(for: .reviews)))
+                                                lessons: vault.madeByAI.lessons(vault.policy.learning.mode(for: .reviews)),
+                                                only: asksInWords && !looksForPhotos ? [] : nil, proposes: !asksInWords)
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let asked = PromptBuilder.user(question: words.question, context: words.items,
                                        history: kind.runsOnAppleModels ? words.history : [])
@@ -2991,9 +3038,14 @@ final class AppModel {
         }
         if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
-            reply = try await OnDeviceBrain.reply(system: system, user: user, progress: show.map { show in
+            reply = try await OnDeviceBrain.reply(system: system, user: user, wordsOnly: asksInWords && !looksForPhotos, progress: show.map { show in
                 { show(PartialReply(words: $0, finished: false)) }
             })
+            // Its last answer again, to a different question: asked once more without the earlier turns it copied from.
+            if isOwnWords, stillOpen(mark), isSameChat(), SameAnswer.isRepeat(reply.reply, to: question, after: words.history) {
+                reply = try await OnDeviceBrain.reply(system: system, user: PromptBuilder.user(question: words.question, context: words.items),
+                                                      wordsOnly: asksInWords && !looksForPhotos)
+            }
         } else if kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             try checkConsentStillCovers(settings)
@@ -3093,6 +3145,9 @@ final class AppModel {
             reply = reply.wordsOnly
         }
         if goalNote != nil { reply.reply = MealGoalCheck.reply(reply.reply) }
+        // A change, a fact or a skill nobody asked for goes no further, and isn't said: they asked a question.
+        let isRepeat = isOwnWords && !reply.proposesSomething && SameAnswer.isRepeat(reply.reply, to: question, after: history)
+        if isOwnWords { reply = AskedForChange.kept(reply, for: question, after: answerBefore) }
         // In a private chat nothing is remembered, and no skill is kept to look at, that nobody asked for.
         var wasNotRemembered = false
         if chat != nil { (reply, wasNotRemembered) = PrivateChatKeeps.trimmed(reply, for: question) }
@@ -3105,6 +3160,7 @@ final class AppModel {
             : said
         if cutOff { result.reply = CutOffReply.words(result.reply) }
         if wasNotRemembered { result.reply += "\n\n" + PrivateChatWords.notRemembered }
+        if isRepeat { result.reply += "\n\n" + SameAnswer.note }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
         result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && $0.source != .myBooks && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
@@ -3117,11 +3173,18 @@ final class AppModel {
         }
         let earlierSawOthers = skill == nil && (ownThreadSawOthers ?? threadSawOthers)
         // Only the arguments each action declares: a brain is told those and no others.
-        let tagged = MailRule.actions(in: reply, shown: visible,
+        var tagged = MailRule.actions(in: reply, shown: visible,
                                       earlierTurnsSawOthers: mustConfirm || earlierSawOthers)
             .map(\.keepingDeclaredArguments)
             .map(vault.profiles.resolvingLabels(in:))
-        // Nothing proposed is dropped without a word: a change that couldn't be read, or that the
+        // Its name and its day, from the person's own words where they say them.
+        if isOwnWords {
+            let checked = SaidDetails.check(tagged, against: question, now: Date(), calendar: .current)
+            tagged = checked.actions
+            result.refused += checked.refused
+            if let note = checked.note { result.reply = SpokenYes.isOnlyAsking(question) ? note : result.reply + "\n\n" + note }
+        }
+        // Nothing they asked for is dropped without a word: a change that couldn't be read, or that the
         // family already has, says so under the answer.
         if let note = ProposalNotes.unread(reply.unreadActions) { result.refused.append(note) }
         let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
@@ -3403,6 +3466,8 @@ final class AppModel {
     /// nothing about which. A proposal naming something Inglenook can't find is refused, whoever
     /// made it: a brain, a skill, a pasted answer or an AI app on the Mac.
     func summary(for action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
+        // One that is bound to fail gets no Confirm.
+        if let why = ActionValidator.unusable(action) { return .failure(PastedRefusal(why)) }
         let a = action.arguments
         func named(_ verb: String, _ ids: [String], _ one: String, _ many: String,
                    _ title: (String) -> String?) -> Result<String, PastedRefusal> {
@@ -3469,6 +3534,12 @@ final class AppModel {
             if case .failure(let refusal) = EventRepeat.proposed(a, start: start, updating: action.tool == "calendar.update") {
                 return .failure(PastedRefusal(refusal.message))
             }
+            if action.tool == "calendar.update", changeTitle(action) == nil {
+                return .failure(PastedRefusal("\(who) named an event Inglenook can't find"))
+            }
+            return .success(sentence(for: action))
+        case "reminders.update":
+            guard changeTitle(action) != nil else { return .failure(PastedRefusal("\(who) named a reminder Inglenook can't find")) }
             return .success(sentence(for: action))
         default:
             return .success(sentence(for: action))
@@ -3862,21 +3933,21 @@ final class AppModel {
     /// "Change Swimming: start to 2027-01-09T10:00". The event or reminder is named from what is
     /// already on screen, read live (rule 6), and only when its source may be read.
     private func changeSentence(_ action: ProposedAction) -> String? {
-        let a = action.arguments
-        let name: String
+        changeTitle(action).map { "Change \(Self.clean($0)): \(Self.changes(action.arguments))" }
+    }
+
+    /// What the event or reminder to change is called now, on whatever day it is. Nil when it isn't there, or may not be read.
+    private func changeTitle(_ action: ProposedAction) -> String? {
         switch action.tool {
         case "calendar.update":
-            guard vault.policy.allows(.read, on: .calendar),
-                  let title = events.first(where: { $0.id == a["eventID"] })?.title else { return nil }
-            name = title
+            guard vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] else { return nil }
+            return events.first { $0.id == id }?.title ?? sources.eventTitle(id: id)
         case "reminders.update":
-            guard vault.policy.allows(.read, on: .reminders),
-                  let title = reminders.first(where: { $0.id == a["reminderID"] })?.title else { return nil }
-            name = title
+            guard vault.policy.allows(.read, on: .reminders), let id = action.arguments["reminderID"] else { return nil }
+            return reminders.first { $0.id == id }?.title ?? sources.reminderTitle(id: id)
         default:
             return nil
         }
-        return "Change \(Self.clean(name)): \(Self.changes(a))"
     }
 
     /// What a change tool would change, in words.

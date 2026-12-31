@@ -30,6 +30,13 @@ extension AppModel {
         let wasOpen: Bool
     }
 
+    /// The conversation on screen, for the top of Past conversations: what it opened with, and how many questions are in it.
+    /// Nil when there is none, and while a private one is open, which is never listed.
+    var openNow: (title: String, count: Int)? {
+        guard privateChat == nil, let first = exchanges.first else { return nil }
+        return (first.question, exchanges.count)
+    }
+
     /// When the last message in the open conversation was, asked or answered.
     var lastMessageAt: Date? {
         guard let last = exchanges.last else { return nil }

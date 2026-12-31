@@ -102,6 +102,26 @@ public struct SkillSchedule: Codable, Sendable, Hashable {
         return copy
     }
 
+    /// The same schedule on the day the skill's own words say. "Every Monday" is Monday, whatever day the brain filled in.
+    /// Words that name no day, or more than one, leave it as it is.
+    public func matching(_ words: String) -> SkillSchedule {
+        let names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+        let line = words.lowercased()
+        func said(after lead: String) -> Set<Int> {
+            Set(names.indices.filter { line.range(of: "\\b\(lead) \(names[$0])s?\\b", options: .regularExpression) != nil }.map { $0 + 1 })
+        }
+        let every = said(after: "(?:every|each)"), on = said(after: "on")
+        var copy = self
+        if every.count == 1 {
+            // A daily skill that says "Every Monday" is a weekly one.
+            if kind != .weekly, unsupportedKind == nil { copy.kind = .weekly }
+            copy.weekday = every.first
+        } else if every.isEmpty, kind == .weekly, on.count == 1 {
+            copy.weekday = on.first
+        }
+        return copy
+    }
+
     /// What the card asks for, in a sentence. Nil when nothing is missing.
     public var needsSentence: String? {
         let needs = self.needs
@@ -218,7 +238,7 @@ public enum SkillBook {
         var count = 0
         for var draft in drafts {
             guard fits(draft) else { continue }
-            draft.schedule = draft.schedule.cleaned
+            draft.schedule = draft.schedule.cleaned.matching(draft.name + ". " + draft.instruction)
             let name = draft.name.lowercased()
             let proposal = Skill(draft: draft, status: .proposed, origin: .brain, createdAt: now)
             if let index = skills.firstIndex(where: { $0.draft.name.lowercased() == name }) {

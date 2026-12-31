@@ -1362,7 +1362,7 @@ struct KnowsView: View {
                     let learned = model.vault.conversations.tidying.learned
                     ForEach(learned, id: \.self) { Text("Clears away by itself: \($0.label.prefix(1).lowercased() + $0.label.dropFirst())") }
                 } footer: {
-                    FooterText("Open or delete any of them there.")
+                    FooterText("Open or delete any of them there. The one open now isn't counted: it joins them when you start another.")
                 }
                 .lookRows()
             }

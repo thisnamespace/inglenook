@@ -60,7 +60,7 @@ extension FlowTests {
         reach(app.buttons["Skip"].firstMatch)
     }
 
-    /// The same words pasted in may be someone else's: plain code doesn't read them, so nothing is said back for a yes.
+    /// The same words pasted in may be someone else's: they go on a card, and nothing is said back for a yes.
     @MainActor
     func testPastedWordsAreNotSaidBackForAYes() throws {
         let title = unique("Dentist")
@@ -78,7 +78,8 @@ extension FlowTests {
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "The box doesn't offer Paste.")
         paste.tap()
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
-        XCTAssertTrue(answer("That reads like an appointment.").waitForExistence(timeout: 10), "Plain code read words that were pasted.")
+        XCTAssertTrue(text(containing: "came from words someone else wrote, so it needs your tap").waitForExistence(timeout: 10), "It doesn't say that it needs a tap.")
+        XCTAssertTrue(find(app.buttons["Confirm"].firstMatch), "What was pasted has no card.")
         XCTAssertFalse(text(containing: "Shall I?").exists, "A yes would add what was pasted.")
     }
 
