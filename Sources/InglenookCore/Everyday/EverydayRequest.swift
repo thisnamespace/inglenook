@@ -71,8 +71,16 @@ public enum EverydayRequest {
         guard !key.isEmpty else { throw BrainError.missingAPIKey }
         var turns = history.filter { !$0.text.isEmpty }.suffix(maxHistoryTurns)
         while turns.first?.role == .assistant { turns = turns.dropFirst() }
-        var messages: [[String: Any]] = turns.map { ["role": $0.role.rawValue, "content": $0.text] }
-        messages.append(["role": "user", "content": question])
+        // The person's own messages in a row, such as one that got no answer and the next, go as one.
+        var messages: [[String: Any]] = []
+        for turn in turns + [ConversationTurn(role: .user, text: question)] {
+            if let last = messages.indices.last, messages[last]["role"] as? String == turn.role.rawValue,
+               let before = messages[last]["content"] as? String {
+                messages[last]["content"] = before + "\n\n" + turn.text
+            } else {
+                messages.append(["role": turn.role.rawValue, "content": turn.text])
+            }
+        }
         if let paused { messages.append(["role": "assistant", "content": paused]) }
         var body: [String: Any] = ["model": model, "max_tokens": maxTokens, "stream": true, "system": system, "messages": messages]
         if searches > 0 { body["tools"] = tools(model: model, searches: searches) }
