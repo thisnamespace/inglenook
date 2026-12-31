@@ -73,6 +73,7 @@ extension AppModel {
             let words = turn.instruction ?? turn.question
             return EverydayHistory.Said(words: turn.handedOver ? ScreenWords.tidied(words) : words,
                                         isEveryday: turn.everyday != nil && !turn.pasted, reply: turn.result?.reply,
+                                        putBack: turn.everyday?.putBack,
                                         sameBrain: turn.brain?.kind == brain, wasStopped: turn.stoppedByShield)
         }
         return EverydayHistory.told(said, withStopped: withStopped)
@@ -234,7 +235,8 @@ extension AppModel {
         if exchanges.first?.id == id, !handedOver { threadSawOthers = false }
         if usedWeb { threadSawOthers = true }
         setEveryday(EverydayTurn(sources: stream.sources, searched: stream.searched.map { labels?.unmasking($0) ?? $0 },
-                                 offersWebSearch: !vault.webSearchOn && EverydayQuestion.wantsTheWeb(asked)), for: id)
+                                 offersWebSearch: !vault.webSearchOn && EverydayQuestion.wantsTheWeb(asked),
+                                 putBack: shielded?.putBack(in: stream.text)), for: id)
         return EverydayAnswered(result: result)
     }
 
