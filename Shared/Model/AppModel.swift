@@ -312,7 +312,8 @@ final class AppModel {
         var costNote: String?
         /// The model chosen for it, with Choose the model for me (`AppModel+Sizes.swift`). In memory only.
         var sized: SizedBrain?
-        /// It went to the everyday lane, with what goes under its answer (`AppModel+Everyday.swift`). In memory only.
+        /// It went to the everyday lane, with what goes under its answer (`AppModel+Everyday.swift`). A kept
+        /// turn holds only that it did, and what was put back into its answer (`KeptExchange`).
         var everyday: EverydayTurn?
     }
 
@@ -3306,6 +3307,8 @@ final class AppModel {
         guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         // Nothing was written, so there is nothing to show, propose or remember.
         if result.needsBigger { return result }
+        // What is about to be put back into an everyday answer, so it is taken out again when the answer goes back.
+        if isEveryday, let turn, let shielded { setEveryday(EverydayTurn(putBack: shielded.putBack(in: reply.reply)), for: turn) }
         reply = reply.unmasking(labels)
         if isEveryday {
             // It says the question needs the family's own things: the caller asks the family's lane instead.
