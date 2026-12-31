@@ -263,6 +263,20 @@ struct EverydayLaneTests {
         #expect(EverydayQuestion.lane("What did Robin say?", names: family) == .family)
     }
 
+    @Test func aNameThatIsAlsoAWordCountsAsTheFirstWordWhenItOwnsSomething() {
+        #expect(EverydayQuestion.lane("Robin's dentist is when?", names: family) == .family)
+        #expect(EverydayQuestion.lane("Robin\u{2019}s dentist is when?", names: family) == .family)
+    }
+
+    @Test func aLaterUseOfTheNameCounts() {
+        #expect(EverydayQuestion.lane("Robin redbreasts aside, what did Robin say?", names: family) == .family)
+    }
+
+    @Test func aNameIsReadWithOrWithoutItsAccent() {
+        #expect(EverydayQuestion.lane("When does Juno finish school?", names: ["Jun\u{00F3}"]) == .family)
+        #expect(EverydayQuestion.lane("When does Jun\u{00F3} finish school?", names: ["Juno"]) == .family)
+    }
+
     @Test func aLinkWantsTheWeb() {
         #expect(EverydayQuestion.isLink("https://example.com/page"))
         #expect(!EverydayQuestion.isLink("What is a link?"))
