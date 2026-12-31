@@ -95,6 +95,6 @@ public enum PlaceSorter {
 extension Vault {
     public var placeSortingOn: Bool { policy.allows(.read, on: .placeSorting) }
 
-    /// Only Claude's host, and only while it is on.
-    public var placeSortingGuard: NetworkGuard { NetworkGuard(allowing: placeSortingOn ? [PlaceSorter.host] : []) }
+    /// Only Claude's host, and only while it is on and there is a Claude key.
+    public var placeSortingGuard: NetworkGuard { NetworkGuard(allowing: isOn(.placeSorting) ? [PlaceSorter.host] : []) }
 }

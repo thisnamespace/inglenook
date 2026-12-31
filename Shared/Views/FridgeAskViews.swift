@@ -9,20 +9,16 @@ struct FridgePhotosSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let on = model.vault.policy.allows(.read, on: .fridgePhotos)
+        let on = model.vault.isOn(.fridgePhotos), hasKey = !model.vault.lacksKey(for: .fridgePhotos)
         Section {
             if let problem = model.vault.fridgePhotosProblem { NoticeRow(problem, kind: .warning) }
             Toggle("Ask Claude about fridge photos", isOn: Binding(get: { on }, set: { value in Task { await model.setFridgePhotos(on: value) } }))
-                .disabled(model.vault.fridgePhotosProblem != nil && !on)
+                .disabled(!hasKey || (model.vault.fridgePhotosProblem != nil && !on))
                 .accessibilityIdentifier("fridge-photos-on")
+            if !hasKey, model.vault.fridgePhotosProblem == nil { NeedsClaudeKeyRows() }
             if on {
                 AddressRow("A picture you send goes to", address: FoodPhotoAsk.host)
-                if model.vault.brainKey(for: .claude) == nil {
-                    Text("It needs your own Claude key.")
-                    NavigationLink("Add your Claude key") { BrainKeyView(kind: .claude) }
-                } else {
-                    FoodPhotoModelRow(label: "Fridge photos ask")
-                }
+                FoodPhotoModelRow(label: "Fridge photos ask")
             }
         } header: {
             SectionHeader("Fridge photos")

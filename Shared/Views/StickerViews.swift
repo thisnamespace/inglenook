@@ -173,7 +173,7 @@ struct StickersSettingsSection: View {
                 NavigationLink {
                     NewStickersView()
                 } label: {
-                    ValueRow("New stickers", value: model.vault.newStickersOn ? "On" : "Off")
+                    ValueRow("New stickers", value: model.vault.isOn(.newStickers) ? "On" : "Off")
                 }
             } header: {
                 SectionHeader("Stickers")

@@ -14,6 +14,7 @@ enum StickerSeed {
         vault.stars.on = true
         if !vault.stars.people.contains("Percy") { vault.stars.people.append("Percy") }
         vault.stickers.setAsks(true, for: "Percy")
+        vault.setBrainKey("not-a-real-key", for: .claude)
         vault.policy.set(Grant(access: .read), for: .newStickers)
         guard !BoardSeed.isQuiet else { return vault }
         vault.stickers.setTheme(.meadow, for: "Percy", at: now)

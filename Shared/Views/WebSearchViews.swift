@@ -166,7 +166,7 @@ struct WebSearchSettingsView: View {
 
     var body: some View {
         let settings = model.vault.webSearch
-        let on = model.vault.webSearchOn
+        let on = model.vault.isOn(.webSearch)
         let forAsk = on && settings.kind == ask
         Form {
             if forAsk {

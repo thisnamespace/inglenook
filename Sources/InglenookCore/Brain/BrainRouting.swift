@@ -159,6 +159,20 @@ public enum BrainRouting {
         }
     }
 
+    /// What one feature's picker offers after Standard. The AI that is standard today is the Standard row, so it is on
+    /// the list again only where it was chosen for this feature, to stay put when Standard changes. One chosen before
+    /// its key was removed stays listed too, so the screen says what is chosen.
+    public static func ownChoices(for feature: BrainFeature, in vault: Vault, available: (BrainKind) -> Bool = { _ in true }) -> [BrainChoice] {
+        let current = vault.brainChoice(for: feature)
+        var offered = choices(in: vault, available: available).filter { $0 == current || !isStandard($0, in: vault) }
+        if let current, !offered.contains(current) { offered.append(current) }
+        return offered
+    }
+
+    private static func isStandard(_ choice: BrainChoice, in vault: Vault) -> Bool {
+        choice.kind == vault.brain.kind && (choice.kind == .onDevice || choice.model == vault.brain.model)
+    }
+
     /// The words for one choice: the brain's name, or the model's when the brain offers more than one.
     /// "Claude Opus 5.6" says whose it is, so the company isn't named before it. A model on the user's
     /// own computer can have any name, so it keeps the brain's before it.
@@ -182,9 +196,8 @@ public enum BrainRouting {
     /// `row` for a feature to have as its own. The one that is standard today says how it differs from standing at Standard:
     /// "Always Apple's on-device AI".
     public static func ownRow(_ choice: BrainChoice, in vault: Vault) -> String {
-        let words = row(choice, in: vault), standard = vault.brain
-        guard choice.kind == standard.kind, choice.kind == .onDevice || choice.model == standard.model else { return words }
-        return "Always \(words)"
+        let words = row(choice, in: vault)
+        return isStandard(choice, in: vault) ? "Always \(words)" : words
     }
 
     /// `label` in a word or two, for the chip in Ask's box, beside a symbol that says whether it

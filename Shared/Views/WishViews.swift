@@ -80,7 +80,7 @@ struct WishListView: View {
                     newWish = ""
                 }
             } footer: {
-                FooterText("Open one to say the most you'd pay and to look for its price.")
+                if !open.isEmpty { FooterText("Open one to say the most you'd pay and to look for its price.") }
             }
             .lookRows()
             if !open.isEmpty {

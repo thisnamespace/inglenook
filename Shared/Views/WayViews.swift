@@ -359,7 +359,8 @@ struct WaySourceView: View {
     @State private var key = ""
     @State private var problem: String?
 
-    private var on: Bool { model.vault.policy.allows(.read, on: id) }
+    private var on: Bool { model.vault.isOn(id) }
+    private var needsKey: Bool { model.vault.lacksKey(for: id) }
     private var isRail: Bool { id == .nationalRail }
 
     var body: some View {
@@ -369,8 +370,9 @@ struct WaySourceView: View {
                 Toggle(isRail ? "Check trains with National Rail" : "Check lines and London buses with TfL", isOn: Binding(
                     get: { on },
                     set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: id) } }))
+                    .disabled(needsKey)
                     .accessibilityIdentifier("way-source-on")
-                if isRail, on, model.vault.ways.railKey == nil { NoticeRow("This needs your own free key, below.", kind: .warning) }
+                if needsKey { NoticeRow("This needs your own free key, below.", kind: .warning) }
                 ForEach(manifest.hosts, id: \.self) { AddressRow("Goes to", address: $0) }
             } footer: {
                 FooterText(isRail

@@ -24,6 +24,14 @@ struct WhatIUseTests {
         for part in HomePart.allCases { #expect(use.uses(anyOf: part.areas)) }
     }
 
+    @Test("The row and the question agree on how much is in use")
+    func howMuch() {
+        #expect(WhatIUse.inUse(nil) == "Everything" && WhatIUse.inUse(Set(HelpArea.allCases)) == "Everything")
+        #expect(WhatIUse.inUse([.meals, .days]) == "2 of 8")
+        #expect(WhatIUse.choosingDetail(chosen: nil).hasPrefix("Everything shows until you choose."))
+        #expect(!WhatIUse.choosingDetail(chosen: [.meals]).contains("Everything"))
+    }
+
     @Test("There are eight choices at most, each in plain words")
     func choices() {
         #expect(HelpArea.allCases.count == 8)

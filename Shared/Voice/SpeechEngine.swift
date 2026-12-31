@@ -52,6 +52,9 @@ final class AnswerSpeaker {
     /// The last of those that was stopped, so the rest of it isn't read out.
     private var silenced: UUID?
 
+    /// Which of those is a voice's sample, so that leaving its page stops it and never an answer.
+    private var sample: Int?
+
     /// What has been said since the last stop, to tell Inglenook's own voice in the microphone from yours
     /// (`Interruption`). In memory only, and only the last of it.
     private(set) var saying = ""
@@ -68,6 +71,7 @@ final class AnswerSpeaker {
 
     /// The answer has been said in full: what follows it, if anything, and then it is over.
     private func ended() {
+        sample = nil
         let next = afterwards
         afterwards = nil
         guard let more = next?() else {
@@ -130,7 +134,36 @@ final class AnswerSpeaker {
 
     /// A voice's sample, said its own way.
     func hear(_ text: String, by voice: MadeVoice, fallback: String?) {
-        speak(voice.says(text, turn: 0), voice: .made(voice, fallback: fallback), orPlainly: text)
+        hear(voice.says(text, turn: 0), voice: .made(voice, fallback: fallback), orPlainly: text)
+    }
+
+    /// A sample in any voice.
+    func hear(_ text: String, voice: SpokenVoice, orPlainly: String? = nil) {
+        speak(text, voice: voice, orPlainly: orPlainly)
+        markSample(text)
+    }
+
+    /// Play sample: the voice that reads answers, as it reads them.
+    func hearChosen(_ text: String, voice settings: VoiceSettings) {
+        speak(text, voice: settings)
+        markSample(text)
+    }
+
+    /// What was just begun is a sample. It is stopped if its end is never reported, so nothing is left
+    /// saying that Inglenook is speaking.
+    private func markSample(_ text: String) {
+        let number = generation
+        sample = number
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(SpeechPacing.longestSample(of: text)))
+            guard let self, self.sample == number else { return }
+            self.stopSample()
+        }
+    }
+
+    /// Stops a sample that is still being said, and nothing else.
+    func stopSample() {
+        if sample == generation { stop() }
     }
 
     /// With one of Apple's voices: the one saved in the vault, or nil for the best one installed.

@@ -58,6 +58,12 @@ struct VoiceChoiceTests {
 
 @Suite("Speech pacing")
 struct SpeechPacingTests {
+    @Test func aSampleHasALongestTime() {
+        let short = SpeechPacing.longestSample(of: "Hello.")
+        let long = SpeechPacing.longestSample(of: String(repeating: "a", count: 800))
+        #expect(short == 20 && long == 110)
+    }
+
     @Test func splitsAtSentencesAndLines() {
         let text = "Swimming is at 5.30 on Tuesday. Ella has a party, e.g. at the hall!\nAnything else?"
         let sentences = SpeechPacing.sentences(in: text)

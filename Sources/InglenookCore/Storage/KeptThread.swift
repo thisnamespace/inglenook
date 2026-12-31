@@ -66,7 +66,7 @@ public enum ConversationKeep: String, Codable, Sendable, CaseIterable, Identifia
     /// The rest of it, behind How this works in Settings, Privacy.
     public static let howItWorks = [
         "A conversation, and any change waiting for your tap, is still there after a lock for the time you chose.",
-        "Starting a new one puts it under Past conversations for the rest of that time. Pin one to keep it longer.",
+        "Starting a new one puts it under Past conversations for the rest of that time. To keep one longer, touch and hold it there and pin it.",
         "They are kept in the vault on this device, where replies can quote your calendar and reminders.",
         "With Until Inglenook locks, nothing of them is saved, and there are no past conversations."
     ]

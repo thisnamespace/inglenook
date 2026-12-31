@@ -135,6 +135,21 @@ public enum ToDoBoardBuilder {
     /// The name used for lists that aren't tagged with a family member.
     public static let everyone = "Everyone"
 
+    /// Whose a reminder is, as every row says it: the person's name, "Everyone" once any reminder is someone's, or else
+    /// its list where there are several. It goes by all the reminders there are, and never by the others on screen, so a
+    /// reminder says the same wherever it shows.
+    public static func whose(_ reminder: FamilyReminder, among all: [FamilyReminder]) -> String? {
+        if let person = reminder.person { return person }
+        if all.contains(where: { $0.person != nil }) { return everyone }
+        return listName(reminder, among: all)
+    }
+
+    /// Its list's name, where the reminders are in more than one.
+    public static func listName(_ reminder: FamilyReminder, among all: [FamilyReminder]) -> String? {
+        guard !reminder.listTitle.isEmpty, all.contains(where: { $0.listTitle != reminder.listTitle }) else { return nil }
+        return reminder.listTitle
+    }
+
     /// - Parameter person: a family member's name to show only theirs, `everyone` for untagged
     ///   lists only, or nil for the lot.
     public static func build(now: Date, reminders: [FamilyReminder], person: String? = nil, calendar: Calendar) -> ToDoBoard {

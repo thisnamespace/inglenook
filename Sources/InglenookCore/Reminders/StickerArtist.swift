@@ -129,8 +129,8 @@ public enum StickerArtist {
 extension Vault {
     public var newStickersOn: Bool { policy.allows(.read, on: .newStickers) }
 
-    /// Only Claude's host, and only while New stickers is on.
-    public var newStickersGuard: NetworkGuard { NetworkGuard(allowing: newStickersOn ? [StickerArtist.host] : []) }
+    /// Only Claude's host, and only while New stickers is on and there is a Claude key.
+    public var newStickersGuard: NetworkGuard { NetworkGuard(allowing: isOn(.newStickers) ? [StickerArtist.host] : []) }
 
     /// The words exactly as they would go for this family, or why they don't.
     public func stickerWords(_ typed: String, now: Date = Date()) -> Result<String, StickerArtist.Refusal> {

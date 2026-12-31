@@ -672,11 +672,16 @@ struct BillsKnownSection: View {
         if !notes.isEmpty {
             Section {
                 ForEach(notes, id: \.key) { key, note in
+                    let title = model.reminders.first { $0.noteKey == key || $0.id == key }?.title ?? note.kind.label
+                    // The kind, unless the title says it already: "MOT".
+                    let detail = [title.localizedStandardContains(note.kind.label) ? nil : note.kind.label, note.price?.text].compactMap { $0 }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.reminders.first { $0.noteKey == key || $0.id == key }?.title ?? note.kind.label)
-                        Text([note.kind.label, note.price?.text].compactMap { $0 }.joined(separator: ", "))
-                            .font(.footnote)
-                            .foregroundStyle(Brand.inkMuted)
+                        Text(title)
+                        if !detail.isEmpty {
+                            Text(detail.joined(separator: ", "))
+                                .font(.footnote)
+                                .foregroundStyle(Brand.inkMuted)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                 }

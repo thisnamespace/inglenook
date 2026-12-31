@@ -175,14 +175,16 @@ extension View {
 struct LookSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var asking: Look?
+    /// Where the speech model can't run, Apple's voice reads whatever is chosen.
+    @State private var modelRuns = KokoroSpeechEngine.shared.mightRun
 
     private var chosen: Look { model.vault.app.look }
 
-    /// The voice that reads now, whichever kind it is.
+    /// The voice that reads now, whichever kind it is: the one ticked in Reading voice.
     private var voiceName: String {
         let voice = model.vault.voice
-        if let made = voice.madeVoice { return made.name }
-        return voice.identifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))?.name ?? "Standard"
+        if modelRuns, let made = voice.readingVoice(language: VoiceLibrary.language) { return made.name }
+        return VoiceLibrary.voice(saved: voice.identifier)?.name ?? "Standard"
     }
 
     var body: some View {
@@ -244,6 +246,8 @@ struct LookSettingsView: View {
             Text("Any look works with any voice, and you can change it in Look and voice, under your face on Home.")
         }
         .lookPage()
+        .task { modelRuns = await KokoroSpeechEngine.shared.runs() }
+        .onDisappear { AnswerSpeaker.shared.stopSample() }
     }
 
     static let footer = "Only this device changes. The widget keeps the standard look."
@@ -320,7 +324,7 @@ struct LookSettingsView: View {
         if case .made(let made, let fallback) = voice {
             AnswerSpeaker.shared.hear(VoiceSettingsSection.sample, by: made, fallback: fallback)
         } else {
-            AnswerSpeaker.shared.speak(VoiceSettingsSection.sample, voice: voice)
+            AnswerSpeaker.shared.hear(VoiceSettingsSection.sample, voice: voice)
         }
     }
 }

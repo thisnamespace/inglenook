@@ -4,6 +4,16 @@ import Testing
 
 @Suite("To do")
 struct ToDoTests {
+    @Test func aReminderSaysTheSameWhoseInAnyList() {
+        let stamps = FamilyReminder(id: "a", title: "Buy stamps", listID: "r", listTitle: "Reminders")
+        let milk = FamilyReminder(id: "b", title: "Order the milk", listID: "h", listTitle: "Home")
+        let kit = FamilyReminder(id: "c", title: "Wash kit", listID: "s", listTitle: "Sam", person: "Sam")
+        #expect(ToDoBoardBuilder.whose(stamps, among: [stamps]) == nil)
+        #expect(ToDoBoardBuilder.whose(stamps, among: [stamps, milk]) == "Reminders")
+        #expect(ToDoBoardBuilder.whose(stamps, among: [stamps, milk, kit]) == ToDoBoardBuilder.everyone)
+        #expect(ToDoBoardBuilder.whose(kit, among: [stamps, kit]) == "Sam")
+    }
+
     var utc: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
