@@ -8,19 +8,16 @@ import SwiftUI
 
 /// The stage: Home's day, or what is being talked about. Something opened by a tap wins over the next answer
 /// (`StageFollower`).
-struct StagePane<Foot: View>: View {
+struct StagePane: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
     @Binding var follower: StageFollower
-    /// What sits at the foot of what is shown: the Talk button, where the conversation isn't beside it.
-    @ViewBuilder let foot: Foot
 
     var body: some View {
         NavigationStack {
             StageContent(view: follower.showing, show: { follower.tapped($0) })
-                // Inside the stack, so what scrolls keeps room for it. Around the stack, the end of a short
-                // day sat under it, out of reach (Michael's iPhone, 29 Dec 2026).
-                .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+                // Nothing is given room at the foot here. An inset with nothing in it let every page on the stage scroll
+                // on until the screen was empty (Michael's iPhone, 31 Dec 2026). The bar is under the stack (`OverTheBar`).
                 .navigationTitle(follower.showing == .today ? "Home" : StageTitle.words(follower.showing, model: model))
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)

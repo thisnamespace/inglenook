@@ -147,7 +147,7 @@ struct ConversationHomeView: View {
     /// The stage in every layout. Confirm sits in the conversation (Michael's answer 104, 27 Dec 2026),
     /// so the stage only marks a change, even when it is on its own, one tap from the conversation.
     private var stage: some View {
-        StagePane(follower: $follower) { EmptyView() }.environment(\.conversationIsBeside, true)
+        StagePane(follower: $follower).environment(\.conversationIsBeside, true)
     }
 
     /// Ask, whole, in place of its tab: the thread, or Quick add with no brain (rule 12), what Siri and
@@ -206,7 +206,7 @@ struct ConversationHomeView: View {
     private func day(openConversation: @escaping () -> Void) -> some View {
         // Under the stack, so a page opened from the day has the bar as well.
         OverTheBar {
-            StagePane(follower: $follower) { EmptyView() }
+            StagePane(follower: $follower)
         } bar: {
             HomeTalkBar(isHome: true, openConversation: openConversation)
         }
