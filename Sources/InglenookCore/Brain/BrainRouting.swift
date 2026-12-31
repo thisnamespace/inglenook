@@ -228,7 +228,10 @@ extension BrainRouting {
         case let error as URLError:
             return error.code == .timedOut ? "\(name) took too long to answer." : "\(name) can't be reached. Check the connection."
         default:
-            return error.localizedDescription
+            // An error with no words of its own is only a type and a number.
+            return (error as? LocalizedError)?.errorDescription
+                ?? (error as NSError).userInfo[NSLocalizedDescriptionKey] as? String
+                ?? "\(name) couldn't answer. Try again in a moment."
         }
     }
 }

@@ -203,6 +203,21 @@ struct BrainRoutingTests {
         #expect(BrainRouting.reason(URLError(.notConnectedToInternet), brain: claude) == "Claude (Anthropic) can't be reached. Check the connection.")
     }
 
+    /// An error that says why is told in its own words. One that is only a type and a number is told in plain ones.
+    @Test func anErrorWithNoWordsIsToldInPlainOnes() {
+        struct Silent: Error {}
+        struct Spoken: LocalizedError { var errorDescription: String? { "The model is still arriving." } }
+        let onDevice = BrainSettings(kind: .onDevice)
+        #expect(BrainRouting.reason(Spoken(), brain: onDevice) == "The model is still arriving.")
+        let numbered = NSError(domain: "ModelManagerServices.ModelManagerError", code: 1019)
+        let errors: [Error] = [Silent(), numbered]
+        for error in errors {
+            #expect(BrainRouting.reason(error, brain: onDevice) == "\(BrainKind.onDevice.noun) couldn't answer. Try again in a moment.")
+        }
+        let told = NSError(domain: "Example", code: 1, userInfo: [NSLocalizedDescriptionKey: "There is no room for it."])
+        #expect(BrainRouting.reason(told, brain: onDevice) == "There is no room for it.")
+    }
+
     @Test func mealIdeasAskForTheEmptyDaysAndProposeEachForATap() throws {
         let prompt = try #require(MealIdeas.prompt(days: ["2027-01-04", "2027-01-05", "2027-01-10"]))
         #expect(prompt.contains("from 2027-01-04 to 2027-01-10"))
