@@ -214,7 +214,9 @@ import Testing
         let ask = try source("Shared/Views/AskView.swift")
         #expect(ask.contains("model.say(\"Add this to the calendar: \\(phrase)\", from: .handedOver, handedOver: true)"))
         #expect(ask.contains("model.say(ask.prompt, from: .handedOver, feature: ask.feature, handedOver: true)"))
-        #expect(ask.contains("model.say(text, from: .reply, handedOver: pasted)"))
+        // The box sends it as a reply, through `sendFromBox`, which any attached picture goes with.
+        #expect(ask.contains("model.sendFromBox(text, handedOver: pasted)"))
+        #expect(try source("Shared/Model/AppModel+AskFiles.swift").contains("await say(words, from: .reply, handedOver: handedOver, files: files)"))
         #expect(try source("Shared/Views/HomeTalk.swift").contains("HandsFreeCall.shared.begin(from: .talk)"))
         #expect(try source("Shared/Views/AskBox.swift").contains("await begin(.talk, from: .talk)"))
     }
