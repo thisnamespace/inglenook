@@ -2662,6 +2662,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Home, two things done", ["-InglenookSeedAway", "done", "-InglenookSeedQuiet"] + home, false),
             ("Home, one stopped part-way", ["-InglenookSeedAway", "part", "-InglenookSeedQuiet"] + home, false),
             ("Home, two stopped", ["-InglenookSeedAway", "stopped", "-InglenookSeedQuiet"] + home, false),
+            ("Home, four more things done", ["-InglenookSeedAway", "more", "-InglenookSeedQuiet"] + home, false),
             ("Known, with what was done", ["-InglenookSeedAway", "done", "-InglenookOpenSettings", "knows"], true)
         ])
         var findings: [String] = []
@@ -2678,6 +2679,22 @@ final class AccessibilityAuditTests: XCTestCase {
             settle(app)
             try auditAtLargeText(app, "Shop prices to look at" + (large ? ", large text" : ""), into: &findings)
             app.terminate()
+        }
+        for (kind, title) in [("craft", "Something new"), ("sticker", "A new sticker"), ("fridge", "What is in"), ("deal", "A better deal")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedAway", "more"] + home
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                let row = app.buttons["away-open-\(kind)"].firstMatch
+                for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
+                row.tap()
+                XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "\(title) didn't open.")
+                settle(app)
+                try auditAtLargeText(app, title + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
         }
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }

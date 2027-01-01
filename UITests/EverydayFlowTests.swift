@@ -30,10 +30,16 @@ extension FlowTests {
 
         // Holding an answer offers it as a file. iOS's own save sheet says where it goes, so this stops before it.
         answer("The thin one. It is the quickest to make.").press(forDuration: 1.2)
-        for choice in ["Save as PDF", "Save as Word"] {
+        for choice in ["Save as PDF", "Save as Word", "Make a document"] {
             XCTAssertTrue(app.buttons[choice].firstMatch.waitForExistence(timeout: 5), "Holding an answer has no \(choice).")
         }
         snap("Holding an answer")
+
+        // Made into a document, its words can be gone over first.
+        app.buttons["Make a document"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Make a document"].waitForExistence(timeout: 5), "Make a document didn't open.")
+        XCTAssertTrue(find(app.buttons["document-pdf"].firstMatch) && app.buttons["document-word"].firstMatch.exists, "It can't be saved as a file.")
+        snap("Make a document")
     }
 
     /// A message that got no answer still goes with the next ones (Michael's recording, 31 Dec 2026). The first question
