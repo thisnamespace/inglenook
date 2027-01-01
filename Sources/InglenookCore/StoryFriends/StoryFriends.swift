@@ -143,6 +143,8 @@ public struct StoryFriends: Codable, Sendable, Hashable {
     public internal(set) var stories: [HomeStory] = []
     /// What a grown-up said to leave out of each child's stories, such as thunderstorms. An AI is told what, and never whose.
     public internal(set) var leaveOut: [FamilyProfile.ID: [String]] = [:]
+    /// Whether a favourite from a book or a programme may be painted, in a story that is just for home. A grown-up switches it on.
+    public var paintsFavourites = false
 
     public init() {}
 
@@ -173,6 +175,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
     public mutating func forget(_ person: FamilyProfile.ID) {
         for index in friends.indices where friends[index].madeBy == person { friends[index].madeBy = nil }
         for index in stories.indices where stories[index].madeBy == person { stories[index].madeBy = nil }
+        for index in stories.indices where stories[index].named?.child == person { stories[index].named = nil }
         leaveOut[person] = nil
     }
 
@@ -180,6 +183,9 @@ public struct StoryFriends: Codable, Sendable, Hashable {
     public mutating func giveBack(_ person: FamilyProfile.ID, from before: StoryFriends) {
         for index in friends.indices where before.friend(friends[index].id)?.madeBy == person { friends[index].madeBy = person }
         for index in stories.indices where before.story(stories[index].id)?.madeBy == person { stories[index].madeBy = person }
+        for index in stories.indices {
+            if let was = before.story(stories[index].id)?.named, was.child == person { stories[index].named = was }
+        }
         leaveOut[person] = before.leaveOut[person]
     }
 
@@ -202,7 +208,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
-    enum CodingKeys: String, CodingKey { case friends, stories, leaveOut }
+    enum CodingKeys: String, CodingKey { case friends, stories, leaveOut, paintsFavourites }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -211,6 +217,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         stories = (try c.decodeIfPresent([Lenient<HomeStory>].self, forKey: .stories) ?? []).compactMap(\.value)
         let left = try c.decodeIfPresent([String: [String]].self, forKey: .leaveOut) ?? [:]
         leaveOut = Dictionary(uniqueKeysWithValues: left.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+        paintsFavourites = try c.decodeIfPresent(Bool.self, forKey: .paintsFavourites) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -218,6 +225,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         try c.encode(friends, forKey: .friends)
         try c.encode(stories, forKey: .stories)
         try c.encode(Dictionary(uniqueKeysWithValues: leaveOut.map { ($0.key.uuidString, $0.value) }), forKey: .leaveOut)
+        if paintsFavourites { try c.encode(true, forKey: .paintsFavourites) }
     }
 }
 

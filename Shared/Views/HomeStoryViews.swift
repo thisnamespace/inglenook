@@ -228,9 +228,14 @@ struct HomeStoryPage: View {
         }
         .alert(StoryWords.leavesTitle, isPresented: $asking) {
             Button("Cancel", role: .cancel) {}
-            Button("Carry on") { save() }
+            if let story, paper(story).map(\.hasAName) == true {
+                Button("With the name in it") { save(named: true) }
+                Button("Without a name") { save(named: false) }
+            } else {
+                Button("Carry on") { save(named: false) }
+            }
         } message: {
-            Text(StoryWords.leaves)
+            Text(story.flatMap { paper($0) }?.hasAName == true ? "A child's name is in it. " + StoryWords.leaves : StoryWords.leaves)
         }
         .fileExporter(isPresented: $saving, document: file, contentType: .pdf, defaultFilename: story?.title ?? "Story") { outcome in
             file = nil
@@ -246,10 +251,50 @@ struct HomeStoryPage: View {
 
     private func name(_ story: HomeStory) -> String? { story.madeBy.flatMap { model.vault.profiles.profile($0)?.name } }
 
+    /// With a child's name in it, where there is one.
+    private func paper(_ story: HomeStory) -> HomeStoryPaper? { story.paper(madeBy: name(story), as: model.vault.reading(story)) }
+
+    private func share(_ paper: HomeStoryPaper, _ words: String) -> some View {
+        ShareLink(item: StoryToShare(paper: paper, pictures: pictures), preview: SharePreview(paper.title)) { Label(words, systemImage: "square.and.arrow.up") }
+    }
+
+    /// Whose name goes in it. Nothing here is sent: the name is put in as the book is read.
+    private func whose(_ story: HomeStory) -> some View {
+        let children = model.firstsChildren, child = story.named.flatMap { named in children.first { $0.id == named.child } }
+        let friends = story.friends.compactMap { model.vault.storyFriends.friend($0) }
+        return Section {
+            Picker("This book belongs to", selection: Binding(get: { child?.id }, set: { id in
+                change(story, id.map { HomeStory.Named(child: $0, friend: story.named?.friend) })
+            })) {
+                Text("Nobody in particular").tag(FamilyProfile.ID?.none)
+                ForEach(children) { Text($0.name).tag(FamilyProfile.ID?.some($0.id)) }
+            }
+            .accessibilityIdentifier("story-belongs")
+            if let child {
+                Picker("In the story, \(child.name) is", selection: Binding(get: { story.named?.friend }, set: { friend in
+                    change(story, HomeStory.Named(child: child.id, friend: friend))
+                })) {
+                    Text("Not in it").tag(StoryFriend.ID?.none)
+                    ForEach(friends) { Text($0.title).tag(StoryFriend.ID?.some($0.id)) }
+                }
+                .accessibilityIdentifier("story-named-friend")
+            }
+        } header: {
+            SectionHeader("Their name in the book")
+        } footer: {
+            FooterText("Inglenook puts the name in itself, in place of that friend's. No AI is told it. The pictures stay of the friend.")
+        }
+        .lookRows()
+    }
+
+    private func change(_ story: HomeStory, _ named: HomeStory.Named?) { model.changeStoryFriends { try $0.name(story.id, for: named) } }
+
     @ViewBuilder private func ready(_ story: HomeStory) -> some View {
+        let reading = model.vault.reading(story)
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Text(story.title).font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Text(reading.title).font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                if let owner = reading.belongsTo { Text("This book belongs to \(owner)").font(.title3) }
                 if let name = name(story) { Text("Made by \(name)").font(.title3) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -260,11 +305,17 @@ struct HomeStoryPage: View {
             FooterText("For \(story.age.words)\(story.isBedtime ? ", at bedtime" : ""). Written by \(story.brain), and read first by you.")
         }
         .lookRows()
+        if !model.firstsChildren.isEmpty { whose(story) }
         Section {
-            if let paper = story.paper(madeBy: name(story)) {
+            if let paper = paper(story) {
                 Button("Save as a PDF", systemImage: "doc.richtext") { asking = true }
                     .accessibilityIdentifier("story-save")
-                ShareLink(item: StoryToShare(paper: paper, pictures: pictures), preview: SharePreview(story.title)) { Label("Share it", systemImage: "square.and.arrow.up") }
+                if paper.hasAName, let plain = story.paper(madeBy: nil) {
+                    share(paper, "Share it, with the name in it")
+                    share(plain, "Share it without a name")
+                } else {
+                    share(paper, "Share it")
+                }
                 if let result { NoticeRow(result.words, kind: result.worked ? .done : .problem) }
             } else {
                 NoticeRow("Just for home. There's someone else's character in it, so it can't be saved or shared.", kind: .note)
@@ -307,10 +358,10 @@ struct HomeStoryPage: View {
         .lookRows()
     }
 
-    private func save() {
+    private func save(named: Bool) {
         result = nil
         // Asked for again as it is made: only a story that may leave has any paper.
-        guard let story = model.vault.storyFriends.story(storyID), let paper = story.paper(madeBy: name(story)), let pages = StoryPDF.pages(paper, pictures: pictures) else {
+        guard let story = model.vault.storyFriends.story(storyID), let paper = named ? paper(story) : story.paper(madeBy: nil), let pages = StoryPDF.pages(paper, pictures: pictures) else {
             result = ("Inglenook couldn't make the pages.", false)
             return
         }
@@ -328,7 +379,8 @@ struct HomeStoryReader: View {
 
     var body: some View {
         let story = model.mayKeepStoryFriends ? model.vault.storyFriends.shelf.first { $0.id == storyID } : nil
-        let pages = story.map { [$0.title] + $0.pages } ?? []
+        let reading = story.map { model.vault.reading($0) }
+        let pages = reading.map { [$0.title] + $0.pages } ?? []
         ScrollView {
             if pages.indices.contains(player.index) {
                 VStack(alignment: .leading, spacing: 20) {
@@ -336,6 +388,7 @@ struct HomeStoryReader: View {
                     Text(pages[player.index])
                         .font(player.index == 0 ? .largeTitle.weight(.bold) : .title)
                         .foregroundStyle(Color.primary)
+                    if player.index == 0, let owner = reading?.belongsTo { Text("This book belongs to \(owner)").font(.title2).foregroundStyle(Color.primary) }
                     Text(player.index == 0 ? "The cover" : "Page \(player.index) of \(pages.count - 1)").foregroundStyle(Brand.inkMuted)
                 }
                 .multilineTextAlignment(.leading)
@@ -352,7 +405,7 @@ struct HomeStoryReader: View {
         }
         .safeAreaInset(edge: .bottom) { if !pages.isEmpty { controls(count: pages.count) } }
         .background(Brand.page.ignoresSafeArea())
-        .pushedTitle(story?.title ?? "Story")
+        .pushedTitle(reading?.title ?? "Story")
         .onAppear { player.set(pages, voice: model.vault.voice) }
         .onDisappear { player.stop() }
         .onChange(of: VoicePresence.shared.speaking) { _, speaking in if !speaking { player.voiceWentQuiet() } }

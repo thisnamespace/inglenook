@@ -114,6 +114,8 @@ struct HomeStoryMaker: View {
                     // That child's own list, with anything typed before anyone was chosen. A friend who isn't theirs comes out.
                     let typedFirst = typed.wish.madeBy == nil ? typed.leaveOut : []
                     typed.wish.madeBy = child
+                    // Worked out here, and only the group goes.
+                    if let years = child.flatMap({ model.vault.profiles.profile($0)?.age(on: Date(), calendar: .current) }) { typed.wish.age = StoryAge(years: years) }
                     typed.leaveOut = StoryWish.lines((child.flatMap { book.leaveOut[$0] } ?? []) + typedFirst)
                     typed.wish.friends.removeAll { id in book.friend(id).map { !book.mayBeIn($0, storyBy: child) } ?? true }
                 })) {
@@ -168,7 +170,7 @@ struct HomeStoryMaker: View {
         } header: {
             SectionHeader("What kind of story?")
         } footer: {
-            FooterText("A bedtime story is calmer, and ends with everyone asleep.")
+            FooterText("A child's age in People picks the group for you, and you can change it. An AI is told the group, and never their age. A bedtime story is calmer, and ends with everyone asleep.")
         }
         .lookRows()
     }
@@ -191,7 +193,7 @@ struct HomeStoryMaker: View {
         } header: {
             SectionHeader("A favourite from a book or a programme")
         } footer: {
-            FooterText("Or use one of your own friends instead. With a favourite in it the story is just for home, for good: it can't be saved or shared.")
+            FooterText("Or use one of your own friends instead. With a favourite in it the story is just for home, for good: it can't be saved or shared. They are painted only if you switch that on, with its pictures.")
         }
         .lookRows()
     }

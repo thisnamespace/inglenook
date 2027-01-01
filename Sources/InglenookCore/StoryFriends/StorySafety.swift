@@ -245,6 +245,10 @@ public struct StorySafety: Sendable {
         "mr beast", "taylor swift", "king charles"
     ]
 
+    /// Real people among those. One may be typed as a favourite, and is never painted.
+    private static let real = ["mr beast", "taylor swift", "king charles"]
+    static func isSomeoneReal(_ name: String) -> Bool { StoryText.holds(StoryText.plain(name), anyOf: real) }
+
     private static let parents = ["mum", "mummy", "mam", "mom", "mommy", "dad", "daddy", "gran", "granny", "grandma", "nan", "nana", "nanny", "grandad", "grandpa"]
     /// A family's words for each other are nobody's name.
     private static let anyones = parents + ["mama", "papa", "mother", "father", "auntie", "aunty", "aunt", "uncle", "granddad"]

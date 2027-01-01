@@ -369,7 +369,8 @@ extension StorySafety {
         "Nothing a child could copy and be hurt by, unless a grown-up is there in the story. Nobody is asked to keep a secret from a parent. A happy surprise is fine.",
         "Nobody is laughed at for how they look, speak, learn or move. No brands, no real people and no addresses.",
         "Every story ends safe and settled.",
-        "With Painted pictures on, you see the exact words and pictures before they go. A painted picture is checked on this device and then once more, and you look at it before anyone else. A favourite from a book or a programme is never painted.",
+        "With Painted pictures on, you see the exact words and pictures before they go. A painted picture is checked on this device and then once more, and you look at it before anyone else. A favourite from a book or a programme is painted only if you switch that on, and that story stays at home.",
+        "A child's name can go in a book. Inglenook puts it in on this device, as you read, and no AI is told it. An AI is told an age group, such as 5 to 7, and never an age or a birthday.",
         "What comes back is checked by Inglenook, then looked at again by the AI in a request of its own. If either says no, or can't run, you aren't shown the story and there is no way past. Try again starts another.",
         "Then you read it. Nobody else sees it until you say it's right for them, and words you change are checked again.",
         "No check finds everything. Yours is the one that counts."

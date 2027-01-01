@@ -79,6 +79,7 @@ struct StoryPagesPaintView: View {
         let story = model.mayKeepStoryFriends ? model.vault.storyFriends.shelf.first { $0.id == storyID } : nil
         List {
             if let story {
+                if !story.visitors.isEmpty, model.offersStoryPictures { StoryFavouritesSection(names: story.visitors) }
                 ForEach(story.pages.indices, id: \.self) { page in
                     Section { Text(story.pages[page]).fixedSize(horizontal: false, vertical: true) }.lookRows()
                     StoryPaintRows(subject: .page(storyID, page), agreed: story.pictures[page], toSee: story.picturesToSee[page], label: "The picture for page \(page + 1)")
@@ -89,6 +90,24 @@ struct StoryPagesPaintView: View {
         }
         .pushedTitle("Pictures")
         .lookPage()
+    }
+}
+
+/// The switch for painting somebody else's character, on the pages of a story that has one.
+private struct StoryFavouritesSection: View {
+    @Environment(AppModel.self) private var model
+    let names: [String]
+
+    var body: some View {
+        Section {
+            Toggle("Paint their favourites too", isOn: Binding(get: { model.vault.storyFriends.paintsFavourites },
+                                                                set: { on in model.changeStoryFriends { $0.paintsFavourites = on } }))
+                .accessibilityIdentifier("paint-favourites")
+        } footer: {
+            FooterText("Off to start with. On, \(StoryPainting.company.maker) is told \(names.formatted(.list(type: .and))) by name, and may still say no. "
+                       + "They belong to whoever made them, so the pictures are only for your own home. This story can't be saved or shared.")
+        }
+        .lookRows()
     }
 }
 

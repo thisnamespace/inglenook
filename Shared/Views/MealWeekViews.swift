@@ -196,7 +196,7 @@ struct MealWeekView: View {
             if offset >= 0 { WhatToEatSection() }
             WhatWeHaveWeekSection(days: days.filter { $0 >= today }, rooms: rooms)
 
-            // Monday to Sunday, this week too (Pip's decision, 1 Jan 2027). Next week is the arrow's.
+            // Monday to Sunday, this week too (agreed 1 Jan 2027). Next week is the arrow's.
             ForEach(days, id: \.self) { day in
                 Section {
                     dayRows(day, today: today)

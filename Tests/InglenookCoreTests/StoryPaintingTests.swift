@@ -12,7 +12,7 @@ struct StoryPaintingTests {
 
     private func vault(painted: Bool = true, visitors: [String] = [], pages: [String]? = nil) throws -> Vault {
         var vault = Vault.fresh
-        var child = FamilyProfile(name: "Percy")
+        var child = FamilyProfile(name: "Percy", stage: .child)
         child.id = percy
         vault.profiles.people = [child, FamilyProfile(name: "Ella")]
         var juno = StoryFriend(now: now)
@@ -88,6 +88,67 @@ struct StoryPaintingTests {
         let first = try ask(vault), second = try ask(vault, page: 1)
         #expect(!first.words.contains("Thimble") && first.words.contains("Friend A waved."))
         #expect(!second.words.contains("Thimble") && second.words.contains("together, happy and safe"))
+    }
+
+    @Test func aFavouriteIsPaintedOnlyOnceSwitchedOn() async throws {
+        let pages = ["Juno waved. Captain Thimble Row waved back. Thimble laughed.", "Juno drove.", "Juno pushed.", "Juno was home and safe and happy."]
+        var vault = try vault(visitors: ["Captain Thimble Row"], pages: pages)
+        let off = try ask(vault)
+        #expect(!vault.storyFriends.paintsFavourites && !off.paintSystem.contains("exception"))
+        vault.storyFriends.paintsFavourites = true
+        #expect(try JSONDecoder().decode(StoryFriends.self, from: JSONEncoder().encode(vault.storyFriends)).paintsFavourites)
+        let first = try ask(vault), second = try ask(vault, page: 1)
+        // A label goes through the shield, and the name takes its place afterwards, on the sheet and as it is sent.
+        #expect(!first.words.contains("Thimble") && first.words.contains("Visitor A waved back. Visitor A laughed."))
+        let shown = first.namingFavourites(try await vault.storyShield.clean(CloudWords(question: first.words), model: { _ in ShieldModelResult(found: []) }).words.question)
+        #expect(shown.contains("Visiting, from a book or a programme: Captain Thimble Row") && shown.contains("Captain Thimble Row waved back") && !shown.contains("Visitor A"))
+        for system in [first.paintSystem, first.lookSystem] { #expect(system.contains("One exception")) }
+        // Nobody who isn't on the page.
+        #expect(second.favourites.isEmpty && !second.paintSystem.contains("One exception"))
+        #expect(vault.storyFriends.stories[0].paper(madeBy: nil) == nil)
+        // Never somebody real, or in the family.
+        for name in ["Taylor Swift", "Ella"] {
+            var other = try self.vault(visitors: [name], pages: ["Juno waved. \(name) sang."] + pages.dropFirst())
+            other.storyFriends.paintsFavourites = true
+            let ask = try ask(other)
+            #expect(ask.favourites.isEmpty && !ask.words.contains(name))
+        }
+    }
+
+    @Test func onlyAnAgeGroupIsTold() async throws {
+        #expect([1, 4, 5, 7, 8, 14].map(StoryAge.init(years:)) == [.twoToFour, .twoToFour, .fiveToSeven, .fiveToSeven, .eightToEleven, .eightToEleven])
+        var vault = try vault()
+        vault.profiles.people[0].birthYear = 2021
+        let words = try ask(vault).words
+        #expect(words.contains("age group 5 to 7") && !words.contains("2021"))
+        #expect(try await vault.storyShield.clean(CloudWords(question: words), model: { _ in ShieldModelResult(found: []) }).words.question.contains("age group 5 to 7"))
+    }
+
+    @Test func aNameIsPutInHereAndToldToNoOne() throws {
+        var vault = try vault(pages: ["Juno parked. \u{201C}Juno!\u{201D} called the wind.", "It was Juno's bus.", "Junoesque hills.", "Juno was home and safe and happy."])
+        vault.profiles.people[0].name = "Percy Row"
+        let story = vault.storyFriends.stories[0], juno = vault.storyFriends.friends[0].id
+        #expect(vault.reading(story).belongsTo == nil && vault.reading(story).pages == story.pages)
+        try vault.storyFriends.name(story.id, for: HomeStory.Named(child: percy, friend: juno))
+        let named = vault.storyFriends.stories[0], reading = vault.reading(named)
+        #expect(reading.belongsTo == "Percy")
+        #expect(reading.pages == ["Percy parked. \u{201C}Percy!\u{201D} called the wind.", "It was Percy's bus.", "Junoesque hills.", "Percy was home and safe and happy."])
+        // What is kept, and so what is painted from, never has it.
+        let painted = try ask(vault)
+        #expect(named.pages == story.pages && !painted.words.contains("Percy"))
+        #expect(named.paper(madeBy: "Percy", as: reading)?.hasAName == true)
+        let plain = try #require(named.paper(madeBy: nil))
+        #expect(!plain.hasAName && plain.pages == story.pages)
+        #expect(try JSONDecoder().decode(StoryFriends.self, from: JSONEncoder().encode(vault.storyFriends)) == vault.storyFriends)
+        // On the cover only, for a friend who isn't in it.
+        try vault.storyFriends.name(story.id, for: HomeStory.Named(child: percy, friend: UUID()))
+        #expect(vault.reading(vault.storyFriends.stories[0]).pages == story.pages)
+        // It goes with the child, and comes back with Undo.
+        let before = vault.storyFriends
+        vault.storyFriends.forget(percy)
+        #expect(vault.storyFriends.stories[0].named == nil)
+        vault.storyFriends.giveBack(percy, from: before)
+        #expect(vault.storyFriends.stories[0].named == before.stories[0].named)
     }
 
     @Test func whatIsLeftOutGoesWithoutWhoseItIs() throws {

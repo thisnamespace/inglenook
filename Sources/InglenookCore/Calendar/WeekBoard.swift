@@ -130,7 +130,7 @@ extension WeekBoard {
 
 extension Calendar {
     /// The Monday to Sunday that holds a date. Every week in Inglenook is one of these, whatever day iOS is set to start a
-    /// week on (Pip's decision, 1 Jan 2027).
+    /// week on (agreed 1 Jan 2027).
     public func mondayWeek(of date: Date) -> DateInterval { WeekBoard.mondayToSunday(of: date, calendar: self) }
 
     /// The person's own calendar with its weeks starting on Monday, for iOS's date pickers.

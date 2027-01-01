@@ -16,6 +16,19 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         }
     }
 
+    /// Whose book it is, and the friend who has their name in it. Kept as who, never as a name: the name is put in on
+    /// this device as the book is read (`HomeStoryReading`), so no AI that writes, checks or paints it is ever told.
+    public struct Named: Codable, Sendable, Hashable {
+        public var child: FamilyProfile.ID
+        /// Nil for a name on the cover and nowhere else.
+        public var friend: StoryFriend.ID?
+
+        public init(child: FamilyProfile.ID, friend: StoryFriend.ID? = nil) {
+            self.child = child
+            self.friend = friend
+        }
+    }
+
     public static let pageCount = 4...12
     public static let mostTitleLetters = 80
     /// How long one waits to be read by a grown-up before it goes.
@@ -26,6 +39,7 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     public internal(set) var pages: [String]
     public internal(set) var friends: [StoryFriend.ID]
     public internal(set) var madeBy: FamilyProfile.ID?
+    public internal(set) var named: Named?
     public let age: StoryAge
     public let isBedtime: Bool
     /// Favourites from a book or a programme, named in its words.
@@ -64,7 +78,7 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, pages, friends, madeBy, age, isBedtime, visitors, isJustForHome, state, toRemember, leftOut, pictures, picturesToSee, made, brain
+        case id, title, pages, friends, madeBy, named, age, isBedtime, visitors, isJustForHome, state, toRemember, leftOut, pictures, picturesToSee, made, brain
     }
 
     public init(from decoder: Decoder) throws {
@@ -74,6 +88,7 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         pages = try c.decode([String].self, forKey: .pages)
         friends = try c.decodeIfPresent([UUID].self, forKey: .friends) ?? []
         madeBy = try c.decodeIfPresent(UUID.self, forKey: .madeBy)
+        named = try? c.decodeIfPresent(Named.self, forKey: .named)
         age = (try? c.decode(StoryAge.self, forKey: .age)) ?? .twoToFour
         isBedtime = try c.decodeIfPresent(Bool.self, forKey: .isBedtime) ?? false
         visitors = try c.decodeIfPresent([String].self, forKey: .visitors) ?? []
@@ -97,23 +112,56 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
 
     /// The story to save or share, and the only way to have one. Nil for one that is just for home, and for one no
     /// grown-up has said yes to.
-    public func paper(madeBy name: String?) -> HomeStoryPaper? {
+    /// - Parameter reading: with the child's name in it. Nil is the copy with no child's name in.
+    public func paper(madeBy name: String?, as reading: HomeStoryReading? = nil) -> HomeStoryPaper? {
         guard state == .ready, !isJustForHome, visitors.isEmpty else { return nil }
-        return HomeStoryPaper(title: title, madeBy: name, pages: pages, pictures: pictures)
+        return HomeStoryPaper(title: reading?.title ?? title, madeBy: name, belongsTo: reading?.belongsTo, pages: reading?.pages ?? pages, pictures: pictures)
     }
+}
+
+/// A story as it is read, with a child's first name in it if a grown-up chose that. Made each time and never kept, and
+/// nothing that is sent anywhere is made from it.
+public struct HomeStoryReading: Sendable, Hashable {
+    public let title: String
+    public let pages: [String]
+    /// The child's first name, for the cover.
+    public let belongsTo: String?
+
+    init(_ story: HomeStory, friends: StoryFriends, people: [FamilyProfile]) {
+        let child = story.named.flatMap { named in people.first { $0.id == named.child && $0.stage == .child } }
+        let name = child.flatMap { ProfileText.oneLine($0.name).split(separator: " ").first.map(String.init) }
+        belongsTo = name
+        let friend = story.named?.friend.flatMap { story.friends.contains($0) ? friends.friend($0)?.name : nil }.map(StoryText.oneLine) ?? ""
+        guard let name, !friend.isEmpty else { (title, pages) = (story.title, story.pages); return }
+        // The friend's name as it is written, and whole: a hedgehog called Button leaves every button alone.
+        let pattern = #"(?<![\p{L}\p{N}])"# + NSRegularExpression.escapedPattern(for: friend) + #"(?![\p{L}\p{N}])"#
+        let instead = NSRegularExpression.escapedTemplate(for: name)
+        func putIn(_ text: String) -> String { text.replacingOccurrences(of: pattern, with: instead, options: .regularExpression) }
+        title = putIn(story.title)
+        pages = story.pages.map(putIn)
+    }
+}
+
+extension Vault {
+    public func reading(_ story: HomeStory) -> HomeStoryReading { HomeStoryReading(story, friends: storyFriends, people: profiles.people) }
 }
 
 /// A story that may leave Inglenook, when a person saves or shares it. Made only by `HomeStory.paper`.
 public struct HomeStoryPaper: Sendable, Hashable {
     public let title: String
     public let madeBy: String?
+    public let belongsTo: String?
     public let pages: [String]
     /// Only those a grown-up said yes to.
     public let pictures: [Int: ItemPicture.ID]
 
-    fileprivate init(title: String, madeBy: String?, pages: [String], pictures: [Int: ItemPicture.ID]) {
+    /// Whether a child's name is anywhere Inglenook put one.
+    public var hasAName: Bool { madeBy != nil || belongsTo != nil }
+
+    fileprivate init(title: String, madeBy: String?, belongsTo: String?, pages: [String], pictures: [Int: ItemPicture.ID]) {
         self.title = title
         self.madeBy = madeBy
+        self.belongsTo = belongsTo
         self.pages = pages
         self.pictures = pictures
     }
@@ -160,6 +208,14 @@ extension StoryFriends {
         for one in ticked where (friend(one.friend)?.remembers.count ?? StoryFriend.mostRemembers) < StoryFriend.mostRemembers {
             try change(one.friend, now: now) { $0.remembers.append(one.words) }
         }
+    }
+
+    /// Whose name goes in a story, or nobody's. Only a friend who is in it can have one.
+    public mutating func name(_ id: HomeStory.ID, for named: HomeStory.Named?) throws {
+        guard let index = stories.firstIndex(where: { $0.id == id }), stories[index].state == .ready else { throw StoryFriendProblem.storyGone }
+        var named = named
+        if let friend = named?.friend, !stories[index].friends.contains(friend) { named?.friend = nil }
+        stories[index].named = named
     }
 
     public mutating func deleteStory(_ id: HomeStory.ID) { stories.removeAll { $0.id == id } }

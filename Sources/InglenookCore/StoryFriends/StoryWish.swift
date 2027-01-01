@@ -9,6 +9,15 @@ public enum StoryAge: String, Codable, Sendable, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// The group a child's age falls in, worked out on this device. Only the group is ever told to anyone.
+    public init(years: Int) {
+        switch years {
+        case ...4: self = .twoToFour
+        case 5...7: self = .fiveToSeven
+        default: self = .eightToEleven
+        }
+    }
+
     public var words: String {
         switch self {
         case .twoToFour: "2 to 4"
@@ -46,9 +55,10 @@ public enum StoryLesson: String, Codable, Sendable, CaseIterable, Identifiable {
     }
 }
 
-/// A favourite from a book or a programme, named in a story for home only.
+/// A favourite from a book or a programme, in a story for home only. Painted too if a grown-up switches that on
+/// (`StoryFriends.paintsFavourites`).
 public enum StoryVisitors {
-    /// On in this private build, words only and never to share (Michael's decision, 1 Jan 2027). It stays out of any
+    /// On in this private build, and never to share (Michael's decision, 1 Jan 2027). It stays out of any
     /// public version until it has been checked.
     public static let areOffered = true
     public static let most = 2

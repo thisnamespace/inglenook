@@ -1,6 +1,6 @@
 import Foundation
 
-/// The week in Calendar's Day strip and for everyone: Monday to Sunday (Pip's decision, 1 Jan 2027: a week always
+/// The week in Calendar's Day strip and for everyone: Monday to Sunday (agreed 1 Jan 2027: a week always
 /// starts on Monday). The weeks before and after are reached a week at a time, or with Go to date. Plain code, so it works with no brain (rule 12). Nothing here is kept: the
 /// events are read live for the week on show (rule 6).
 public enum WeekStrip {

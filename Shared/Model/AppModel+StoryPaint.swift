@@ -119,8 +119,9 @@ extension AppModel {
         let pictures = try await paintReferences(ask, subject: subject, withDrawing: withDrawing)
         let clean = try await vault.storyShield.clean(CloudWords(question: ask.words), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        let words = ask.namingFavourites(clean.words.question)
         // The sheet names the company and what it keeps, and shows all that goes, so it stands in for the consent sheet.
-        guard await storyMaking.painting.show(clean.words.question, keptBack: ask.linesKeptBack, pictures: pictures) else { throw CancellationError() }
+        guard await storyMaking.painting.show(words, keptBack: ask.linesKeptBack, pictures: pictures) else { throw CancellationError() }
         try await agreeCost(paintSettings, CostEstimate.painting)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // Something may have been changed or switched off while the sheets were up.
@@ -133,7 +134,7 @@ extension AppModel {
             guard let whole = await FoodPhotoOnDevice.redraw(bytes), let made = await FoodPhotoOnDevice.picture(from: whole, crop: .whole) else { return nil }
             return (made.clean, await FoodPhotoOnDevice.check(made.clean))
         })
-        let made = try await painter.paint(words: clean.words.question, pictures: pictures.map(\.reference), apiKey: vault.ownBrainKey(for: StoryPainting.company.kind))
+        let made = try await painter.paint(words: words, pictures: pictures.map(\.reference), apiKey: vault.ownBrainKey(for: StoryPainting.company.kind))
         try Task.checkCancellation()
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         guard let image = PictureSizing.image(from: made.bytes, longestSide: CleanPicture.longestSide) else { throw StoryPaintProblem.notChecked }

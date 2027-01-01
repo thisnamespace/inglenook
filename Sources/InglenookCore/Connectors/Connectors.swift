@@ -385,7 +385,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, ownKeyMaxCloudVisibility: .full, maxAccess: .read),
         ConnectorManifest(
             id: .storyPictures, name: "Painted pictures",
-            reads: "With it on, when you ask for a picture: what a story friend looks like, under a label such as Friend A, the words of the story's page, the pictures you've already agreed, and a photo of their drawing if you say so. The exact words and pictures are on the screen before they go. Never a child's name, age or photo, and never a favourite from a book or a programme",
+            reads: "With it on, when you ask for a picture: what a story friend looks like, under a label such as Friend A, the words of the story's page, the pictures you've already agreed, and a photo of their drawing if you say so. The exact words and pictures are on the screen before they go. The age group the story is for goes too, such as 5 to 7, and the name of a favourite from a book or a programme if you switch that on. Never a child's name, age or photo",
             writes: "On this device only: each picture that passed its checks, sealed, for you to look at before anyone else, and deleted with its friend or its story",
             // One host, with a guard of its own (`Vault.storyPicturesGuard`), on the person's own key only, and
             // only in a build that offers it (`StoryPainting.isOffered`).
