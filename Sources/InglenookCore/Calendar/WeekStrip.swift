@@ -1,6 +1,6 @@
 import Foundation
 
-/// The week in Calendar, in Day's strip, in Week and for everyone: seven days at a time, counted from today. The first week
+/// The week in Calendar's Day strip and for everyone: seven days at a time, counted from today. The first week
 /// is today and the six days after it; the weeks before and after are reached a week at a time,
 /// or with Go to date. Plain code, so it works with no brain (rule 12). Nothing here is kept: the
 /// events are read live for the week on show (rule 6).
