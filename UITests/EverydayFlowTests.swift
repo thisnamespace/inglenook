@@ -5,7 +5,10 @@ import XCTest
 extension FlowTests {
     @MainActor
     private func put(_ words: String) {
-        type(words, into: growingField)
+        // The box itself: an answer's words can be picked out, so they are text views too.
+        let box = app.otherElements["ask-box"].firstMatch
+        let field = box.textViews.firstMatch
+        type(words, into: field.exists ? field : box.textFields.firstMatch.exists ? box.textFields.firstMatch : growingField)
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         hideKeyboard()
     }

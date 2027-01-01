@@ -39,6 +39,7 @@ enum AwaySeed {
                                       again: .question("What could we cook for eight on Saturday?")))
             vault.away.put(AwayResult(kind: .prices, name: "Shop prices", startedAt: earlier, sources: [.meals], stop: .ended, again: .prices))
         case "more":
+            vault.meals.useWhatWeHave(now: now, calendar: .current)
             let idea = Craft(id: "new-hedgehog", name: "Paper hedgehog", ages: 4...9, minutes: 20, mess: .clean, needs: [.paper, .glue],
                              steps: ["Fold a sheet into a fan.", "Glue the ends together.", "Draw on a face."], by: "Claude")
             vault.away.put(AwayResult(kind: .craft, name: "Something new to make", startedAt: earlier, total: 1, found: 1, sources: [.profiles],
