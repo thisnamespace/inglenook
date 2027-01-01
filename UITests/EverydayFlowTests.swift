@@ -27,6 +27,13 @@ extension FlowTests {
         put("Which one?")
         XCTAssertTrue(answer("The thin one. It is the quickest to make.").waitForExistence(timeout: 10),
                       "The follow-up wasn't answered.")
+
+        // Holding an answer offers it as a file. iOS's own save sheet says where it goes, so this stops before it.
+        answer("The thin one. It is the quickest to make.").press(forDuration: 1.2)
+        for choice in ["Save as PDF", "Save as Word"] {
+            XCTAssertTrue(app.buttons[choice].firstMatch.waitForExistence(timeout: 5), "Holding an answer has no \(choice).")
+        }
+        snap("Holding an answer")
     }
 
     /// A message that got no answer still goes with the next ones (Michael's recording, 31 Dec 2026). The first question

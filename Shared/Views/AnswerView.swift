@@ -199,16 +199,23 @@ struct EverydaySourceRows: View {
     }
 }
 
-/// A long press on an answer: copy it, share it, keep it as a note, hear it or ask again.
+/// A long press on an answer: copy it, share it, save it as a file or a note, hear it or ask again.
 struct AnswerMenu: ViewModifier {
     @Environment(AppModel.self) private var model
     let exchange: AppModel.Exchange
     let reply: String
+    @State private var file: AnswerFile?
+    @State private var kind = AnswerFileKind.pdf
+    @State private var fileName = ""
+    @State private var isSaving = false
+    @State private var failure: String?
 
     func body(content: Content) -> some View {
         content.contextMenu {
             Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(reply) }
             ShareLink(item: reply) { Label("Share", systemImage: "square.and.arrow.up") }
+            Button("Save as PDF", systemImage: "doc.richtext") { save(.pdf) }
+            Button("Save as Word", systemImage: "doc.text") { save(.word) }
             // Notes is on the share sheet, with the question as the note's name.
             ShareLink(item: reply, subject: Text(ConversationTitle.of(exchange.question))) {
                 Label("Save as a note", systemImage: "note.text")
@@ -220,5 +227,26 @@ struct AnswerMenu: ViewModifier {
                 AnswerSpeaker.shared.speak(AnswerText.plain(reply), voice: model.vault.voice, plainly: true)
             }
         }
+        .fileExporter(isPresented: $isSaving, document: file, contentType: kind.type, defaultFilename: fileName) { outcome in
+            file = nil
+            if case .failure(let error) = outcome { failure = error.localizedDescription }
+        }
+        .alert("It wasn't saved", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    private func save(_ kind: AnswerFileKind) {
+        let document = AnswerDocument(answer: reply, question: ConversationTitle.of(exchange.question))
+        guard let data = kind.data(document) else {
+            failure = "Inglenook couldn't make the pages. Try Save as Word."
+            return
+        }
+        self.kind = kind
+        file = AnswerFile(data: data)
+        fileName = document.fileName
+        isSaving = true
     }
 }
