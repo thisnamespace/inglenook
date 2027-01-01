@@ -347,10 +347,9 @@ struct FamilySettingsTests {
         #expect(FamilyShareGate.check(sweets, me: phones.ella, members: members) == .refused(FamilySettingWords.adultsOnly))
 
         // Written in a child's name behind the phones' backs: not taken in, and the family's goes over it.
-        let key = try #require(phones.sam.family?.replica?.currentKey)
-        let planted = FamilyRecord(item: sweets, counter: 50, deviceID: UUID(), author: phones.ella, at: Self.now)
-        await phones.cloud.plant(FamilyCloudRecord(name: planted.name, type: .item,
-                                                   payload: try key.seal(planted.encoded(), recordName: planted.name, recordType: FamilyReplica.itemType)))
+        let replica = try #require(phones.alex.family?.replica)
+        let planted = FamilyRecord(item: sweets, counter: 50, deviceID: replica.deviceID, author: phones.ella, at: Self.now)
+        await phones.cloud.plant(try replica.planted(planted))
         await phones.syncAlex()
         await phones.syncSam()
         #expect(phones.alex.meals.cupboard == ["salt"] && phones.sam.meals.cupboard == ["salt"])
@@ -412,7 +411,7 @@ struct FamilySettingsTests {
             "v": 1, "kind": "familySetting", "counter": 1, "device": device.uuidString, "deleted": false, "author": sam.uuidString,
             "familySetting": ["key": setting, "format": format, "value": ["text": "Ingle"]],
         ])
-        await phones.cloud.plant(FamilyCloudRecord(name: name, type: .item, payload: try key.seal(bytes, recordName: name, recordType: FamilyReplica.itemType)))
+        await phones.cloud.plant(try #require(phones.sam.family?.replica).planted(bytes, named: name))
         await phones.syncAlex()
         await phones.syncSam()
         #expect(phones.alex.family?.replica?.held[name] != nil)
@@ -429,7 +428,7 @@ struct FamilySettingsTests {
         let stored = try #require(await phones.cloud.records[name]?.record.payload)
         let now = try #require(phones.sam.family?.replica?.currentKey)
         #expect(now.epoch > key.epoch)
-        #expect(try now.open(stored, recordName: name, recordType: FamilyReplica.itemType) == bytes)
+        #expect(try FamilySignedRecord(reading: now.open(stored, recordName: name, recordType: FamilyReplica.itemType)).record == bytes)
     }
 
     @Test func aLongSettingStillGoes() throws {

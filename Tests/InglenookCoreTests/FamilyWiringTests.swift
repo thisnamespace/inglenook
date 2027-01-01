@@ -46,7 +46,7 @@ struct FamilyWiringTests {
         for (name, stored) in await cloud.records where stored.record.type == .item {
             guard let epoch = try? FamilyKey.epoch(of: stored.record.payload), let key = replica.key(for: epoch),
                   let plain = try? key.open(stored.record.payload, recordName: name, recordType: FamilyReplica.itemType),
-                  let record = try? FamilyRecord.decode(plain) else { continue }
+                  let record = try? FamilyRecord.decode(FamilySignedRecord(reading: plain).record) else { continue }
             out[name] = record
         }
         return out
@@ -212,9 +212,9 @@ struct FamilyWiringTests {
         #expect(phones.alex.actionToConfirm(request.id, policy: policy) == nil)
 
         // A request for anything but adding, planted in iCloud behind both phones' backs, never arrives.
-        let key = try #require(phones.alex.replica?.currentKey)
+        let replica = try #require(phones.alex.replica)
         let planted = FamilyRequest(from: alex, to: sam, tool: "calendar.delete", arguments: ["eventID": "E1"], createdAt: Self.now)
-        let record = FamilyRecord(item: .request(planted), counter: 1, deviceID: UUID(), author: alex, at: Self.now)
+        let record = FamilyRecord(item: .request(planted), counter: 1, deviceID: replica.deviceID, author: alex, at: Self.now)
         // `encoded()` refuses it, so seal the bytes by hand as a tampered phone would.
         let bytes = try JSONSerialization.data(withJSONObject: [
             "v": 1, "kind": "request", "counter": 1, "device": record.deviceID.uuidString, "deleted": false,
@@ -222,8 +222,7 @@ struct FamilyWiringTests {
                         "arguments": ["eventID": "E1"], "createdAt": 1_800_000_000],
         ])
         let name = FamilyItem.request(planted).recordName
-        await phones.cloud.plant(FamilyCloudRecord(name: name, type: .item,
-                                                   payload: try key.seal(bytes, recordName: name, recordType: FamilyReplica.itemType)))
+        await phones.cloud.plant(try replica.planted(bytes, named: name))
         await phones.syncSam()
         #expect(phones.sam.waitingRequests(policy: policy).map(\.id) == [request.id])
 

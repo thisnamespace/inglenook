@@ -282,7 +282,7 @@ struct FamilyKeyChangeTests {
         let device = family.alex.replica.deviceID
         // One version crosses with the removal, made to outlast it.
         try family.sam.replica.remove(alex.id)
-        await family.cloud.plant(try Self.sealed(FamilyRecord(item: .member(alex), counter: 50, deviceID: device, revivedFrom: 49), with: old))
+        await family.cloud.plant(try family.alex.replica.planted(FamilyRecord(item: .member(alex), counter: 50, deviceID: device, revivedFrom: 49), with: old))
         await family.sam.sync()
         await robin.sync()
         for replica in [family.sam.replica, robin.replica] {
@@ -290,7 +290,7 @@ struct FamilyKeyChangeTests {
             #expect(replica.trusted[device] == nil && replica.liveDeviceKeys[device] == nil)
         }
         // Another comes later, still sealed with the old key.
-        await family.cloud.plant(try Self.sealed(FamilyRecord(item: .member(alex), counter: 90, deviceID: device, revivedFrom: 89), with: old))
+        await family.cloud.plant(try family.alex.replica.planted(FamilyRecord(item: .member(alex), counter: 90, deviceID: device, revivedFrom: 89), with: old))
         await family.sam.sync()
         await robin.sync()
         for replica in [family.sam.replica, robin.replica] {

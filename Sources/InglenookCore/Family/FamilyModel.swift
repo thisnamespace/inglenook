@@ -31,20 +31,24 @@ public struct FamilyDevice: Codable, Sendable, Hashable, Identifiable {
     /// What the owner calls it, such as "Sam's iPhone".
     public var name: String
     public var publicKey: Data
+    /// What its records are checked against (`FamilySignature.swift`).
+    public var signingKey: Data?
     /// The iCloud account that wrote its join request, as iCloud told the phone that approved it, so
     /// the organiser's phone knows whom to take off the share. Opaque, sealed, and never shown.
     public var account: String?
 
-    public init(id: UUID = UUID(), name: String, publicKey: Data, account: String? = nil) {
+    public init(id: UUID = UUID(), name: String, publicKey: Data, signingKey: Data? = nil, account: String? = nil) {
         self.id = id
         self.name = name
         self.publicKey = publicKey
+        self.signingKey = signingKey
         self.account = account
     }
 
     func validate() throws {
         try FamilyLimits.text(name, max: Self.maxNameLength, what: "Device name")
         guard publicKey.count == Self.publicKeyLength else { throw FamilyModelError.invalid("Device key is not \(Self.publicKeyLength) bytes") }
+        if let signingKey, signingKey.count != Self.publicKeyLength { throw FamilyModelError.invalid("Signing key is not \(Self.publicKeyLength) bytes") }
         if let account, account.count > FamilyMember.maxAccountReferenceLength { throw FamilyModelError.invalid("Account reference is too long") }
     }
 }

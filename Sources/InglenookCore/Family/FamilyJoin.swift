@@ -24,6 +24,13 @@ import Crypto
 public struct FamilyDeviceKeyRecord: Codable, Sendable, Hashable {
     public var deviceID: UUID
     public var publicKey: Data
+    public var signingKey: Data?
+
+    public init(deviceID: UUID, publicKey: Data, signingKey: Data? = nil) {
+        self.deviceID = deviceID
+        self.publicKey = publicKey
+        self.signingKey = signingKey
+    }
 
     public static func recordName(_ deviceID: UUID) -> String { "device.\(deviceID.uuidString)" }
 
@@ -56,25 +63,26 @@ public struct FamilyJoinRequest: Codable, Sendable, Hashable {
 
     public var deviceID: UUID
     public var publicKey: Data
+    public var signingKey: Data?
     /// The details, sealed to each approved device by its id.
     public var sealed: [UUID: Sealed]
 
     public static func recordName(_ deviceID: UUID) -> String { "join.\(deviceID.uuidString)" }
 
-    static let info = Data("inglenook-family-join-v1".utf8)
+    static let info = Data("inglenook-family-join-v2".utf8)
 
     /// Seals the details to each approved device's public key with HPKE.
-    static func make(deviceID: UUID, publicKey: Data, details: FamilyJoinDetails, to devices: [UUID: Data]) throws -> FamilyJoinRequest {
+    static func make(deviceID: UUID, publicKey: Data, signingKey: Data? = nil, details: FamilyJoinDetails, to devices: [UUID: Data]) throws -> FamilyJoinRequest {
         let plain = FamilyJSON.encode(details)
         var sealed: [UUID: Sealed] = [:]
         for (id, key) in devices {
             let recipient: Curve25519.KeyAgreement.PublicKey
             do { recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: key) } catch { throw FamilyCryptoError.badKey }
             var sender = try HPKE.Sender(recipientKey: recipient, ciphersuite: FamilyKey.wrapSuite, info: info)
-            let ciphertext = try sender.seal(plain, authenticating: aad(deviceID: deviceID, publicKey: publicKey, recipient: id))
+            let ciphertext = try sender.seal(plain, authenticating: aad(deviceID: deviceID, publicKey: publicKey, signingKey: signingKey, recipient: id))
             sealed[id] = Sealed(encapsulatedKey: sender.encapsulatedKey, ciphertext: ciphertext)
         }
-        return FamilyJoinRequest(deviceID: deviceID, publicKey: publicKey, sealed: sealed)
+        return FamilyJoinRequest(deviceID: deviceID, publicKey: publicKey, signingKey: signingKey, sealed: sealed)
     }
 
     /// Opens the details sealed to this device, or nil if there are none for it.
@@ -82,16 +90,16 @@ public struct FamilyJoinRequest: Codable, Sendable, Hashable {
         guard let box = sealed[deviceID],
               var recipient = try? HPKE.Recipient(privateKey: key.privateKey, ciphersuite: FamilyKey.wrapSuite,
                                                   info: Self.info, encapsulatedKey: box.encapsulatedKey),
-              let plain = try? recipient.open(box.ciphertext, authenticating: Self.aad(deviceID: self.deviceID, publicKey: publicKey, recipient: deviceID))
+              let plain = try? recipient.open(box.ciphertext, authenticating: Self.aad(deviceID: self.deviceID, publicKey: publicKey, signingKey: signingKey, recipient: deviceID))
         else { return nil }
         return try? FamilyJSON.decoder.decode(FamilyJoinDetails.self, from: plain)
     }
 
     /// Binds the sealed names to this request's device and key, so they can't be moved to another.
-    static func aad(deviceID: UUID, publicKey: Data, recipient: UUID) -> Data {
+    static func aad(deviceID: UUID, publicKey: Data, signingKey: Data?, recipient: UUID) -> Data {
         var data = info
         data.append(Data(deviceID.uuidString.utf8))
-        data.append(publicKey)
+        data.append(FamilyIdentity.of(publicKey: publicKey, signingKey: signingKey))
         data.append(Data(recipient.uuidString.utf8))
         return data
     }
@@ -105,6 +113,7 @@ public struct FamilyJoinRequest: Codable, Sendable, Hashable {
 public struct FamilyPendingJoin: Sendable, Hashable, Identifiable {
     public var deviceID: UUID
     public var publicKey: Data
+    public var signingKey: Data?
     public var details: FamilyJoinDetails
     public var id: UUID { deviceID }
 

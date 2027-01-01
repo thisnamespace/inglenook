@@ -49,15 +49,18 @@ public struct FamilyReplica: Codable, Sendable {
         /// The key iCloud's copy is sealed with, as this phone last saw it. Behind the current one,
         /// the item is sealed again and sent, so it gets across a key change whoever changed the key.
         var sealedEpoch: UInt32?
+        /// Who signed this copy. Nil for one written here, which is signed as it goes.
+        var signature: FamilySignatureKept?
 
-        init(record: FamilyRecord, serverTag: String?, pending: Bool, sealedEpoch: UInt32?) {
+        init(record: FamilyRecord, serverTag: String?, pending: Bool, sealedEpoch: UInt32?, signature: FamilySignatureKept? = nil) {
             self.record = record
             self.serverTag = serverTag
             self.pending = pending
             self.sealedEpoch = sealedEpoch
+            self.signature = signature
         }
 
-        enum CodingKeys: String, CodingKey { case record, serverTag, pending, sealedEpoch }
+        enum CodingKeys: String, CodingKey { case record, serverTag, pending, sealedEpoch, signature }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -66,6 +69,7 @@ public struct FamilyReplica: Codable, Sendable {
             pending = try c.decode(Bool.self, forKey: .pending)
             // Not there before 28 Dec 2026: sent once more, which changes nothing.
             sealedEpoch = try? c.decodeIfPresent(UInt32.self, forKey: .sealedEpoch)
+            signature = try? c.decodeIfPresent(FamilySignatureKept.self, forKey: .signature)
         }
 
         func encode(to encoder: Encoder) throws {
@@ -74,6 +78,7 @@ public struct FamilyReplica: Codable, Sendable {
             try c.encodeIfPresent(serverTag, forKey: .serverTag)
             try c.encode(pending, forKey: .pending)
             try c.encodeIfPresent(sealedEpoch, forKey: .sealedEpoch)
+            try c.encodeIfPresent(signature, forKey: .signature)
         }
     }
 
@@ -100,6 +105,8 @@ public struct FamilyReplica: Codable, Sendable {
     /// Approved devices' public keys: from the safety code while joining, then from the members.
     var trusted: [UUID: Data] = [:]
     var removedDevices: Set<UUID> = []
+    /// The signing key of every device this phone has known in the family, those that have left included.
+    var signers: [UUID: Data] = [:]
     var seenSelf = false
     /// Set while this phone takes itself out, so seeing itself gone doesn't end it before the change is sent.
     var leaving = false
@@ -111,6 +118,7 @@ public struct FamilyReplica: Codable, Sendable {
     var held: [String: FamilyCloudRecord] = [:]
     public private(set) var newerVersion: Set<String> = []
     var zoneDeviceKeys: [UUID: Data] = [:]
+    var zoneSigningKeys: [UUID: Data] = [:]
     var joinRecords: [UUID: FamilyJoinRequest] = [:]
     var heldKeys: [String: FamilyCloudRecord] = [:]
     /// Plain records to write: epoch claims, wrapped keys, device keys and a join request.
@@ -157,14 +165,15 @@ public struct FamilyReplica: Codable, Sendable {
         replica.keys[1] = key.rawRepresentation
         replica.highestEpoch = 1
         replica.vouchedEpoch = 1
-        let device = FamilyDevice(id: replica.deviceID, name: Self.clipped(deviceName, FamilyDevice.maxNameLength), publicKey: deviceKey.publicKey)
+        let device = FamilyDevice(id: replica.deviceID, name: Self.clipped(deviceName, FamilyDevice.maxNameLength), publicKey: deviceKey.publicKey,
+                                  signingKey: deviceKey.signingPublicKey)
         let member = FamilyMember(name: Self.clipped(memberName, FamilyMember.maxNameLength), colour: colour, role: .adult,
                                   devices: [device], accountReference: accountReference)
         replica.memberID = member.id
         replica.write(.member(member), now: now)
         let wrapped = try key.wrap(forDevice: replica.deviceID, publicKey: deviceKey.publicKey, by: deviceKey, senderDeviceID: replica.deviceID)
         replica.queue(Self.cloudRecord(wrapped))
-        replica.queue(FamilyDeviceKeyRecord(deviceID: replica.deviceID, publicKey: deviceKey.publicKey).cloudRecord)
+        replica.queue(FamilyDeviceKeyRecord(deviceID: replica.deviceID, publicKey: deviceKey.publicKey, signingKey: deviceKey.signingPublicKey).cloudRecord)
         replica.recomputeTrust()
         return replica
     }
@@ -189,7 +198,7 @@ public struct FamilyReplica: Codable, Sendable {
         case deviceID, deviceKeyRaw, memberID, isOrganiser, phase, joinDetails, keys, highestEpoch, claimWaits, trusted, removedDevices
         case seenSelf, leaving, claimedExcluding, entries, held, newerVersion, zoneDeviceKeys, joinRecords, heldKeys, outbox, deletions
         case accounts, joinCreators, leavingShare, rotationExcluding, vouched, vouchedEpoch, spaceGoneSince, needsVerification
-        case changeToken, keptHere, lastSynced, codeTries, takesChats, newInChats, chatBellDue, chatBellTag, aiKeyNotHere
+        case changeToken, keptHere, lastSynced, codeTries, takesChats, newInChats, chatBellDue, chatBellTag, aiKeyNotHere, signers, zoneSigningKeys
     }
 
     /// Only what makes this phone who it is has to be there. Everything else decodes on its own, so a
@@ -229,6 +238,8 @@ public struct FamilyReplica: Codable, Sendable {
         outbox = values(.outbox, FamilyCloudRecord.self)
         newerVersion = (try? c.decodeIfPresent(Set<String>.self, forKey: .newerVersion)) ?? []
         zoneDeviceKeys = (try? c.decodeIfPresent([UUID: Data].self, forKey: .zoneDeviceKeys)) ?? [:]
+        signers = (try? c.decodeIfPresent([UUID: Data].self, forKey: .signers)) ?? [:]
+        zoneSigningKeys = (try? c.decodeIfPresent([UUID: Data].self, forKey: .zoneSigningKeys)) ?? [:]
         joinRecords = ((try? c.decodeIfPresent([UUID: Lenient<FamilyJoinRequest>].self, forKey: .joinRecords)) ?? [:]).compactMapValues(\.value)
         deletions = (try? c.decodeIfPresent(Set<String>.self, forKey: .deletions)) ?? []
         accounts = (try? c.decodeIfPresent([UUID: String].self, forKey: .accounts)) ?? [:]
@@ -262,17 +273,19 @@ public struct FamilyReplica: Codable, Sendable {
 
     public var publicKey: Data { (try? deviceKey().publicKey) ?? Data() }
 
+    private var identity: Data { FamilyIdentity.of(publicKey: publicKey, signingKey: try? deviceKey().signingPublicKey) }
+
     /// The code a joining phone shows, once it has read the family's device keys.
     public var safetyCode: String? {
         guard phase == .joining, !zoneDeviceKeys.isEmpty else { return nil }
-        return try? FamilySafetyCode.display(for: Array(zoneDeviceKeys.values) + [publicKey])
+        return try? FamilySafetyCode.display(for: FamilyIdentity.all(zoneDeviceKeys, signing: zoneSigningKeys) + [identity])
     }
 
     /// Asks to join: the names sealed to each device the family lists. Needs one sync first.
     public mutating func requestToJoin() throws {
         guard phase == .joining, let details = joinDetails else { throw FamilyReplicaError.notReady("This phone isn't joining a family.") }
         guard !zoneDeviceKeys.isEmpty else { throw FamilyReplicaError.notReady("Inglenook hasn't reached the family yet. Try again in a moment.") }
-        let request = try FamilyJoinRequest.make(deviceID: deviceID, publicKey: publicKey, details: details, to: zoneDeviceKeys)
+        let request = try FamilyJoinRequest.make(deviceID: deviceID, publicKey: publicKey, signingKey: deviceKey().signingPublicKey, details: details, to: zoneDeviceKeys)
         queue(request.cloudRecord)
     }
 
@@ -282,6 +295,7 @@ public struct FamilyReplica: Codable, Sendable {
     public mutating func confirmSafetyCode(_ shown: String) -> Bool {
         guard let code = safetyCode, code == shown else { return false }
         trusted = zoneDeviceKeys
+        signers = zoneSigningKeys
         return true
     }
 
@@ -291,14 +305,15 @@ public struct FamilyReplica: Codable, Sendable {
         let approved = liveDeviceKeys
         return joinRecords.values.compactMap { request in
             guard approved[request.deviceID] == nil, hasTriesLeft(request.deviceID), let details = request.open(with: key, as: deviceID) else { return nil }
-            return FamilyPendingJoin(deviceID: request.deviceID, publicKey: request.publicKey, details: details)
+            return FamilyPendingJoin(deviceID: request.deviceID, publicKey: request.publicKey, signingKey: request.signingKey, details: details)
         }.sorted { $0.details.deviceName < $1.details.deviceName }
     }
 
     /// The whole code for a request, from every approved device's key and the new one. Not public:
     /// the screen shows only part of it (`codeToCompare`).
     func safetyCode(for join: FamilyPendingJoin) -> String? {
-        try? FamilySafetyCode.display(for: Array(liveDeviceKeys.values) + [join.publicKey])
+        try? FamilySafetyCode.display(for: FamilyIdentity.all(liveDeviceKeys, signing: liveSigningKeys)
+                                      + [FamilyIdentity.of(publicKey: join.publicKey, signingKey: join.signingKey)])
     }
 
     /// Approves a joining device, once both people have compared the code. Any approved device may.
@@ -312,7 +327,7 @@ public struct FamilyReplica: Codable, Sendable {
         if case .refused(let reason) = decision { throw FamilyReplicaError.refused(reason) }
         try checkTyped(typed, for: join)
         let device = FamilyDevice(id: join.deviceID, name: Self.clipped(join.details.deviceName, FamilyDevice.maxNameLength), publicKey: join.publicKey,
-                                  account: joinCreators[join.deviceID])
+                                  signingKey: join.signingKey, account: joinCreators[join.deviceID])
         var member: FamilyMember
         switch approval {
         case .newAdult(let colour):
@@ -331,7 +346,7 @@ public struct FamilyReplica: Codable, Sendable {
         write(.member(member), now: now)
         queue(Self.cloudRecord(try key.wrap(forDevice: device.id, publicKey: device.publicKey, by: deviceKey(), senderDeviceID: deviceID)))
         if isOrganiser, vouchedEpoch == key.epoch { vouched.insert(device.id) }
-        queue(FamilyDeviceKeyRecord(deviceID: device.id, publicKey: device.publicKey).cloudRecord)
+        queue(FamilyDeviceKeyRecord(deviceID: device.id, publicKey: device.publicKey, signingKey: device.signingKey).cloudRecord)
         deletions.insert(FamilyJoinRequest.recordName(join.deviceID))
         joinRecords[join.deviceID] = nil
         recomputeTrust()
@@ -629,6 +644,7 @@ public struct FamilyReplica: Codable, Sendable {
         if phase == .member { guard names.contains(own) || outbox[own] != nil else { return false } }
         spaceGoneSince = nil
         zoneDeviceKeys = [:]
+        zoneSigningKeys = [:]
         joinRecords = [:]
         for name in entries.keys where !names.contains(name) { forgetServerCopy(name) }
         return true
@@ -670,7 +686,10 @@ public struct FamilyReplica: Codable, Sendable {
         let before = seenSelf ? Set(trusted.keys) : []
         let adultsBefore = seenSelf ? Set(adults.map(\.id)) : [], keyBefore = aiKeyID
         for name in changes.deletions {
-            if name.hasPrefix("device."), let id = UUID(uuidString: String(name.dropFirst("device.".count))) { zoneDeviceKeys[id] = nil }
+            if name.hasPrefix("device."), let id = UUID(uuidString: String(name.dropFirst("device.".count))) {
+                zoneDeviceKeys[id] = nil
+                zoneSigningKeys[id] = nil
+            }
             if name.hasPrefix("join."), let id = UUID(uuidString: String(name.dropFirst("join.".count))) { joinRecords[id] = nil }
             held[name] = nil
             heldKeys[name] = nil
@@ -682,6 +701,7 @@ public struct FamilyReplica: Codable, Sendable {
                 if let value = try? FamilyJSON.decoder.decode(FamilyDeviceKeyRecord.self, from: record.payload),
                    value.publicKey.count == FamilyDevice.publicKeyLength {
                     zoneDeviceKeys[value.deviceID] = value.publicKey
+                    zoneSigningKeys[value.deviceID] = value.signingKey
                 }
             case .joinRequest:
                 if let value = try? FamilyJSON.decoder.decode(FamilyJoinRequest.self, from: record.payload) {
@@ -703,7 +723,13 @@ public struct FamilyReplica: Codable, Sendable {
             }
         }
         openKeys()
-        for record in changes.records where record.type == .item { ingestItem(record) }
+        // The members first: they say whose signature is whose.
+        let items = changes.records.filter { $0.type == .item }, isMember = { (record: FamilyCloudRecord) in record.name.hasPrefix("member.") }
+        for record in items where isMember(record) { ingestItem(record) }
+        recomputeTrust()
+        guard phase != .ended(FamilyRules.removedNotice) else { return }
+        for record in items where !isMember(record) { ingestItem(record) }
+        retryHeld()
         recomputeTrust()
         // A key from a device the members have only now listed.
         openKeys()
@@ -769,6 +795,14 @@ public struct FamilyReplica: Codable, Sendable {
         }
     }
 
+    /// Looks again at what is held for want of its signer, now that the members are in.
+    mutating func retryHeld() {
+        let current = epoch
+        recomputeTrust()
+        for record in held.values.sorted(by: { $0.name < $1.name })
+        where !newerVersion.contains(record.name) && (try? FamilyKey.epoch(of: record.payload)) == current { ingestItem(record) }
+    }
+
     /// Opens one item and settles it against this phone's copy. Only items sealed with the current key
     /// are taken in. One sealed with a key since replaced was written before the change, or by a device
     /// that has been left out, so it is held until whoever wrote it seals it again, as each phone does
@@ -791,9 +825,19 @@ public struct FamilyReplica: Codable, Sendable {
             }
             return
         }
-        let incoming: FamilyRecord
+        let incoming: FamilyRecord, signed: FamilySignedRecord
         do {
-            incoming = try FamilyRecord.decode(plain)
+            signed = try FamilySignedRecord(reading: plain)
+            // Looked at before it is read, so a forged one can't pass as a newer version's.
+            if let signer = signingKey(of: signed.signer), !signed.isSigned(named: name, with: signer) { throw FamilySignedRecord.Problem.unsigned }
+            incoming = try FamilyRecord.decode(signed.record)
+        } catch FamilySignedRecord.Problem.unsigned {
+            refuseForged(record)
+            return
+        } catch FamilySignedRecord.Problem.newer {
+            held[name] = record
+            newerVersion.insert(name)
+            return
         } catch FamilyModelError.unsupportedVersion, FamilyModelError.unknownKind {
             held[name] = record
             newerVersion.insert(name)
@@ -803,6 +847,15 @@ public struct FamilyReplica: Codable, Sendable {
             return
         }
         guard incoming.name == name else { return }
+        switch check(signed, incoming) {
+        case .good: break
+        case .wait:
+            held[name] = record
+            return
+        case .forged:
+            refuseForged(record, incoming: incoming)
+            return
+        }
         if settingFromAChild(incoming) {
             keepSetting(over: incoming, record: record)
             return
@@ -827,7 +880,8 @@ public struct FamilyReplica: Codable, Sendable {
             local.pending = true
             entries[name] = local
         } else {
-            entries[name] = Entry(record: incoming, serverTag: record.tag, pending: false, sealedEpoch: boxEpoch)
+            entries[name] = Entry(record: incoming, serverTag: record.tag, pending: false, sealedEpoch: boxEpoch,
+                                  signature: FamilySignatureKept(signed, of: incoming))
         }
     }
 
@@ -870,6 +924,7 @@ public struct FamilyReplica: Codable, Sendable {
         if seenSelf { removedDevices.formUnion(Set(trusted.keys).subtracting(live.keys)) }
         seenSelf = true
         trusted = live
+        learnSigners()
     }
 
     // MARK: Pushing
@@ -911,7 +966,7 @@ public struct FamilyReplica: Codable, Sendable {
     func outgoingItems() throws -> [(record: FamilyCloudRecord, stamp: FamilyMerge.Stamp)] {
         guard let key = currentKey else { return [] }
         return try entries.filter { mustSend($0.key, $0.value) }.sorted { $0.key < $1.key }.map { name, entry in
-            let box = try key.seal(entry.record.encoded(), recordName: name, recordType: Self.itemType)
+            let box = try key.seal(signed(entry), recordName: name, recordType: Self.itemType)
             return (FamilyCloudRecord(name: name, type: .item, payload: box, tag: entry.serverTag), entry.record.stamp)
         }
     }
@@ -953,6 +1008,12 @@ public struct FamilyReplica: Codable, Sendable {
         for member in members where member.role == .adult {
             for device in member.devices where !removedDevices.contains(device.id) { result[device.id] = device.publicKey }
         }
+        return result
+    }
+
+    var liveSigningKeys: [UUID: Data] {
+        var result: [UUID: Data] = [:]
+        for id in liveDeviceKeys.keys { result[id] = signingKey(of: id) }
         return result
     }
 
