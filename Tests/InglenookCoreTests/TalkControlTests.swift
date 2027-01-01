@@ -121,7 +121,7 @@ import Testing
         #expect(try Self.source("Shared/Views/ConversationHome.swift").contains("HomeTalkBar(isHome: true"))
         // One round each tab's pages, and Home's own. A page inside one never has a second.
         let app = try Self.source("Shared/InglenookApp.swift")
-        #expect(app.components(separatedBy: ".asksFromHere()").count == 4)
+        #expect(app.components(separatedBy: ".asksFromHere()").count == 5)
         for file in try RepositoryRulesTests.swiftFiles(in: ["Shared/Views"]) { #expect(!file.source.contains(".asksFromHere()"), "\(file.path)") }
         // Beside the pages and not over them, so the end of a short page is never under it.
         let bar = try Self.source("Shared/Views/AskFromHere.swift")

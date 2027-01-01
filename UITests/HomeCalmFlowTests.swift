@@ -192,8 +192,8 @@ extension FlowTests {
         XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
         snap("Home for a new person")
 
-        openFamily()
-        for id in ["meals", "money"] { XCTAssertTrue(find(app.buttons["family-\(id)"].firstMatch), "Family has no \(id): its places are always there.") }
+        openFront("Everyday")
+        for id in ["meals", "money"] { XCTAssertTrue(find(app.buttons["place-\(id)"].firstMatch), "Everyday has no \(id): its places are always there.") }
         openPage("extraSupport", typing: "extra")
         snap("Something not chosen, found in Family")
         // A source, by an ordinary word.

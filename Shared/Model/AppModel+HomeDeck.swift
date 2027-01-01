@@ -87,7 +87,8 @@ extension AppModel {
             layout.choice(for: id) != .never && (layout.choice(for: id) == .always || use.uses(anyOf: Self.areas(of: id)))
         }
         let hasProblem = saveProblem != nil || openedPreviousVault || !vault.unreadNames.isEmpty
-        return HomeJudge.choose(cards, choices: layout, leans: vault.homeHabits.leans(at: homeTime(now: today.now), mode: homeLearning), said: said,
+        // What matters most has a place of its own, so its card isn't said twice.
+        return HomeJudge.choose(cards.filter { !layout.isSaidByAPick($0) }, choices: layout, leans: vault.homeHabits.leans(at: homeTime(now: today.now), mode: homeLearning), said: said,
                                 taken: taken + (hasProblem ? 1 : 0), moment: today.moment, now: today.now, after: before)
     }
 
@@ -115,7 +116,7 @@ extension AppModel {
     /// Whether a part has a card to draw with nothing in it. The rest draw nothing until there is something.
     private func homeCanShow(_ part: HomePart) -> Bool { part.feature != nil || part == .toDos }
 
-    /// The parts with something to say. One that isn't here is in Family, unless it was asked for.
+    /// The parts with something to say. One that isn't here is on its own page, unless it was asked for.
     private func partCards(_ today: HomeToday) -> [HomeCard] {
         let now = today.now, calendar = Calendar.current
         var cards: [HomeCard] = []

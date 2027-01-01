@@ -588,7 +588,7 @@ struct DishEditor: View {
                     .accessibilityLabel("Dish name")
             } footer: {
                 FooterText(recipes.isEmpty
-                    ? "A note buys nothing. Add recipes in Family, Meals, Recipes."
+                    ? "A note buys nothing. Add recipes in Everyday, Recipes."
                     : "A note, such as Takeaway, buys nothing.")
             }
             .lookRows()

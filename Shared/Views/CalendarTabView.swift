@@ -57,6 +57,7 @@ struct CalendarTabView: View {
             #endif
             .solidHeader()
             .settingsWithinReach()
+            .yourFaceInBar()
             .toolbar {
                 // The way back from another day, in words, only while one is on show.
                 if calendarOn, let day, !Calendar.current.isDateInToday(day) {

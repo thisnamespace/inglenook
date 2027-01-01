@@ -3791,7 +3791,7 @@ final class AppModel {
     private func pastedSummary(_ action: ProposedAction) -> Result<String, PastedRefusal> {
         switch action.tool {
         case "photos.delete", "photos.find":
-            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Tidy up in Family"))
+            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Tidy up in Everyday"))
         default:
             return summary(for: action, askedBy: "Claude's answer")
         }

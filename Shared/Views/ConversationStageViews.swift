@@ -97,7 +97,7 @@ struct StageContent: View {
     var body: some View {
         // Home's header is the colour of its picture, which it sets itself.
         // The other pages say their names in the bar, beside the way back.
-        if view == .today { HomeDayView(show: show) } else { others.environment(\.titlesStayInBar, true).solidHeader() }
+        if view == .today { HomeDayView(show: show) } else { others.solidHeader() }
     }
 
     @ViewBuilder private var others: some View {

@@ -75,15 +75,14 @@ import Testing
         #expect(home.components(separatedBy: "door.startAgain()").count == 2)
     }
 
-    /// A large title over a search that is always in view has two heights, and iOS goes between them. And a page pushed as
-    /// Family appears takes its title's size from a page that hasn't settled its own, unless it is told.
-    @Test func familysTitleHasOneSizeAndItsPagesKeepTheirs() throws {
-        let family = try OutsideClearingSourceTests.source("Shared/Views/FamilyTabView.swift")
-        #expect(!family.contains("TitleDisplayMode(.large)") && family.contains(".navigationBarTitleDisplayMode(.inline)"))
-        for file in ["FamilyTabView", "SettingsFront"] {
-            #expect(try OutsideClearingSourceTests.source("Shared/Views/\(file).swift").contains(".environment(\\.pushesLargeTitles, true)"), "\(file)")
-        }
-        for file in ["GroceryViews", "MealWeekViews", "HouseViews", "MoneyView", "HealthHomeView", "StoriesViews", "TidyUpView"] {
+    /// A large title over a search that is always in view has two heights, and iOS goes between them. And a large one on a
+    /// pushed page left the top of an iPhone empty, so every page's is in the bar.
+    @Test func everyTitleHasOneSize() throws {
+        let tabs = try OutsideClearingSourceTests.source("Shared/Views/FamilyTabView.swift")
+        #expect(!tabs.contains("TitleDisplayMode(.large)") && tabs.contains(".navigationBarTitleDisplayMode(.inline)"))
+        let pushed = try OutsideClearingSourceTests.source("Shared/Views/EmptyState.swift").components(separatedBy: "struct PushedTitle").last ?? ""
+        #expect(pushed.contains(".navigationBarTitleDisplayMode(.inline)") && !pushed.contains(".large"))
+        for file in ["GroceryViews", "MealWeekViews", "HouseViews", "MoneyView", "FoodTrackingView", "StoriesViews", "TidyUpView"] {
             #expect(try OutsideClearingSourceTests.source("Shared/Views/\(file).swift").contains(".pushedTitle("), "\(file)")
         }
     }

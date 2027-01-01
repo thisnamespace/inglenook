@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// Opens a page inside Calendar, Family, Settings or You as the app starts, since a screenshot can't tap. Only
+/// Opens a page inside Calendar, Everyday, Family, Settings or You as the app starts, since a screenshot can't tap. Only
 /// with "-InglenookUITestMode -InglenookOpenSettings <name>", in the throwaway vault a UI test
 /// runs with (rule 7). They were all in Settings once, so the names say so, and each opens where the page is now
 /// (`place`). The names:
@@ -12,7 +12,7 @@ import SwiftUI
 /// - `people`, `addperson`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
-/// - `healthhome` (Health in Family), `tidyup`, `person` (Percy's page, or the first person's), `yourhealth`
+/// - `foodtracking` (or `healthhome` as it was), `matters` (What matters most), `tidyup`, `person` (Percy's page, or the first person's), `yourhealth`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Percy's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`), `clothes`, `stillfits`, `storedclothes`, `ways`, `way` (the first) and `newway` (with "-InglenookSeedWays", see `WaysSeed`). Use with "-InglenookSeedBoard" and
@@ -28,7 +28,7 @@ enum SettingsScreen: Hashable {
     case brain, connections, skills
     case sent, knows, done, madeByAI
     case keep, help, device, screens, privacy
-    case health, tidyUp, person, yourHealth
+    case health, matters, tidyUp, person, yourHealth
     case people, addPerson, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
@@ -128,7 +128,8 @@ enum SettingsScreen: Hashable {
         case "device": self = .device
         case "screens": self = .screens
         case "privacy": self = .privacy
-        case "healthhome": self = .health
+        case "healthhome", "foodtracking": self = .health
+        case "matters": self = .matters
         case "tidyup": self = .tidyUp
         case "person": self = .person
         case "yourhealth": self = .yourHealth
@@ -318,13 +319,16 @@ enum SettingsScreen: Hashable {
         switch self {
         case .weekNames: .calendar
         case .device, .briefing, .travel, .ways, .way, .newWay, .support, .voice, .look, .editHome, .evenings, .newsHeadlines, .thenPlay,
-             .nextWeek, .nextWeekAsk, .nextWeekOffers, .nextWeekHard, .yourHealth: .you
+             .nextWeek, .nextWeekAsk, .nextWeekOffers, .nextWeekHard, .yourHealth, .matters: .you
         case .brain, .connections, .skills, .sent, .knows, .done, .madeByAI, .keep, .help, .screens, .privacy, .people, .addPerson, .source, .visitors, .visitor,
              .onlyMe, .shield, .webSearch, .devices, .family, .familyKey, .dockedBoard, .outsidePlaces, .spending, .spendingLimits, .spendingDay,
              .modelSizes, .sizeCheck, .everyModel, .emails, .emailsFound, .companyLogosSites, .bundledLogos, .whatIUse, .switchOnSeveral, .calendarsAndLists, .homePlace,
              .homeLinkNext, .spokenAtHome, .fromHome, .fromHomeRead, .fromHomeChange, .homePeople,
              .familyChats, .familyChat, .familyChatOption, .familyChatStart, .familyChatAbout: .settings
         case .deletedEvents, .deletedEvent: .settings
+        case .health, .tidyUp, .checkIns, .meals, .bills, .chores, .addByVoice, .house, .laundry, .replace, .bins, .takeTurns, .clothes, .stillFits, .storedClothes,
+             .stepsTogether, .workouts, .savings, .money, .statement, .savePayments, .spent, .placeLook, .otherLogos, .mailDates, .mailCleanUp,
+             .whatToEat, .favourites, .pasteList, .cookeryBook, .weekShop: .everyday
         default: .family
         }
     }
@@ -347,7 +351,8 @@ enum SettingsScreen: Hashable {
             #else
             EmptyView()
             #endif
-        case .health: HealthHomeView()
+        case .matters: WhatMattersView()
+        case .health: FoodTrackingView()
         case .tidyUp: TidyUpView()
         case .person: FirstPersonScreen()
         case .yourHealth: YourHealthView()

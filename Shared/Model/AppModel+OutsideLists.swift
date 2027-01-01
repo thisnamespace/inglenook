@@ -52,7 +52,7 @@ extension AppModel {
         do {
             open = try await sources.openListItems(listID: entry.listID)
         } catch {
-            outsideListNotes[key] = "The \(entry.name) list couldn't be read, so nothing was changed. Pick the list again in Family, Shopping list, Add by voice."
+            outsideListNotes[key] = "The \(entry.name) list couldn't be read, so nothing was changed. Pick the list again in Everyday, Shopping list, Add by voice."
             return
         }
         // The vault may have locked, or the list been changed, while Reminders was read.
@@ -179,7 +179,7 @@ extension AppModel {
     private func syncHomeAssistantList(_ entry: OutsideList) async {
         let key = entry.kind.rawValue
         guard homeAssistantReady, HomeAssistantToDo.isList(entry.listID) else {
-            outsideListNotes[key] = "Home Assistant isn't connected. Connect it in Family, Shopping list, Add by voice."
+            outsideListNotes[key] = "Home Assistant isn't connected. Connect it in Everyday, Shopping list, Add by voice."
             return
         }
         var sent = 0

@@ -296,7 +296,7 @@ struct WorkoutDraftView: View {
         Form {
             if hasStarted {
                 Section {
-                    NoticeRow("Your plan has started. It's in Family, Health, Home workouts.", kind: .done)
+                    NoticeRow("Your plan has started. It's in Everyday, Home workouts.", kind: .done)
                     NavigationLink("Open it") { WorkoutsView() }
                 }
                 .lookRows()

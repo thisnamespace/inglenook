@@ -96,7 +96,7 @@ private struct FamilySettingSection: View {
             Button("Use the family's") { model.useFamilySetting(key) }
             shareButton("Make this phone's the family's")
         case .offered:
-            NoticeRow("Using it only fills in the address on this phone. It connects nothing: you still add a token of your own in Family, Shopping list, Add by voice.")
+            NoticeRow("Using it only fills in the address on this phone. It connects nothing: you still add a token of your own in Everyday, Shopping list, Add by voice.")
             Button("Use this address") { problem = model.takeFamilyHomeAddress() }
             if model.vault.hasSetting(key) { shareButton("Make this phone's the family's") }
         }

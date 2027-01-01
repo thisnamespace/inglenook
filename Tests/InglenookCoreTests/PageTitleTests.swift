@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-/// A page is called what the row that opened it says. The rows of the search in Family and in Settings, and the places in
-/// Family, are named by `SettingsPlace` and `FamilyPlace`, so their pages are checked against those, read from the source.
+/// A page is called what the row that opened it says. The rows of the search, and the features in Everyday
+/// and Family, are named by `SettingsPlace` and `FeaturePlace`, so their pages are checked against those, read from the source.
 @Suite("A page has its row's name")
 struct PageTitleTests {
     /// Each case and the view it opens, from a `page` switch: "case .bills: BillsView()".
@@ -43,11 +43,11 @@ struct PageTitleTests {
         try #require(parts.count == 3, "The two lists of pages have moved: read them where they are now")
         let family = Self.pages(in: parts[1].components(separatedBy: "\n    }\n").first ?? "")
         let settings = Self.pages(in: parts[2].components(separatedBy: "\n    }\n").first ?? "")
-        #expect(family.count == FamilyPlace.allCases.count)
+        #expect(family.count == FeaturePlace.allCases.count)
         #expect(settings.count == SettingsPlace.allCases.filter { !$0.isASheet }.count)
         for (name, view) in family {
-            let place = try #require(FamilyPlace(rawValue: name))
-            let named = Self.titles(of: view, in: files).contains { $0.contains("\"\(place.title)\"") }
+            let place = try #require(FeaturePlace(rawValue: name))
+            let named = Self.titles(of: view, in: files).contains { $0.contains("\"\(place.title)\"") || $0.contains("SettingsPlace.\(name).title") }
             #expect(named, "\(view) isn't called \(place.title)")
         }
         for (name, view) in settings {

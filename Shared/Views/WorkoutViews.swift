@@ -2,7 +2,7 @@ import Charts
 import InglenookCore
 import SwiftUI
 
-// Home workouts (agreed 1 Jan 2027), in Family, Health: what comes next, the plan, how each exercise is going, the
+// Home workouts (agreed 1 Jan 2027), in Everyday: what comes next, the plan, how each exercise is going, the
 // reminders, and what it is made from. Setting one up is in `WorkoutSetUpViews.swift`, and doing one in
 // `WorkoutSessionView.swift`. For one adult, on this device only.
 

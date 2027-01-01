@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// Family, Meals: one meal week and one recipe book shared with the family, off until each adult
+/// Everyday, Meals: one meal week and one recipe book shared with the family, off until each adult
 /// switches it on. Allergies, portions and prices stay on each phone.
 struct FamilyMealsChoiceSection: View {
     @Environment(AppModel.self) private var model

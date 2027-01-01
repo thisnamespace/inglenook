@@ -99,7 +99,7 @@ import Testing
     @Test func theCardSaysWhereStarsAreSet() throws {
         let chore = try build(["title": "Feed the cat", "person": "Sam", "repeats": "daily", "due": "2026-12-28"])
         #expect(chore.sentence(calendar: Self.calendar) == "Add a chore for Sam: Feed the cat, every day from Mon 28 Dec.")
-        #expect(chore.sentence(collectsStars: true, calendar: Self.calendar).hasSuffix("Family, To do, Chore stars changes that."))
+        #expect(chore.sentence(collectsStars: true, calendar: Self.calendar).hasSuffix("Family, Chore stars changes that."))
     }
 
     /// A brain may suggest a chore's stars, 1 to 5 (Michael, 27 Dec 2026). No list is declared, so a
@@ -133,7 +133,7 @@ import Testing
     @Test func theCardSaysTheSuggestedStars() throws {
         let chore = try build(["title": "Hoover the stairs", "person": "Sam", "repeats": "weekly", "due": "2026-12-28", "stars": "3"])
         #expect(chore.sentence(collectsStars: true, calendar: Self.calendar)
-            == "Add a chore for Sam: Hoover the stairs, every week from Mon 28 Dec. It earns 3 stars. Family, To do, Chore stars changes that.")
+            == "Add a chore for Sam: Hoover the stairs, every week from Mon 28 Dec. It earns 3 stars. Family, Chore stars changes that.")
         #expect(chore.sentence(collectsStars: false, calendar: Self.calendar) == "Add a chore for Sam: Hoover the stairs, every week from Mon 28 Dec.")
     }
 
