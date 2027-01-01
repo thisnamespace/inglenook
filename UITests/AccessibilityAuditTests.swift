@@ -3376,6 +3376,8 @@ final class AccessibilityAuditTests: XCTestCase {
         ("An answer", "You asked: Is there anything to buy", 60), ("An answer", "You asked: What's on this week?", 50),
         ("Brain, with a model chosen", "Your key", 40), ("Brain, with AI costs", "Your key", 40),
         ("Brain, on the family's key", "Your key", 40),
+        // Black on a card, in a switch's row.
+        ("Sit with me, setting up", "Ask if I'm still on it every", 48),
         // Two short words in muted ink on a card, in a row 716 points wide.
         ("Automations", "None yet.", 50),
         // The same row of the same day, on every home it is on.
@@ -3435,6 +3437,11 @@ final class AccessibilityAuditTests: XCTestCase {
         // The letter on a person's disc in a day of Calendar, one of them alone and 26 points across. It is black on their pale
         // colour, 15 to 1 on each of the six, and its name is beside it. "P" was reported and no other letter (31 Dec 2026).
         if issue.auditType == .contrast, ["Calendar, a week", "Calendar, a day"].contains(screen), label.count == 1, (25...28).contains(height) { return true }
+        // What you asked, in one bubble on every screen that has a conversation: black on its wash, which `LookTests` holds
+        // to 4.5 to 1. It was reported for eight different questions, each on an iPad and never on an iPhone.
+        if issue.auditType == .contrast, label.hasPrefix("You asked: "), height >= 48 { return true }
+        // The letter drawn where there is no picture, in tile ink on its wash, 7.7 to 1, in a square of 40 points.
+        if issue.auditType == .contrast, ["A collection as a table", "What a shelf showed"].contains(screen), label.count == 1, (38...42).contains(height) { return true }
         if issue.auditType == .textClipped, screen == "Calendar, a day, large text", weekStripDays.contains(label), height >= 37 { return true }
         return known.contains { $0.screen == screen && label.hasPrefix($0.startsWith) && height >= $0.height }
     }
@@ -3460,7 +3467,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func auditOnceThrough(_ app: XCUIApplication, _ screen: String, for types: XCUIAccessibilityAuditType,
                                   only: ((String) -> Bool)?) throws -> [String] {
-        var found: [String] = []
+        var found: [String] = [], headings = 0
         let isLarge = app.launchArguments.contains("UICTContentSizeCategoryAccessibilityXL")
         try app.performAccessibilityAudit(for: types) { issue in
             // A list can reflow while the audit runs, so the element an issue points at may be gone.
@@ -3502,6 +3509,12 @@ final class AccessibilityAuditTests: XCTestCase {
                 if self.underAskBar(element, in: app) || self.underFootBar(element, in: app) { return true }
             }
             if issue.element == nil, issue.auditType == .elementDetection || issue.auditType == .textClipped { return true }
+            // The table's six headings that sort, which iOS draws and sizes: one finding each, with nothing to point at.
+            if issue.element == nil, issue.auditType == .hitRegion, ["A collection as a table", "What a shelf showed", "What a catalogue showed"].contains(screen),
+               headings < 6 {
+                headings += 1
+                return true
+            }
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
             // the screenshot and reports low contrast with no element to point at.
             if issue.element == nil, issue.auditType == .contrast { return true }

@@ -301,7 +301,9 @@ final class FlowTests: FlowTestCase {
         let back = app.buttons["today.back"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5), "Another week has no way back to today.")
         open("Today")
-        XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Day has no week strip.")
+        // The week after, Monday to Sunday, so today isn't in it.
+        let days = app.buttons.matching(NSPredicate(format: "identifier MATCHES 'day-[0-9]+'"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5), "Day has no week strip.")
         XCTAssertTrue(back.exists, "Day forgot the week that was on show.")
         if control.exists { XCTAssertEqual(control.frame.minY, top, accuracy: 1, "Day, Week and Everyone moves as Day opens.") }
         back.tap()

@@ -310,7 +310,12 @@ class FlowTestCase: XCTestCase {
         let day = app.buttons["day-\(daysFromNow)"].firstMatch
         // The strip is Monday to Sunday, so late in a week the day may be in the one after, a swipe away.
         let today = app.buttons["day-0"].firstMatch
-        if findAbove(today, swipes: 4), !day.exists, daysFromNow > 0 { today.swipeLeft() }
+        if findAbove(today, swipes: 4), !day.exists, daysFromNow > 0 {
+            // Across the strip, as a finger goes. A swipe on the day alone is no wider than it, which turns no page.
+            let across = today.frame.midY / app.frame.height
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: across))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: across)))
+        }
         XCTAssertTrue(findAbove(day, swipes: 4), "The week strip has no day \(daysFromNow) from now.", file: file, line: line)
         day.tap()
     }

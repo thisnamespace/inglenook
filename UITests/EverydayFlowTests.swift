@@ -102,7 +102,11 @@ extension FlowTests {
         }
         app.navigationBars.buttons["Take it out"].firstMatch.tap()
         XCTAssertTrue(text(containing: why).waitForNonExistence(timeout: 5), "The picture is still there.")
-        XCTAssertFalse(app.buttons["ask-send"].firstMatch.isEnabled, "There is something left to send.")
+        // The sheet came up over the day, before the conversation could be opened.
+        let send = app.buttons["ask-send"].firstMatch
+        if !send.waitForExistence(timeout: 2) { open("Ask") }
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "The conversation has no Send.")
+        XCTAssertFalse(send.isEnabled, "There is something left to send.")
     }
 
     /// An adult is told of a person and a page before either goes. Don't send keeps the picture by the box, and only

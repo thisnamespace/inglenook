@@ -42,10 +42,8 @@ struct ConversationHomeView: View {
     @State private var follower = StageFollower()
     /// The last answered turn the stage has followed, so each answer moves it once.
     @State private var followed: UUID?
-    /// Narrow: whether the stage is open over the conversation.
+    /// Narrow, or at the largest text sizes: whether the stage is the one on show, and not the conversation.
     @State private var stageOpen = false
-    /// At the largest text sizes, whether the stage is the one on show.
-    @State private var showsStage = false
     /// Whether the day or the conversation comes first has been chosen for this visit.
     @State private var opened = false
     /// How many times the Home tab was tapped while Home was showing.
@@ -65,9 +63,7 @@ struct ConversationHomeView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if typeSize.isAccessibilitySize {
-                oneAtATime
-            } else if isWide(proxy.size.width) {
+            if !typeSize.isAccessibilitySize, isWide(proxy.size.width) {
                 HStack(spacing: 0) {
                     stage
                     // From under the tabs down: iOS draws them over both sides, and a line through them cut them in two.
@@ -124,7 +120,6 @@ struct ConversationHomeView: View {
         opened = true
         let day = model.askDraft.isEmpty && !isWanted
         stageOpen = day
-        showsStage = day
     }
 
     /// Test mode only: a screenshot that asked for the stage keeps it when the seeded thread arrives.
@@ -180,17 +175,17 @@ struct ConversationHomeView: View {
 
     private func showDay() {
         stageOpen = true
-        showsStage = true
     }
 
     private func showConversation() {
         model.showsAwayAnswer = false
         model.sawAwayAnswers()
         stageOpen = false
-        showsStage = false
     }
 
-    /// An iPhone: the day with its bar, or the conversation with the day as a strip over it.
+    /// An iPhone: the day with its bar, or the conversation with the day as a strip over it. The largest text sizes are the
+    /// same with no strip, and in the same place, so a change of text size doesn't build the conversation again and close
+    /// a sheet that is open over it.
     /// One at a time, and not one behind the other: VoiceOver could reach what was covered (audit, 29 Dec
     /// 2026), and two of them would both take what the microphone heard. The model holds the thread and
     /// the question being typed, so nothing is lost by going between them.
@@ -201,7 +196,7 @@ struct ConversationHomeView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             } else {
                 // An everyday conversation has nothing of the day's to show, so the strip is folded away.
-                conversation(isAlone: true, strip: model.exchanges.last?.everyday == nil)
+                conversation(isAlone: true, strip: !typeSize.isAccessibilitySize && model.exchanges.last?.everyday == nil)
             }
         }
         .animation(.snappy, value: stageOpen)
@@ -217,17 +212,6 @@ struct ConversationHomeView: View {
             HomeTalkBar(isHome: true, openConversation: openConversation)
         }
         .environment(\.conversationIsBeside, false)
-    }
-
-    /// The largest text sizes: one at a time, with Back between them and no strip.
-    private var oneAtATime: some View {
-        Group {
-            if showsStage {
-                day { showsStage = false }
-            } else {
-                conversation(isAlone: true)
-            }
-        }
     }
 
     /// Moves the stage for a new answer, unless your own tap holds it (`StageFollower`).
@@ -259,7 +243,6 @@ struct ConversationHomeView: View {
         seedApplied = true
         if let open = ConversationHome.stageOpenAsked {
             stageOpen = open
-            showsStage = open
         }
         if let name = ConversationHome.stageAsked,
            let view = StagePicker.view(named: name, in: directory, now: Date(), calendar: .current) {
