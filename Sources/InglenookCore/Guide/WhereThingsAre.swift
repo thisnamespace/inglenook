@@ -71,7 +71,7 @@ public enum FeaturePlace: String, CaseIterable, Sendable, Hashable, Identifiable
     case house, bills, money, tidyUp
     case workouts, healthPlan, steps, food
     case daysOut, crafts, stars, aims
-    case stories, storyFriends, gifts, collections, firsts, books
+    case storyFriends, stories, gifts, collections, firsts, books
 
     public var id: String { rawValue }
 
@@ -93,8 +93,8 @@ public enum FeaturePlace: String, CaseIterable, Sendable, Hashable, Identifiable
         case .crafts: "Things to make"
         case .stars: "Chore stars"
         case .aims: "Family aims"
-        case .stories: "Stories"
-        case .storyFriends: "Story friends"
+        case .stories: "Memories"
+        case .storyFriends: "Bedtime stories"
         case .gifts: "Gift ideas"
         case .collections: "Collections"
         case .firsts: "Firsts and questions"
@@ -134,8 +134,8 @@ public enum FeaturePlace: String, CaseIterable, Sendable, Hashable, Identifiable
         case .crafts: "Ideas for what you have at home."
         case .stars: HouseFeature.chores.line
         case .aims: "Something you are all doing together."
-        case .stories: "Your family's stories, a chapter at a time."
-        case .storyFriends: "Characters your children make up, and their stories."
+        case .stories: "Your family's own story, a chapter at a time."
+        case .storyFriends: "Make up a story together, with characters they invent."
         case .gifts: HouseFeature.gifts.line
         case .collections: HouseFeature.collections.line
         case .firsts: "Children's firsts, and what to ask the doctor."
@@ -168,7 +168,7 @@ public enum FeaturePlace: String, CaseIterable, Sendable, Hashable, Identifiable
         case .toDo: "todo tasks task reminders reminder chores chore jobs"
         case .workouts: "health exercise strength weights gym training dumbbells fitness"
         case .food: "health calories photos tracking vitamins diet fibre"
-        case .storyFriends: "characters bedtime tale draw"
+        case .storyFriends: "story stories friends characters tale tales book books draw made up"
         case .tidyUp: "clean photos pictures duplicates screenshots blurry newsletters inbox find a photo dates in your email"
         default: ""
         }

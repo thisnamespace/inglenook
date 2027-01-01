@@ -46,7 +46,7 @@ struct PersonPage: View {
                 }
                 if isYou {
                     if model.mayKeepStories, !stories(person).isEmpty {
-                        NavigationLink { PersonMomentsPage(person: person) } label: { PlaceRow("Stories", systemImage: "book.pages") }
+                        NavigationLink { PersonMomentsPage(person: person) } label: { PlaceRow("Memories", systemImage: "book.pages") }
                             .accessibilityIdentifier("person-stories")
                     }
                     NavigationLink { BooksView() } label: {
@@ -101,7 +101,7 @@ struct PersonPage: View {
             .accessibilityIdentifier("person-clothes")
         }
         if model.mayKeepFirsts {
-            NavigationLink { PersonMomentsPage(person: child) } label: { PlaceRow("Firsts and stories", systemImage: "flag") }
+            NavigationLink { PersonMomentsPage(person: child) } label: { PlaceRow("Firsts and memories", systemImage: "flag") }
                 .accessibilityIdentifier("person-firsts")
             let waiting = model.vault.firsts.waiting().filter { $0.childID == nil || $0.childID == child.id }.count
             NavigationLink { QuestionsView(who: nil) } label: {
@@ -295,13 +295,13 @@ private struct PersonMomentsPage: View {
                 if stories.isEmpty { Text("No stories yet").foregroundStyle(Brand.inkMuted) }
                 ForEach(stories) { story in NavigationLink(story.title) { StoryView(storyID: story.id) } }
             } header: {
-                SectionHeader("Stories")
+                SectionHeader("Memories")
             } footer: {
-                FooterText("Start one in Family, Stories.")
+                FooterText("Start one in Family, Memories.")
             }
             .lookRows()
         }
-        .pushedTitle(person.stage == .child ? "Firsts and stories" : "Stories")
+        .pushedTitle(person.stage == .child ? "Firsts and memories" : "Memories")
         .lookPage()
     }
 }

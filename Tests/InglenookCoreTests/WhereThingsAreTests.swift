@@ -14,7 +14,7 @@ struct WhereThingsAreTests {
             ["To do", "Shopping list", "Meals", "Recipes"], ["The house", "Bills and renewals", "Money", "Tidy up"],
             ["Home workouts", "Health plan", "Steps and standing", "Food tracking"],
             ["Days out", "Things to make", "Chore stars", "Family aims"],
-            ["Stories", "Story friends", "Gift ideas", "Collections", "Firsts and questions", "My books"]
+            ["Bedtime stories", "Memories", "Gift ideas", "Collections", "Firsts and questions", "My books"]
         ])
     }
 
@@ -65,7 +65,8 @@ struct WhereThingsAreTests {
         #expect(FeaturePlace.find("").isEmpty && FeaturePlace.find("zebra").isEmpty)
         for place in FeaturePlace.allCases { #expect(FeaturePlace.find(place.title).contains(place), "\(place)") }
         let words: [(String, FeaturePlace)] = [("chores", .toDo), ("groceries", .shopping), ("dinner", .meals), ("laundry", .house),
-                                              ("weight", .healthPlan), ("exercise", .workouts), ("calories", .food), ("duplicates", .tidyUp), ("photos", .tidyUp)]
+                                              ("weight", .healthPlan), ("exercise", .workouts), ("calories", .food), ("story friends", .storyFriends), ("bedtime", .storyFriends),
+                                              ("stories", .stories), ("my story", .stories), ("stories", .storyFriends), ("duplicates", .tidyUp), ("photos", .tidyUp)]
         for (word, place) in words {
             #expect(FeaturePlace.find(word).contains(place), "\(word)")
         }
