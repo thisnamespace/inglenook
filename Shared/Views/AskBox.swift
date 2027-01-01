@@ -192,7 +192,10 @@ private struct AskAddMenu: View {
             }
             #endif
             Button("Choose photos", systemImage: "photo.on.rectangle") { pick = .photos }
-            Button("Choose a file", systemImage: "doc") { pick = .file }
+            // A file is a page of writing, which a child's device never sends.
+            if !model.picturesAreAChilds {
+                Button("Choose a file", systemImage: "doc") { pick = .file }
+            }
             if PastedPicture.isThere {
                 Button("Paste picture", systemImage: "doc.on.clipboard") { pick = .paste }
             }

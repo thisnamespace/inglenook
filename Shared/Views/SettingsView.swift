@@ -171,6 +171,7 @@ struct ConnectionsView: View {
         case .healthWeight: "scalemass"
         case .foodLabels: "barcode"
         case .myBooks: "books.vertical"
+        case .conversations: "bubble.left.and.text.bubble.right"
         case .bookDetails: "text.book.closed"
         case .foodPhotos: "camera"
         case .fridgePhotos: "refrigerator"
@@ -830,6 +831,13 @@ struct ConnectorView: View {
             if manifest.id == .myBooks {
                 Section {
                     FooterText("The books are on your page in Family. Every one is Only me to start with, and one that is never goes to an AI off this device, whatever is chosen here.")
+                }
+                .lookRows()
+            }
+
+            if manifest.id == .conversations {
+                Section {
+                    FooterText("Lets Inglenook look back when you ask what was said before. Each AI sees only conversations you had with that AI, and only where it could see no more then than it may now. Apple's AI on this device may see them all.")
                 }
                 .lookRows()
             }
