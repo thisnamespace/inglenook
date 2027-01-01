@@ -2,7 +2,7 @@ import Foundation
 
 /// What an exercise asks for next time, in plain code. One step at a time, and a step back is as ordinary as a step up.
 public enum WorkoutProgress {
-    /// Away this long, the first one back is easier.
+    /// Away this long, the first week back is easier.
     public static let awayDays = 14
 
     /// - Parameters:
@@ -46,9 +46,13 @@ public enum WorkoutProgress {
         return next.high == asked.high ? (next, nil) : (next, "\(known.name): a little more next time, \(next.words).")
     }
 
-    /// A workout as it is done today: a set less of each after two weeks or more away.
-    public static func today(_ workout: PlannedWorkout, last: Date?, now: Date) -> (workout: PlannedWorkout, isEasier: Bool) {
-        guard let last, now.timeIntervalSince(last) >= Double(awayDays) * 24 * 60 * 60 else { return (workout, false) }
+    /// A workout as it is done today: a set less of each for a week after two weeks or more away.
+    /// - Parameter starts: when each one before it was, oldest first.
+    public static func today(_ workout: PlannedWorkout, after starts: [Date], now: Date) -> (workout: PlannedWorkout, isEasier: Bool) {
+        let day: TimeInterval = 24 * 60 * 60, all = starts.suffix(30) + [now]
+        // The first one back was today's, or one in the last week.
+        let isBack = zip(all, all.dropFirst()).contains { before, back in back.timeIntervalSince(before) >= Double(awayDays) * day && now.timeIntervalSince(back) < 7 * day }
+        guard isBack else { return (workout, false) }
         var easier = workout
         for index in easier.exercises.indices { easier.exercises[index].sets = max(1, easier.exercises[index].sets - 1) }
         return (easier, true)

@@ -107,8 +107,10 @@ public struct WorkoutDone: Codable, Sendable, Hashable, Identifiable {
     public let end: Date
     public var lifts: [Lift]
     public var feeling: WorkoutFeeling
+    /// It asked for a set less of each, so it says nothing about what comes next. Nil in most.
+    public let wasEasier: Bool?
 
-    public init(id: UUID = UUID(), workout: PlannedWorkout.ID, name: String, start: Date, end: Date, lifts: [Lift], feeling: WorkoutFeeling) {
+    public init(id: UUID = UUID(), workout: PlannedWorkout.ID, name: String, start: Date, end: Date, lifts: [Lift], feeling: WorkoutFeeling, wasEasier: Bool = false) {
         self.id = id
         self.workout = workout
         self.name = name
@@ -116,6 +118,7 @@ public struct WorkoutDone: Codable, Sendable, Hashable, Identifiable {
         self.end = end
         self.lifts = lifts
         self.feeling = feeling
+        self.wasEasier = wasEasier ? true : nil
     }
 }
 
@@ -145,7 +148,7 @@ public struct WorkoutUnderWay: Codable, Sendable, Hashable {
 
     /// What is kept once it is finished. It ends with its last set when that was long ago.
     public func done(_ feeling: WorkoutFeeling, now: Date) -> WorkoutDone {
-        WorkoutDone(workout: workout.id, name: workout.name, start: start, end: max(start, now.timeIntervalSince(touched) > 20 * 60 ? touched : now), lifts: lifts, feeling: feeling)
+        WorkoutDone(workout: workout.id, name: workout.name, start: start, end: max(start, now.timeIntervalSince(touched) > 20 * 60 ? touched : now), lifts: lifts, feeling: feeling, wasEasier: isEasier)
     }
 }
 
@@ -205,7 +208,7 @@ public struct WorkoutBook: Codable, Sendable, Hashable {
     /// Starts the next one, or goes on with the one under way.
     public mutating func begin(now: Date) {
         guard underWay == nil, let next else { return }
-        let today = WorkoutProgress.today(next, last: done.last?.start, now: now)
+        let today = WorkoutProgress.today(next, after: done.map(\.start), now: now)
         underWay = WorkoutUnderWay(today.workout, isEasier: today.isEasier, now: now)
         reminders.answered()
     }
@@ -327,8 +330,9 @@ public struct WorkoutBook: Codable, Sendable, Hashable {
                 said.append("\(known.name) has come out of your plan. If it keeps hurting, see your GP or a physiotherapist.")
                 continue
             }
+            guard session.wasEasier != true else { continue }
             let asked = plan.workouts[index].exercises[place]
-            let earlier = before.last { $0.lifts.contains { $0.exercise == lift.exercise && !$0.sets.isEmpty } }
+            let earlier = before.last { $0.wasEasier != true && $0.lifts.contains { $0.exercise == lift.exercise && !$0.sets.isEmpty } }
             let next = WorkoutProgress.next(asked, lift: lift, feeling: session.feeling, before: earlier, weights: known.load.flatMap { weights[$0] } ?? [],
                                             harder: known.harder.flatMap { id in possible.first { $0.id == id } }, others: Set(plan.workouts[index].exercises.map(\.exercise)))
             plan.workouts[index].exercises[place] = next.planned

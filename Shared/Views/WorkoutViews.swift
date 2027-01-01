@@ -65,7 +65,7 @@ struct WorkoutsView: View {
     ]
 
     private func coming(_ next: PlannedWorkout) -> some View {
-        let workout = book.underWay?.workout ?? WorkoutProgress.today(next, last: book.done.last?.start, now: Date()).workout
+        let workout = book.underWay?.workout ?? WorkoutProgress.today(next, after: book.done.map(\.start), now: Date()).workout
         return Section {
             ForEach(workout.exercises) { one in
                 VStack(alignment: .leading, spacing: 2) {

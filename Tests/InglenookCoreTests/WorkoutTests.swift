@@ -143,11 +143,24 @@ struct WorkoutTests {
         #expect(book.possible.contains { $0.id == first })
     }
 
-    @Test func theFirstOneBackIsEasier() throws {
+    @Test func theFirstWeekBackIsEasier() throws {
         let workout = try #require(try book().next)
-        #expect(!WorkoutProgress.today(workout, last: now.addingTimeInterval(-13 * 86_400), now: now).isEasier)
-        let back = WorkoutProgress.today(workout, last: now.addingTimeInterval(-14 * 86_400), now: now)
+        #expect(!WorkoutProgress.today(workout, after: [now.addingTimeInterval(-13 * 86_400)], now: now).isEasier)
+        let back = WorkoutProgress.today(workout, after: [now.addingTimeInterval(-14 * 86_400)], now: now)
+        // Still easier a few days on, and not a week later.
+        func again(_ days: Double) -> Bool { WorkoutProgress.today(workout, after: [now.addingTimeInterval(-40 * 86_400), now.addingTimeInterval(-days * 86_400)], now: now).isEasier }
+        #expect(again(3) && !again(8) && !WorkoutProgress.today(workout, after: [], now: now).isEasier)
         #expect(back.isEasier && back.workout.exercises.map(\.sets) == workout.exercises.map { $0.sets - 1 })
+    }
+
+    @Test func anEasierWeekChangesNothing() throws {
+        var book = try book(with: planned("floor-press", at: 7.5))
+        for day in [0, 2] {
+            let next = try #require(book.next), start = now.addingTimeInterval(Double(day) * 86_400)
+            let said = try book.finish(WorkoutDone(workout: next.id, name: next.name, start: start, end: start.addingTimeInterval(900),
+                                                   lifts: [WorkoutDone.Lift(exercise: "floor-press", weight: 7.5, sets: [8, 8])], feeling: .right, wasEasier: true))
+            #expect(said.isEmpty && book.next?.exercises.first?.weight == 7.5 && book.next?.exercises.first?.low == 8)
+        }
     }
 
     // MARK: Keeping it
