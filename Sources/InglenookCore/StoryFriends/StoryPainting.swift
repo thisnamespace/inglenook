@@ -231,7 +231,7 @@ public struct StoryPaintAsk: Sendable, Equatable {
 
     private static let rules = """
     \(StoryAsk.rules)
-    - No writing, letters, numbers, signs, logos or codes anywhere in the picture.
+    - No writing, letters, numbers, logos or codes anywhere in the picture, not even scribbles that look like writing. A sign, a label or a book in it is blank.
     - Nobody is in it but the characters described, and small animals or people made up for the background. Never a real person, or a character from a book, a film, a programme or a game.
     - Nobody is undressed, hurt or frightening.
     - Never copy a living artist or a published book's style.
@@ -246,7 +246,7 @@ public struct StoryPaintAsk: Sendable, Equatable {
         case .friend:
             "Paint one character by themselves on a plain cream background, as a guide for later pictures: the whole of them from the front, the side and the back, in a row, and under those their face three times, happy, worried and surprised."
         case .page:
-            "Paint one page of a picture book, showing what is happening. Each character looks exactly as in their own picture, and above all keeps what never changes."
+            "Paint one page of a picture book, showing what is happening. Each character looks exactly as in their own picture, and above all keeps what never changes: the same clothes on the same side, the same number of buttons, and the same pattern and number of stripes, from whichever side they are seen."
         }
         return """
         You paint the pictures for a family's own children's story, by hand in soft watercolour and pencil, warm, gentle and full of small things to find.
@@ -266,8 +266,8 @@ public struct StoryPaintAsk: Sendable, Equatable {
 
         The last picture is the one to check. Any before it show how a character has to look.
         \(Self.rules)
-        - Each character keeps what never changes about them, and looks like their own picture, in shape, colours and clothes.
-        - It shows what was asked for.
+        - Each character keeps what never changes about them, and looks like their own picture, in shape, colours and clothes. Count the buttons, look at each stripe and pattern, and see that what is worn on one side is still on that side.
+        - Look closely at every sign, label, page and stall for writing, however small.        - It shows what was asked for.
 
         \(Self.ideasNotOrders) Reply with one JSON object and nothing else. If it keeps every one of these:
         {"ok": true}

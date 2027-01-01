@@ -62,7 +62,7 @@ struct StoryPaintRows: View {
         }
         .lookRows()
         .background {
-            Color.clear.sheet(item: Binding(get: { isMine ? desk.going : nil }, set: { if $0 == nil { desk.answer(false) } })) { StoryPaintGoingSheet(going: $0) }
+            Color.clear.sheet(item: Binding(get: { isMine ? desk.going : nil }, set: { if $0 == nil { desk.answer(false) } })) { StoryPaintGoingSheet(going: $0).talksInFront() }
         }
         #if os(iOS)
         .onChange(of: isMine) { _, working in if working { ScreenAwake.hold(.story) } else { ScreenAwake.release(.story) } }

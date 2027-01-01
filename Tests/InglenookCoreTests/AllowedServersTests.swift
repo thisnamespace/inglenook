@@ -17,13 +17,13 @@ struct AllowedServersTests {
 
     private static func withKeys() -> Vault {
         var vault = Vault.fresh
-        for kind in [BrainKind.claude, .openAI] { vault.setBrainKey("sk-invented", for: kind) }
+        for kind in [BrainKind.claude, .openAI, .gemini] { vault.setBrainKey("sk-invented", for: kind) }
         vault.ways.setRailKey("invented")
         return vault
     }
 
     /// A source that can't work without a key is off until it has one, wherever that is said.
-    @Test(arguments: [ConnectorID.newStickers, .fridgePhotos, .askPictures, .placeSorting, .placeLogos, .nationalRail])
+    @Test(arguments: [ConnectorID.newStickers, .fridgePhotos, .askPictures, .placeSorting, .placeLogos, .storyPictures, .nationalRail])
     func oneWithoutItsKeyIsOffAndReachesNobody(id: ConnectorID) {
         var vault = Vault.fresh
         #expect(vault.lacksKey(for: id) && !vault.isOn(id))
