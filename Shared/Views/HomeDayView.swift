@@ -61,7 +61,7 @@ struct HomeDayView: View {
                             VStack(spacing: 12) { underTheDay(home) }.frame(maxWidth: .infinity)
                         }
                     } else {
-                        if home.deck.moment != .quiet { day(home) }
+                        if home.deck.moment == .quiet { night(home) } else { day(home) }
                         underTheDay(home)
                     }
                     quietLine(home)
@@ -162,7 +162,8 @@ struct HomeDayView: View {
         } else if model.systemRefusesCalendars {
             VStack(alignment: .leading, spacing: 12) { SystemRefusedRows(id: .calendar, chooseAgain: false) }.homeCard()
         }
-        if !home.today.rows.isEmpty {
+        // In the small hours it is the night's own card already.
+        if !home.today.rows.isEmpty, home.today.night?.kind != .today {
             // No identifier here: on the whole card it takes the place of its rows' own.
             HomeDayCard(rows: home.today.rows, day: now, now: now, open: { viewing = $0 }, openDinner: { show(.meals) })
         }
@@ -170,6 +171,23 @@ struct HomeDayView: View {
         if let ahead = home.today.ahead {
             HomeDayCard(rows: ahead.events.map { .event($0, needs: [], taking: nil) }, day: ahead.day, now: now,
                         heading: ahead.kind == .tomorrow ? "Tomorrow" : ahead.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+                        open: { viewing = $0 }, openDinner: {})
+        }
+    }
+
+    private func heading(_ night: HomeNight) -> String {
+        switch night.kind {
+        case .today: "Today"
+        case .tomorrow: "Tomorrow"
+        case .comingUp: night.day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        }
+    }
+
+    /// The day that is coming, under the night's sentence.
+    @ViewBuilder private func night(_ home: HomeNow) -> some View {
+        if let night = home.today.night {
+            HomeDayCard(rows: night.rows, day: night.day, now: now,
+                        heading: heading(night),
                         open: { viewing = $0 }, openDinner: {})
         }
     }

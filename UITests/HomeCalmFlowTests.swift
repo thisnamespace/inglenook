@@ -146,7 +146,11 @@ extension FlowTests {
         try launch(arguments: Self.calm + ["quiet"] + Self.fullDay)
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "There is nothing about tomorrow.")
         XCTAssertTrue(homeHeadline.label.contains("starts with park run"), "It doesn't say how tomorrow starts: \(homeHeadline.label)")
-        XCTAssertFalse(app.buttons["home-event"].firstMatch.exists, "The day is still on show.")
+        // Tomorrow's plan is under it, and today's waits with the rest.
+        let rows = app.buttons.matching(identifier: "home-event")
+        XCTAssertTrue(text(containing: "Tomorrow").exists, "Tomorrow's plan isn't named.")
+        XCTAssertTrue(rows.matching(NSPredicate(format: "label CONTAINS[c] 'park run'")).firstMatch.exists, "Tomorrow's plan isn't there.")
+        let tomorrows = rows.count
         XCTAssertEqual(moreLine.label, "The rest of Home")
         // An allergy for tomorrow is said, and asks for nothing at night.
         XCTAssertTrue(app.buttons["home-visit"].firstMatch.exists, "An allergy for tomorrow isn't said at night.")
@@ -154,7 +158,7 @@ extension FlowTests {
         XCTAssertFalse(toDos.exists, "The night has the to-dos in it.")
         snap("Once it is quiet")
         moreLine.tap()
-        XCTAssertTrue(app.buttons["home-event"].firstMatch.waitForExistence(timeout: 5), "The rest has no day in it.")
+        XCTAssertTrue(rows.element(boundBy: tomorrows).waitForExistence(timeout: 5), "The rest has no day in it.")
     }
 
     /// A new person: two things chosen, the list of what Inglenook may use passed with nothing ticked, and the rest out of
