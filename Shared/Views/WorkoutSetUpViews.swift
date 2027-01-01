@@ -190,10 +190,7 @@ struct WorkoutAskView: View {
                     Button("Try again") { model.askForWorkouts() }
                     // Never a dead end: Inglenook's own plan needs no AI.
                     Button("Make one without AI") {
-                        switch model.makeWorkoutPlan() {
-                        case .success(let plan): desk.draft = plan
-                        case .failure(let why): desk.problem = why.localizedDescription
-                        }
+                        model.planWorkoutsWithoutAI()
                     }
                     .accessibilityIdentifier("workouts-ask-plain")
                 }

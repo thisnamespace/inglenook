@@ -95,6 +95,14 @@ extension AppModel {
         Result { try WorkoutMaker.plan(for: vault.workouts, now: Date()) }.mapError { $0 as? WorkoutProblem ?? .nothingPossible }
     }
 
+    /// Inglenook's own plan, where the AI's would have been.
+    func planWorkoutsWithoutAI() {
+        switch makeWorkoutPlan() {
+        case .success(let plan): workoutDesk.draft = plan
+        case .failure(let why): workoutDesk.problem = why.localizedDescription
+        }
+    }
+
     /// Starts a plan the person looked over. Returns why not, or nil.
     func startWorkouts(_ plan: WorkoutPlan, anyApply: Bool?, hasAsked: Bool) -> String? {
         var book = vault.workouts
