@@ -79,6 +79,9 @@ public enum CostEstimate {
         Guess(read: (characters / 2 + 2_000)...(characters + 12_000), written: 600...9_000)
     }
 
+    /// One painted picture, with the pictures it is made from.
+    public static let painting = Guess(read: 900...5_500, written: 1_120...2_600)
+
     /// Something short: a few names sorted, a sticker drawn.
     public static func short(characters: Int) -> Guess {
         Guess(read: (characters / 4 + 300)...(characters / 3 + 2_000), written: 100...4_000)

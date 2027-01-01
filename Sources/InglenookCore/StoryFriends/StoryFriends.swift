@@ -30,6 +30,10 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
     public var remembers: [String]
     /// The sealed picture of their drawing (`SealedPicture`), under the same key as collection pictures.
     public var drawing: ItemPicture.ID?
+    /// How they look in every story, painted and agreed by a grown-up (`StoryPainting`). Their drawing stays beside it.
+    public internal(set) var painted: ItemPicture.ID?
+    /// Painted and checked, and waiting for a grown-up's yes.
+    public internal(set) var paintedToSee: ItemPicture.ID?
     /// The child in People who made them, or nobody. Shown on their card only, never counted.
     public var madeBy: FamilyProfile.ID?
     /// Someone has said "Yes, that's them".
@@ -51,6 +55,7 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
         changed = now
     }
 
+    public var pictureIDs: [ItemPicture.ID] { [drawing, painted, paintedToSee].compactMap { $0 } }
     public var name: String? { answers[.name] }
     public var kind: String? { answers[.kind] }
 
@@ -71,7 +76,7 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
         notYet.insert(question)
     }
 
-    enum CodingKeys: String, CodingKey { case id, answers, notYet, neverChanges, remembers, drawing, madeBy, isSettled, othersMayUse, made, changed }
+    enum CodingKeys: String, CodingKey { case id, answers, notYet, neverChanges, remembers, drawing, painted, paintedToSee, madeBy, isSettled, othersMayUse, made, changed }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -83,6 +88,8 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
         neverChanges = try c.decodeIfPresent([String].self, forKey: .neverChanges) ?? []
         remembers = try c.decodeIfPresent([String].self, forKey: .remembers) ?? []
         drawing = try c.decodeIfPresent(UUID.self, forKey: .drawing)
+        painted = try c.decodeIfPresent(UUID.self, forKey: .painted)
+        paintedToSee = try c.decodeIfPresent(UUID.self, forKey: .paintedToSee)
         madeBy = try c.decodeIfPresent(UUID.self, forKey: .madeBy)
         isSettled = try c.decodeIfPresent(Bool.self, forKey: .isSettled) ?? false
         othersMayUse = try c.decodeIfPresent(Bool.self, forKey: .othersMayUse) ?? false
@@ -99,6 +106,8 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
         try c.encode(neverChanges, forKey: .neverChanges)
         try c.encode(remembers, forKey: .remembers)
         try c.encodeIfPresent(drawing, forKey: .drawing)
+        try c.encodeIfPresent(painted, forKey: .painted)
+        try c.encodeIfPresent(paintedToSee, forKey: .paintedToSee)
         try c.encodeIfPresent(madeBy, forKey: .madeBy)
         try c.encode(isSettled, forKey: .isSettled)
         try c.encode(othersMayUse, forKey: .othersMayUse)
@@ -174,8 +183,8 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         leaveOut[person] = before.leaveOut[person]
     }
 
-    /// Every drawing a friend still has. A sealed file that nothing points at is deleted (`Vault.keptPictureIDs`).
-    public var pictureIDs: Set<ItemPicture.ID> { Set(friends.compactMap(\.drawing)) }
+    /// Every drawing and painting still in use. A sealed file that nothing points at is deleted (`Vault.keptPictureIDs`).
+    public var pictureIDs: Set<ItemPicture.ID> { Set(friends.flatMap(\.pictureIDs) + stories.flatMap(\.pictureIDs)) }
 
     private static func checked(_ friend: StoryFriend) throws -> StoryFriend {
         var friend = friend

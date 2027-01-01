@@ -24,8 +24,9 @@ public struct NetworkGuard: Sendable, Equatable {
         // Company logos names a couple of hundred sites, each opened only for its own logo (`Vault.companyLogosGuard`).
         // Logos for other places has two: one for Claude, and one for each site allowed (`PlaceLogos.swift`).
         // A picture attached to a question has its own too (`Vault.askPicturesGuard`).
+        // So have painted pictures (`Vault.storyPicturesGuard`).
         // News headlines opens the BBC's feed for its own one look-up (`Vault.newsGuard`).
-        let guardedAlone: Set<ConnectorID> = [.webSearch, .foodPhotos, .fridgePhotos, .askPictures, .companyLogos, .placeLogos, .news]
+        let guardedAlone: Set<ConnectorID> = [.webSearch, .foodPhotos, .fridgePhotos, .askPictures, .companyLogos, .placeLogos, .news, .storyPictures]
         for id in policy.enabledConnectors where !guardedAlone.contains(id) {
             let manifest = ConnectorManifest.manifest(for: id)
             hosts.formUnion(manifest.hosts)

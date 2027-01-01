@@ -125,6 +125,8 @@ struct ConnectionsView: View {
         // A child is never offered it.
         case .placeLogos: model.offersPlaceLogos
         case .storyBooks: model.mayKeepStoryFriends
+        // Only in a private build.
+        case .storyPictures: model.offersStoryPictures
         default: true
         }
     }
@@ -184,6 +186,7 @@ struct ConnectionsView: View {
         case .ownDevices: "laptopcomputer.and.iphone"
         case .newStickers: "paintbrush"
         case .storyBooks: "book.pages"
+        case .storyPictures: "paintpalette"
         case .placeSorting: "tag"
         case .companyLogos: "building.2"
         case .placeLogos: "storefront"
@@ -678,6 +681,8 @@ struct ConnectorView: View {
             NewStickersView()
         } else if manifest.id == .storyBooks {
             StoryBooksSourceView()
+        } else if manifest.id == .storyPictures {
+            StoryPicturesSourceView()
         } else if manifest.id == .productPictures {
             ProductPicturesView()
         } else if manifest.id == .placeSorting {

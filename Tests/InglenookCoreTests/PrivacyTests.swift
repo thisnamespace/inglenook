@@ -43,6 +43,8 @@ struct NetworkGuardTests {
         if id == .placeLogos { expected = [] }
         // Nor the BBC's headlines (`Vault.newsGuard`).
         if id == .news { expected = [] }
+        // Nor painted pictures (`Vault.storyPicturesGuard`).
+        if id == .storyPictures { expected = [] }
         #expect(guardian.allowedHosts == expected)
     }
 

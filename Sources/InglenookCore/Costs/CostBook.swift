@@ -14,7 +14,7 @@ import Crypto
 /// What something sent to a brain was for.
 public enum CostFeature: String, Codable, Sendable, CaseIterable {
     case questions, webSearch, building, collections, photos, meals, prices, capture, skills, sitWithMe, breakDown, checkIns, places
-    case deals, stickers, noticed, placeLogos, storyBooks, other
+    case deals, stickers, noticed, placeLogos, storyBooks, storyPictures, other
 
     /// One this version doesn't know, from a newer one on another device, still counts.
     init(kept: String) { self = CostFeature(rawValue: kept) ?? .other }
@@ -53,6 +53,7 @@ public enum CostFeature: String, Codable, Sendable, CaseIterable {
         case .deals: "Better deals"
         case .stickers: "New stickers"
         case .storyBooks: "Story books"
+        case .storyPictures: "Painted pictures"
         case .noticed: "What have you noticed?"
         case .other: "Something else"
         }
@@ -69,7 +70,7 @@ public enum CostFeature: String, Codable, Sendable, CaseIterable {
         case .sitWithMe: .sitWithMe
         case .breakDown: .breakDown
         case .checkIns: .checkInSuggestions
-        case .photos, .places, .placeLogos, .stickers, .other: nil
+        case .photos, .places, .placeLogos, .stickers, .storyPictures, .other: nil
         }
     }
 }

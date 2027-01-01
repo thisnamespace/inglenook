@@ -42,7 +42,7 @@ struct StoryFriendsView: View {
                 } header: {
                     SectionHeader("Make a friend")
                 } footer: {
-                    FooterText("Their words are kept as they say them. An AI is told what a friend is like only when you make a story, and never sees a drawing.")
+                    FooterText("Their words are kept as they say them. An AI is told what a friend is like only when you make a story, and sees a drawing only if you send it for a painted picture.")
                 }
                 .lookRows()
                 HomeStoriesSection()
@@ -67,6 +67,7 @@ struct StoryDrawingView: View {
     @Environment(AppModel.self) private var model
     let id: ItemPicture.ID
     let height: CGFloat
+    var label = "Their drawing"
     @State private var image: CGImage?
 
     var body: some View {
@@ -78,7 +79,7 @@ struct StoryDrawingView: View {
                     .frame(maxHeight: height)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .accessibilityElement()
-                    .accessibilityLabel("Their drawing")
+                    .accessibilityLabel(label)
                     .accessibilityAddTraits(.isImage)
             } else {
                 Color.clear.frame(height: 0)
@@ -123,6 +124,9 @@ struct StoryFriendCard: View {
             .accessibilityIdentifier("friend-change-drawing")
         }
         .lookRows()
+        if model.offersStoryPictures || friend.painted != nil || friend.paintedToSee != nil {
+            StoryPaintRows(subject: .friend(friend.id), agreed: friend.painted, toSee: friend.paintedToSee, drawing: friend.drawing, label: "\(friend.title), painted")
+        }
         Section {
             ForEach(FriendQuestions.order(.telling)) { question in
                 Button { change(friend, .question(question)) } label: {
@@ -185,7 +189,7 @@ struct StoryFriendCard: View {
                         dismiss()
                     }
                 } message: {
-                    Text("Their drawing goes with them. It can't be put back.")
+                    Text("Their drawing goes with them, and any painted picture. It can't be put back.")
                 }
         }
         .lookRows()

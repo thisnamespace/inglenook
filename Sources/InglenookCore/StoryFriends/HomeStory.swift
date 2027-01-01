@@ -38,6 +38,10 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     public internal(set) var toRemember: [Remembered]
     /// What was to be left out, to check changed words against. Empty once it is ready.
     public internal(set) var leftOut: [String]
+    /// A painted picture for some of its pages, by the page, each one agreed by a grown-up.
+    public internal(set) var pictures: [Int: ItemPicture.ID] = [:]
+    /// Those painted and checked, and waiting for that.
+    public internal(set) var picturesToSee: [Int: ItemPicture.ID] = [:]
     public let made: Date
     /// Which AI wrote it, "Claude".
     public let brain: String
@@ -60,7 +64,7 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, pages, friends, madeBy, age, isBedtime, visitors, isJustForHome, state, toRemember, leftOut, made, brain
+        case id, title, pages, friends, madeBy, age, isBedtime, visitors, isJustForHome, state, toRemember, leftOut, pictures, picturesToSee, made, brain
     }
 
     public init(from decoder: Decoder) throws {
@@ -79,9 +83,13 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         state = (try? c.decode(State.self, forKey: .state)) ?? .toRead
         toRemember = try c.decodeIfPresent([Remembered].self, forKey: .toRemember) ?? []
         leftOut = try c.decodeIfPresent([String].self, forKey: .leftOut) ?? []
+        pictures = try c.decodeIfPresent([Int: UUID].self, forKey: .pictures) ?? [:]
+        picturesToSee = try c.decodeIfPresent([Int: UUID].self, forKey: .picturesToSee) ?? [:]
         made = try c.decode(Date.self, forKey: .made)
         brain = try c.decodeIfPresent(String.self, forKey: .brain) ?? "an AI"
     }
+
+    public var pictureIDs: [ItemPicture.ID] { Array(pictures.values) + Array(picturesToSee.values) }
 
     public func isStale(now: Date) -> Bool {
         state == .toRead && now.timeIntervalSince(made) >= Double(Self.unreadDays) * 24 * 60 * 60
@@ -91,7 +99,7 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     /// grown-up has said yes to.
     public func paper(madeBy name: String?) -> HomeStoryPaper? {
         guard state == .ready, !isJustForHome, visitors.isEmpty else { return nil }
-        return HomeStoryPaper(title: title, madeBy: name, pages: pages)
+        return HomeStoryPaper(title: title, madeBy: name, pages: pages, pictures: pictures)
     }
 }
 
@@ -100,11 +108,14 @@ public struct HomeStoryPaper: Sendable, Hashable {
     public let title: String
     public let madeBy: String?
     public let pages: [String]
+    /// Only those a grown-up said yes to.
+    public let pictures: [Int: ItemPicture.ID]
 
-    fileprivate init(title: String, madeBy: String?, pages: [String]) {
+    fileprivate init(title: String, madeBy: String?, pages: [String], pictures: [Int: ItemPicture.ID]) {
         self.title = title
         self.madeBy = madeBy
         self.pages = pages
+        self.pictures = pictures
     }
 }
 

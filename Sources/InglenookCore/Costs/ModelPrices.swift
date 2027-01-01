@@ -229,6 +229,8 @@ public enum ModelPrices {
             row("gemini-3.6-flash", 1.50, cached: 0.15, 7.50, from: "2027-01-01"),
             row("gemini-3.5-flash-lite", 0.30, cached: 0.03, 2.50),
             long(row("gemini-3.1-pro-preview", 2, cached: 0.20, 12), 4, cached: 0.40, 18),
+            // Paints (`StoryPainting`). Words and thinking cost less than a picture does, and all of it is counted as picture.
+            row("gemini-3.1-flash-image", 0.50, cached: 0.50, 60),
             row("gemini-3.1-flash-lite", 0.25, cached: 0.025, 1.50),
             row("gemini-3-flash-preview", 0.50, cached: 0.05, 3),
             long(row("gemini-2.5-pro", 1.25, cached: 0.125, 10, searching: .anAnswer(0.035)), 2.50, cached: 0.25, 15),

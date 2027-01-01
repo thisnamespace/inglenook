@@ -17,7 +17,7 @@ extension Vault {
 
     func allowedServers(shown: Bool) -> AllowedServers {
         let searching = isOn(.webSearch) ? webSearchGuard(searchingWith: webSearch.kind) : NetworkGuard(allowing: [])
-        let guards = [networkGuard, searching, foodPhotoGuard, fridgePhotoGuard, askPicturesGuard, newsGuard, placeLogosGuard,
+        let guards = [networkGuard, searching, foodPhotoGuard, fridgePhotoGuard, askPicturesGuard, newsGuard, placeLogosGuard, storyPicturesGuard,
                       homeLinkGuard(shown: shown), homeControlGuard(shown: shown), homeAbilitiesGuard(shown: shown)]
         let hosts = guards.reduce(into: Set<String>()) { $0.formUnion($1.allowedHosts) }
         var sites: [String] = []

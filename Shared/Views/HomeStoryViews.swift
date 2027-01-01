@@ -201,7 +201,7 @@ struct HomeStoryReadFirst: View {
             HomeStoryAgain.shared.put(wish)
         }
         isDone = true
-        model.changeStoryFriends { $0.deleteStory(story.id) }
+        model.deleteStory(story.id)
         dismiss()
     }
 }
@@ -216,6 +216,8 @@ struct HomeStoryPage: View {
     @State private var file: StoryFile?
     @State private var saving = false
     @State private var result: (words: String, worked: Bool)?
+    /// Its painted pictures, opened for a PDF.
+    @State private var pictures: [Int: StoryPageImage] = [:]
 
     var body: some View {
         let story = model.mayKeepStoryFriends ? model.vault.storyFriends.story(storyID) : nil
@@ -237,6 +239,7 @@ struct HomeStoryPage: View {
             case .failure(let error): result = ("It wasn't saved. \(error.localizedDescription)", false)
             }
         }
+        .task(id: story?.pictures ?? [:]) { pictures = await model.storyPageImages(story?.paper(madeBy: nil)?.pictures ?? [:]) }
         .pushedTitle("Story")
         .lookPage()
     }
@@ -261,7 +264,7 @@ struct HomeStoryPage: View {
             if let paper = story.paper(madeBy: name(story)) {
                 Button("Save as a PDF", systemImage: "doc.richtext") { asking = true }
                     .accessibilityIdentifier("story-save")
-                ShareLink(item: StoryToShare(paper: paper), preview: SharePreview(story.title)) { Label("Share it", systemImage: "square.and.arrow.up") }
+                ShareLink(item: StoryToShare(paper: paper, pictures: pictures), preview: SharePreview(story.title)) { Label("Share it", systemImage: "square.and.arrow.up") }
                 if let result { NoticeRow(result.words, kind: result.worked ? .done : .problem) }
             } else {
                 NoticeRow("Just for home. There's someone else's character in it, so it can't be saved or shared.", kind: .note)
@@ -270,6 +273,14 @@ struct HomeStoryPage: View {
             if story.paper(madeBy: nil) != nil { FooterText(StoryWords.leaves) }
         }
         .lookRows()
+        if model.offersStoryPictures || !story.pictureIDs.isEmpty {
+            Section {
+                NavigationLink { StoryPagesPaintView(storyID: story.id) } label: { Label("Pictures for its pages", systemImage: "paintpalette") }
+                    .accessibilityIdentifier("story-pictures")
+                if !story.picturesToSee.isEmpty { NoticeRow("There's a picture for you to look at first.", kind: .note) }
+            }
+            .lookRows()
+        }
         delete(story)
     }
 
@@ -286,7 +297,7 @@ struct HomeStoryPage: View {
             DangerButton("Delete story") { confirmingDelete = true }
                 .confirmationDialog("Delete \(story.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) {
-                        model.changeStoryFriends { $0.deleteStory(story.id) }
+                        model.deleteStory(story.id)
                         dismiss()
                     }
                 } message: {
@@ -299,7 +310,7 @@ struct HomeStoryPage: View {
     private func save() {
         result = nil
         // Asked for again as it is made: only a story that may leave has any paper.
-        guard let story = model.vault.storyFriends.story(storyID), let paper = story.paper(madeBy: name(story)), let pages = StoryPDF.pages(paper) else {
+        guard let story = model.vault.storyFriends.story(storyID), let paper = story.paper(madeBy: name(story)), let pages = StoryPDF.pages(paper, pictures: pictures) else {
             result = ("Inglenook couldn't make the pages.", false)
             return
         }
@@ -321,6 +332,7 @@ struct HomeStoryReader: View {
         ScrollView {
             if pages.indices.contains(player.index) {
                 VStack(alignment: .leading, spacing: 20) {
+                    if let picture = story?.pictures[player.index - 1] { StoryDrawingView(id: picture, height: 420, label: "The picture for this page") }
                     Text(pages[player.index])
                         .font(player.index == 0 ? .largeTitle.weight(.bold) : .title)
                         .foregroundStyle(Color.primary)

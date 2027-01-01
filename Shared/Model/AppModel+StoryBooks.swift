@@ -50,6 +50,8 @@ final class StoryMaking {
     @ObservationIgnored fileprivate var work: Task<Void, Never>?
     /// Which piece of work is the one on screen, so one that was stopped can't write over the next.
     @ObservationIgnored fileprivate var turn = 0
+    /// Pictures being painted (`AppModel+StoryPaint`), which go the same way.
+    let painting = StoryPaintDesk()
 
     var isWorking: Bool { doing != nil }
 
@@ -62,6 +64,7 @@ final class StoryMaking {
 
     /// Stops what is under way and forgets it.
     func clear() {
+        painting.clear()
         turn += 1
         work?.cancel()
         work = nil

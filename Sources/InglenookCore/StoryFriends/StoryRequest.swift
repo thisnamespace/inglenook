@@ -56,15 +56,9 @@ public struct StoryAsk: Sendable, Equatable {
         lines.append("Who is in it:")
         for (label, friend) in zip(labels, chosen) {
             if let refusal = safety.refuses(label.name) { throw refusal }
-            lines.append("\(label.label):")
-            for (what, words) in Self.about(friend) {
-                let words = StoryText.oneLine(words)
-                guard safety.refuses(words) == nil else {
-                    kept += 1
-                    continue
-                }
-                lines.append("- \(what): \(names.masking(words))")
-            }
+            let told = Self.telling(friend, names: names, safety: safety)
+            lines += ["\(label.label):"] + told.lines
+            kept += told.kept
         }
         lines.append("Where: " + (wish.place.map(names.masking) ?? "you choose, somewhere a child would love"))
         lines.append("What goes wrong: " + (wish.trouble.map(names.masking) ?? "you choose, something small that can be put right"))
@@ -80,6 +74,25 @@ public struct StoryAsk: Sendable, Equatable {
         words.map(StoryText.oneLine).flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    private static func telling(_ friend: StoryFriend, names: NameMask, safety: StorySafety, only: Set<String>? = nil) -> (lines: [String], kept: Int) {
+        var lines: [String] = [], kept = 0
+        for (what, words) in about(friend) where only?.contains(what) ?? true {
+            let words = StoryText.oneLine(words)
+            if safety.refuses(words) == nil { lines.append("- \(what): \(names.masking(words))") } else { kept += 1 }
+        }
+        return (lines, kept)
+    }
+
+    /// The friends in a picture, by only what `only` names. One with nothing that may go has no lines.
+    static func telling(_ friends: [StoryFriend], labels: [Label], safety: StorySafety, only: Set<String>) -> (lines: [String], kept: Int) {
+        let names = mask(labels)
+        return zip(labels, friends).reduce(into: (lines: [], kept: 0)) { told, one in
+            let about = telling(one.1, names: names, safety: safety, only: only)
+            if !about.lines.isEmpty { told.lines += ["\(one.0.label):"] + about.lines }
+            told.kept += about.kept
+        }
+    }
+
     private static func about(_ friend: StoryFriend) -> [(String, String)] {
         let said: [(StoryFriend.Question, String)] = [(.kind, "What they are"), (.wears, "Always wears"), (.pocket, "Always in their pocket"), (.scared, "Scared of"),
                                                      (.bestFriend, "Best friend"), (.says, "Says a lot"), (.never, "Would never")]
@@ -87,7 +100,7 @@ public struct StoryAsk: Sendable, Equatable {
             + friend.neverChanges.map { ("Never changes", $0) } + friend.remembers.map { ("Remembers", $0) }
     }
 
-    private static func mask(_ labels: [Label]) -> NameMask {
+    static func mask(_ labels: [Label]) -> NameMask {
         NameMask(labels: Dictionary(labels.filter { !$0.name.isEmpty }.map { ($0.label, $0.name) }, uniquingKeysWith: { first, _ in first }))
     }
 

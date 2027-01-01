@@ -1,0 +1,196 @@
+import InglenookCore
+import SwiftUI
+
+// Painted pictures for story friends and story books, where a build offers them
+// (`StoryPainting.isOffered`). A picture nobody has
+// said yes to is shown only here, on the grown-up's own screens, and never in a story.
+
+/// One picture: the agreed one, one waiting for a yes, and the button to ask.
+struct StoryPaintRows: View {
+    @Environment(AppModel.self) private var model
+    let subject: StoryPaintAsk.Subject
+    let agreed: ItemPicture.ID?
+    let toSee: ItemPicture.ID?
+    var drawing: ItemPicture.ID?
+    let label: String
+    @State private var withDrawing = false
+    @State private var confirmingRemove = false
+
+    private var isFriend: Bool { if case .friend = subject { true } else { false } }
+
+    var body: some View {
+        let desk = model.storyMaking.painting, isMine = desk.subject == subject
+        Section {
+            if let agreed { StoryDrawingView(id: agreed, height: 320, label: label) }
+            if let toSee {
+                NoticeRow("It passed Inglenook's checks. Nobody else sees it unless you say yes.", kind: .note)
+                StoryDrawingView(id: toSee, height: 320, label: "The new picture")
+                Button(isFriend ? "Yes, that's them" : "Yes, use it", systemImage: "checkmark") { model.answerPainting(true, picture: toSee, of: subject) }
+                    .accessibilityIdentifier("painting-yes")
+                Button("No, throw it away", systemImage: "xmark") { model.answerPainting(false, picture: toSee, of: subject) }
+                    .accessibilityIdentifier("painting-no")
+            }
+            if model.offersStoryPictures {
+                if !model.vault.storyPicturesOn {
+                    SourceSettingsLink(id: .storyPictures) { Text("Switch on painted pictures") }
+                } else if isMine {
+                    NoticeRow("Painting it, then checking it")
+                    Button("Stop") { desk.clear() }
+                } else {
+                    if drawing != nil {
+                        Toggle("Send their drawing too", isOn: $withDrawing)
+                            .accessibilityHint("You see the exact picture before it goes")
+                    }
+                    Button(agreed == nil && toSee == nil ? "Paint it" : "Paint another", systemImage: "paintpalette") { model.paint(subject, withDrawing: withDrawing) }
+                        .disabled(desk.subject != nil)
+                        .accessibilityIdentifier("paint")
+                }
+            }
+            if let problem = desk.problem, problem.subject == subject { NoticeRow(problem.words, kind: .problem) }
+            if agreed != nil {
+                DangerButton("Take the picture off") { confirmingRemove = true }
+                    .confirmationDialog("Delete this painted picture?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { model.removePainting(of: subject) }
+                    } message: {
+                        Text("It can't be put back. Painting another costs again.")
+                    }
+            }
+        } header: {
+            SectionHeader(isFriend ? "Painted" : label)
+        } footer: {
+            if isFriend { FooterText("Every picture in their stories is made from this one. Their own drawing stays as it is.") }
+        }
+        .lookRows()
+        .background {
+            Color.clear.sheet(item: Binding(get: { isMine ? desk.going : nil }, set: { if $0 == nil { desk.answer(false) } })) { StoryPaintGoingSheet(going: $0) }
+        }
+        #if os(iOS)
+        .onChange(of: isMine) { _, working in if working { ScreenAwake.hold(.story) } else { ScreenAwake.release(.story) } }
+        #endif
+    }
+}
+
+/// A story's pages, each with its picture.
+struct StoryPagesPaintView: View {
+    @Environment(AppModel.self) private var model
+    let storyID: HomeStory.ID
+
+    var body: some View {
+        let story = model.mayKeepStoryFriends ? model.vault.storyFriends.shelf.first { $0.id == storyID } : nil
+        List {
+            if let story {
+                ForEach(story.pages.indices, id: \.self) { page in
+                    Section { Text(story.pages[page]).fixedSize(horizontal: false, vertical: true) }.lookRows()
+                    StoryPaintRows(subject: .page(storyID, page), agreed: story.pictures[page], toSee: story.picturesToSee[page], label: "The picture for page \(page + 1)")
+                }
+            } else {
+                Section { Text("That story isn't here any more.") }.lookRows()
+            }
+        }
+        .pushedTitle("Pictures")
+        .lookPage()
+    }
+}
+
+/// The exact words and pictures, before any of it goes.
+private struct StoryPaintGoingSheet: View {
+    @Environment(AppModel.self) private var model
+    let going: StoryPaintDesk.Going
+
+    var body: some View {
+        let company = StoryPainting.company, desk = model.storyMaking.painting
+        NavigationStack {
+            Form {
+                Section {
+                    Text(going.words)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                    if going.keptBack > 0 {
+                        NoticeRow(going.keptBack == 1 ? "1 line stays here. It names someone, or isn't right for a picture."
+                                                      : "\(going.keptBack) lines stay here. They name someone, or aren't right for a picture.", kind: .note)
+                    }
+                } header: {
+                    SectionHeader("The words that go")
+                } footer: {
+                    FooterText("Inglenook's rules for pictures go with them, the same every time.")
+                }
+                .lookRows()
+                if !going.pictures.isEmpty {
+                    Section {
+                        ForEach(going.pictures, id: \.reference.label) { one in
+                            FoodPhotoPicture(drawn: one.shown, label: one.reference.what == .drawing ? "Their drawing, which will be sent" : "\(one.reference.label), which will be sent")
+                        }
+                    } header: {
+                        SectionHeader(going.pictures.count == 1 ? "The picture that goes" : "The pictures that go")
+                    } footer: {
+                        FooterText("Each was checked on this device first. Nothing about where or when one was made goes with it.")
+                    }
+                    .lookRows()
+                }
+                Section {
+                    ValueRow("To", value: "\(company.maker), on your own key")
+                    AddressRow("At", address: company.host)
+                    if let keeps = ConsentBook.keepsInBrief(company.kind) { Text(keeps).fixedSize(horizontal: false, vertical: true) }
+                } header: {
+                    SectionHeader("Where it goes")
+                } footer: {
+                    FooterText("The painted picture goes back to \(company.maker) once, to be checked. You see it before anyone else. Each send is in the Sent log, without the words or the picture.")
+                }
+                .lookRows()
+                Section {
+                    Button("Send", systemImage: "paperplane") { desk.answer(true) }.accessibilityIdentifier("painting-send")
+                }
+                .lookRows()
+            }
+            .lookPage()
+            .navigationTitle("Before it goes")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .wayOut(.cancel(hasChanges: false)) { desk.answer(false) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 520)
+        #endif
+    }
+}
+
+/// Connections, Painted pictures: the switch, and what goes.
+struct StoryPicturesSourceView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let manifest = ConnectorManifest.manifest(for: .storyPictures), company = StoryPainting.company
+        let hasKey = model.vault.ownBrainKey(for: company.kind) != nil
+        Form {
+            Section {
+                Toggle("Let \(company.maker) paint pictures", isOn: Binding(
+                    get: { model.vault.storyPicturesOn },
+                    set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .storyPictures) } }))
+                    .disabled(!hasKey || !model.offersStoryPictures)
+                    .accessibilityIdentifier("story-pictures-switch")
+                if !hasKey { NoticeRow(StoryPaintProblem.noKey.localizedDescription, kind: .note) }
+                AddressRow("Goes to", address: company.host)
+            } footer: {
+                FooterText("Off until you switch it on. Each picture is charged to your own key, and you see the exact words and pictures before they go.")
+            }
+            .lookRows()
+            Section {
+                fact("Reads", manifest.reads)
+                fact("Writes", manifest.writes)
+            } header: {
+                SectionHeader("What it does")
+            }
+            .lookRows()
+        }
+        .pushedTitle("Painted pictures")
+        .lookPage()
+    }
+
+    private func fact(_ title: String, _ words: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline).foregroundStyle(Brand.inkMuted)
+            Text(words).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
