@@ -16,6 +16,8 @@ struct PastConversationsView: View {
     @State private var deletingShared: PastConversation?
     /// One about to become a chat both adults write in (`FamilyChatViews.swift`).
     @State private var askingToo: FamilyChatDesk.Starting?
+    @State private var renaming: PastConversation.ID?
+    @State private var newName = ""
 
     private struct SharingCheck: Identifiable {
         let id: PastConversation.ID
@@ -112,6 +114,15 @@ struct PastConversationsView: View {
         .lookPage()
         .pushedTitle("Past conversations")
         .searchable(text: $query, prompt: typeSize.isAccessibilitySize ? "Search" : "Search what was said")
+        .alert("Rename conversation", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                if let id = renaming { model.update { $0.conversations.rename(id, to: newName) } }
+            }
+        } message: {
+            Text("Leave it empty to use the first thing asked.")
+        }
         .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations).talksInFront() }
         .sheet(item: $askingToo) { StartFamilyChatView(starting: $0).talksInFront() }
         .sheet(item: $sharing) { ShareConversationView(id: $0.id, check: $0.check).talksInFront() }
@@ -152,6 +163,10 @@ struct PastConversationsView: View {
                 .swipeActions(edge: .leading) { pin(conversation) }
                 .contextMenu {
                     pin(conversation)
+                    Button("Rename", systemImage: "pencil") {
+                        newName = conversation.name ?? ""
+                        renaming = conversation.id
+                    }
                     if let split = conversation.split, model.vault.conversations.partsLeft(with: conversation.id) > 1 {
                         Button("Put its parts back together", systemImage: "arrow.triangle.merge") { model.joinConversations(split.whole) }
                     }
