@@ -30,6 +30,18 @@ struct CloudShieldTests {
 
     struct Broken: Error {}
 
+    /// A device set to Japan's calendar says 2027 is year 9, and Thailand's that it is 2570. A birth date goes either way.
+    @Test(arguments: [Calendar.Identifier.gregorian, .japanese, .buddhist, .hebrew])
+    func aBirthDateIsTakenOutWhateverCalendarTheDeviceKeeps(kept: Calendar.Identifier) throws {
+        var calendar = Calendar(identifier: kept)
+        calendar.timeZone = Self.utc.timeZone
+        let shield = CloudShield(rules: .standard, names: nil, home: [], now: Self.now, calendar: calendar)
+        #expect(try shield.plainClean(CloudWords(question: "Is 14 March 2019 a Thursday?")).words.question == "Is [date 1] a Thursday?")
+        #expect(try shield.plainClean(CloudWords(question: "Is 14 March 2027 a Sunday?")).words.question == "Is 14 March 2027 a Sunday?")
+        #expect(SearchShield.isPast("14/03/2019", now: Self.now, calendar: calendar))
+        #expect(!SearchShield.isPast("14/03/2028", now: Self.now, calendar: calendar))
+    }
+
     // MARK: Contact details, whatever the level
 
     @Test(arguments: [

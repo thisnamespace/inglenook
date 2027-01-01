@@ -123,14 +123,20 @@ public enum EverydayRisk {
 
         let mine = #"\b(?:my|our|his|her|their) (?:[\w-]+ ){0,2}?"# + relation + #"(?:'s|s')?\b"#
         // "Sarah's divorce" and "Tom has been diagnosed".
-        let possessive = #"\b([A-Z][a-z]+)'s (?:[\w-]+ )?(?i:"# + topics.map(\.1).joined(separator: "|") + #")\b"#
-        let doing = #"\b([A-Z][a-z]+) (?:has|is|was|got|keeps|had) (?:been |being )?(?:a |an |some )?(?i:"# + topics.map(\.1).joined(separator: "|") + #")\b"#
+        let possessive = #"\b(\p{Lu}\p{Ll}+)'s (?:[\w-]+ )?(?i:"# + topics.map(\.1).joined(separator: "|") + #")\b"#
+        let doing = #"\b(\p{Lu}\p{Ll}+) (?:has|is|was|got|keeps|had) (?:been |being )?(?:a |an |some )?(?i:"# + topics.map(\.1).joined(separator: "|") + #")\b"#
         let named = [possessive, doing].contains { pattern in
-            guard let range = straight.range(of: pattern, options: .regularExpression) else { return false }
-            let first = straight[range].prefix { $0.isLetter }.lowercased()
-            // "Depression is a..." and "Islam is a..." are about the thing, not someone of that name.
-            return !eponyms.contains(first) && !["she", "he", "they", "this"].contains(first)
-                && !topics.contains { has(#"^(?:"# + $0.1 + #")$"#, first) }
+            // Every one is looked at, since "Parkinson's disease" early on says nothing of a name further down.
+            var from = straight.startIndex
+            while let range = straight.range(of: pattern, options: .regularExpression, range: from..<straight.endIndex) {
+                let first = straight[range].prefix { $0.isLetter }.lowercased()
+                // "Depression is a..." and "Islam is a..." are about the thing, not someone of that name.
+                if !eponyms.contains(first), !["she", "he", "they", "this"].contains(first),
+                   !topics.contains(where: { has(#"^(?:"# + $0.1 + #")$"#, first) }) { return true }
+                // On from the end of this word, since a name can stand inside what was matched.
+                from = straight[range].firstIndex { !$0.isLetter } ?? range.upperBound
+            }
+            return false
         }
         let person = has(mine, line) || named
             || has(#"\b(?:his|her) (?:[\w-]+ )?(?:"# + topics.map(\.1).joined(separator: "|") + #")\b"#, line)

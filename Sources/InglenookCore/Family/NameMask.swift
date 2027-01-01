@@ -9,8 +9,8 @@ import Foundation
 /// so "Child B" means the same person in a profile, an event title and the question. A name given
 /// to a calendar or list in Settings, People and invites that has no profile gets "Person" and the next letter.
 ///
-/// A name is swapped wherever it stands as a word, with or without its capital, and so are the other names
-/// someone goes by and the first part of a full name. One that is also an ordinary word needs its capital:
+/// A name is swapped wherever it stands as a word, with or without its capital or its accents, and so are the
+/// other names someone goes by and the first part of a full name. One that is also an ordinary word needs its capital:
 /// "May's swimming" becomes "Adult A's swimming", and "you may" is left alone.
 public struct NameMask: Sendable, Equatable {
     /// Each name with its label, longest name first.
@@ -157,21 +157,60 @@ public struct NameMask: Sendable, Equatable {
     /// One pass over the text, so a label put in is never read again as a name.
     private func replace(in text: String, from: [String], to: [String], capitalOnly: Bool) -> String {
         guard !from.isEmpty, !text.isEmpty else { return text }
-        let alternatives = from.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+        // "Zoe" is typed for Zoë, so names are looked for with their accents taken off on both sides.
+        let plain = Unaccented(text)
+        let alternatives = from.map { NSRegularExpression.escapedPattern(for: Unaccented($0).text) }.joined(separator: "|")
         let pattern = "(?<![\\p{L}\\p{N}_])(?:" + alternatives + ")(?![\\p{L}\\p{N}_])"
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return capitalOnly ? "" : text }
         let folded = from.map(ProfileText.folded)
-        let source = text as NSString
         var result = ""
-        var last = 0
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
-            let found = source.substring(with: match.range)
+        var last = text.startIndex
+        for match in regex.matches(in: plain.text, range: NSRange(location: 0, length: plain.text.utf16.count)) {
+            let range = plain.original(match.range)
+            let found = String(text[range])
             guard let index = folded.firstIndex(of: ProfileText.folded(found)),
                   !capitalOnly || found.first?.isUppercase == true || !Self.isAlsoAWord(folded[index]) else { continue }
-            result += source.substring(with: NSRange(location: last, length: match.range.location - last)) + to[index]
-            last = match.range.location + match.range.length
+            result += text[last..<range.lowerBound] + to[index]
+            last = range.upperBound
         }
-        return result + source.substring(from: last)
+        return result + text[last...]
+    }
+
+    /// Some text with the accents off its letters, and where each part of it stands in the text it came from.
+    private struct Unaccented {
+        let text: String
+        private let whole: String
+        /// The place in `whole` of each UTF-16 unit of `text`. Nil when nothing was changed, as with most text.
+        private let places: [String.Index]?
+
+        init(_ whole: String) {
+            self.whole = whole
+            guard !whole.utf8.allSatisfy({ $0 < 0x80 }) else {
+                text = whole
+                places = nil
+                return
+            }
+            var plain = "", places: [String.Index] = []
+            for index in whole.indices {
+                let letter = whole[index]
+                let bare = letter.isASCII || !letter.isLetter ? String(letter)
+                    : String(letter).folding(options: .diacriticInsensitive, locale: nil)
+                plain += bare
+                places += Array(repeating: index, count: bare.utf16.count)
+            }
+            text = plain
+            self.places = places
+        }
+
+        /// The whole letters a match covers.
+        func original(_ range: NSRange) -> Range<String.Index> {
+            guard let places else {
+                let start = whole.utf16.index(whole.startIndex, offsetBy: range.location)
+                return start..<whole.utf16.index(start, offsetBy: range.length)
+            }
+            let end = range.location + range.length
+            return places[range.location]..<(end < places.count ? places[end] : whole.endIndex)
+        }
     }
 }
 

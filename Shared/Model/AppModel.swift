@@ -792,6 +792,10 @@ final class AppModel {
         recipePages.clear()
         dayDesk.clear()
         familyChatDesk.clear()
+        // These can name a meal, someone's allergy or a list.
+        familyActivity.mealsKeptBack = []
+        familyActivity.problem = nil
+        outsideListNotes = [:]
         if !awayWork.carries(collectionJob.away?.id) { collectionJob.clear() }
         dayOuts = DayOutSession()
         crafts = CraftSession()
@@ -1141,6 +1145,10 @@ final class AppModel {
         stickerDesk.clear()
         homeLinkActivity.clear()
         familyChatDesk.clear()
+        // These can name a meal, someone's allergy or a list.
+        familyActivity.mealsKeptBack = []
+        familyActivity.problem = nil
+        outsideListNotes = [:]
         movement.clear()
         awayWork.forget()
         collectionJob.clear()
@@ -3355,7 +3363,9 @@ final class AppModel {
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)
         if skill == nil, ownThreadSawOthers == nil {
-            if history.isEmpty && !mustConfirm && !isEveryday { threadSawOthers = false }
+            // Only the first turn of a conversation clears it. A later one can be given no history, as a question about
+            // someone's books is, or the first to another brain, and what came before it can still go with the next.
+            if exchanges.first?.id == turn && !mustConfirm && !isEveryday { threadSawOthers = false }
             if result.sawOthers { threadSawOthers = true }
         }
         let earlierSawOthers = skill == nil && (ownThreadSawOthers ?? threadSawOthers)

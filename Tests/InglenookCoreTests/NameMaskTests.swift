@@ -32,6 +32,16 @@ struct NameMaskTests {
         #expect(mask.masking("Maybe Mayfield") == "Maybe Mayfield")
     }
 
+    /// "Zoe" is what most people type for Zoë, and the same letter can be written in two ways.
+    @Test func aNameIsSwappedWithOrWithoutItsAccents() {
+        let accented = NameMask(profiles: ProfileBook(people: [FamilyProfile(name: "Zoë", stage: .child), FamilyProfile(name: "Rene", stage: .adult)]))
+        #expect(accented.masking("Zoe's café, ZOE, zoë and Zoe\u{308} 🍰 with René.") == "Child A's café, Child A, Child A and Child A 🍰 with Adult B.")
+        // Longer words are left alone, accents and all.
+        #expect(accented.masking("A Zoëtrope 👨‍👩‍👧 at the café") == "A Zoëtrope 👨‍👩‍👧 at the café")
+        #expect(accented.unmasking("Child A has a naïve café") == "Zoë has a naïve café")
+        #expect(accented.labels(putIn: ["Zoe"]) == ["Child A"])
+    }
+
     @Test func labelsComeBackAsNamesWhateverTheirCase() {
         let mask = NameMask(profiles: book, people: ["Grandad Tom"])
         #expect(mask.unmasking("child b swims at 5, then Adult A collects Person D.") == "Ottilie swims at 5, then Priya collects Grandad Tom.")
