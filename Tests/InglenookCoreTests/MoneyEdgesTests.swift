@@ -182,11 +182,14 @@ import Testing
     /// A list keeps its rows' words where VoiceOver can find them, whatever is over the list, so an amount goes from the words.
     @Test func aCoveredStatementsRowsHaveNoAmount() throws {
         let statement = try OutsideClearingSourceTests.source("Shared/Views/StatementView.swift")
-        for words in ["month.headline", "soFar.text", "detail", "total.text(previous: month.month.previous)", "place.text"] {
+        for words in ["month.headline", "soFar.text", "detail", "total.text(previous: month.month.previous)", "place.text",
+                      "place.name", "name", "MoneyText.span(statement)", "statement.layout", "check.text"] {
             #expect(statement.contains("model.moneyWords(\(words))"), "\(words)")
         }
+        // Found by the accessibility test of the covered statement: the header was still there for VoiceOver.
+        #expect(statement.contains(#"SectionHeader(model.moneyWords(statement.isCard"#))
         let regular = try OutsideClearingSourceTests.source("Shared/Views/MoneySavingsView.swift")
-        #expect(regular.contains("model.moneyWords(regular.text)"))
+        #expect(regular.contains("model.moneyWords(regular.text)") && regular.contains("model.moneyWords(regular.place)"))
     }
 
     /// Two PIN fields each with a Done showed two of them above the keys.

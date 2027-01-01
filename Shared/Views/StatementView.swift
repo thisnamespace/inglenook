@@ -159,9 +159,9 @@ struct StatementView: View {
             ForEach(Array(sitting.statements.enumerated()), id: \.offset) { _, statement in
                 let check = StatementCheck.addsUp(statement)
                 if case .breaks = check {
-                    NoticeRow(MoneyText.span(statement) + " " + check.text, kind: .warning)
+                    NoticeRow(model.moneyWords(MoneyText.span(statement) + " " + check.text), kind: .warning)
                 } else {
-                    Text(MoneyText.span(statement)).foregroundStyle(Brand.inkMuted)
+                    Text(model.moneyWords(MoneyText.span(statement))).foregroundStyle(Brand.inkMuted)
                 }
             }
         } header: {
@@ -183,11 +183,11 @@ struct StatementView: View {
     private func statementSection(_ statement: Statement, number: Int) -> some View {
         let check = StatementCheck.addsUp(statement)
         return Section {
-            Text(MoneyText.span(statement))
-            Text(statement.layout).foregroundStyle(Brand.inkMuted)
-            NoticeRow(check.text, kind: check == .addsUp ? .done : .warning)
+            Text(model.moneyWords(MoneyText.span(statement)))
+            Text(model.moneyWords(statement.layout)).foregroundStyle(Brand.inkMuted)
+            NoticeRow(model.moneyWords(check.text), kind: check == .addsUp ? .done : .warning)
         } header: {
-            SectionHeader(statement.isCard ? "Card statement \(number)" : "Statement \(number)")
+            SectionHeader(model.moneyWords(statement.isCard ? "Card statement \(number)" : "Statement \(number)"))
         }
         .lookRows()
     }
@@ -232,7 +232,7 @@ struct StatementView: View {
         if !work.places.isEmpty {
             Section {
                 ForEach(work.places.prefix(5)) { place in
-                    Marked(PlaceFace(place)) { ValueRow(place.name, value: model.moneyWords(place.text)) }
+                    Marked(PlaceFace(place)) { ValueRow(model.moneyWords(place.name), value: model.moneyWords(place.text)) }
                 }
                 if work.places.count > 5 {
                     NavigationLink("Every place") { PlacesView(month: month.month, places: work.places, sort: sort) }
@@ -256,7 +256,7 @@ struct StatementView: View {
         if !month.bills.matched.isEmpty {
             Section {
                 ForEach(month.bills.matched) { match in
-                    Marked(face(match.expected)) { Text("\(title(match.expected)), \(MoneyText.day(match.found.day))") }
+                    Marked(face(match.expected)) { Text(model.moneyWords("\(title(match.expected)), \(MoneyText.day(match.found.day))")) }
                 }
             } header: {
                 SectionHeader("Bills found on the statement")
@@ -419,7 +419,7 @@ private struct CategoryMenu: View {
         } label: {
             Marked(face) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).foregroundStyle(Color.primary)
+                    Text(model.moneyWords(name)).foregroundStyle(Color.primary)
                     Text(model.moneyWords(detail)).font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
                 .multilineTextAlignment(.leading)

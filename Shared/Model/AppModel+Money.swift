@@ -32,7 +32,7 @@ extension AppModel {
     /// On, and not open now: no amount shows anywhere.
     var moneyIsLocked: Bool { moneyLockIsOn && moneyOpen == nil }
 
-    /// Words that hold an amount, on a screen that is covered as money locks (`MoneyCovered`). Nothing stands in for them
+    /// Words that hold an amount, or say where it went, on a screen that is covered as money locks (`MoneyCovered`). Nothing stands in for them
     /// while it is locked: a list keeps the words of its rows where VoiceOver can find them, whatever is over the list.
     func moneyWords(_ words: String) -> String { moneyIsLocked ? " " : words }
 

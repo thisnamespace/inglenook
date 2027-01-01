@@ -225,7 +225,7 @@ struct SpendingGroupView: View {
                 Section {
                     ForEach(kind.places) { place in
                         MoneyDoorRow { door = .place(month, place) } label: {
-                            Marked(PlaceFace(place)) { ValueRow(place.name, value: model.moneyWords(place.text)) }
+                            Marked(PlaceFace(place)) { ValueRow(model.moneyWords(place.name), value: model.moneyWords(place.text)) }
                         }
                     }
                 } header: {
@@ -292,9 +292,9 @@ struct SpendingPlaceView: View {
                 ForEach(worked.spending.payments(to: place)) { payment in
                     VStack(alignment: .leading, spacing: 2) {
                         ValueRow(MoneyText.day(payment.day), value: model.moneyWords(MoneyText.payment(payment.pence, from: place.category)))
-                        if let account = payment.origin.account { Text(account).font(.footnote).foregroundStyle(Brand.inkMuted) }
+                        if let account = payment.origin.account { Text(model.moneyWords(account)).font(.footnote).foregroundStyle(Brand.inkMuted) }
                         if payment.origin.isSpent { Text("Not on a statement yet").font(.footnote).foregroundStyle(Brand.inkMuted) }
-                        if let note = worked.notes[payment.id] { Text(note).font(.footnote).foregroundStyle(Color.primary) }
+                        if let note = worked.notes[payment.id] { Text(model.moneyWords(note)).font(.footnote).foregroundStyle(Color.primary) }
                     }
                     .accessibilityElement(children: .combine)
                 }
