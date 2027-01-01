@@ -15,7 +15,7 @@ import Testing
         // The distress card itself, and food photos' camera.
         "FoodPhotoViews.swift": 2, "RoughDayView.swift": 1, "SitWithMeView.swift": 1, "HealthPlanViews.swift": 2,
         // The camera again.
-        "FridgePhotoViews.swift": 1, "RecipePageViews.swift": 1, "BooksMoreViews.swift": 1, "BooksViews.swift": 1, "HomePinViews.swift": 1,
+        "AskFilesViews.swift": 1, "FridgePhotoViews.swift": 1, "RecipePageViews.swift": 1, "BooksMoreViews.swift": 1, "BooksViews.swift": 1, "HomePinViews.swift": 1,
         // The distress card's own, and a place to talk that is named after a sheet and isn't one.
         "HomeTalk.swift": 2,
         // The conversation's own sheet, which has it inside.

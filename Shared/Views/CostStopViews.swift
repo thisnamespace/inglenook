@@ -48,7 +48,7 @@ struct CostTurnRows: View {
 
     var body: some View {
         CostChoiceRows(job: turn.job, stop: turn.stop, choices: turn.choices) { choice in
-            Task { await model.answerCost(exchange.id, choice) }
+            model.answering { await model.answerCost(exchange.id, choice) }
         }
         .disabled(disabled)
     }

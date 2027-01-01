@@ -127,10 +127,11 @@ extension AppModel {
 
     /// Asks the same question of the next model up. That it was asked for is what counts as the answer before not being good enough.
     func tryStronger(_ exchange: Exchange, spoken: Bool = false) async {
-        guard let from = exchange.sized, let next = vault.stronger(than: from) else { return }
+        guard let from = exchange.sized, let next = vault.stronger(than: from),
+              let files = filesToAskAgain(exchange, of: next.settings) else { return }
         if countsSizes { update { $0.sizing.noteBetter(from.job, from.size) } }
         await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: next.settings, spoken: spoken,
-                  handedOver: exchange.handedOver, picksUp: false)
+                  handedOver: exchange.handedOver, picksUp: false, files: files)
     }
 
     /// "Think harder about that", after an answer from a model that was chosen. False for anything else, which is a new question.

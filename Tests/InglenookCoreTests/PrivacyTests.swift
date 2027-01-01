@@ -35,6 +35,8 @@ struct NetworkGuardTests {
         if id == .foodPhotos { expected = [] }
         // Or a photo of the fridge (`Vault.fridgePhotoGuard`).
         if id == .fridgePhotos { expected = [] }
+        // Or a picture attached to a question (`Vault.askPicturesGuard`).
+        if id == .askPictures { expected = [] }
         // Nor do the couple of hundred companies' sites, each opened only for its own logo (`Vault.companyLogosGuard`).
         if id == .companyLogos { expected = [] }
         // Nor logos for other places (`Vault.placeLogosGuard`).

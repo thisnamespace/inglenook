@@ -23,7 +23,7 @@ struct AllowedServersTests {
     }
 
     /// A source that can't work without a key is off until it has one, wherever that is said.
-    @Test(arguments: [ConnectorID.newStickers, .fridgePhotos, .placeSorting, .placeLogos, .nationalRail])
+    @Test(arguments: [ConnectorID.newStickers, .fridgePhotos, .askPictures, .placeSorting, .placeLogos, .nationalRail])
     func oneWithoutItsKeyIsOffAndReachesNobody(id: ConnectorID) {
         var vault = Vault.fresh
         #expect(vault.lacksKey(for: id) && !vault.isOn(id))

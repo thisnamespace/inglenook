@@ -1,8 +1,10 @@
 #if DEBUG
 import Foundation
+import InglenookCore
 
 /// "-InglenookSeedEveryday", with "-InglenookSeedWebSearch": two invented everyday answers, written as the events
-/// Claude streams. One searches, then gives a list, a table and two sources; the other follows it up.
+/// Claude streams. One searches, then gives a list, a table and two sources; another follows it up. There is one about a
+/// picture, and one that comes slowly.
 enum EverydaySeed {
     /// - Parameter sent: the request's body. "Can you see the specs?" is answered from what it carried, so a flow sees
     ///   whether an earlier message went with the question.
@@ -16,6 +18,12 @@ enum EverydaySeed {
         }
         if question.localizedCaseInsensitiveContains("which one") {
             return events(text: "The **thin** one. It is the quickest to make.", search: nil)
+        }
+        if question == AskAttachments.justWhat || question.localizedCaseInsensitiveContains("this picture") {
+            return events(text: "It is an invented drawing of a blue square.", search: nil)
+        }
+        if question.localizedCaseInsensitiveContains("slowly") {
+            return events(text: "The first part of a slow answer.", search: nil)
         }
         let long = """
         ## Pancakes

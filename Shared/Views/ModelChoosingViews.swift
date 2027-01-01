@@ -186,7 +186,7 @@ struct StrongerRows: View {
                 .accessibilityIdentifier("stronger-yes")
         }
         if let next = model.stronger(than: exchange) {
-            Button { Task { await model.tryStronger(exchange) } } label: {
+            Button { model.answering { await model.tryStronger(exchange) } } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SizeWords.tryStronger)
                     if let cost = model.strongerCost(exchange, next) {

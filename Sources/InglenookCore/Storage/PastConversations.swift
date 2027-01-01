@@ -31,6 +31,8 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
     public var family: FamilyShelfMark?
     /// Set on each part of one long conversation that was split (`ThreadSplit`), so they can be joined again.
     public var split: SplitMark?
+    /// The name the person gave it, in place of the first thing asked.
+    public var name: String?
 
     public init(id: UUID = UUID(), thread: KeptThread, pinned: Bool = false) {
         self.id = id
@@ -39,7 +41,7 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
         self.keepAsked = false
     }
 
-    enum CodingKeys: String, CodingKey { case id, thread, pinned, openedAt, deletedAt, tidiedAs, keepAsked, family, split }
+    enum CodingKeys: String, CodingKey { case id, thread, pinned, openedAt, deletedAt, tidiedAs, keepAsked, family, split, name }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -52,6 +54,7 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
         keepAsked = (try? c.decodeIfPresent(Bool.self, forKey: .keepAsked)) ?? false
         family = try? c.decodeIfPresent(FamilyShelfMark.self, forKey: .family)
         split = try? c.decodeIfPresent(SplitMark.self, forKey: .split)
+        name = try? c.decodeIfPresent(String.self, forKey: .name)
     }
 
     /// Which list it is on.
@@ -64,15 +67,16 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
     /// weeks ago was kept as long as the whole was, so splitting deletes nothing.
     var keptFrom: Date { max(lastUsed, split?.at ?? .distantPast) }
 
-    /// The first thing asked, short, with the names put back.
+    /// The name it was given, or else the first thing asked, short, with the names put back.
     public var title: String {
+        if let name { return name }
         let title = ConversationTitle.of(thread.named().exchanges.first.map { $0.pasted ? $0.reply : $0.question } ?? "")
         return title.isEmpty ? "Conversation" : title
     }
 
     /// Whether anything asked or answered in it holds every one of these words.
     func holds(_ words: [String]) -> Bool {
-        let text = thread.named().exchanges.map { $0.question + " " + $0.reply }.joined(separator: " ")
+        let text = ([name ?? ""] + thread.named().exchanges.map { $0.question + " " + $0.reply }).joined(separator: " ")
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         return words.allSatisfy(text.contains)
     }
@@ -362,6 +366,13 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
     public mutating func setPinned(_ pinned: Bool, _ id: UUID) {
         guard let index = all.firstIndex(where: { $0.id == id }) else { return }
         all[index].pinned = pinned
+    }
+
+    /// Gives one a name. An empty one goes back to the first thing asked.
+    public mutating func rename(_ id: UUID, to name: String) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+        let name = String(name.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(80))
+        all[index].name = name.isEmpty ? nil : name
     }
 
     /// To Recently deleted, where it can be put back.

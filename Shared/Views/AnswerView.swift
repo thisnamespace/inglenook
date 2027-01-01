@@ -70,6 +70,10 @@ struct AnswerView: View {
                 .padding(.bottom, 4)
             }
             .modifier(Spoken(label: lead + Self.said(header: header, rows: rows), links: (header + rows.flatMap { $0 }).flatMap { $0 }))
+            Button("Copy table", systemImage: "doc.on.doc") { Clipboard.copy(AnswerText.tableText(header: header, rows: rows)) }
+                .font(.footnote)
+                .buttonStyle(.borderless)
+                .frame(minHeight: 44)
         case .code(let code):
             VStack(alignment: .leading, spacing: 4) {
                 ScrollView(.horizontal) {
@@ -195,15 +199,23 @@ struct EverydaySourceRows: View {
     }
 }
 
-/// A long press on an answer: copy it, share it or hear it.
+/// A long press on an answer: copy it, share it, keep it as a note, hear it or ask again.
 struct AnswerMenu: ViewModifier {
     @Environment(AppModel.self) private var model
+    let exchange: AppModel.Exchange
     let reply: String
 
     func body(content: Content) -> some View {
         content.contextMenu {
             Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(reply) }
             ShareLink(item: reply) { Label("Share", systemImage: "square.and.arrow.up") }
+            // Notes is on the share sheet, with the question as the note's name.
+            ShareLink(item: reply, subject: Text(ConversationTitle.of(exchange.question))) {
+                Label("Save as a note", systemImage: "note.text")
+            }
+            if model.mayTryAgain(exchange) {
+                Button("Try again", systemImage: "arrow.clockwise") { model.tryAgain(exchange) }
+            }
             Button("Read aloud", systemImage: "speaker.wave.2") {
                 AnswerSpeaker.shared.speak(AnswerText.plain(reply), voice: model.vault.voice, plainly: true)
             }

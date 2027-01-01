@@ -220,9 +220,9 @@ extension AppModel {
         }
         let job = CostJob(settings, guess: guess, conversation: conversationCost.cost, conversationAgreed: costs.conversationAgreed)
         guard let stop = costStop(job) else { return false }
-        // Apple's model has no way to search the web.
+        // Apple's model has no way to search the web, and is sent no picture or file.
         let isQuestion = if case .question = waiting { true } else { false }
-        let choices = CostGate.choices(stop, asker: vault.costAsker, onDevice: isQuestion && canRun(.onDevice))
+        let choices = CostGate.choices(stop, asker: vault.costAsker, onDevice: isQuestion && canRun(.onDevice) && exchanges.first { $0.id == id }?.attached == nil)
         hold(id, CostTurn(job: job, stop: stop, choices: choices, waiting: waiting, spoken: spoken))
         if spoken { AnswerSpeaker.shared.speak(CostWords.spoken(stop, asker: vault.costAsker), voice: vault.voice, plainly: true) }
         return true
@@ -244,6 +244,12 @@ extension AppModel {
     }
 
     private func carryOn(_ id: Exchange.ID, _ turn: CostTurn, _ choice: CostChoice) async {
+        // What went with it has been taken away since: the words don't go without it.
+        if choice != .notNow, exchanges.first(where: { $0.id == id })?.attached != nil,
+           askFiles.held.flatMap({ askFiles.attachments($0.files) }) == nil {
+            askFiles.note = AskAttachments.goneSince
+            return leaveAtCost(id, turn)
+        }
         switch choice {
         case .notNow, .askOwner, .raise, .givePrice:
             leaveAtCost(id, turn)
@@ -261,8 +267,11 @@ extension AppModel {
             await send(id, turn)
         case .newConversation:
             // The question goes with the person into the new one, and isn't left in the old.
+            let files = askFiles.files, held = askFiles.held
             drop(id)
             newConversation()
+            // So do the picture or file it is about, which a new conversation otherwise clears.
+            if held != nil { (askFiles.files, askFiles.held) = (files, held) }
             await send(nil, turn)
         case .onDevice:
             guard case .question(let words, let feature, _, let handedOver, let pastedHere) = turn.waiting else { return }

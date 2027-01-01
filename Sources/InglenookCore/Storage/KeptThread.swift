@@ -116,12 +116,16 @@ public struct KeptExchange: Codable, Sendable, Equatable {
     /// True when plain code answered it, so its badge names no brain. Nil for any other answer, and for one kept before
     /// this was added.
     public var plainly: Bool?
-    /// True for an answer from the everyday lane (`EverydayQuestion`), so a follow-up stays in it. Its sources aren't
-    /// kept. Nil for any other answer, and for one kept before this was added.
+    /// True for an answer from the everyday lane (`EverydayQuestion`), so a follow-up stays in it. Its pages
+    /// are in `sources`. Nil for any other answer, and for one kept before this was added.
     public var everyday: Bool?
+    /// "A picture", where one went with the question. Nothing else of it is ever kept.
+    public var attached: String?
+    /// The pages an everyday answer drew on, kept for as long as the conversation is.
+    public var sources: [AnswerSource]?
 
     enum CodingKeys: String, CodingKey {
-        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at, cost, plainly, everyday
+        case question, feature, handedOver, brain, pasted, reply, done, refused, refusedSources, sentTo, proposed, sawOthers, at, cost, plainly, everyday, attached, sources
     }
 
     /// The same, as a sum.
@@ -170,6 +174,8 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         cost = try? c.decodeIfPresent(String.self, forKey: .cost)
         plainly = try? c.decodeIfPresent(Bool.self, forKey: .plainly)
         everyday = try? c.decodeIfPresent(Bool.self, forKey: .everyday)
+        attached = try? c.decodeIfPresent(String.self, forKey: .attached)
+        sources = try? c.decodeIfPresent([AnswerSource].self, forKey: .sources)
     }
 }
 
@@ -310,6 +316,11 @@ public struct KeptThread: Codable, Sendable, Equatable {
             turn.reply = text(turn.reply)
             turn.done = turn.done.map(text)
             turn.refused = turn.refused.map(text)
+            turn.sources = turn.sources?.map { source in
+                var source = source
+                source.title = text(source.title)
+                return source
+            }
             return turn
         }
         pending = pending.map { waiting in

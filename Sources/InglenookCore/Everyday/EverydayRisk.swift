@@ -3,7 +3,8 @@ import Foundation
 // How an everyday question is checked before it goes (Michael, 31 Dec 2026: "standard web questions and chats should just
 // be allowed"). Plain code, with no model. An ordinary question has contact details, addresses, cards, accounts and
 // family names taken out by plain code and is sent. One about someone's health, a dispute, their own money and the like
-// also goes through Apple's on-device step first, and if that can't run, nothing goes. Telling a public figure from
+// also goes through Apple's on-device step first, and if that can't run, nothing goes. In Claude's lane it then waits for
+// "Send to Claude", with what will go on the screen (`EverydaySendCheck`). Telling a public figure from
 // someone they know rests on the personal words: "my", "our", "his teacher". Only the person's own words are judged,
 // and only they are read by Apple's step. An AI's own answer goes back to it as it wrote it, but for the family's names
 // and words and the details Inglenook put back into it, which plain code takes out again.
@@ -11,7 +12,7 @@ import Foundation
 public enum EverydayRisk {
     public enum Kind: String, CaseIterable, Sendable, Hashable {
         case health, mentalHealth, pregnancy, sexuality, religion, immigration, crime, abuse, dispute
-        case knownPerson, money, password, pasted
+        case knownPerson, money, password, pasted, file, face, page
 
         /// What it is about, in a few words.
         public var reason: String {
@@ -29,6 +30,9 @@ public enum EverydayRisk {
             case .money: "This looks like it's about your own money"
             case .password: "This looks like it has a password or sign-in in it"
             case .pasted: "This looks like a pasted letter or document"
+            case .file: "This has a file with it"
+            case .face: "There is a face or a person in the picture"
+            case .page: "The picture is of a page of writing"
             }
         }
     }
@@ -37,14 +41,28 @@ public enum EverydayRisk {
     /// - Parameters:
     ///   - names: the family's and visitors' names.
     ///   - pasted: the question was pasted or handed over, not typed or said.
-    public static func found(question: String, history: [ConversationTurn] = [], names: [String] = [], pasted: Bool = false) -> Set<Kind> {
+    public static func found(question: String, history: [ConversationTurn] = [], names: [String] = [], pasted: Bool = false,
+                             files: [AskAttachment] = []) -> Set<Kind> {
         var found = Set<Kind>()
         for text in [question] + history.filter({ $0.role == .user }).map(\.text) {
             found.formUnion(read(text, names: names))
         }
         // A paste isn't high risk for being long (Michael, 31 Dec 2026): what it says decides.
         if pasted, readsAsPapers(question) { found.insert(.pasted) }
+        for file in files {
+            switch file.content {
+            case .words, .scan: found.insert(.file)
+            case .picture:
+                if file.hasPerson { found.insert(.face) }
+                if file.hasPage { found.insert(.page) }
+            }
+        }
         return found
+    }
+
+    /// The one reason shown: the first in the list above.
+    public static func reason(_ kinds: Set<Kind>) -> String {
+        Kind.allCases.first(where: kinds.contains)?.reason ?? ""
     }
 
     // MARK: A paste
@@ -178,6 +196,93 @@ public enum EverydayRisk {
             found.insert(.pasted)
         }
         return found
+    }
+}
+
+/// What the person has said yes to in this conversation. A yes covers that message, and a follow-up about the same
+/// thing doesn't ask again unless a new kind of risk comes. A new picture asks for itself, and so does each new paste
+/// and each message with a password in it. In memory only.
+public struct EverydayApproval: Sendable, Equatable {
+    /// Asked about each time they are in the question itself.
+    private static let eachTime: Set<EverydayRisk.Kind> = [.password, .pasted]
+    private var kinds: Set<EverydayRisk.Kind> = []
+    private var questions: Set<String> = []
+    private var files: Set<UUID> = []
+
+    public init() {}
+
+    /// What still needs a yes: empty when it may go.
+    /// - Parameters:
+    ///   - found: what is high risk in all that would go.
+    ///   - question: the question as it was asked.
+    ///   - fresh: what is high risk in the question by itself.
+    public func needed(_ found: Set<EverydayRisk.Kind>, question: String = "", fresh: Set<EverydayRisk.Kind> = [],
+                       files going: [AskAttachment] = []) -> Set<EverydayRisk.Kind> {
+        var needed = found.subtracting(kinds)
+        if !questions.contains(question) { needed.formUnion(fresh.intersection(Self.eachTime)) }
+        for file in going where !files.contains(file.id) {
+            if found.contains(.file), !file.isPicture { needed.insert(.file) }
+            if found.contains(.face), file.hasPerson { needed.insert(.face) }
+            if found.contains(.page), file.hasPage { needed.insert(.page) }
+        }
+        return needed
+    }
+
+    public mutating func yes(_ found: Set<EverydayRisk.Kind>, question: String = "", files going: [AskAttachment] = []) {
+        kinds.formUnion(found)
+        if !question.isEmpty { questions.insert(question) }
+        files.formUnion(going.map(\.id))
+    }
+}
+
+/// The card under a question that waits for a yes.
+public struct EverydaySendCheck: Sendable, Equatable {
+    public var kinds: Set<EverydayRisk.Kind>
+    /// The question as it would go, with its labels.
+    public var goes: String
+    /// How many earlier messages go with it.
+    public var earlier: Int
+    /// Those messages, as they would go, to read before saying yes.
+    public var earlierTurns: [ConversationTurn]
+    /// The words of a file, as they would go.
+    public var fileWords: [String]
+    /// "1 picture", or empty.
+    public var attached: String
+    /// The kinds of detail swapped for labels.
+    public var removed: [ShieldDetail]
+
+    public init(kinds: Set<EverydayRisk.Kind>, goes: String, earlier: Int = 0, earlierTurns: [ConversationTurn] = [], fileWords: [String] = [],
+                attached: String = "", removed: [ShieldDetail] = []) {
+        self.kinds = kinds
+        self.goes = goes
+        self.earlier = max(earlier, earlierTurns.count)
+        self.earlierTurns = earlierTurns
+        self.fileWords = fileWords
+        self.attached = attached
+        self.removed = removed
+    }
+
+    public static let send = "Send to Claude"
+    public static let dontSend = "Don't send"
+    public static let change = "Change it"
+    public static let showAll = "Show everything that goes"
+
+    public var reason: String { EverydayRisk.reason(kinds) + "." }
+
+    /// What goes with it, besides the words shown.
+    public var alsoGoes: String? {
+        var parts: [String] = []
+        if !attached.isEmpty { parts.append(attached) }
+        if earlier > 0 { parts.append(earlier == 1 ? "1 earlier message" : "\(earlier) earlier messages") }
+        return parts.isEmpty ? nil : "With it: " + parts.joined(separator: " and ") + "."
+    }
+
+    /// Said under the question, and out loud. A face or a page is named. For words, it says they were looked through.
+    public var asks: String {
+        if kinds.contains(.face) { return AskAttachments.personLine + " Send it to Claude?" }
+        if kinds.contains(.page) { return "This picture is of a page of writing. Send it to Claude?" }
+        let taken = removed.isEmpty ? "" : " I've taken out the private details I found."
+        return "This looks personal." + taken + " Send it to Claude?"
     }
 }
 

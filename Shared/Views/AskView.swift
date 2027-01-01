@@ -269,6 +269,13 @@ struct ConversationThread: View {
                             }
                             .disabled(thinking)
                         }
+                        // And everyday ones, where Claude is there to answer them.
+                        if model.picturesGoToClaude {
+                            ForEach(EverydayQuestion.starters, id: \.self) { starter in
+                                Button(starter) { model.sendFromBox(starter) }
+                                    .disabled(thinking)
+                            }
+                        }
                     } footer: {
                         if off.isEmpty { FooterText(footer.text) }
                     }
@@ -496,8 +503,24 @@ struct ConversationThread: View {
             if exchange.pasted {
                 Label(exchange.question, systemImage: "doc.on.clipboard")
             } else {
-                Text(exchange.question)
-                    .accessibilityLabel("You asked: \(exchange.question)")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(exchange.question)
+                        .accessibilityLabel("You asked: \(exchange.question)")
+                    if let attached = exchange.attached {
+                        Label(attached, systemImage: "paperclip")
+                            .font(.footnote)
+                    }
+                }
+                .contextMenu {
+                    Button("Change and ask again", systemImage: "pencil") {
+                        // Pasted words stay marked as pasted, so what they ask to change waits for a tap (rule 4).
+                        question = exchange.instruction ?? exchange.question
+                        model.askDraftPasted = exchange.handedOver
+                        typing = true
+                    }
+                    .disabled(thinking)
+                    Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(exchange.question) }
+                }
             }
         }
         if let result = exchange.result {
@@ -505,7 +528,7 @@ struct ConversationThread: View {
             Bubble(side: .inglenook) {
                 if exchange.everyday != nil {
                     AnswerView(text: reply, spoken: AskAttribution.spoken(exchange))
-                        .modifier(AnswerMenu(reply: reply))
+                        .modifier(AnswerMenu(exchange: exchange, reply: reply))
                 } else {
                     // The label goes on a wrapper, not on the text. On the Mac, selectable text
                     // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
@@ -520,7 +543,7 @@ struct ConversationThread: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel("\(AskAttribution.spoken(exchange)): \(reply)")
-                    .modifier(AnswerMenu(reply: reply))
+                    .modifier(AnswerMenu(exchange: exchange, reply: reply))
                 }
             }
             .id(Self.answerRow(exchange.id))
@@ -614,6 +637,7 @@ struct ConversationThread: View {
 
     /// True when a turn has rows to show under its bubbles.
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
+        if exchange.waitsForYes { return model.sendCheck(under: exchange) != nil }
         if model.keepOffer == exchange.id { return true }
         if !exchange.pasted, exchange.everyday == nil, exchange.calendarCheck == nil, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
@@ -643,7 +667,9 @@ struct ConversationThread: View {
 
     @ViewBuilder private func rows(under exchange: AppModel.Exchange) -> some View {
         // Waiting at a spending limit: only the ways on, and only under the last question.
-        if let cost = exchange.cost {
+        if exchange.waitsForYes {
+            if let check = model.sendCheck(under: exchange) { EverydayCheckRows(check: check) }
+        } else if let cost = exchange.cost {
             CostTurnRows(exchange: exchange, turn: cost, disabled: thinking)
         } else {
             answerRows(under: exchange)
@@ -726,7 +752,7 @@ struct ConversationThread: View {
             }
             if exchange.offersOwnKey {
                 // Their own money, so only ever by this tap.
-                Button("Use my own key") { Task { await model.useOwnKey(for: exchange) } }
+                Button("Use my own key") { model.answering { await model.useOwnKey(for: exchange) } }
                     .accessibilityHint("Asks it again. What it costs is yours")
                     .accessibilityIdentifier("use-own-key")
                     .disabled(thinking)
@@ -734,7 +760,7 @@ struct ConversationThread: View {
             // Never switched without asking: each other brain set up, one tap each.
             ForEach(exchange.alternatives, id: \.self) { brain in
                 Button("Ask \(brain.kind.noun) instead") {
-                    Task { await model.retry(exchange, with: brain) }
+                    model.answering { await model.retry(exchange, with: brain) }
                 }
                 .disabled(thinking)
             }
@@ -770,12 +796,15 @@ struct ConversationThread: View {
 
     private func send() {
         let text = question
-        guard !thinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let files = model.askFiles
+        guard !thinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || files.hasUnsent else { return }
+        // Something attached that isn't checked, or has nowhere to go, holds the lot.
+        guard !files.hasUnsent || (!files.isStopped && model.picturesGoToClaude) else { return }
         // Pasted words go as handed over, like a capture: amounts out, changes wait (answer 109).
         let pasted = model.askDraftPasted
         question = ""
         model.askDraftPasted = false
-        sendUnlessDistressed(text) { Task { await model.say(text, from: .reply, handedOver: pasted) } }
+        sendUnlessDistressed(text) { model.sendFromBox(text, handedOver: pasted) }
     }
 
     /// Sends, unless `DistressCheck` spots the words: clear words about wanting to die, self-harm or not

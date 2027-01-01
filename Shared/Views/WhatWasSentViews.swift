@@ -77,7 +77,9 @@ extension WhatWasSent {
     @MainActor private static func sent(for exchange: AppModel.Exchange, _ result: AppModel.AskResult, isPrivate: Bool) -> WhatWasSent {
         if let sent = exchange.web?.sent, let kind = exchange.web?.searcher { return .webSearch(sent, with: kind, isPrivate: isPrivate) }
         // Claude's everyday lane only: another AI's everyday answer went somewhere else, or nowhere.
-        if let turn = exchange.everyday, result.sentTo == EverydayRequest.host { return .everyday(searched: turn.searched, removed: result.removed, isPrivate: isPrivate) }
+        if let turn = exchange.everyday, result.sentTo == EverydayRequest.host {
+            return .everyday(searched: turn.searched, removed: result.removed, isPrivate: isPrivate, attached: exchange.attached)
+        }
         if result.sentTo == ConnectorManifest.appleWeatherDestination { return .weather(named: exchange.weather?.named == true) }
         if exchange.weather != nil, result.sentTo != nil { return .placeNotFound }
         if HomeAbilitySession.shared.turns[exchange.id] != nil { return .home }

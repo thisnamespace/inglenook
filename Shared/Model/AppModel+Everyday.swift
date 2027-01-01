@@ -56,7 +56,7 @@ extension AppModel {
         // Only after an answer Claude's everyday lane gave: one that failed sent nothing, and another AI's went elsewhere.
         guard let before = turnBefore(id), let turn = before.everyday, before.result?.sentTo == EverydayRequest.host,
               WebSearchIntent.read(asked) == .whatWasSent else { return false }
-        let words = EverydayWords.sentReadBack(privateChat == nil ? turn.searched : [])
+        let words = EverydayWords.sentReadBack(privateChat == nil ? turn.searched : [], attached: before.attached)
         answer(id, reply: words, web: nil, plainly: true)
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
         return true
@@ -69,10 +69,11 @@ extension AppModel {
     /// - Parameter withStopped: false leaves out the messages the shield stopped.
     func everydayTold(before id: Exchange.ID, brain: BrainKind, withStopped: Bool = true) -> EverydayHistory.Told {
         let end = exchanges.firstIndex { $0.id == id } ?? exchanges.count
+        // One that waits for a yes, or was told not to go, has never gone, and goes with nothing else either.
         let said = exchanges[..<end].map { turn -> EverydayHistory.Said in
             let words = turn.instruction ?? turn.question
             return EverydayHistory.Said(words: turn.handedOver ? ScreenWords.tidied(words) : words,
-                                        isEveryday: turn.everyday != nil && !turn.pasted, reply: turn.result?.reply,
+                                        isEveryday: turn.everyday != nil && !turn.pasted && !turn.waitsForYes, reply: turn.result?.reply,
                                         putBack: turn.everyday?.putBack,
                                         sameBrain: turn.brain?.kind == brain, wasStopped: turn.stoppedByShield)
         }
@@ -82,7 +83,7 @@ extension AppModel {
     /// Asks Claude an everyday question, carrying on a search that paused.
     func askEveryday(_ asked: String, using settings: BrainSettings, exchange id: Exchange.ID, told said: EverydayHistory.Told,
                      spoken: Bool, handedOver: Bool, sendMark: SendMark, away: AwayQuestion?, handsUp: Bool,
-                     progress: @escaping (String) -> Void) async throws -> EverydayAnswered {
+                     files: [AskAttachment] = [], progress: @escaping (String) -> Void) async throws -> EverydayAnswered {
         try checkReady(settings)
         let mark = openMark
         let chat = privateChat?.id
@@ -92,9 +93,20 @@ extension AppModel {
         guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         // Text copied from a screenshot brings the phone's own clock and buttons with it, which are nobody's words.
         let question = handedOver ? ScreenWords.tidied(asked) : asked
+        // A file's words go through the shield with the person's own, so a long talk before them may be left out.
+        let fileTurns = AskAttachments.wordTurns(files)
+        let room = question.count + fileTurns.reduce(0) { $0 + $1.text.count }
+        func going(_ turns: [ConversationTurn]) -> [ConversationTurn] {
+            (files.isEmpty ? turns : EverydayRequest.fit(turns, alongside: room)) + fileTurns
+        }
         var told = said
-        var words = CloudWords(question: question, history: told.turns, questionTyped: !handedOver)
+        var words = CloudWords(question: question, history: going(told.turns), questionTyped: !handedOver)
         var shielded: CloudShielded?
+        // Ordinary questions go at once, and only a high-risk one is looked at by Apple's model and waits for a yes.
+        func risks() -> Set<EverydayRisk.Kind> {
+            EverydayRisk.found(question: question, history: words.history, names: vault.everydayNames, pasted: handedOver, files: files)
+        }
+        var risk = risks()
         if let shield = vault.cloudShield(for: settings.kind) {
             // What was said before goes too. When the check can't pass with all of it, the messages it stopped before are
             // left out, and then everything before this question: less goes, never more, and Claude is told so below.
@@ -103,10 +115,12 @@ extension AppModel {
             if passed.turns != told.turns { tries.append(passed) }
             if !passed.turns.isEmpty { tries.append(EverydayHistory.Told(leftOut: exchanges.firstIndex(where: { $0.id == id }) ?? 0)) }
             for (index, attempt) in tries.enumerated() {
-                words.history = attempt.turns
+                // Stopped by the person: no smaller try either.
+                try Task.checkCancellation()
+                words.history = going(attempt.turns)
                 // An ordinary question goes at once. One about someone's health, a dispute, their money and the like is looked
                 // at by Apple's on-device model first, as every question about the family is.
-                let risk = EverydayRisk.found(question: question, history: attempt.turns, names: vault.everydayNames, pasted: handedOver)
+                risk = risks()
                 if !risk.isEmpty { doing(.checkingWords) }
                 do {
                     shielded = try await shield.cleanEveryday(words, risk: risk, model: shieldStep)
@@ -119,16 +133,32 @@ extension AppModel {
             }
             guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         }
-        // An earlier message with a security code in it is dropped by the shield itself.
-        if let cleaned = shielded?.words.history, cleaned.count < told.turns.count { told.leftOut += 1 }
+        try Task.checkCancellation()
+        let split = AskAttachments.split(shielded?.words.history ?? words.history)
+        // A file with a security code in it is dropped by the shield, and then nothing goes.
+        guard split.words.count == fileTurns.count else { throw CloudShieldStop.securityCode }
+        // An earlier message with a security code in it is dropped by the shield itself, and one there was no room for by `going`.
+        if split.history.count < told.turns.count { told.leftOut += 1 }
+        // A password or a paste in the question itself is asked about each time, whatever had a yes before it.
+        let fresh = EverydayRisk.found(question: question, names: vault.everydayNames, pasted: handedOver)
+        let needed = askFiles.approval.needed(risk, question: asked, fresh: fresh, files: files)
+        if !needed.isEmpty {
+            var result = AskResult(reply: "")
+            result.check = EverydaySendCheck(kinds: needed, goes: shielded?.words.question ?? words.question,
+                                             earlierTurns: split.history, fileWords: split.words,
+                                             attached: AskAttachments.count(files), removed: shielded?.removed ?? [])
+            return EverydayAnswered(result: result)
+        }
         words = shielded?.words ?? words
+        words.history = split.history
         let labels = shielded?.restoring
         doing(.asking(settings.kind.name))
         // Pasted words may be someone else's, so only a pasted link is opened or searched from.
-        let mayUseWeb = !handedOver || EverydayQuestion.isLink(asked)
+        // Something attached may be someone else's words, so nothing in it can make a search.
+        let mayUseWeb = files.isEmpty && (!handedOver || EverydayQuestion.isLink(asked))
         let allowance = mayUseWeb && vault.webSearchOn && vault.webSearch.kind == .claude ? vault.searchLimits.allowance(on: Date()) : 0
         let system = [EverydayRequest.system(web: allowance > 0, spoken: spoken), shielded?.note, told.note,
-                      chat == nil ? nil : PrivateChatWords.manner, handsUp ? HandUp.note : nil]
+                      chat == nil ? nil : PrivateChatWords.manner, handsUp ? HandUp.note : nil, files.isEmpty ? nil : AskAttachments.manner]
             .compactMap { $0 }.joined(separator: "\n\n")
 
         var stream = EverydayStream()
@@ -140,12 +170,15 @@ extension AppModel {
             // Looked at before each request, so switching web search off stops the next one.
             let searches = allowance > 0 && vault.webSearchOn ? max(allowance - stream.searched.count, 1) : 0
             let request = try EverydayRequest.make(model: settings.model, apiKey: vault.brainKey(for: settings.kind), system: system,
-                                                   history: words.history, question: words.question, searches: searches, paused: paused)
+                                                   history: words.history, question: words.question, searches: searches, paused: paused,
+                                                   files: files, fileWords: split.words)
             try checkConsentStillCovers(settings)
-            let networkGuard = vault.networkGuard(sendingTo: settings)
+            // With something attached, only while its source is on.
+            let networkGuard = files.isEmpty ? vault.networkGuard(sendingTo: settings) : vault.askPicturesGuard
             let counting = costMark(request, for: CostFeature(.ask))
             host = request.url?.host ?? host
-            let line = EgressRecord(host: host, purpose: BrainFeature.ask.purpose, sources: searches > 0 ? [.webSearch] : [],
+            let purpose = files.isEmpty ? BrainFeature.ask.purpose : BrainFeature.ask.purpose + ", " + AskAttachments.count(files)
+            let line = EgressRecord(host: host, purpose: purpose, sources: files.isEmpty ? searches > 0 ? [.webSearch] : [] : [.askPictures],
                                     bytesSent: request.httpBody?.count ?? 0, removed: shielded?.removed)
             let searchedBefore = stream.searched.count
             // The words searched for go on this send's line for 30 days, never in a private chat.
@@ -166,15 +199,19 @@ extension AppModel {
             }
             if let scripted = try scriptedEverydayLines(to: request, question: words.question, networkGuard: networkGuard) {
                 sendMark.host = host
-                for text in scripted { try read(text) }
+                for text in scripted {
+                    try read(text)
+                    // "Slowly", for the test that stops it.
+                    if words.question.localizedCaseInsensitiveContains("slowly") { try await Task.sleep(for: .seconds(2)) }
+                }
                 var sent = line
                 sent.searches = ran()
-                recordSend(sent, plainPurpose: BrainFeature.ask.purpose)
+                recordSend(sent, plainPurpose: purpose)
                 countRun()
             } else {
                 // The guard refuses before anything goes, so the mark is set only once it has passed.
                 if let url = request.url, (try? networkGuard.check(url)) != nil { sendMark.host = url.host }
-                let sent = beginSend(line, plainPurpose: BrainFeature.ask.purpose)
+                let sent = beginSend(line, plainPurpose: purpose)
                 do {
                     _ = try await GuardedHTTP.stream(request, networkGuard: networkGuard) { text in
                         // Locked: stop reading, which closes the connection, unless it goes on without you.
@@ -210,7 +247,7 @@ extension AppModel {
         result.spent = spent
         result.usage = usage
         result.sentTo = host
-        result.sentSources = allowance > 0 ? [.webSearch] : []
+        result.sentSources = files.isEmpty ? allowance > 0 ? [.webSearch] : [] : [.askPictures]
         let isSignal = EverydayHandBack.isSignal(stream.text)
         result.needsBigger = handsUp && HandUp.isSignal(stream.text)
         var reply = labels?.unmasking(stream.text) ?? stream.text
@@ -222,20 +259,23 @@ extension AppModel {
         }
         guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         if result.needsBigger { return EverydayAnswered(result: result) }
-        if isSignal {
+        // The family's lane takes no picture, so with one attached this is said instead.
+        if isSignal, !files.isEmpty { reply = AskAttachments.needsFamilyThings }
+        if isSignal, files.isEmpty {
             setEveryday(nil, for: id)
             return EverydayAnswered(result: result, handedBack: true)
         }
         guard !reply.isEmpty else { throw BrainError.unreadableResponse("no text in reply") }
         result.reply = reply
         // An answer that used the web is someone else's words, so a change asked for after it waits for a tap.
-        let usedWeb = !stream.sources.isEmpty || !stream.searched.isEmpty
+        // So is one about something attached.
+        let usedWeb = !stream.sources.isEmpty || !stream.searched.isEmpty || !files.isEmpty
         result.sawOthers = usedWeb
         // Only the first turn of a conversation clears it: an earlier turn in the family's lane may have seen an email.
         if exchanges.first?.id == id, !handedOver { threadSawOthers = false }
         if usedWeb { threadSawOthers = true }
         setEveryday(EverydayTurn(sources: stream.sources, searched: stream.searched.map { labels?.unmasking($0) ?? $0 },
-                                 offersWebSearch: !vault.webSearchOn && EverydayQuestion.wantsTheWeb(asked),
+                                 offersWebSearch: files.isEmpty && !vault.webSearchOn && EverydayQuestion.wantsTheWeb(asked),
                                  putBack: shielded?.putBack(in: stream.text)), for: id)
         return EverydayAnswered(result: result)
     }

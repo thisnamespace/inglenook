@@ -657,7 +657,9 @@ struct FoodPhotoTests {
         #expect(using("foodPhotoRequest(") == ["FoodPhotoBook.swift", "AppModel+FoodPhotos.swift"])
         #expect(using("FoodPhotoAsk.request(") == ["FoodPhotoBook.swift"])
         #expect(using("sendFoodPhoto(") == ["AppModel+FoodPhotos.swift", "FoodPhotoSendView.swift"])
-        #expect(using("\"type\": \"image\"") == ["FoodPhotoAsk.swift"])
+        // The other is a picture the person attaches to a question, in Claude's everyday lane only (Michael, 31 Dec 2026).
+        #expect(using("\"type\": \"image\"") == ["FoodPhotoAsk.swift", "AskAttachments.swift"])
+        #expect(using("AskAttachments.blocks(") == ["EverydayRequest.swift"])
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FoodPhotos.swift")
         let send = try #require(OutsideClearingSourceTests.body(of: "func sendFoodPhoto(", in: app))
         #expect(send.components(separatedBy: "self.counted(request, networkGuard: networkGuard, for: .photos)").count == 2 && !send.contains("GuardedHTTP."))

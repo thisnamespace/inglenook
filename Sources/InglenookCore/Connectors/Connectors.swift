@@ -42,6 +42,9 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case myBooks
     /// Open Library, for a book's author, year, pages and series, by its ISBN or its title and author (30 Dec 2026).
     case bookDetails
+    /// A picture or file the person attaches to an everyday question, sent to Claude on their own or the family's key
+    /// when they tap Send or say yes (31 Dec 2026).
+    case askPictures
     /// Web search through the brain chosen for Ask, when it is Claude, ChatGPT or Gemini on the
     /// user's own key, with the privacy shield (25 Dec 2026).
     case webSearch
@@ -243,6 +246,12 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "In the vault: the foods you confirm, in What we have in. Never the picture, or a food you haven't confirmed",
             // As for a food photo: one host, a guard of its own (`Vault.fridgePhotoGuard`), and no brain is shown it.
             hosts: [FoodPhotoAsk.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .askPictures, name: "Pictures you ask about",
+            reads: "A photo you take or choose, or a PDF or text file, that you attach to a question. It goes to Claude only when you tap Send or say yes. A photo is drawn again first, with no place, date or camera in it, and checked on this device for security codes and bank cards",
+            writes: "Nothing. It is never kept: it goes from memory at a lock, on a new conversation or when you remove it",
+            // Sent with its own look at the switch (`Vault.askPicturesGuard`). No brain is shown it any other way.
+            hosts: [EverydayRequest.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .myBooks, name: "My books",
             reads: "The books you've logged and what you thought of them, only for a question about your books that Inglenook can't answer by itself. A book marked Only me, as each is to start with, is never shown to an AI off this device",
@@ -446,7 +455,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// The access picker's wording for this source.
     public func label(for access: AccessLevel) -> String {
         // "Read only" would say less than it does: a picture may go to Claude, one tap at a time.
-        guard actsOnly || [.foodPhotos, .fridgePhotos, .tflStatus, .nationalRail, .news].contains(id) else { return access.label }
+        guard actsOnly || [.foodPhotos, .fridgePhotos, .askPictures, .tflStatus, .nationalRail, .news].contains(id) else { return access.label }
         return access == .off ? "Off" : "On"
     }
 

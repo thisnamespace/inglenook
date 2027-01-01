@@ -38,18 +38,33 @@ enum CapturePDFText {
     }
 
     /// The page as a PNG, 2,000 pixels on the long side, on white.
-    private static func render(_ page: PDFPage) -> Data? {
+    static func render(_ page: PDFPage) -> Data? {
         guard let ref = page.pageRef else { return nil }
         let box = ref.getBoxRect(.mediaBox)
         guard box.width > 0, box.height > 0 else { return nil }
         let scale = 2000 / max(box.width, box.height)
-        let width = Int(box.width * scale), height = Int(box.height * scale)
+        // Turned as the PDF says it is shown, or a sideways scan can't be read.
+        let turned = ((Int(ref.rotationAngle) % 360) + 360) % 360
+        let isSideways = turned == 90 || turned == 270
+        let width = Int((isSideways ? box.height : box.width) * scale), height = Int((isSideways ? box.width : box.height) * scale)
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.scaleBy(x: scale, y: scale)
+        switch turned {
+        case 90:
+            context.translateBy(x: 0, y: box.width)
+            context.rotate(by: -.pi / 2)
+        case 180:
+            context.translateBy(x: box.width, y: box.height)
+            context.rotate(by: .pi)
+        case 270:
+            context.translateBy(x: box.height, y: 0)
+            context.rotate(by: .pi / 2)
+        default: break
+        }
         context.translateBy(x: -box.minX, y: -box.minY)
         context.drawPDFPage(ref)
         guard let image = context.makeImage() else { return nil }

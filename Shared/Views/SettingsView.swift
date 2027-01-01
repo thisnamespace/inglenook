@@ -174,6 +174,7 @@ struct ConnectionsView: View {
         case .bookDetails: "text.book.closed"
         case .foodPhotos: "camera"
         case .fridgePhotos: "refrigerator"
+        case .askPictures: "paperclip"
         case .productPictures: "photo.badge.magnifyingglass"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
