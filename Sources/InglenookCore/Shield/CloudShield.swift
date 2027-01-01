@@ -521,7 +521,7 @@ public struct CloudShield: Sendable {
     /// A date two years gone or more, which may be someone's birth. A nearer one is a plan or a record.
     private func isLongPast(_ text: String) -> Bool {
         guard let year = text.split(whereSeparator: { !$0.isNumber }).compactMap({ Int($0) }).last else { return false }
-        return year <= calendar.component(.year, from: now) - 2
+        return year <= SearchShield.writtenYear(of: now, calendar: calendar) - 2
     }
 
     /// "2027-01-04", "2026-2027" and "2026 2027" are not account numbers.
@@ -547,7 +547,8 @@ public struct CloudShield: Sendable {
         }
 
         func replacing(in text: String, group: Int = 0, _ new: (String, Range<String.Index>) -> String?) -> String {
-            guard let regex else { return text }
+            // One that can't be read can take nothing out, so no words get past it.
+            guard let regex else { return "" }
             var result = ""
             var from = text.startIndex
             for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {

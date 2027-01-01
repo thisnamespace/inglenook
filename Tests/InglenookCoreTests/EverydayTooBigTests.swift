@@ -103,6 +103,13 @@ private let personal = [
 ]
 
 struct EverydayRiskTests {
+    /// A condition named after someone doesn't hide a name that comes after it.
+    @Test(arguments: ["What is Parkinson's disease? Sarah's depression is worse", "Is Bell's anxiety scale any good for Tom's anxiety?",
+                      "Zoë has been diagnosed with depression"])
+    func aNameLaterOnIsSeen(question: String) {
+        #expect(!EverydayRisk.found(question: question).isEmpty, "\(question)")
+    }
+
     @Test(arguments: ordinary) func anOrdinaryQuestionGoesAtOnce(_ question: String) {
         #expect(EverydayRisk.found(question: question) == [], "\(question)")
     }

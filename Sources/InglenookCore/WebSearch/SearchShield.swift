@@ -411,7 +411,12 @@ public enum SearchShield {
         var found: [ShieldDetail] = []
         func remove(_ pattern: String, _ detail: ShieldDetail, options: NSRegularExpression.Options = [.caseInsensitive],
                     keep: ((String) -> Bool)? = nil) {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return }
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else {
+                // One that can't be read can take nothing out, so no words get past it.
+                text = removedMark
+                found.append(detail)
+                return
+            }
             let range = NSRange(text.startIndex..., in: text)
             var hits: [NSRange] = []
             for match in regex.matches(in: text, range: range) {
@@ -549,12 +554,19 @@ public enum SearchShield {
         return rest.dropFirst().allSatisfy { $0.isNumber || $0.isLetter }
     }
 
+    /// The year as dates are written in English, whatever calendar the device keeps: 2027 is year 9 in Japan's own.
+    static func writtenYear(of now: Date, calendar: Calendar) -> Int {
+        var written = Calendar(identifier: .gregorian)
+        written.timeZone = calendar.timeZone
+        return written.component(.year, from: now)
+    }
+
     /// True for a date that has already gone, which may be someone's birthday.
     static func isPast(_ text: String, now: Date, calendar: Calendar) -> Bool {
         let numbers = text.split { !$0.isNumber }.compactMap { Int($0) }
         guard var year = numbers.last else { return true }
         if year < 100 { year += 2000 }
-        let thisYear = calendar.component(.year, from: now)
+        let thisYear = writtenYear(of: now, calendar: calendar)
         // A date in an earlier year has gone. One in this year may still have, so it is removed too.
         return year <= thisYear
     }
