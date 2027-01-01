@@ -11,12 +11,22 @@ public enum EverydayQuestion {
         case family, everyday
     }
 
+<<<<<<< HEAD
     /// Whether words may be looked at for the everyday lane at all. Siri's and a Shortcut's never are. Words pasted into
     /// the conversation's own box may be, and still may when sent again.
     /// - Parameter pastedHere: the same words were pasted into the box and were in the everyday lane.
     public static func mayEnter(handedOver: Bool, from way: ThreadWay, pastedHere: Bool) -> Bool {
         !handedOver || way == .reply || pastedHere
     }
+=======
+    /// Somewhere to start that has nothing to do with the family, on an empty page where Claude answers.
+    public static let starters = [
+        "Give me a recipe for flapjacks",
+        "How do I get a red wine stain out of a carpet?",
+        "Explain how a rainbow forms",
+        "Write a short thank-you note for a present",
+    ]
+>>>>>>> origin/feat/chat-photos
 
     /// - Parameters:
     ///   - names: everyone in the family and who visits, by every name they go by (`Vault.everydayNames`).
