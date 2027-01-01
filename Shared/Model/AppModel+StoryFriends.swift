@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import InglenookCore
 
-/// Story friends (`StoryFriends`): characters a child made up, on a grown-up's device. Nothing here is sent anywhere
-/// and no AI is shown any of it. Each drawing is sealed beside the vault, as a collection's pictures are.
+/// Story friends (`StoryFriends`): characters a child made up, on a grown-up's device. Nothing here is sent anywhere:
+/// a story is what an AI is told of them for (`AppModel+StoryBooks`). Each drawing is sealed beside the vault, as a collection's pictures are.
 extension AppModel {
     var mayKeepStoryFriends: Bool { mayKeepStories }
 
@@ -46,7 +46,7 @@ extension AppModel {
 
     func deleteAllStoryFriends() {
         let drawings = vault.storyFriends.friends.map(\.drawing)
-        guard changeStoryFriends({ $0.deleteAll() }) == nil else { return }
+        guard changeStoryFriends({ $0.deleteEverything() }) == nil else { return }
         dropStoryDrawings(drawings)
     }
 

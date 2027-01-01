@@ -190,6 +190,9 @@ struct KeptFormView: View {
             NewCollectionSheet { _ in }
         case .storyFriend:
             found(vault.storyFriends.friends.first { $0.id == id }) { StoryFriendForm(subject: StoryFriendForm.Subject(friend: $0)) }
+        case .homeStory:
+            // One being read has an identifier, and one still being made has none.
+            if kept.id == nil { HomeStoryMaker(wish: StoryWish()) } else if let id, vault.storyFriends.story(id)?.state == .toRead { HomeStoryReadFirst(storyID: id) } else { KeptFormGone() }
         }
     }
 

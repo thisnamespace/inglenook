@@ -124,6 +124,7 @@ struct ConnectionsView: View {
         case .watch: AppModel.offersWatch
         // A child is never offered it.
         case .placeLogos: model.offersPlaceLogos
+        case .storyBooks: model.mayKeepStoryFriends
         default: true
         }
     }
@@ -139,6 +140,8 @@ struct ConnectionsView: View {
         case .calendar, .reminders, .photos, .health, .healthSteps, .healthStanding, .healthActivity, .healthWeight, .messages, .mail, .invites, .shortcuts: return .apple
         // Apple Maps gets the start and end of each journey.
         case .travel, .weather, .daysOut: return .beyond
+        // To the AI chosen for questions, whose host is not its own.
+        case .storyBooks: return .beyond
         // Another device, though it is yours.
         case .watch: return .beyond
         default: return .own
@@ -179,6 +182,7 @@ struct ConnectionsView: View {
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
         case .newStickers: "paintbrush"
+        case .storyBooks: "book.pages"
         case .placeSorting: "tag"
         case .companyLogos: "building.2"
         case .placeLogos: "storefront"
@@ -671,6 +675,8 @@ struct ConnectorView: View {
             FridgePhotosView()
         } else if manifest.id == .newStickers {
             NewStickersView()
+        } else if manifest.id == .storyBooks {
+            StoryBooksSourceView()
         } else if manifest.id == .productPictures {
             ProductPicturesView()
         } else if manifest.id == .placeSorting {

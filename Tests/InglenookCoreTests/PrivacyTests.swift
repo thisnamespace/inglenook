@@ -73,6 +73,19 @@ struct NetworkGuardTests {
         #expect(off.allowedHosts.isEmpty)
     }
 
+    @Test func storyBooksStartsOffAndOnlyEverGoesToTheChosenAIOnYourKey() {
+        #expect(!Vault.fresh.isOn(.storyBooks) && !Vault.fresh.policy.allows(.read, on: .storyBooks))
+        var policy = AccessPolicy()
+        policy.set(Grant(access: .readWrite, cloudVisibility: .full), for: .storyBooks)
+        #expect(policy.grant(for: .storyBooks).access == .read)
+        // No Ollama, Private Cloud Compute, Claude app or AI app on the Mac.
+        #expect(policy.cloudVisibility(for: .storyBooks, yourKey: false) == CloudVisibility.none)
+        #expect(policy.cloudVisibility(for: .storyBooks, yourKey: true) == .full)
+        // It opens no server by itself.
+        #expect(NetworkGuard(policy: policy, brain: .onDevice).allowedHosts.isEmpty)
+        #expect(ToolDescriptor.all.allSatisfy { $0.connector != .storyBooks })
+    }
+
     @Test func everyConnectorHasAManifest() {
         #expect(Set(ConnectorManifest.all.map(\.id)) == Set(ConnectorID.allCases))
     }

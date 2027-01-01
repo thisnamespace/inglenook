@@ -57,6 +57,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case ownDevices
     /// Drawing a sticker the pack hasn't got, with Claude on the user's own key (29 Dec 2026).
     case newStickers
+    /// Writing a story about the family's own story friends, in words only (1 Jan 2027).
+    case storyBooks
     /// What kind of place a name on a statement is, from Claude on the user's own key (29 Dec 2026).
     case placeSorting
     /// The logos of a fixed list of well-known companies, each from its own site, with no key (30 Dec 2026).
@@ -364,6 +366,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // sticker or a child, and what comes back can only be plain shapes (`StickerDrawing`).
             hosts: [StickerArtist.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
+            id: .storyBooks, name: "Story books",
+            reads: "With it on, when you make a story: what the friends you put in it are like, under labels such as Friend A, and where it is, what goes wrong and what to leave out, as you typed them. The exact words are on the screen before they go. Never a child's name, age or photo, a drawing, or whose fear something is",
+            writes: "In the vault, on this device only: each story that passed its checks, for you to read before anyone else. One you haven't read goes after 7 days. What to leave out for each child, and what a friend remembers if you tick it",
+            // Only the brain chosen for questions, when it is on the person's own key, and only from Make a story
+            // (`StoryAsk`). No other request is given any of it: it is no item of anyone's context.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, ownKeyMaxCloudVisibility: .full, maxAccess: .read),
+        ConnectorManifest(
             id: .placeSorting, name: "Sort places",
             reads: "Names of places from a statement you have open, that Inglenook couldn't tell the kind of. The list is on the screen before it goes. Never an amount, a day, an account or how often, and never a bank transfer or a place whose name says something about health, faith, politics, the law or a school",
             writes: "Nothing by itself. Claude says what kind each place is, and you choose which to use. A choice is kept as any other you make, by a scrambled mark and not the name",
@@ -455,13 +464,15 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// The access picker's wording for this source.
     public func label(for access: AccessLevel) -> String {
         // "Read only" would say less than it does: a picture may go to Claude, one tap at a time.
-        guard actsOnly || [.foodPhotos, .fridgePhotos, .askPictures, .tflStatus, .nationalRail, .news].contains(id) else { return access.label }
+        guard actsOnly || [.foodPhotos, .fridgePhotos, .askPictures, .tflStatus, .nationalRail, .news, .storyBooks].contains(id) else { return access.label }
         return access == .off ? "Off" : "On"
     }
 
     /// What the cloud brain picker offers: nothing above what a brain on the user's own key may see.
     public var cloudVisibilityChoices: [CloudVisibility] {
-        CloudVisibility.allCases.filter { $0 <= ownKeyMaxCloudVisibility }
+        // A story is told of its friends or it isn't: there is no half-way.
+        if id == .storyBooks { return [.none, .full] }
+        return CloudVisibility.allCases.filter { $0 <= ownKeyMaxCloudVisibility }
     }
 
     /// True when choosing this goes further for a brain on the user's own key than for the others.
@@ -476,6 +487,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         if id == .meals && visibility == .summary { return "Meal and recipe names, no ingredients" }
         if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
         if id == .myBooks && visibility == .summary { return "Titles and authors" }
+        if id == .storyBooks && visibility > .none { return "What your story friends are like, for a story" }
         if id == .homeAbilities && visibility == .summary { return "Facts you kept, with labels for names" }
         return visibility.label
     }
