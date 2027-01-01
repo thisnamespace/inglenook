@@ -36,6 +36,27 @@ extension FlowTests {
         XCTAssertFalse(eventRow(title).exists, "It is still in the calendar.")
     }
 
+    /// Asked to delete an event, a yes to hearing it said back does it, with Undo.
+    @MainActor
+    func testAYesDeletesTheEventSaidBack() throws {
+        let title = unique("Vet")
+        try launch(brain: .scripted, script: [
+            "cancel": ["reply": "I can delete it.", "actions": [["tool": "calendar.delete", "arguments": ["eventID": "{{id:\(title)}}"]]]]
+        ])
+        turnOn("Calendars")
+        addEvent(title)
+        open("Ask")
+        send("Please cancel the vet")
+        XCTAssertTrue(text(containing: "I'll delete \(title) on ").waitForExistence(timeout: 10), "It wasn't said back.")
+        snap("A delete said back")
+        send("Yes, delete it")
+        XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "A yes didn't delete it, or there is no Undo.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "Its card is still there.")
+        snap("Deleted with a yes")
+        open("Today")
+        XCTAssertFalse(eventRow(title).exists, "It is still in the calendar.")
+    }
+
     /// "No" takes the card away, and a yes after something else has been talked about adds nothing.
     @MainActor
     func testANoLeavesItOutAndALateYesNeedsTheTap() throws {
