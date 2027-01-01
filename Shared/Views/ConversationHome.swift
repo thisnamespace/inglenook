@@ -358,7 +358,7 @@ struct StageStripBar: View {
         case .day(let stamp):
             // Only the week Inglenook holds: another is read as its day comes on show.
             guard let date = MealDay.date(stamp, calendar: .current),
-                  WeekStrip.page(of: date, now: Date(), calendar: .current) == 0 else { return nil }
+                  WeekStrip.isHeld(date, now: Date(), calendar: .current) else { return nil }
             day = date
         default: return nil
         }

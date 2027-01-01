@@ -309,7 +309,7 @@ private struct StageDayList: View {
     @State private var problem: String?
 
     private var calendarOn: Bool { model.vault.policy.allows(.read, on: .calendar) }
-    private var inHeldWeek: Bool { WeekStrip.page(of: day, now: Date(), calendar: .current) == 0 }
+    private var inHeldWeek: Bool { WeekStrip.isHeld(day, now: Date(), calendar: .current) }
 
     var body: some View {
         let now = Date()

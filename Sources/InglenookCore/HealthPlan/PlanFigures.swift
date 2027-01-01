@@ -98,7 +98,7 @@ public struct PlanFigures: Sendable, Hashable {
 
     /// The start of the first week to read.
     public static func start(now: Date, calendar: Calendar) -> Date {
-        let week = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
+        let week = calendar.mondayWeek(of: now).start
         return calendar.date(byAdding: .day, value: -7 * (weeksRead - 1), to: week) ?? week
     }
 
@@ -127,7 +127,7 @@ public struct PlanFigures: Sendable, Hashable {
 
     /// The average of the days with any steps, over the four weeks before this one. Nil with nothing to show.
     public func usualSteps(now: Date, calendar: Calendar) -> Int? {
-        let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
+        let thisWeek = calendar.mondayWeek(of: now).start
         let first = Self.start(now: now, calendar: calendar)
         let days = steps.filter { $0.key >= first && $0.key < thisWeek }.values
         return days.isEmpty ? nil : days.reduce(0, +) / days.count

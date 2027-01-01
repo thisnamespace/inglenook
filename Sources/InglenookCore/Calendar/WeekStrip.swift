@@ -1,8 +1,7 @@
 import Foundation
 
-/// The week in Calendar's Day strip and for everyone: seven days at a time, counted from today. The first week
-/// is today and the six days after it; the weeks before and after are reached a week at a time,
-/// or with Go to date. Plain code, so it works with no brain (rule 12). Nothing here is kept: the
+/// The week in Calendar's Day strip and for everyone: Monday to Sunday (Pip's decision, 1 Jan 2027: a week always
+/// starts on Monday). The weeks before and after are reached a week at a time, or with Go to date. Plain code, so it works with no brain (rule 12). Nothing here is kept: the
 /// events are read live for the week on show (rule 6).
 public enum WeekStrip {
     /// How many days the strip shows.
@@ -13,24 +12,33 @@ public enum WeekStrip {
         case earlier, yesterday, today, tomorrow, later
     }
 
-    /// The start of today and of each of the six days after it.
+    /// The start of today and of each of the six days after it: what Inglenook holds of the calendar, and what Home and
+    /// the briefing look ahead over.
     public static func days(from now: Date, calendar: Calendar) -> [Date] {
-        week(0, now: now, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        return (0..<length).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
-    /// Which week a day is in: 0 for today and the six days after, 1 for the seven after those,
-    /// -1 for the seven days before today.
+    /// Whether a day is one of those, so that its events are already held.
+    public static func isHeld(_ day: Date, now: Date, calendar: Calendar) -> Bool {
+        (0..<length).contains(daysFromToday(day, now: now, calendar: calendar))
+    }
+
+    /// How many days a day is from today: 1 for tomorrow, -1 for yesterday.
+    public static func daysFromToday(_ day: Date, now: Date, calendar: Calendar) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: day)).day ?? 0
+    }
+
+    /// Which week a day is in: 0 for the Monday to Sunday that holds today, 1 for the one after, -1 for the one before.
     public static func page(of day: Date, now: Date, calendar: Calendar) -> Int {
-        let today = calendar.startOfDay(for: now)
-        let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: day)).day ?? 0
-        // Rounded down, so yesterday is in the week before and not in this one.
-        return Int((Double(days) / Double(length)).rounded(.down))
+        let this = calendar.mondayWeek(of: now).start, its = calendar.mondayWeek(of: day).start
+        let days = calendar.dateComponents([.day], from: this, to: its).day ?? 0
+        return Int((Double(days) / Double(length)).rounded())
     }
 
-    /// The seven days of a week, counted from today as `page` counts them.
+    /// The Monday to Sunday of a week, as `page` counts them.
     public static func week(_ page: Int, now: Date, calendar: Calendar) -> [Date] {
-        let today = calendar.startOfDay(for: now)
-        return (0..<length).compactMap { calendar.date(byAdding: .day, value: page * length + $0, to: today) }
+        WeekBoard.mondayWeek(of: moved(now, weeks: page, calendar: calendar), calendar: calendar)
     }
 
     /// The seven days on show with a day: the week that holds it.

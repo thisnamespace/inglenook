@@ -38,12 +38,18 @@ struct CalendarDayView: View {
     /// off there is no strip to come back with, so it is today.
     private var selectedDay: Date { WeekStrip.selected(calendarOn ? chosenDay : nil, now: now, calendar: .current) }
     private var showsToday: Bool { Calendar.current.isDate(selectedDay, inSameDayAs: now) }
-    /// The seven days in the strip: the week, counted from today, that holds the day on show.
+    /// The seven days in the strip: the Monday to Sunday that holds the day on show.
     private var weekDays: [Date] { WeekStrip.week(showing: selectedDay, now: now, calendar: .current) }
     private var showsThisWeek: Bool { WeekStrip.page(of: selectedDay, now: now, calendar: .current) == 0 }
-    /// The events of the week on show.
-    private var shownEvents: [FamilyEvent] { showsThisWeek ? model.events : weekEvents }
-    private var shownClashes: [Clash] { showsThisWeek ? model.clashes : ClashDetector.clashes(in: weekEvents) }
+    /// The day on show is one Inglenook holds already: today or one of the six after it.
+    private var showsHeldDay: Bool { WeekStrip.isHeld(selectedDay, now: now, calendar: .current) }
+    /// The events of the week on show. Of this week, the days gone are read here, and the rest are held already.
+    private var shownEvents: [FamilyEvent] {
+        guard showsThisWeek else { return weekEvents }
+        let held = Set(model.events.map(\.id))
+        return weekEvents.filter { !held.contains($0.id) } + model.events
+    }
+    private var shownClashes: [Clash] { showsThisWeek && showsHeldDay ? model.clashes : ClashDetector.clashes(in: shownEvents) }
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -58,17 +64,19 @@ struct CalendarDayView: View {
         loadWeek(showing: day)
     }
 
-    /// Reads the events of the week that holds a day, when it is not the week Inglenook already
-    /// holds. They are read from the calendar each time and kept nowhere (rule 6).
+    /// Reads the events of the week that holds a day, but for what Inglenook already holds: of this week, only the days
+    /// gone. They are read from the calendar each time and kept nowhere (rule 6).
     private func loadWeek(showing day: Date) {
         let calendar = Calendar.current
-        guard calendarOn, WeekStrip.page(of: day, now: now, calendar: calendar) != 0 else {
+        guard calendarOn else {
             weekEvents = []
             return
         }
         let days = WeekStrip.week(showing: day, now: now, calendar: calendar)
-        guard let start = days.first, let end = calendar.date(byAdding: .day, value: WeekStrip.length, to: start) else { return }
-        weekEvents = model.events(from: start, to: end)
+        guard let start = days.first, let after = calendar.date(byAdding: .day, value: WeekStrip.length, to: start) else { return }
+        let isThisWeek = WeekStrip.page(of: day, now: now, calendar: calendar) == 0
+        let end = isThisWeek ? calendar.startOfDay(for: now) : after
+        weekEvents = start < end ? model.events(from: start, to: end) : []
     }
 
     var body: some View {
@@ -144,7 +152,7 @@ struct CalendarDayView: View {
                     .talksInFront()
             }
             // A day picked with Go to date, or the one an event was added to.
-            .onChange(of: chosenDay) { loadWeek(showing: selectedDay) }
+            .onChange(of: chosenDay, initial: true) { loadWeek(showing: selectedDay) }
             // The week Inglenook holds was read again, after a change or a pull to refresh: a
             // week paged to is read again with it.
             .onChange(of: model.calendarReads) { loadWeek(showing: selectedDay) }
@@ -402,7 +410,7 @@ struct CalendarDayView: View {
         guard let name = model.weekName(on: day) else { return nil }
         let calendar = Calendar.current
         let isFirst = calendar.isDateInToday(day)
-        let startsWeek = calendar.dateInterval(of: .weekOfYear, for: day)?.start == calendar.startOfDay(for: day)
+        let startsWeek = calendar.mondayWeek(of: day).start == calendar.startOfDay(for: day)
         return isFirst || startsWeek ? name : nil
     }
 }

@@ -177,9 +177,8 @@ public struct MealWeekPlace: Codable, Sendable, Equatable {
     /// How many weeks on or back from the week holding `now` the kept week is, for the week screen's
     /// Previous and Next. Nil if the day can't be read.
     public func offset(from now: Date, calendar: Calendar) -> Int? {
-        guard let day = MealDay.date(week, calendar: calendar),
-              let kept = calendar.dateInterval(of: .weekOfYear, for: day)?.start,
-              let this = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return nil }
+        guard let day = MealDay.date(week, calendar: calendar) else { return nil }
+        let kept = calendar.mondayWeek(of: day).start, this = calendar.mondayWeek(of: now).start
         let days = calendar.dateComponents([.day], from: this, to: kept).day ?? 0
         return Int((Double(days) / 7).rounded())
     }

@@ -26,6 +26,8 @@ struct InglenookApp: App {
             RootView()
                 // The look chosen in Look and voice. Standard sets nothing.
                 .lookRoot()
+                // A month in a date picker starts its weeks on Monday, as every week here does.
+                .environment(\.calendar, .mondayFirst)
                 // The sheet a child picks a sticker from, after a chore is ticked on any screen.
                 .asksForStickers()
                 .environment(model)
@@ -107,6 +109,8 @@ struct InglenookApp: App {
         Settings {
             RootView(unlocked: { SettingsView() })
                 .lookRoot()
+                // A month in a date picker starts its weeks on Monday, as every week here does.
+                .environment(\.calendar, .mondayFirst)
                 .environment(model)
                 .frame(minWidth: 560, minHeight: 600)
         }

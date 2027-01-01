@@ -85,12 +85,9 @@ private struct EatsElsewhereRow: View {
     }
 }
 
-/// The weekdays in the order this device's calendar starts them.
+/// The weekdays from Monday, as every week here goes.
 enum Weekdays {
-    static var inOrder: [Int] {
-        let first = Calendar.current.firstWeekday
-        return (0..<7).map { (first - 1 + $0) % 7 + 1 }
-    }
+    static let inOrder = [2, 3, 4, 5, 6, 7, 1]
 }
 
 /// Adds one, or changes it.

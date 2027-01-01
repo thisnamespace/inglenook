@@ -50,10 +50,10 @@ struct WeekCycleTests {
         #expect(cycle.name(on: date("2025-12-15T09:00:00Z"), calendar: london) == "Week B")
     }
 
-    @Test func aWeekStartingOnSundayInAUSCalendar() {
-        // Weeks there run Sunday to Saturday, so Sunday 13 December starts Week B.
+    @Test func aWeekStartsOnMondayInAUSCalendarToo() {
+        // Every week runs Monday to Sunday, so Sunday 13 December still ends Week A.
         #expect(cycle.name(on: date("2026-12-12T17:00:00Z"), calendar: newYork) == "Week A")
-        #expect(cycle.name(on: date("2026-12-13T17:00:00Z"), calendar: newYork) == "Week B")
+        #expect(cycle.name(on: date("2026-12-13T17:00:00Z"), calendar: newYork) == "Week A")
         #expect(cycle.name(on: date("2026-12-14T17:00:00Z"), calendar: newYork) == "Week B")
     }
 

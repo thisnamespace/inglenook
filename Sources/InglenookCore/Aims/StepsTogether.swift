@@ -33,9 +33,9 @@ public struct SharedSteps: Codable, Sendable, Hashable {
     /// From what Health answered on this phone. Nil with no steps to show today, which isn't the same as none done.
     public init?(_ figures: MovementFigures, goal: Int?, now: Date, calendar: Calendar) {
         guard let steps = figures.on(now, calendar: calendar)?.steps else { return nil }
-        let week = calendar.dateInterval(of: .weekOfYear, for: now)
+        let week = calendar.mondayWeek(of: now)
         let reached = goal.map { goal in
-            figures.days.filter { day in week?.contains(day.day) == true && day.day <= now && (day.steps ?? 0) >= goal }.count
+            figures.days.filter { day in week.contains(day.day) && day.day <= now && (day.steps ?? 0) >= goal }.count
         }
         self.init(steps: min(steps, Self.stepsRange.upperBound), goal: goal, daysReached: reached, readAt: now)
     }

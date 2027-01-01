@@ -81,7 +81,7 @@ public struct WeekCycle: Codable, Sendable, Hashable {
     }
 
     static func weekStart(of date: Date, calendar: Calendar) -> Date? {
-        calendar.dateInterval(of: .weekOfYear, for: date)?.start
+        calendar.mondayWeek(of: date).start
     }
 
     /// Trims, keeps one line, cuts to 20 characters, and fills in or drops names so there are 2 to 4.

@@ -194,7 +194,7 @@ public struct StarBook: Codable, Sendable, Equatable {
 
     /// Stars earned in the week `now` falls in.
     public func thisWeek(for person: String, now: Date, calendar: Calendar) -> Int {
-        guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return 0 }
+        let week = calendar.mondayWeek(of: now)
         return awards.filter { award in
             guard award.person == person, let day = StarBook.day(fromStamp: award.day, calendar: calendar) else { return false }
             return week.contains(day)

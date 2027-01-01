@@ -253,7 +253,7 @@ public enum AskDates {
         func period(_ unit: Calendar.Component, _ before: String) -> DateInterval? {
             let offset = before == "next" ? 1 : (before == "this" ? 0 : -1)
             guard let moved = calendar.date(byAdding: unit, value: offset, to: today) else { return nil }
-            return calendar.dateInterval(of: unit, for: moved)
+            return unit == .weekOfYear ? calendar.mondayWeek(of: moved) : calendar.dateInterval(of: unit, for: moved)
         }
 
         /// A month named on its own: the one before or after for "last" and "next", otherwise the

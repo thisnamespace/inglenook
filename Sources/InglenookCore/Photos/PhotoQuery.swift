@@ -276,10 +276,10 @@ extension PhotoQuery {
         let today = calendar.startOfDay(for: now)
         func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
         func period(_ unit: Calendar.Component, back: Int) -> DateInterval? {
-            guard let current = calendar.dateInterval(of: unit, for: now) else { return nil }
+            guard let current = unit == .weekOfYear ? calendar.mondayWeek(of: now) : calendar.dateInterval(of: unit, for: now) else { return nil }
             guard back > 0 else { return current }
             guard let earlier = calendar.date(byAdding: unit, value: -back, to: current.start) else { return nil }
-            return calendar.dateInterval(of: unit, for: earlier)
+            return unit == .weekOfYear ? calendar.mondayWeek(of: earlier) : calendar.dateInterval(of: unit, for: earlier)
         }
 
         for (index, word) in words.enumerated() {

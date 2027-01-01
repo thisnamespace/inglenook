@@ -19,10 +19,10 @@ public enum MealDay {
         return date
     }
 
-    /// The seven days of the week holding `date`, starting on the calendar's first weekday, moved
+    /// The seven days of the week holding `date`, Monday to Sunday, moved
     /// on or back by whole weeks.
     public static func week(of date: Date, offset: Int = 0, calendar: Calendar) -> [String] {
-        let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+        let start = calendar.mondayWeek(of: date).start
         return (0..<7).compactMap { day in
             calendar.date(byAdding: .day, value: day + offset * 7, to: start).map { stamp($0, calendar: calendar) }
         }

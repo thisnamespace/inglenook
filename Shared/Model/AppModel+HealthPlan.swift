@@ -70,7 +70,7 @@ extension AppModel {
     /// The person's own answer to a suggestion. Nothing changes without it, and it isn't made again this week.
     func answerSuggestion(_ suggestion: PlanSuggestion, taking: Bool) async {
         let calendar = Calendar.current
-        let week = calendar.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
+        let week = calendar.mondayWeek(of: Date()).start
         await setHealthPlan {
             if taking { $0.targets = suggestion.targets }
             $0.answeredWeek = MealDay.stamp(week, calendar: calendar)

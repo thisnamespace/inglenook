@@ -314,8 +314,7 @@ final class FlowTests: FlowTestCase {
         reach(next)
         XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A person's next thing doesn't open.")
         app.buttons["way-out"].firstMatch.tap()
-        XCTAssertTrue(findAbove(app.buttons["day-1"].firstMatch, swipes: 6), "Everyone has no week strip.")
-        app.buttons["day-1"].firstMatch.tap()
+        showDay(1)
         XCTAssertTrue(app.staticTexts["On now"].waitForNonExistence(timeout: 5), "Everyone is still on today.")
         snap("Everyone, tomorrow")
         back.tap()
@@ -1418,10 +1417,10 @@ final class FlowTests: FlowTestCase {
 
         // A week on, by a swipe across the strip: seven more days, and a way back to today.
         let heading = app.staticTexts["week-stepper-title"].firstMatch, day = heading.label
-        app.buttons["day-3"].firstMatch.swipeLeft()
+        app.buttons["day-1"].firstMatch.swipeLeft()
         XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
         XCTAssertNotEqual(heading.label, day, "A swipe left the heading as it was.")
-        XCTAssertTrue(app.buttons["day-6"].firstMatch.exists, "The week on show doesn't have seven days.")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier MATCHES 'day--?[0-9]+'")).count, 7, "The week on show doesn't have seven days.")
         snap("A week on")
 
         // Back to today in one tap, then a week back by the arrow: days that have passed

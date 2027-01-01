@@ -29,7 +29,7 @@ struct WeekBoardTests {
         var plan = MealPlan()
         plan.set([Dish(title: "Cottage pie", eaters: [])], on: "2027-01-07", at: .dinner)
         plan.set([Dish(title: "Packed lunch", eaters: [])], on: "2027-01-08", at: .lunch)
-        return WeekBoard.build(days: WeekBoard.week(of: now, offset: offset, calendar: calendar), now: now, events: events,
+        return WeekBoard.build(days: WeekBoard.mondayWeek(of: WeekStrip.moved(now, weeks: offset, calendar: calendar), calendar: calendar), now: now, events: events,
                                clashes: ClashDetector.clashes(in: events), meals: plan, due: due,
                                facts: [MemoryItem(text: "Swimming needs kit and a towel", origin: .user)], calendar: calendar)
     }

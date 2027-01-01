@@ -72,11 +72,6 @@ public struct WeekBoard: Sendable, Equatable {
         }
     }
 
-    /// The week's seven days, moved on or back by whole weeks, from the calendar's first weekday.
-    public static func week(of now: Date, offset: Int, calendar: Calendar) -> [Date] {
-        MealDay.week(of: now, offset: offset, calendar: calendar).compactMap { MealDay.date($0, calendar: calendar) }
-    }
-
     /// "8 events still to come, 1 clash. Thursday is the busiest, with 4. Council tax is due on Tuesday."
     /// This week counts from today on: what has gone needs nothing from anyone.
     static func sentences(_ days: [Day], now: Date, clashes: [Clash], calendar: Calendar) -> [String] {
@@ -115,4 +110,17 @@ public struct WeekBoard: Sendable, Equatable {
     }
 
     private static func weekday(_ date: Date, _ calendar: Calendar) -> String { WeekShapeRules.weekday(date, calendar) }
+}
+
+extension Calendar {
+    /// The Monday to Sunday that holds a date. Every week in Inglenook is one of these, whatever day iOS is set to start a
+    /// week on (Pip's decision, 1 Jan 2027).
+    public func mondayWeek(of date: Date) -> DateInterval { WeekBoard.mondayToSunday(of: date, calendar: self) }
+
+    /// The person's own calendar with its weeks starting on Monday, for iOS's date pickers.
+    public static var mondayFirst: Calendar {
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.firstWeekday = 2
+        return calendar
+    }
 }

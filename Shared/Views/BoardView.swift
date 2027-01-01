@@ -37,6 +37,11 @@ struct EveryoneView: View {
         guard calendarOn else { return [] }
         return isToday(now) ? model.eventsForOthers : otherEvents
     }
+    /// Every event of the week on show, for the marks on its days.
+    private func weekEvents(_ now: Date) -> [FamilyEvent] {
+        let shown = events(now), ids = Set(shown.map(\.id))
+        return calendarOn && isToday(now) ? otherEvents.filter { !ids.contains($0.id) } + shown : shown
+    }
     private func clashes(_ now: Date) -> [Clash] {
         isToday(now) ? model.clashesForOthers : ClashDetector.clashes(in: otherEvents)
     }
@@ -79,9 +84,10 @@ struct EveryoneView: View {
 
     private func load() {
         let now = Date(), days = WeekStrip.week(showing: shown(now), now: now, calendar: .current)
-        guard calendarOn, !isToday(now), let first = days.first,
-              let end = Calendar.current.date(byAdding: .day, value: days.count + 1, to: first) else { return otherEvents = [] }
-        otherEvents = model.eventsForOthers(from: first, to: end)
+        guard calendarOn, let first = days.first, let after = Calendar.current.date(byAdding: .day, value: days.count + 1, to: first) else { return otherEvents = [] }
+        // Of this week on today, only the days gone: the rest are held already.
+        let end = isToday(now) ? Calendar.current.startOfDay(for: now) : after
+        otherEvents = first < end ? model.eventsForOthers(from: first, to: end) : []
     }
 
     private func page(now: Date) -> some View {
@@ -93,11 +99,12 @@ struct EveryoneView: View {
                                  reminders: isToday ? open : WeekStrip.reminders(open, on: shown, calendar: .current),
                                  people: model.vault.everyone, calendar: .current)
         let meals = model.meals.lines(on: MealDay.stamp(shown, calendar: .current), for: nil, people: model.mealPeople)
+        let weekEvents = self.weekEvents(now)
         return VStack(alignment: .leading, spacing: 24) {
             header(now)
             if calendarOn {
                 WeekStripView(days: WeekStrip.week(showing: shown, now: now, calendar: .current), selected: shown, now: now,
-                              count: { WeekStrip.events(events, on: $0, calendar: .current).count },
+                              count: { WeekStrip.events(weekEvents, on: $0, calendar: .current).count },
                               onSelect: { chosenDay = WeekStrip.kept($0, now: now, calendar: .current) },
                               onMove: { chosenDay = WeekStrip.kept(WeekStrip.moved(shown, weeks: $0, calendar: .current), now: now, calendar: .current) })
                     .frame(maxWidth: 672)

@@ -245,7 +245,8 @@ public enum DiaryAnswer {
             let name = dayName(start, now: now, calendar: calendar)
             return (name == "tomorrow" ? name : "on " + name) + part
         }
-        if let week = calendar.dateInterval(of: .weekOfYear, for: now), week.start == start, week.end == question.days.end { return "this week" }
+        let week = calendar.mondayWeek(of: now)
+        if week.start == start, week.end == question.days.end { return "this week" }
         let length = calendar.dateComponents([.day], from: start, to: question.days.end).day ?? 0
         if length == 2, calendar.component(.weekday, from: start) == 7 {
             return (calendar.dateComponents([.day], from: today, to: start).day ?? 9) < 7 ? "this weekend" : "on the weekend of \(dayName(start, now: now, calendar: calendar))"

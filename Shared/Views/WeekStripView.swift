@@ -1,8 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// The week at the top of Today: seven days, starting with today and the six after it, as in
-/// Calendar. A tap shows that day, and a swipe across goes a week back or on, keeping the weekday.
+/// The week at the top of Today: Monday to Sunday, as in Calendar's Week. A tap shows that day, and a swipe across goes a week back or on, keeping the weekday.
 /// The swipe has ways round it: Previous week and Next week are actions on each day for VoiceOver
 /// and arrows over it in Day for a keyboard or a pointer. Today has a ring, the day on show is
 /// filled, and a dot says a day has something on. The shape says which is which, and VoiceOver
@@ -42,8 +41,8 @@ struct WeekStripView: View {
             if across >= days.count {
                 // All seven fit, so nothing scrolls, and a swipe is free to page.
                 HStack(spacing: 0) {
-                    ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                        cell(day, index: index)
+                    ForEach(days, id: \.self) { day in
+                        cell(day)
                     }
                 }
             } else {
@@ -79,8 +78,8 @@ struct WeekStripView: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
-                    ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                        cell(day, index: index)
+                    ForEach(days, id: \.self) { day in
+                        cell(day)
                             .containerRelativeFrame(.horizontal, count: across, spacing: 0)
                             .id(day)
                     }
@@ -100,7 +99,7 @@ struct WeekStripView: View {
         }
     }
 
-    private func cell(_ day: Date, index: Int) -> some View {
+    private func cell(_ day: Date) -> some View {
         let calendar = Calendar.current
         let isToday = calendar.isDate(day, inSameDayAs: now)
         let isSelected = calendar.isDate(day, inSameDayAs: selected)
@@ -137,8 +136,8 @@ struct WeekStripView: View {
         .accessibilityLabel(spoken(day, events: events))
         .accessibilityHint(isSelected ? "" : "Shows this day")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        // For the UI tests, which can't know the weekday's name in every language.
-        .accessibilityIdentifier("day-\(index)")
+        // Days from today, for the UI tests, which can't know the weekday's name in every language.
+        .accessibilityIdentifier("day-\(WeekStrip.daysFromToday(day, now: now, calendar: .current))")
         // The swipe, for VoiceOver: on each day, since VoiceOver offers actions on what has focus.
         .accessibilityAction(named: "Previous week") { onMove(-1) }
         .accessibilityAction(named: "Next week") { onMove(1) }

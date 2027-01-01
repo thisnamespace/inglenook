@@ -371,10 +371,10 @@ struct StepsTogetherTests {
     @Test func yourOwnFigureIsWorkedOutFromWhatHealthAnswered() throws {
         let start = MovementFigures.start(now: Self.now, calendar: Self.calendar)
         func day(_ back: Int) -> Date { Self.calendar.date(byAdding: .day, value: 6 - back, to: start)! }
-        // The week began on whichever day this calendar starts it: the days before it don't count.
+        // The week began on Monday, whichever day this calendar starts one: the days before it don't count.
         let steps = Dictionary(uniqueKeysWithValues: (0...6).map { (day($0), $0 == 0 ? 6_200 : 9_000) })
         let figures = MovementFigures(now: Self.now, steps: steps, standHours: [:], calendar: Self.calendar)
-        let week = try #require(Self.calendar.dateInterval(of: .weekOfYear, for: Self.now))
+        let week = Self.calendar.mondayWeek(of: Self.now)
         let expected = (1...6).filter { day($0) >= week.start }.count
         let mine = try #require(SharedSteps(figures, goal: 8_000, now: Self.now, calendar: Self.calendar))
         #expect(mine.steps == 6_200 && mine.goal == 8_000 && mine.daysReached == expected && mine.readAt == Self.now)

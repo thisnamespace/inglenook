@@ -308,6 +308,9 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func showDay(_ daysFromNow: Int, file: StaticString = #filePath, line: UInt = #line) {
         let day = app.buttons["day-\(daysFromNow)"].firstMatch
+        // The strip is Monday to Sunday, so late in a week the day may be in the one after, a swipe away.
+        let today = app.buttons["day-0"].firstMatch
+        if findAbove(today, swipes: 4), !day.exists, daysFromNow > 0 { today.swipeLeft() }
         XCTAssertTrue(findAbove(day, swipes: 4), "The week strip has no day \(daysFromNow) from now.", file: file, line: line)
         day.tap()
     }

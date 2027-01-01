@@ -43,38 +43,53 @@ struct WeekStripTests {
         #expect(WeekStrip.selected(nil, now: nextWeek, calendar: utc) == date("2026-12-14T00:00:00Z"))
     }
 
-    @Test func weeksAreCountedFromToday() {
+    /// Thursday 10 December is in the week of Monday 7 to Sunday 13.
+    @Test func weeksGoFromMondayToSunday() {
         #expect(WeekStrip.page(of: now, now: now, calendar: utc) == 0)
-        #expect(WeekStrip.page(of: date("2026-12-16T23:00:00Z"), now: now, calendar: utc) == 0)
-        #expect(WeekStrip.page(of: date("2026-12-17T00:00:00Z"), now: now, calendar: utc) == 1)
+        #expect(WeekStrip.page(of: date("2026-12-07T00:00:00Z"), now: now, calendar: utc) == 0)
+        #expect(WeekStrip.page(of: date("2026-12-13T23:00:00Z"), now: now, calendar: utc) == 0)
+        #expect(WeekStrip.page(of: date("2026-12-14T00:00:00Z"), now: now, calendar: utc) == 1)
         #expect(WeekStrip.page(of: date("2026-12-31T12:00:00Z"), now: now, calendar: utc) == 3)
-        // Yesterday is in the week before, and so is the day seven back.
-        #expect(WeekStrip.page(of: date("2026-12-09T12:00:00Z"), now: now, calendar: utc) == -1)
-        #expect(WeekStrip.page(of: date("2026-12-03T00:00:00Z"), now: now, calendar: utc) == -1)
-        #expect(WeekStrip.page(of: date("2026-12-02T23:00:00Z"), now: now, calendar: utc) == -2)
+        #expect(WeekStrip.page(of: date("2026-12-06T23:00:00Z"), now: now, calendar: utc) == -1)
+        #expect(WeekStrip.page(of: date("2026-11-29T23:00:00Z"), now: now, calendar: utc) == -2)
+        // Whatever day iOS starts a week on, and on the Sunday that ends one.
+        var american = utc
+        american.firstWeekday = 1
+        let sunday = date("2026-12-13T20:00:00Z")
+        for calendar in [utc, american] {
+            #expect(WeekStrip.week(0, now: sunday, calendar: calendar).first == date("2026-12-07T00:00:00Z"))
+            #expect(WeekStrip.page(of: date("2026-12-14T00:00:00Z"), now: sunday, calendar: calendar) == 1)
+            #expect(MealDay.week(of: sunday, calendar: calendar).first == "2026-12-07")
+            #expect(MealDay.week(of: sunday, offset: 1, calendar: calendar).first == "2026-12-14")
+        }
+    }
+
+    /// What is held is still today and the six days after, which isn't the week on show.
+    @Test func whatIsHeldStartsToday() {
+        #expect(WeekStrip.isHeld(now, now: now, calendar: utc) && WeekStrip.isHeld(date("2026-12-16T23:00:00Z"), now: now, calendar: utc))
+        #expect(!WeekStrip.isHeld(date("2026-12-09T12:00:00Z"), now: now, calendar: utc))
+        #expect(!WeekStrip.isHeld(date("2026-12-17T00:00:00Z"), now: now, calendar: utc))
+        #expect(WeekStrip.daysFromToday(date("2026-12-08T12:00:00Z"), now: now, calendar: utc) == -2)
     }
 
     @Test func aWeekForwardsOrBackIsItsSevenDays() {
         let next = WeekStrip.week(1, now: now, calendar: utc)
         #expect(next.count == 7)
-        #expect(next.first == date("2026-12-17T00:00:00Z"))
-        #expect(next.last == date("2026-12-23T00:00:00Z"))
+        #expect(next.first == date("2026-12-14T00:00:00Z"))
+        #expect(next.last == date("2026-12-20T00:00:00Z"))
         let last = WeekStrip.week(-1, now: now, calendar: utc)
-        #expect(last.first == date("2026-12-03T00:00:00Z"))
-        #expect(last.last == date("2026-12-09T00:00:00Z"))
-        #expect(WeekStrip.week(0, now: now, calendar: utc) == WeekStrip.days(from: now, calendar: utc))
+        #expect(last.first == date("2026-11-30T00:00:00Z"))
+        #expect(last.last == date("2026-12-06T00:00:00Z"))
     }
 
     @Test func goToDateShowsTheWeekThatHoldsTheDay() {
         // Over the new year, four weeks on.
-        let day = date("2027-01-09T10:00:00Z")
-        let week = WeekStrip.week(showing: day, now: now, calendar: utc)
-        #expect(week.first == date("2027-01-07T00:00:00Z"))
+        let week = WeekStrip.week(showing: date("2027-01-09T10:00:00Z"), now: now, calendar: utc)
+        #expect(week.first == date("2027-01-04T00:00:00Z"))
         #expect(week.contains(date("2027-01-09T00:00:00Z")))
         // And a day that has passed.
         let before = WeekStrip.week(showing: date("2026-11-30T18:00:00Z"), now: now, calendar: utc)
-        #expect(before.first == date("2026-11-26T00:00:00Z"))
-        #expect(before.contains(date("2026-11-30T00:00:00Z")))
+        #expect(before.first == date("2026-11-30T00:00:00Z"))
         // The day chosen is always one of the seven on show.
         for offset in -30...30 {
             let chosen = WeekStrip.moved(now, weeks: 0, calendar: utc).addingTimeInterval(TimeInterval(offset) * 86_400)

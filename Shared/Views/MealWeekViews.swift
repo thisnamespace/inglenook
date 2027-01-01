@@ -171,8 +171,6 @@ struct MealWeekView: View {
     /// How much room each evening of the week on show has, from the calendar. Read as the week is
     /// shown and kept nowhere.
     @State private var rooms: [String: EveningRoom] = [:]
-    /// "Earlier this week", closed until it is opened.
-    @State private var showsEarlier = false
     private let reopenDish: KeptDish?
 
     /// `resuming` is the place kept when Inglenook locked: the week, and the slot and dish open in it.
@@ -183,16 +181,9 @@ struct MealWeekView: View {
     }
 
     private var days: [String] { MealDay.week(of: Date(), offset: offset, calendar: .current) }
-    /// The week in the order it is shown: today on, the days gone, and next week's start.
-    private var order: WeekFromToday { WeekFromToday.of(Date(), offset: offset, calendar: .current) }
-    /// Every day on show, for the evenings read from the calendar.
-    private var shownDays: [String] { stamps(order.allDays) }
-
-    private func stamps(_ dates: [Date]) -> [String] { dates.map { MealDay.stamp($0, calendar: .current) } }
 
     var body: some View {
         let days = days
-        let order = self.order
         let book = model.meals
         let today = MealDay.stamp(Date(), calendar: .current)
         Form {
@@ -203,12 +194,10 @@ struct MealWeekView: View {
 
             FamilyHeldMealsSection()
             if offset >= 0 { WhatToEatSection() }
-            WhatWeHaveWeekSection(days: shownDays.filter { $0 >= today }, rooms: rooms)
+            WhatWeHaveWeekSection(days: days.filter { $0 >= today }, rooms: rooms)
 
-            // This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`): the days gone
-            // wait closed at the end, and with fewer than three days left next week's start follows.
-            // Any other week is whole.
-            ForEach(stamps(order.ahead), id: \.self) { day in
+            // Monday to Sunday, this week too (Pip's decision, 1 Jan 2027). Next week is the arrow's.
+            ForEach(days, id: \.self) { day in
                 Section {
                     dayRows(day, today: today)
                 } header: {
@@ -216,43 +205,6 @@ struct MealWeekView: View {
                         // Bold, so today stands out from the other days in the same colour.
                         SectionHeader("Today, \(Self.dayTitle(day))")
                             .fontWeight(.semibold)
-                    } else {
-                        SectionHeader(Self.dayTitle(day))
-                    }
-                }
-                .lookRows()
-            }
-
-            if !order.earlier.isEmpty {
-                Section {
-                    // "Add a meal" on a day gone by is only in here.
-                    DisclosureGroup("Earlier this week", isExpanded: $showsEarlier) {
-                        ForEach(stamps(order.earlier), id: \.self) { day in
-                            Text(Self.dayTitle(day))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Brand.inkMuted)
-                                .accessibilityAddTraits(.isHeader)
-                            dayRows(day, today: today)
-                        }
-                    }
-                    .accessibilityIdentifier("meal-earlier")
-                }
-                .lookRows()
-            }
-
-            let nextWeek = stamps(order.nextWeek)
-            ForEach(nextWeek, id: \.self) { day in
-                Section {
-                    dayRows(day, today: today)
-                } header: {
-                    if day == nextWeek.first {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Next week")
-                                .font(.headline)
-                                .foregroundStyle(Color.primary)
-                                .accessibilityAddTraits(.isHeader)
-                            SectionHeader(Self.dayTitle(day))
-                        }
                     } else {
                         SectionHeader(Self.dayTitle(day))
                     }
@@ -305,8 +257,8 @@ struct MealWeekView: View {
         }
         .pushedTitle("Meals")
         // Again for another week, and when the calendar changes.
-        .onChange(of: shownDays, initial: true) { _, days in readEvenings(days) }
-        .onChange(of: model.events) { _, _ in readEvenings(shownDays) }
+        .onChange(of: days, initial: true) { _, days in readEvenings(days) }
+        .onChange(of: model.events) { _, _ in readEvenings(days) }
         // So what would be said of a goal is known before it is asked about.
         .task { await model.readHealthPlan() }
         .toolbar {
