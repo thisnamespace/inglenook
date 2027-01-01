@@ -115,6 +115,10 @@ struct AwayReviewSheet: View {
         case .statements(let result): AwayStatementsView(result: result)
         case .prices(let result): AwayPricesView(result: result)
         case .book(let kept, let found, _): BookForm(kept: kept, found: found)
+        case .craft(let craft, let children, let id): AwayCraftView(craft: craft, childIDs: children, resultID: id)
+        case .sticker(let drawing, let words, let id): AwayStickerView(drawing: drawing, words: words, resultID: id)
+        case .foods(let id): AwayFoodsView(resultID: id)
+        case .deal(let results, let sent, let id): AwayDealView(results: results, sent: sent, resultID: id)
         case .conversation: EmptyView()
         }
     }

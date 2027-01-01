@@ -49,29 +49,25 @@ extension AppModel {
         let place = picture.place
         session.look("Asking Claude") { [weak self] turn in
             guard let self else { return }
-            let model = self.vault.foodPhotoModel
+            let model = self.vault.foodPhotoModel, settings = BrainSettings(kind: .claude, model: model)
+            // If they leave, only the names that come back are kept, sealed, and never the picture.
+            let job = AwayResult(kind: .fridge, name: "Photo of the \(place.rawValue)", sources: [.fridgePhotos])
             do {
-                try await self.agreeCost(BrainSettings(kind: .claude, model: model), CostEstimate.photo)
+                try await self.agreeCost(settings, CostEstimate.photo)
                 // Locked or cancelled while that was asked: nothing goes.
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
-                // Built from the settings as they are now, so switching Fridge photos off stops it.
-                let request = try self.vault.fridgePhotoRequest(shown)
-                let networkGuard = self.vault.fridgePhotoGuard
-                #if DEBUG
-                let isUITest = self.isUITest
-                #endif
-                // In the Sent log before it goes, then marked with how it ended, even if Inglenook locked meanwhile.
-                let answer = try await self.logged(EgressRecord(host: FoodPhotoAsk.host, purpose: FridgePhotoAsk.purpose, sources: [.fridgePhotos],
-                                                                bytesSent: request.httpBody?.count ?? 0)) { () async throws -> Data in
-                    #if DEBUG
-                    // No network in UI tests: an invented answer, once the same guard has passed it.
-                    if isUITest { return try FridgeAskSeed.answer(to: request, networkGuard: networkGuard) }
-                    #endif
-                    return try await self.counted(request, networkGuard: networkGuard, for: .photos).data
-                }
-                // Locked or cancelled by now: the answer is dropped unread.
-                guard self.state == .unlocked, session.isCurrent(turn) else { return }
-                let names = try FridgePhotoAsk.foods(from: answer)
+                let found = try await self.keepGoing(job, asking: .claude, { [weak self] _ -> [String] in
+                    guard let self, self.state == .unlocked, session.isCurrent(turn) else { throw LockedMeanwhile() }
+                    self.awayWork.maySpend(job.id, AwaySpending(settings, for: .photos, guess: CostEstimate.photo))
+                    return try await self.askAboutFridge(shown)
+                }, found: { names in
+                    // Held to the same rules as on the screen, so the row says how many there really are.
+                    var finds = FridgeFinds()
+                    let count = finds.add(names, from: place, needUsing: needUsing, beside: Pantry())
+                    return job.ended(count == 0 ? nil : .foods(finds.finds.map(\.name), place: place, needUsing: needUsing), found: count)
+                })
+                // Locked or left by now, and it is on Home, or cancelled, and it is dropped.
+                guard let names = found, self.state == .unlocked, session.isCurrent(turn) else { return }
                 let added = session.finds.add(names, from: place, needUsing: needUsing, beside: self.meals.pantry)
                 session.say(added == 0 ? "Claude named nothing new." : added == 1 ? "Claude named 1 more food. It counts once you tap It's in."
                             : "Claude named \(added) more foods. Each counts once you tap It's in.")
@@ -80,6 +76,26 @@ extension AppModel {
                 session.say(error is CostNotAgreed ? CostWords.notSent : FridgePhotoAsk.reason(error, model: model))
             }
         }
+    }
+
+    /// The one request. The picture is only in it, and goes with it.
+    private func askAboutFridge(_ shown: CheckedPicture) async throws -> [String] {
+        // Built from the settings as they are now, so switching Fridge photos off stops it.
+        let request = try vault.fridgePhotoRequest(shown)
+        let networkGuard = vault.fridgePhotoGuard
+        #if DEBUG
+        let isUITest = isUITest
+        #endif
+        // In the Sent log before it goes, then marked with how it ended, even if Inglenook locked meanwhile.
+        let answer = try await logged(EgressRecord(host: FoodPhotoAsk.host, purpose: FridgePhotoAsk.purpose, sources: [.fridgePhotos],
+                                                   bytesSent: request.httpBody?.count ?? 0)) { () async throws -> Data in
+            #if DEBUG
+            // No network in UI tests: an invented answer, once the same guard has passed it.
+            if isUITest { return try FridgeAskSeed.answer(to: request, networkGuard: networkGuard) }
+            #endif
+            return try await self.counted(request, networkGuard: networkGuard, for: .photos).data
+        }
+        return try FridgePhotoAsk.foods(from: answer)
     }
 }
 

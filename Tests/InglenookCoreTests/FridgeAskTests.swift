@@ -113,11 +113,16 @@ struct FridgeAskTests {
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FridgeAsk.swift")
         for word in [".write(to", "FileManager", "UserDefaults", "PHPhotoLibrary", "print(", "Logger(", "keptPlace"] { #expect(!app.contains(word), "\(word)") }
         let send = try #require(OutsideClearingSourceTests.body(of: "func sendFridgePhoto(", in: app))
-        #expect(send.components(separatedBy: "self.counted(request, networkGuard: networkGuard, for: .photos)").count == 2 && !send.contains("GuardedHTTP."))
-        let line = try #require(send.range(of: "logged(EgressRecord(")), goes = try #require(send.range(of: "self.counted("))
+        // The tap leads to the one request, once.
+        let ask = try #require(OutsideClearingSourceTests.body(of: "func askAboutFridge(", in: app))
+        #expect(send.components(separatedBy: "self.askAboutFridge(shown)").count == 2 && app.components(separatedBy: "askAboutFridge(").count == 3)
+        #expect(!send.contains("counted(") && !send.contains("logged("))
+        #expect(ask.components(separatedBy: "self.counted(request, networkGuard: networkGuard, for: .photos)").count == 2)
+        #expect(!send.contains("GuardedHTTP.") && !ask.contains("GuardedHTTP."))
+        let line = try #require(ask.range(of: "logged(EgressRecord(")), goes = try #require(ask.range(of: "self.counted("))
         #expect(line.lowerBound < goes.lowerBound)
-        #expect(send.contains("vault.fridgePhotoGuard") && send.contains("picture.checked == shown") && send.contains("sources: [.fridgePhotos]"))
-        for word in ["sentText", "searches:", "base64", "picture.bytes"] { #expect(!send.contains(word)) }
+        #expect(ask.contains("vault.fridgePhotoGuard") && send.contains("picture.checked == shown") && ask.contains("sources: [.fridgePhotos]"))
+        for word in ["sentText", "searches:", "base64", "picture.bytes"] { #expect(!send.contains(word) && !ask.contains(word)) }
         // The checks are the food photo's own.
         let check = try #require(OutsideClearingSourceTests.body(of: "func checkFridgePicture(", in: app))
         #expect(check.contains("FoodPhotoOnDevice.picture(from: whole") && check.contains("FoodPhotoOnDevice.check(made.clean)"))

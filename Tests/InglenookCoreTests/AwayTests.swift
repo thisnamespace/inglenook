@@ -99,6 +99,58 @@ import Testing
         return vault
     }
 
+    /// An idea for something to make waits to be looked at, and goes if Profiles, whose age band it was asked with, is off.
+    @Test func anIdeaToMakeWaitsToBeLookedAt() throws {
+        let idea = Craft(id: "new-hedgehog", name: "Paper hedgehog", ages: 4...9, minutes: 20, mess: .clean, needs: [.paper, .glue],
+                         steps: ["Fold a sheet into a fan."], by: "Claude")
+        let job = AwayResult(kind: .craft, name: "Something new to make", startedAt: Self.now, sources: [.profiles])
+        let found = job.ended(.craft(idea, children: [UUID()]), found: 1, at: Self.now)
+        #expect(found.line == "An idea to look at" && found.hasReview && !found.canCarryOn)
+        #expect(job.ended(nil, stop: .failed, at: Self.now).line == "It didn't finish.")
+        #expect(try JSONDecoder().decode(AwayResult.self, from: JSONEncoder().encode(found)) == found)
+        var vault = Self.open()
+        vault.policy.set(Grant(access: .read), for: .profiles)
+        vault.away.put(found)
+        vault.settleAway(now: Self.now)
+        #expect(vault.away.results == [found] && vault.outings.crafts.kept.isEmpty)
+        vault.policy.set(Grant(access: .off), for: .profiles)
+        vault.settleAway(now: Self.now)
+        #expect(vault.away.results.isEmpty)
+    }
+
+    /// A sticker, the foods in a photo and a deal wait to be looked at. Each goes when its source is switched off.
+    @Test func theRestWaitToBeLookedAtToo() throws {
+        let drawing = try StickerDrawing(json: Data(StickerDrawingTests.dragon.utf8))
+        let deal = WebResult(shop: "Meadow Broadband", what: "Full fibre 150", price: nil, url: "https://www.example.com/fibre", seenAt: Self.now)
+        let all: [(AwayKind, ConnectorID, AwayFinding, Int, String)] = [
+            (.sticker, .newStickers, .sticker(drawing, words: "a purple dragon"), 1, "A drawing to look at"),
+            (.fridge, .fridgePhotos, .foods(["Cheddar", "Carrots"], place: .fridge, needUsing: false), 2, "2 foods to confirm"),
+            (.deal, .webSearch, .deal([deal], sent: "home broadband deals"), 1, "1 page to look at")
+        ]
+        for (kind, source, finding, count, line) in all {
+            let job = AwayResult(kind: kind, name: "Something", startedAt: Self.now, sources: [source]), found = job.ended(finding, found: count, at: Self.now)
+            #expect(found.line == line && found.hasReview && !found.canCarryOn, "\(kind)")
+            #expect(!job.ended(nil, at: Self.now).hasReview && !job.ended(nil, at: Self.now).line.isEmpty)
+            #expect(try JSONDecoder().decode(AwayResult.self, from: JSONEncoder().encode(found)) == found)
+            var vault = Self.open()
+            vault.policy.set(Grant(access: .read), for: source)
+            vault.away.put(found)
+            vault.settleAway(now: Self.now)
+            #expect(vault.away.results == [found], "\(kind)")
+            vault.policy.set(Grant(access: .off), for: source)
+            vault.settleAway(now: Self.now)
+            #expect(vault.away.results.isEmpty, "\(kind)")
+        }
+    }
+
+    /// Only names are kept of a photo of the fridge.
+    @Test func noPictureIsKeptOfWhatIsInTheFridge() throws {
+        let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FridgeAsk.swift")
+        #expect(app.contains(".foods(finds.finds.map(\\.name), place: place, needUsing: needUsing)"))
+        let all = try OutsideClearingSourceTests.source("Sources/InglenookCore/Away/KeptAway.swift")
+        #expect(!all.contains("CheckedPicture") && !all.contains("CleanPicture"))
+    }
+
     @Test func onlyTheVaultsHalfOfTheKeyOpensAPiece() throws {
         let key = AwaySeal.newPrivateKey(), other = AwaySeal.newPrivateKey(), found = Self.prices()
         let sealed = try AwaySeal.seal(.result(found), to: key.publicKey)

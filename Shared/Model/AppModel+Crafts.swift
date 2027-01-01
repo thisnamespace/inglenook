@@ -195,65 +195,100 @@ extension AppModel {
         CraftAsk.prompt(craftBook.have, children: crafts.children, minutes: crafts.minutes, mess: crafts.mess ?? craftBook.mostMess, on: Date(), calendar: .current)
     }
 
-    /// Sends what the screen showed, on a tap. What comes back is held to the same safety rules, and kept only on another tap.
+    /// A brain's idea as it is shown: what is missing and what to watch for are worked out from now.
+    func craftIdea(_ craft: Craft, for children: [FamilyProfile.ID]) -> CraftIdea {
+        craftIdea(craft, children: vault.profiles.people.filter { children.contains($0.id) })
+    }
+
+    private func craftIdea(_ craft: Craft, children: [FamilyProfile]) -> CraftIdea {
+        CraftIdea(craft: craft, missing: craft.needs.filter { !craftBook.have.contains($0) },
+                  safety: CraftSafety.lines(for: craft, children: children, on: Date(), calendar: .current))
+    }
+
+    /// Sends what the screen showed, on a tap. What comes back is held to the same safety rules, and kept only on another
+    /// tap. It goes on if the person leaves, and the idea is then on Home.
     func thinkOfACraft(_ shown: String) async {
         guard state == .unlocked, !crafts.isAsking else { return }
-        let settings = craftBrain, kind = settings.kind, children = crafts.children, materials = craftBook.have
+        let settings = craftBrain, children = crafts.children, materials = craftBook.have, guess = CostEstimate.short(characters: shown.count)
         crafts.problem = craftBrainProblem
         crafts.thought = nil
         // Anything ticked or changed since it was shown: it is shown again first.
         guard crafts.problem == nil, shown == craftPrompt else { return }
         crafts.isAsking = true
         let mark = openMark
-        let answer = await askForACraft(shown, settings: settings)
+        var problem: String?
+        do {
+            try await agreeToCraft(settings, guess: guess)
+            // No network in UI tests: an invented answer.
+            guard !isUITest else { return show(CraftAsk.read(Self.inventedCraft, from: settings.kind.name, materials: materials, children: children,
+                                                             now: Date(), calendar: .current), for: children) }
+            let job = AwayResult(kind: .craft, name: CraftAsk.purpose, sources: settings.kind.leavesDevice ? [.profiles] : [])
+            let answer = try await keepGoing(job, asking: settings.kind, { [weak self] _ -> CraftAsk.Answer in
+                guard let self, self.state == .unlocked else { throw LockedMeanwhile() }
+                if settings.kind.usesYourKey { self.awayWork.maySpend(job.id, AwaySpending(settings, for: .questions, guess: guess)) }
+                let reply = try await self.askForACraft(shown, settings: settings)
+                return CraftAsk.read(reply, from: settings.kind.name, materials: materials, children: children, now: Date(), calendar: .current)
+            }, found: { answer in
+                guard case .craft(let craft) = answer else { return job.ended(nil, stop: .failed) }
+                return job.ended(.craft(craft, children: children.map(\.id)), found: 1)
+            })
+            // Nil when it finished away: it is on Home.
+            guard stillOpen(mark) else { return }
+            crafts.isAsking = false
+            if let answer { show(answer, for: children) }
+            return
+        } catch let stopped as CraftStopped {
+            problem = stopped.why
+        } catch {
+            problem = error is ConsentError || error is CostNotAgreed ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
+        }
         guard stillOpen(mark) else { return }
         crafts.isAsking = false
+        crafts.problem = problem
+    }
+
+    private func show(_ answer: CraftAsk.Answer, for children: [FamilyProfile]) {
+        crafts.isAsking = false
         switch answer {
-        case .failure(let stopped): crafts.problem = stopped.why
-        case .success(let reply):
-            switch CraftAsk.read(reply, from: kind.name, materials: materials, children: children, now: Date(), calendar: .current) {
-            case .problem(let why): crafts.problem = why
-            case .craft(let craft):
-                crafts.thought = CraftIdea(craft: craft, missing: craft.needs.filter { !materials.contains($0) },
-                                           safety: CraftSafety.lines(for: craft, children: children, on: Date(), calendar: .current))
-            }
+        case .problem(let why): crafts.problem = why
+        case .craft(let craft): crafts.thought = craftIdea(craft, children: children)
         }
     }
 
     private struct CraftStopped: Error { let why: String }
 
-    private func askForACraft(_ user: String, settings: BrainSettings) async -> Result<String, CraftStopped> {
-        // No network in UI tests: an invented answer.
-        if isUITest {
-            return .success("NAME: Paper hedgehog\nAGES: 4-9\nMINUTES: 20\nMESS: none\nNEEDS\npaper\nglue\nSTEPS\nFold a sheet into a fan.\nGlue the ends together.\nDraw a face on one side.\nGROWNUP: none")
-        }
+    private static let inventedCraft = "NAME: Paper hedgehog\nAGES: 4-9\nMINUTES: 20\nMESS: none\nNEEDS\npaper\nglue\nSTEPS\nFold a sheet into a fan.\nGlue the ends together.\nDraw a face on one side.\nGROWNUP: none"
+
+    /// What has to be asked of the person, before anything that can go on without them.
+    private func agreeToCraft(_ settings: BrainSettings, guess: CostEstimate.Guess) async throws {
+        guard !isUITest else { return }
+        try checkReady(settings)
+        guard settings.kind.leavesDevice else { return }
+        try await requireConsent(from: .inPlace, settings: settings)
+        try await agreeCost(settings, guess)
+    }
+
+    private func askForACraft(_ user: String, settings: BrainSettings) async throws -> String {
         let kind = settings.kind, system = CraftAsk.system
-        do {
-            try checkReady(settings)
-            switch kind {
-            case .onDevice: return .success(try await OnDeviceBrain.respond(system: system, user: user))
-            case .privateCloud, .claude, .openAI, .gemini, .ollama:
-                try await requireConsent(from: .inPlace, settings: settings)
-                try await agreeCost(settings, CostEstimate.short(characters: user.count))
-                // Profiles may have been lowered while the sheet was open.
-                if let problem = craftBrainProblem { return .failure(CraftStopped(why: problem)) }
-                try checkConsentStillCovers(settings)
-                if kind == .privateCloud {
-                    return .success(try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: CraftAsk.purpose, sources: [.profiles],
-                                                                  bytesSent: (system + user).utf8.count)) {
-                        try await PrivateCloudBrain.respond(system: system, user: user)
-                    })
+        switch kind {
+        case .onDevice: return try await OnDeviceBrain.respond(system: system, user: user)
+        case .privateCloud, .claude, .openAI, .gemini, .ollama:
+            // Profiles may have been lowered while a sheet was open, or while this waited its turn.
+            if let problem = craftBrainProblem { throw CraftStopped(why: problem) }
+            try checkConsentStillCovers(settings)
+            if kind == .privateCloud {
+                return try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: CraftAsk.purpose, sources: [.profiles],
+                                                     bytesSent: (system + user).utf8.count)) {
+                    try await PrivateCloudBrain.respond(system: system, user: user)
                 }
-                let request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user)
-                let networkGuard = vault.networkGuard(sendingTo: settings)
-                let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: CraftAsk.purpose, sources: [.profiles],
-                                                         bytesSent: request.httpBody?.count ?? 0)) {
-                    try await counted(request, networkGuard: networkGuard, for: .questions)
-                }
-                return .success(try BrainRequest.text(from: sent.data, kind: kind))
             }
-        } catch {
-            return .failure(CraftStopped(why: error is ConsentError || error is CostNotAgreed ? error.localizedDescription : BrainRouting.reason(error, brain: settings)))
+            let request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user)
+            let networkGuard = vault.networkGuard(sendingTo: settings)
+            let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: CraftAsk.purpose, sources: [.profiles],
+                                                     bytesSent: request.httpBody?.count ?? 0)) {
+                try await counted(request, networkGuard: networkGuard, for: .questions)
+            }
+            return try BrainRequest.text(from: sent.data, kind: kind)
         }
     }
 
