@@ -28,6 +28,22 @@ public struct AnswerDocument: Sendable, Hashable {
         self.blocks = blocks.flatMap(Self.fitted)
     }
 
+    /// A document the person has gone over: their own title and words, with the same marks an answer has.
+    public init(title: String, text: String) {
+        let title = Self.oneLine(title)
+        self.title = title.isEmpty ? "Document" : String(title.prefix(Self.longestTitle))
+        blocks = AnswerText.parse(text).flatMap(Self.fitted)
+    }
+
+    /// What the boxes start with: the title an answer would be saved under, and the rest of it as it was written.
+    public static func draft(answer: String, question: String) -> (title: String, text: String) {
+        let whole = AnswerDocument(answer: answer, question: question)
+        var lines = answer.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n", omittingEmptySubsequences: false)
+        // The heading it opens with is the title, so it isn't in the words as well.
+        if case .heading(_, let spans)? = AnswerText.parse(answer).first, !oneLine(AnswerText.words(spans)).isEmpty, !lines.isEmpty { lines.removeFirst() }
+        return (whole.title, lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     private static func oneLine(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
