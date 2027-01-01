@@ -144,39 +144,71 @@ public struct WorkoutAsk: Sendable, Equatable {
 
     private struct Reply: Decodable {
         struct Workout: Decodable { let exercises: [Exercise] }
-        struct Exercise: Decodable { let id: String, sets: Int, low: Int, high: Int }
+        struct Exercise: Decodable {
+            let id: String, sets: Int?, low: Int?, high: Int?
+
+            private enum Key: String, CodingKey { case id, name, sets, low, high }
+
+            init(from decoder: Decoder) throws {
+                let box = try decoder.container(keyedBy: Key.self)
+                // A small model writes "3" or 3.0 for 3, and now and then the name where the id goes.
+                func number(_ key: Key) -> Int? {
+                    if let whole = try? box.decode(Int.self, forKey: key) { return whole }
+                    return (try? box.decode(String.self, forKey: key)).flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+                }
+                id = (try? box.decode(String.self, forKey: .id)) ?? (try? box.decode(String.self, forKey: .name)) ?? ""
+                sets = number(.sets)
+                low = number(.low)
+                high = number(.high)
+            }
+        }
         let question: String?
         let choices: [String]?
         let workouts: [Workout]?
     }
 
-    /// One question or one whole plan, or nothing. A plan with anything in it that doesn't fit is thrown away.
+    /// One question or one plan, or nothing. Words round the answer are passed over, and a plan is put right rather than
+    /// lost for one slip in it: see `plan`.
     public func read(_ text: String, from brain: String, weights: (String) -> Double? = { _ in nil }, now: Date) throws -> Step {
-        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.hasPrefix("```"), text.hasSuffix("```"), let line = text.firstIndex(of: "\n") { text = String(text[line...].dropLast(3)) }
-        guard text.utf8.count <= 32 * 1024, let reply = try? JSONDecoder().decode(Reply.self, from: Data(text.utf8)) else { throw Stop.unreadable }
-        if let workouts = reply.workouts, reply.question == nil { return .plan(try plan(workouts, from: brain, weights: weights, now: now)) }
-        guard mayAsk, reply.workouts == nil, let asked = reply.question.map(Self.oneLine), !asked.isEmpty, asked.count <= 240, !Self.isAboutTheBody(asked),
+        guard text.utf8.count <= 32 * 1024 else { throw Stop.unreadable }
+        let replies = JSONScan.objects(in: text).compactMap { one in
+            (try? JSONDecoder().decode(Reply.self, from: Data(one.utf8))) ?? (try? JSONDecoder().decode(Reply.self, from: Data(JSONScan.removingTrailingCommas(one).utf8)))
+        }
+        for workouts in replies.compactMap(\.workouts) {
+            if let plan = plan(workouts, from: brain, weights: weights, now: now) { return .plan(plan) }
+        }
+        guard mayAsk, let reply = replies.first(where: { $0.question != nil }), let asked = reply.question.map(Self.oneLine), !asked.isEmpty, asked.count <= 240, !Self.isAboutTheBody(asked),
               asked.range(of: #"(?i)https?:|www\.|password|\bname\b"#, options: .regularExpression) == nil else { throw Stop.unreadable }
         let choices = (reply.choices ?? []).map(Self.oneLine).filter { !$0.isEmpty && $0.count <= 80 && !Self.isAboutTheBody($0) }
         return .question(Question(text: asked, choices: Array(choices.prefix(4))))
     }
 
-    private func plan(_ workouts: [Reply.Workout], from brain: String, weights: (String) -> Double?, now: Date) throws -> WorkoutPlan {
-        guard (1...mostWorkouts).contains(workouts.count) else { throw Stop.unreadable }
-        let known = Dictionary(uniqueKeysWithValues: allowed.map { ($0.id, $0) })
-        let made = try workouts.enumerated().map { number, workout in
-            guard (1...8).contains(workout.exercises.count), Set(workout.exercises.map(\.id)).count == workout.exercises.count else { throw Stop.unreadable }
-            let exercises = try workout.exercises.map { one in
-                guard let exercise = known[one.id], (1...5).contains(one.sets), goal != .startGently || one.sets <= 3, one.low <= one.high,
-                      one.low >= exercise.least, one.high <= exercise.most else { throw Stop.unreadable }
-                return PlannedExercise(exercise: one.id, sets: one.sets, low: one.low, high: one.high, weight: weights(one.id))
+    /// The plan, held to Inglenook's own list and limits. What isn't on the list, or is there twice, is left out. Sets and
+    /// repetitions outside the limits become the list's own. What doesn't fit in the minutes comes off the end. Nil when
+    /// nothing is left.
+    private func plan(_ workouts: [Reply.Workout], from brain: String, weights: (String) -> Double?, now: Date) -> WorkoutPlan? {
+        let most = goal == .startGently ? 3 : 5
+        let kept = workouts.prefix(mostWorkouts).compactMap { workout -> [PlannedExercise]? in
+            var exercises: [PlannedExercise] = []
+            for one in workout.exercises {
+                guard exercises.count < 8, let exercise = known(one.id), !exercises.contains(where: { $0.exercise == exercise.id }) else { continue }
+                var low = exercise.range.lowerBound, high = exercise.range.upperBound
+                if let asked = one.low, let top = one.high, asked <= top, asked >= exercise.least, top <= exercise.most { (low, high) = (asked, top) }
+                exercises.append(PlannedExercise(exercise: exercise.id, sets: min(max(one.sets ?? goal.sets, 1), most), low: low, high: high, weight: weights(exercise.id)))
             }
             // A little over is fine: how long someone rests is theirs.
-            guard WorkoutProgress.minutes(exercises) <= Double(minutes) * 1.25 + 2 else { throw Stop.unreadable }
-            return PlannedWorkout(name: WorkoutMaker.name(number), exercises: exercises)
+            while exercises.count > 1, WorkoutProgress.minutes(exercises) > Double(minutes) * 1.25 + 2 { exercises.removeLast() }
+            return exercises.isEmpty ? nil : exercises
         }
-        return WorkoutPlan(workouts: made, made: now, draftedBy: brain)
+        guard !kept.isEmpty else { return nil }
+        return WorkoutPlan(workouts: kept.enumerated().map { PlannedWorkout(name: WorkoutMaker.name($0.offset), exercises: $0.element) }, made: now, draftedBy: brain)
+    }
+
+    /// One they can do, by its id or its name.
+    private func known(_ id: String) -> WorkoutExercise? {
+        func plain(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let asked = plain(id)
+        return asked.isEmpty ? nil : allowed.first { plain($0.id) == asked } ?? allowed.first { plain($0.name) == asked }
     }
 }
 

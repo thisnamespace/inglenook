@@ -243,15 +243,21 @@ extension AppModel {
         desk.isWorking = true
         desk.problem = nil
         desk.work = Task {
-            var step: WorkoutAsk.Step?, problem: String?
+            var step: WorkoutAsk.Step?, problem: String?, makesOwn = false
             do { step = try await self.nextWorkoutStep(settings) } catch is CancellationError {
                 problem = "Nothing was sent. You can try again, or let Inglenook make a plan."
-            } catch { problem = self.workoutProblem(error, settings) }
+            } catch {
+                problem = self.workoutProblem(error, settings)
+                makesOwn = error as? WorkoutAsk.Stop == .unreadable || error is OnDeviceStop
+            }
             guard desk.turn == turn else { return }
             switch step {
             case .question(let question): desk.question = question
             case .plan(let plan): desk.draft = plan
-            case nil: desk.problem = problem
+            case nil:
+                desk.problem = problem
+                // A plan is what they came for, so Inglenook makes one where the AI was asked and had none to give.
+                if makesOwn, self.state == .unlocked { self.planWorkoutsWithoutAI() }
             }
             desk.isWorking = false
             desk.work = nil
@@ -286,7 +292,12 @@ extension AppModel {
         if chosen.kind == .onDevice {
             let text = try await OnDeviceBrain.respond(system: ask.system, user: ask.words)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
-            return try read(text, .onDevice)
+            do { return try read(text, .onDevice) } catch WorkoutAsk.Stop.unreadable {
+                // It writes something else each time, and nothing leaves the device.
+                let again = try await OnDeviceBrain.respond(system: ask.system, user: ask.words)
+                guard stillOpen(mark) else { throw LockedMeanwhile() }
+                return try read(again, .onDevice)
+            }
         }
         if let why = vault.workoutProblem(with: chosen.kind) { throw WorkoutNotSent(why: why) }
         let asked = vault.needsCloudConsent(for: chosen)

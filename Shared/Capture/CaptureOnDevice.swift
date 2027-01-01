@@ -36,9 +36,19 @@ enum CaptureOnDevice {
     static func found(in text: String, people: [String], now: Date) async throws -> [CaptureBrain.Found] {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            let session = OnDeviceModel.session(
-                instructions: CaptureBrain.system(people: people, now: now, timeZone: .current))
-            let response = try await session.respond(to: CaptureBrain.user(text), generating: CaptureExtraction.self)
+            let instructions = CaptureBrain.system(people: people, now: now, timeZone: .current)
+            let session = OnDeviceModel.session(instructions: instructions)
+            let response: LanguageModelSession.Response<CaptureExtraction>
+            do {
+                response = try await session.respond(to: CaptureBrain.user(text), generating: CaptureExtraction.self)
+            } catch {
+                try Task.checkCancellation()
+                // Apple stops the form for ordinary letters too. The same text is read once more for a plain answer, which
+                // is checked as any other.
+                let reader = OnDeviceModel.reader(instructions: instructions)
+                guard let reply = try? await reader.respond(to: CaptureBrain.user(text)).content, let found = CaptureBrain.found(in: reply) else { throw OnDeviceStop(error) }
+                return found
+            }
             return response.content.items.map { item in
                 CaptureBrain.Found(kind: item.kind, title: item.title, start: item.start,
                                    end: item.end.isEmpty ? nil : item.end,

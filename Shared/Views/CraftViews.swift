@@ -113,6 +113,7 @@ struct CraftsView: View {
                     Button(model.crafts.isAsking ? "Asking" : "Ask \(model.craftBrain.kind.noun)") { Task { await model.thinkOfACraft(prompt) } }
                         .disabled(model.crafts.isAsking)
                         .accessibilityIdentifier("craft-ask")
+                        .cloudConsentSheet(for: .inPlace, model: model, when: model.crafts.isAsking)
                 }
             }
             if let problem = model.crafts.problem { NoticeRow(problem, kind: .warning) }

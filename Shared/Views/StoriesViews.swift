@@ -2,7 +2,7 @@ import InglenookCore
 import PhotosUI
 import SwiftUI
 
-// Stories (asked for by Michael, 30 Dec 2026): a gentle timeline for a child, for you or for the family. Reached from
+// Memories, called Stories in the code (asked for by Michael, 30 Dec 2026): a gentle timeline for a child, for you or for the family. Reached from
 // Family, Settings, People and invites and What Inglenook knows, or by saying it. The words are the family's own, a picture
 // is only drawn from where it is kept, and one chapter at a time is suggested, on the story's own screen and nowhere else.
 // Playing one, and printing or saving it, are in StoryBookViews.swift.
@@ -22,7 +22,7 @@ struct StoriesView: View {
                 StoriesLeftBehindSection()
                 Section {
                     if book.stories.isEmpty {
-                        EmptyState(title: "No stories yet", systemImage: "book.pages",
+                        EmptyState(title: "No memories yet", systemImage: "book.pages",
                                    message: "Start one below, and Inglenook suggests a chapter at a time from what you've already kept.")
                     }
                     ForEach(book.stories) { story in
@@ -50,10 +50,10 @@ struct StoriesView: View {
                 }
                 .lookRows()
                 Section {
-                    NavigationLink("Story friends") { StoryFriendsView() }
+                    NavigationLink("Bedtime stories") { StoryFriendsView() }
                         .accessibilityIdentifier("story-friends")
                 } footer: {
-                    FooterText("Made together: you hold the phone, they do the inventing.")
+                    FooterText("Made-up stories are on a page of their own.")
                 }
                 .lookRows()
                 Section {
@@ -70,7 +70,7 @@ struct StoriesView: View {
             }
         }
         .sheet(item: $starting) { StoryForm(subject: $0).talksInFront() }
-        .pushedTitle("Stories")
+        .pushedTitle("Memories")
         .lookPage()
     }
 }
@@ -90,7 +90,7 @@ struct StoryView: View {
             list(story)
         } else {
             List { Section { Text("This story has been deleted.").foregroundStyle(Brand.inkMuted) }.lookRows() }
-                .pushedTitle("Stories")
+                .pushedTitle("Memories")
                 .lookPage()
         }
     }
@@ -925,7 +925,7 @@ struct StoriesKnownSection: View {
                              + "They can't be put back, except from an encrypted copy you saved. Firsts, days out and photos stay where they are.")
                     }
             } header: {
-                SectionHeader("Stories")
+                SectionHeader("Memories")
             } footer: {
                 FooterText("What you said or typed, when it was, and which photo goes with it, never the photo.")
             }
@@ -980,16 +980,16 @@ struct JustMeAsideKnownSection: View {
     }
 }
 
-/// Family, Stories: off until each parent switches it on.
+/// Family, Memories: off until each parent switches it on.
 struct FamilyStoriesChoiceSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Section {
-            Toggle("Share stories", isOn: Binding(get: { model.vault.family?.sharing.stories == true },
+            Toggle("Share memories", isOn: Binding(get: { model.vault.family?.sharing.stories == true },
                                                   set: { on in Task { await model.setFamilyStories(on) } }))
         } header: {
-            SectionHeader("Stories")
+            SectionHeader("Memories")
         } footer: {
             FooterText("Each child's story goes to the other phone once you both switch it on. Your own and the family's go only when you turn off Only me in them. Pictures, and anything marked Only me or with a health detail in it, never go. Switched off, what the other phone has stays there.")
         }

@@ -46,7 +46,7 @@ struct PersonPage: View {
                 }
                 if isYou {
                     if model.mayKeepStories, !stories(person).isEmpty {
-                        NavigationLink { PersonMomentsPage(person: person) } label: { PlaceRow("Stories", systemImage: "book.pages") }
+                        NavigationLink { PersonMomentsPage(person: person) } label: { PlaceRow("Memories", systemImage: "book.pages") }
                             .accessibilityIdentifier("person-stories")
                     }
                     NavigationLink { BooksView() } label: {
@@ -292,16 +292,16 @@ private struct PersonMomentsPage: View {
                 .lookRows()
             }
             Section {
-                if stories.isEmpty { Text("No stories yet").foregroundStyle(Brand.inkMuted) }
+                if stories.isEmpty { Text("No memories yet").foregroundStyle(Brand.inkMuted) }
                 ForEach(stories) { story in NavigationLink(story.title) { StoryView(storyID: story.id) } }
             } header: {
-                SectionHeader("Stories")
+                SectionHeader("Memories")
             } footer: {
-                FooterText("Start one in Family, Stories.")
+                FooterText("Start one in Family, Memories.")
             }
             .lookRows()
         }
-        .pushedTitle(person.stage == .child ? "Firsts and stories" : "Stories")
+        .pushedTitle(person.stage == .child ? "Firsts and memories" : "Memories")
         .lookPage()
     }
 }
