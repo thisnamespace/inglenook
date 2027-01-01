@@ -26,7 +26,9 @@ final class AwayWork {
     @ObservationIgnored private var sealed: [Data] = []
     /// The most each may spend on the person's key, from just before it asks.
     @ObservationIgnored private var spending: [UUID: AwaySpending] = [:]
-    /// Going on as Inglenook was erased.
+    /// A host each may still ask after a lock.
+    @ObservationIgnored private var asking: [UUID: AwayAsking] = [:]
+    /// Going on as Inglenook was erased, or what it was for was deleted.
     @ObservationIgnored private var forgotten: Set<UUID> = []
     #if os(iOS)
     @ObservationIgnored private var background: ContinuedWork?
@@ -68,6 +70,7 @@ final class AwayWork {
         cancels[id] = nil
         started[id] = nil
         spending[id] = nil
+        asking[id] = nil
         turns.removeValue(forKey: id)?.resume(returning: false)
         let next = queue.end(id)
         go(next)
@@ -98,6 +101,21 @@ final class AwayWork {
     /// About to ask a brain on the person's key. Nothing to note for something that doesn't go on.
     func maySpend(_ id: UUID?, _ most: AwaySpending) {
         if let id, queue.contains(id) { spending[id] = most }
+    }
+
+    /// About to ask a host more than once, so that a lock part-way says so in the Sent log.
+    func mayAsk(_ id: UUID, _ host: AwayAsking) {
+        if queue.contains(id) { asking[id] = host }
+    }
+
+    /// The hosts that what goes on may still ask.
+    var hostsToAsk: [AwayAsking] { queue.jobs.compactMap { stopped[$0.id] == nil ? asking[$0.id] : nil } }
+
+    /// What it was for has been deleted: it stops, and nothing is kept of it.
+    func drop(_ id: UUID) {
+        guard queue.contains(id) else { return }
+        forgotten.insert(id)
+        stop(id, .ended)
     }
 
     /// The most that all of it may still spend.

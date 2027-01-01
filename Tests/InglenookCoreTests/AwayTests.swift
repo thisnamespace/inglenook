@@ -159,6 +159,26 @@ import Testing
         #expect(vault.away.results.isEmpty)
     }
 
+    /// A day out says how many places, and never which, when or who.
+    @Test func aDayOutNamesNoPlace() throws {
+        let day = try DayOutTests.day(), id = UUID(), now = DayOutTests.at(9, day: 10)
+        let draft = try #require(DayOutDraft(id: id, plan: DayOutTests.plan(day.going), mode: .driving, days: [day], savedAt: now))
+        let job = AwayResult(id: id, kind: .dayOut, name: "A day out", startedAt: now, sources: [.daysOut], again: .screen)
+        let found = job.ended(.dayOut(draft), found: 1, at: now)
+        #expect(found.name == "A day out" && found.line == "1 place to look at" && found.hasReview)
+        #expect(job.ended(nil, at: now).line == "Nothing was found")
+        #expect(try JSONDecoder().decode(AwayResult.self, from: JSONEncoder().encode(found)) == found)
+        var vault = Vault()
+        vault.profiles.people = day.going
+        vault.policy.set(Grant(access: .read), for: .daysOut)
+        _ = vault.takeInAway([.result(found)], now: now)
+        #expect(vault.away.daysOut().map(\.draft) == [draft] && vault.outings.draft == nil)
+        // Chosen since, it has nothing left to offer.
+        vault.outings.set(Outing(id: id, place: day.place, day: "2027-05-15", who: day.going.map(\.id)))
+        vault.settleAway(now: now)
+        #expect(vault.away.results.isEmpty)
+    }
+
     /// Only names are kept of a photo of the fridge.
     @Test func noPictureIsKeptOfWhatIsInTheFridge() throws {
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FridgeAsk.swift")

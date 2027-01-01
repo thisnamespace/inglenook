@@ -53,6 +53,9 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
         case .aims:
             // What shows on this device's Board, and what its own person's workouts offer, are this device's.
             return Set([AimBook.CodingKeys.onBoard, .offersWorkouts, .passed].map(\.rawValue))
+        case .outings:
+            // A day out half chosen belongs to the device it was looked for on.
+            return [OutingBook.CodingKeys.draft.rawValue]
         case .costs:
             // Which device this is, its single uses, and what was agreed to here today. The totals of each
             // device travel, and each only ever writes its own (`CostBook.taking`).

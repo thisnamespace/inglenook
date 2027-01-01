@@ -119,6 +119,7 @@ struct AwayReviewSheet: View {
         case .sticker(let drawing, let words, let id): AwayStickerView(drawing: drawing, words: words, resultID: id)
         case .foods(let id): AwayFoodsView(resultID: id)
         case .plate: AwayPlateView()
+        case .dayOut: DaysOutView(showing: model.dayOuts.plan)
         case .deal(let results, let sent, let id): AwayDealView(results: results, sent: sent, resultID: id)
         case .conversation: EmptyView()
         }

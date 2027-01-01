@@ -29,14 +29,13 @@ extension AppModel {
         guard daysOutOn, question.isBig(calendar: calendar), !dayOuts.isLooking else { return false }
         let isPrivate = privateChat != nil
         await planDaysOut(OutingPlan(going: going, start: question.time.start, end: question.time.end, travel: vault.profiles.travel,
-                                     budget: dayOutBudget, weather: weather(on: question.time.start)))
+                                     budget: dayOutBudget, weather: weather(on: question.time.start)), isPrivate: isPrivate)
         guard state == .unlocked else { return true }
         // The conversation it was asked in has ended meanwhile. What was found for a private one goes too.
         guard isHere(id) else {
-            if isPrivate { dayOuts = DayOutSession(look: dayOuts.look + 1) }
+            if isPrivate { dayOuts = DayOutSession() }
             return true
         }
-        dayOuts.isPrivate = isPrivate
         if let problem = dayOuts.problem {
             tellDayOut(problem, in: id, spoken: spoken)
         } else if let first = dayOuts.days.first {

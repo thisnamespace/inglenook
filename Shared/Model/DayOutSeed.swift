@@ -4,15 +4,18 @@ import InglenookCore
 
 /// "-InglenookSeedDayOut" beside "-InglenookSeedBoard": Days out, Weather and web search on, an invented home and Juno,
 /// who naps, and a few things in to make something with. "-InglenookSeedDayOut evening" also has a day chosen for tomorrow with half the bag packed, which Home shows
-/// whatever the time. All invented, and only in the throwaway vault a UI test runs with (rule 7). Apple Maps, Apple Weather
+/// whatever the time, and "-InglenookSeedDayOut draft" one left half-way with two places to choose from. All invented, and only in the throwaway vault a UI test runs with (rule 7). Apple Maps, Apple Weather
 /// and the web are never asked: `OutingSearch`, `TravelTimes`, `forecast` and `searchForPrices` answer with made-up places.
 enum DayOutSeed {
     private static let arguments = ProcessInfo.processInfo.arguments
     static let isOn = BoardSeed.isOn && arguments.contains("-InglenookSeedDayOut")
-    static let isTheEveningBefore: Bool = {
+    static let isTheEveningBefore = follows("evening")
+    private static let isLeftHalfWay = follows("draft")
+
+    private static func follows(_ word: String) -> Bool {
         guard isOn, let flag = arguments.firstIndex(of: "-InglenookSeedDayOut"), flag + 1 < arguments.count else { return false }
-        return arguments[flag + 1] == "evening"
-    }()
+        return arguments[flag + 1] == word
+    }
 
     static func vault(_ fresh: Vault, now: Date) -> Vault {
         var vault = fresh
@@ -45,7 +48,21 @@ enum DayOutSeed {
             outing.leaveAt = 9 * 60 + 45
             vault.outings.set(outing)
         }
+        if isLeftHalfWay { vault.outings.draft = draft(for: vault.profiles.people, now: now, calendar: calendar) }
         return vault
+    }
+
+    /// Ten till four, twelve days from now.
+    private static func draft(for people: [FamilyProfile], now: Date, calendar: Calendar) -> DayOutDraft? {
+        guard let day = calendar.date(byAdding: .day, value: 12, to: now), let start = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: day),
+              let end = calendar.date(bySettingHour: 16, minute: 0, second: 0, of: day), let point = GeoPoint(latitude: 52.05, longitude: -1.0) else { return nil }
+        let plan = OutingPlan(going: people, start: start, end: end)
+        let days = [OutingPlace(name: "Thornby Castle", kind: .castle, point: point), OutingPlace(name: "Bracken Wood", kind: .woodland, point: point)].compactMap { place in
+            DayOutClock.times(for: place.kind, minutes: 28, by: .driving, plan: plan, calendar: calendar).map {
+                DayOut(place: place, going: people, mode: .driving, minutes: 28, times: $0, reasons: [], beenBefore: false)
+            }
+        }
+        return DayOutDraft(id: UUID(), plan: plan, mode: .driving, days: days, savedAt: now)
     }
 }
 #endif

@@ -24,6 +24,8 @@ public enum AwayFinding: Codable, Sendable, Equatable {
     case foods([String], place: FoodPlace, needUsing: Bool)
     /// The foods on a plate, each still to be confirmed, when it was eaten and whose photo it was. Never the photo.
     case plate([KeptPlateFood], eaten: Date, owner: FamilyProfile.ID)
+    /// Places for a day out, to choose from.
+    case dayOut(DayOutDraft)
     /// What a search for a better deal found, and the words it went with. Never the bill, or what is paid.
     case deal([WebResult], sent: String)
     case question(AwayAnswer)
@@ -151,6 +153,7 @@ public struct AwayResult: Codable, Sendable, Equatable, Identifiable {
         case .fridge: return found == 0 ? "No food was named" : says("food to confirm", "foods to confirm")
         // Never which, how much or a figure.
         case .food: return found == 0 ? "No food was found" : says("food to check", "foods to check")
+        case .dayOut: return found == 0 ? "Nothing was found" : says("place to look at", "places to look at")
         case .deal: return found == 0 ? "Nothing came back with a page to show" : says("page to look at", "pages to look at")
         case .statement: return says("statement read", "statements read") + (total > found ? ", \(total - found) couldn't be" : "") + choosing
         case .recipes: return says("page read", "pages read") + choosing
@@ -314,6 +317,7 @@ extension Vault {
         away.tidy(policy, keep: app.keepConversations, now: now)
         away.follow(moneyLock)
         away.followFoodPhotos(of: FoodPhotos.person(in: profiles)?.id, numbersHidden: healthPlan.numbersHidden)
+        away.followDaysOut(outings, people: Set(profiles.people.map(\.id)), now: now, calendar: .current)
     }
 
     /// What a collection's job may go on with while Inglenook is locked, taken as it locks: the switches for web search and
