@@ -145,21 +145,21 @@ extension FlowTests {
         XCTAssertFalse(bar.waitForExistence(timeout: 2), "The form opened a second time.")
     }
 
-    /// The shopping list comes back on Family's own pages: Back leads to Family, its title is the size it is when it is
+    /// The shopping list comes back on Everyday's own pages: Back leads to Everyday, its title is the size it is when it is
     /// opened by hand, and Home has none.
     @MainActor
-    func testTheShoppingListComesBackInFamily() throws {
-        try launch(arguments: Self.home + ["-InglenookComeBack", "shopping", "-InglenookComeBackTo", "Family"])
+    func testTheShoppingListComesBackInEveryday() throws {
+        try launch(arguments: Self.home + ["-InglenookComeBack", "shopping", "-InglenookComeBackTo", "Everyday"])
         let bar = app.navigationBars["Shopping list"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "The shopping list didn't come back.")
-        XCTAssertTrue(app.tab("Family").isSelected, "Family isn't the tab in front.")
+        XCTAssertTrue(app.tab("Everyday").isSelected, "Everyday isn't the tab in front.")
         Thread.sleep(forTimeInterval: 1)
         let height = bar.frame.height
-        snap("The shopping list, put back in Family")
+        snap("The shopping list, put back in Everyday")
         goBack()
-        XCTAssertTrue(app.buttons["family-toDo"].firstMatch.waitForExistence(timeout: 5), "Back doesn't lead to Family.")
+        XCTAssertTrue(app.buttons["place-toDo"].firstMatch.waitForExistence(timeout: 5), "Back doesn't lead to Everyday.")
         XCTAssertFalse(bar.exists, "The shopping list opened twice.")
-        let family = app.navigationBars["Family"].firstMatch
+        let family = app.navigationBars["Everyday"].firstMatch
         Thread.sleep(forTimeInterval: 1)
         let familyHeight = family.frame.height
         open("Shopping list")

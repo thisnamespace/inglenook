@@ -26,7 +26,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         var toMeasure: [TextToMeasure] = []
         // The four, Calendar's other two ways, the conversation, and To do, a tab until 30 Dec 2026.
-        let tabs = ["Home", "Week", "Today", "Everyone", "Family", "To do", "Ask", "Settings"], tabCount = 4
+        let tabs = ["Home", "Week", "Today", "Everyone", "Everyday", "Family", "To do", "Ask", "Settings"], tabCount = 5
         for tab in tabs {
             open(tab, in: app)
             // Rows still fading in are read half way to their colour.
@@ -69,7 +69,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 // scroll edge fade and the tab bar's glass over the last rows of Ask and Settings are
                 // read from the screenshot, with nothing to point at (three runs, 27 Dec 2026). A
                 // screenshot shows the rows in plain ink once scrolled clear of the bars. The bar has been at the
-                // foot of all four tabs since 30 Dec 2026, so Home and Family have the same fade.
+                // foot of all five tabs since 30 Dec 2026, so Home and Family have the same fade.
                 if issue.auditType == .contrast, issue.element == nil,
                    tab == "Ask" || tab == "Settings" || app.buttons["home-conversation"].firstMatch.exists { return true }
                 // The audit enlarges the text, and a row it saw that is then pushed off screen is
@@ -195,7 +195,7 @@ final class AccessibilityAuditTests: XCTestCase {
                       "A calendar doesn't open to what there is to say about it.")
     }
 
-    /// True when a row has scrolled under the bar with Talk at the foot of the four tabs and the
+    /// True when a row has scrolled under the bar with Talk at the foot of the five tabs and the
     /// pages inside them. The row is behind the bar, so the audit samples the bar as the row's background, as it
     /// does under the tab bar: that is where the list is scrolled to, not the row's colours. "Today,
     /// with meals" and "Board, with meals" hit it on an iPad mini (25 Dec 2026). The bar runs from 10
@@ -954,7 +954,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
 
-        open("Health", in: app)
+        open("Food tracking", in: app)
         tapWhenVisible(app.buttons["health-tracking"].firstMatch, in: app, reach: 20)
         settle(app)
         try auditAtLargeText(app, "Tracking, off", into: &findings)
@@ -980,7 +980,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
-        open("Health", in: app)
+        open("Food tracking", in: app)
         tapWhenVisible(app.descendants(matching: .any)["health-tracking-week"].firstMatch, in: app, reach: 20)
         settle(app)
         // At this size on an iPhone the row is one text, "Different fruit, veg and pulses, 3" (`ValueRow`).
@@ -1026,7 +1026,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
-        open("Health", in: app)
+        open("Food tracking", in: app)
         tapWhenVisible(app.buttons["health-tracking"].firstMatch, in: app, reach: 20)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch, in: app)
@@ -1062,7 +1062,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
-        open("Health", in: app)
+        open("Food tracking", in: app)
         tapWhenVisible(app.descendants(matching: .any)["health-tracking-week"].firstMatch, in: app, reach: 20)
         settle(app)
         let ate = app.switches["I ate Cottage pie"].firstMatch
@@ -2062,8 +2062,10 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Calendar, a week", tab("Calendar"), true),
             ("Calendar, a day", tab("Day"), true),
             ("Calendar, everyone", tab("Everyone"), true),
+            ("Everyday", extras + tab("Everyday"), true),
             ("Family", extras + tab("Family"), true),
-            ("Health in Family", page("healthhome"), true),
+            ("Food tracking", page("foodtracking"), true),
+            ("What matters most", page("matters"), true),
             ("Tidy up", page("tidyup"), true),
             ("A child's page", extras + page("person"), true),
             ("Settings", tab("Settings"), true),
@@ -2079,7 +2081,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for large in [false, true] {
             let suffix = large ? ", large text" : "", size = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [String]()
-            for (name, arguments) in [("Calendar", tab("Calendar")), ("Everyone", tab("Everyone")), ("Family", tab("Family")), ("Health in Family", page("healthhome")),
+            for (name, arguments) in [("Calendar", tab("Calendar")), ("Everyone", tab("Everyone")), ("Everyday", tab("Everyday")), ("Family", tab("Family")), ("Food tracking", page("foodtracking")),
                                       ("Tidy up", page("tidyup")), ("You", tab("You"))] {
                 let empty = XCUIApplication()
                 empty.launchArguments = ["-InglenookUITestMode"] + arguments + size
@@ -4019,16 +4021,16 @@ final class AccessibilityAuditTests: XCTestCase {
         case "Settings":
             tab(place)
             backTo("Settings", in: app)
-        case "Family":
+        case "Everyday", "Family":
             tab(place)
-            backTo("Family", in: app)
+            backTo(place, in: app)
         case "Recipes and choices":
             open("Meals", in: app)
             tapWhenVisible(app.buttons["meals-choices"].firstMatch, in: app)
         default:
-            guard let id = FlowTestCase.familyPlaces[place] else { return tab(place) }
-            open("Family", in: app)
-            let row = app.buttons["family-\(id)"].firstMatch
+            guard let feature = FlowTestCase.feature(place) else { return tab(place) }
+            open(feature.tab, in: app)
+            let row = app.buttons["place-\(feature.id)"].firstMatch
             // A list keeps where it was scrolled to, so look back up before looking down.
             for _ in 0..<4 where !row.waitForExistence(timeout: 1) { app.swipeDown() }
             tapWhenVisible(row, in: app, reach: 20)
@@ -4052,7 +4054,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func backTo(_ title: String, in app: XCUIApplication) {
         var steps = 0
-        let first = app.buttons[title == "Settings" ? "settings-people" : "family-toDo"].firstMatch
+        let first = app.buttons[title == "Settings" ? "settings-people" : title == "Family" ? "place-daysOut" : "place-toDo"].firstMatch
         while !app.navigationBars[title].waitForExistence(timeout: 2) && !first.exists && steps < 5 {
             app.navigationBars.buttons.firstMatch.tap()
             steps += 1

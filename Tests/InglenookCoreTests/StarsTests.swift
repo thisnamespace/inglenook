@@ -139,6 +139,7 @@ struct StarsTests {
         #expect(StarBook.title(for: "James") == "James's stars")
         #expect(Possessive.of(" Ella ") == "Ella's")
         #expect(Possessive.of("") == "")
+        #expect(Possessive.of("Me") == "My", "You, before you have given your name.")
     }
 
     @Test func aRewardForOneChildIsNotTheOthers() {

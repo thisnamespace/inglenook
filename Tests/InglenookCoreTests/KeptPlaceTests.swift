@@ -162,7 +162,7 @@ struct KeptPlaceTests {
 
     /// What opens again does so on the tab it was on, kept as that tab's plain name.
     @Test func theTabItWasOnIsKeptWithIt() throws {
-        for tab in [MainPlace.home, .calendar, .family, .settings] {
+        for tab in [MainPlace.home, .calendar, .everyday, .family, .settings] {
             var vault = Vault()
             vault.keptPlace = KeptPlace(savedAt: Self.saved, form: .event(Self.event), tab: tab)
             let back = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))

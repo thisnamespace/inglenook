@@ -19,7 +19,7 @@ extension AppModel {
         var errorDescription: String? {
             switch self {
             case .wait(let words), .wrong(let words): words
-            case .missing: "The locked file isn't on this device, so there is nothing to open. In Family, Money, Money lock, choose I can't open it to start again."
+            case .missing: "The locked file isn't on this device, so there is nothing to open. In Everyday, Money, Money lock, choose I can't open it to start again."
             case .notSaved: "Inglenook couldn't save that on this device, so nothing was changed. Try again."
             case .notOpen: "Money is locked. Unlock it first."
             }

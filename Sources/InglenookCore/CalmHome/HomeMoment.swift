@@ -1,7 +1,7 @@
 import Foundation
 
 /// The part of the day Home is in. By day it shows the day and a few cards, in the evening the day and fewer, and once
-/// this person's phone has gone quiet (`EveningSettings`) only a line about tomorrow.
+/// this person's phone has gone quiet (`EveningSettings`) a line about tomorrow and its plan (`HomeNight`).
 public enum HomeMoment: String, Sendable, CaseIterable {
     case day, evening, quiet
 

@@ -57,7 +57,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
         case .meals: "In the day, once it is planned"
         case .shopping: "When there is something to buy"
         case .bills: "When one is due soon"
-        case .money, .chores, .daysOut, .collections, .gifts: "In Family, unless you ask for it here"
+        case .money, .chores, .daysOut, .collections, .gifts: "On its own page, unless you ask for it here"
         }
     }
 
@@ -121,6 +121,8 @@ public enum HomeChoice: String, CaseIterable, Sendable, Hashable, Identifiable {
 public struct HomeLayout: Codable, Sendable, Equatable {
     /// Each card's kept name.
     private var chosen: [String: HomeChoice]
+    /// What matters most, as names, in order.
+    private var picked: [String] = []
 
     /// Home as it starts: nothing chosen.
     public static let standard = HomeLayout()
@@ -134,7 +136,7 @@ public struct HomeLayout: Codable, Sendable, Equatable {
     public init() { chosen = [:] }
 
     /// `hidden` and `pinned` are the names from when a part could only be taken off or kept there.
-    enum CodingKeys: String, CodingKey { case hidden, pinned, more, less }
+    enum CodingKeys: String, CodingKey { case hidden, pinned, more, less, first }
 
     private static func key(_ choice: HomeChoice) -> CodingKeys {
         switch choice {
@@ -154,6 +156,7 @@ public struct HomeLayout: Codable, Sendable, Equatable {
             let names = ((try? c.decodeIfPresent([String].self, forKey: Self.key(choice))) ?? nil) ?? []
             for name in names { chosen[name] = choice }
         }
+        picked = ((try? c.decodeIfPresent([String].self, forKey: .first)) ?? nil) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -162,6 +165,36 @@ public struct HomeLayout: Codable, Sendable, Equatable {
             // In one order, so the same Home is always the same bytes.
             try c.encode(chosen.filter { $0.value == choice }.keys.sorted(), forKey: Self.key(choice))
         }
+        if !picked.isEmpty { try c.encode(picked, forKey: .first) }
+    }
+
+    // MARK: What matters most
+
+    /// The most that can be picked.
+    public static let mostPicks = 3
+
+    /// What this person said matters most (Pip, 1 Jan 2027), in their order. It comes straight after the day on Home, and
+    /// counts for more than anything Home has learned. Only what must be seen goes above it.
+    public var picks: [FeaturePlace] { Array(picked.compactMap(FeaturePlace.init(rawValue:)).prefix(Self.mostPicks)) }
+
+    /// Picks it, last, or takes it out. Nothing happens once there are as many as there can be.
+    public mutating func togglePick(_ place: FeaturePlace) {
+        var now = picks
+        if let at = now.firstIndex(of: place) { now.remove(at: at) } else if now.count < Self.mostPicks { now.append(place) }
+        picked = now.map(\.rawValue)
+    }
+
+    /// Home as it starts, with what matters most left as it is.
+    public var withoutChoices: HomeLayout {
+        var layout = HomeLayout()
+        layout.picked = picked
+        return layout
+    }
+
+    /// Whether a card only says again what a pick says, in its own place. What must be seen is never taken out.
+    public func isSaidByAPick(_ card: HomeCard) -> Bool {
+        guard !card.mustShow, let part = card.id.homePart else { return false }
+        return picks.contains { $0.homePart == part }
     }
 
     public func choice(for id: HomeCardID) -> HomeChoice? { chosen[id.kept] }
@@ -185,12 +218,13 @@ public struct HomeLayout: Codable, Sendable, Equatable {
 
     /// The to-dos with a row on Home. A change waiting on any other goes to the top, never out of sight.
     public func toDoRows(_ toDos: [FamilyReminder]) -> [FamilyReminder] {
-        isNever(.toDos) ? [] : Array(toDos.prefix(Self.mostToDos))
+        isNever(.toDos) && !picks.contains(.toDo) ? [] : Array(toDos.prefix(Self.mostToDos))
     }
 
     /// What Settings, Privacy, What Inglenook knows says of it. Empty for Home as it starts.
     public var listings: [String] {
-        HomeChoice.allCases.compactMap { choice in
+        let first = picks.isEmpty ? [] : ["What matters most: \(picks.map(\.title).joined(separator: ", "))"]
+        return first + HomeChoice.allCases.compactMap { choice in
             let titles = all.filter { self.choice(for: $0) == choice }.map(\.title)
             return titles.isEmpty ? nil : "\(choice.label): \(titles.joined(separator: ", "))"
         }

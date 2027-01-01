@@ -181,11 +181,11 @@ final class FlowTests: FlowTestCase {
     @MainActor
     var homeHeadline: XCUIElement { app.descendants(matching: .any)["home-headline"].firstMatch }
 
-    /// One bar on all four tabs, with the same words and a microphone, and the conversation in a sheet over the others.
+    /// One bar on all five tabs, with the same words and a microphone, and the conversation in a sheet over the others.
     @MainActor
     func testEveryTabHasTheSameBar() throws {
         try launch(brain: .scripted, arguments: ["-InglenookSeedBoard"])
-        for tab in ["Home", "Calendar", "Family", "Settings"] {
+        for tab in ["Home", "Calendar", "Everyday", "Family", "Settings"] {
             openTab(tab)
             // An iPad has the conversation beside the day on Home, with a box of its own.
             if tab == "Home", UIDevice.current.userInterfaceIdiom == .pad { continue }
@@ -215,7 +215,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testWithNoBrainEveryTabHasQuickAdd() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
-        for tab in ["Home", "Calendar", "Family", "Settings"] {
+        for tab in ["Home", "Calendar", "Everyday", "Family", "Settings"] {
             openTab(tab)
             if tab == "Home", UIDevice.current.userInterfaceIdiom == .pad { continue }
             let words = app.buttons["home-conversation"].firstMatch
@@ -332,22 +332,30 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Week names"].waitForExistence(timeout: 5), "Week names doesn't open.")
     }
 
-    /// Family: its nine places in their usual order, a face that opens that person's page, and one search for all of it,
-    /// a setting included.
+    /// Everyday and Family: each feature there in its usual order, a face that opens that person's page, and one search for
+    /// all of it, a setting included.
     @MainActor
     func testFamilyHasEveryonePlacesAndASearch() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
-        openFamily()
-        snap("Family")
-        var last: CGFloat = 0
-        for id in ["toDo", "shopping", "meals", "house", "daysOut", "money", "health", "stories", "tidyUp"] {
-            let row = app.buttons["family-\(id)"].firstMatch
-            XCTAssertTrue(find(row), "Family has no \(id).")
-            // Scrolling moves them all, so the order is only read between two that are on screen together.
-            if last > 0, row.frame.minY < last { snap("Family, further down") }
-            last = row.frame.minY
-            // On a wide iPad a row stops at a width that reads well, so a value sits near its name.
-            XCTAssertLessThan(row.frame.width, 720, "\(id) stretches across the screen.")
+        for (tab, ids) in [("Everyday", ["toDo", "shopping", "meals", "recipes", "house", "bills", "money", "tidyUp", "workouts", "healthPlan", "steps", "food"]),
+                           ("Family", ["daysOut", "crafts", "stars", "aims", "stories", "storyFriends", "gifts", "collections", "firsts", "books"])] {
+            openFront(tab)
+            snap(tab)
+            var before: CGRect?
+            for id in ids {
+                let tile = app.buttons["place-\(id)"].firstMatch
+                let wasThere = tile.exists && tile.isHittable
+                XCTAssertTrue(find(tile), "\(tab) has no \(id).")
+                // Scrolling moves them all, so the order is only read between two that are on screen together.
+                if wasThere, let before {
+                    XCTAssertTrue(tile.frame.minY > before.minY + 1 || tile.frame.minX > before.minX, "\(id) is out of its order.")
+                } else if before != nil {
+                    snap("\(tab), further down")
+                }
+                before = tile.frame
+                // Two across on an iPhone and four on an iPad, never one stretched over the screen.
+                XCTAssertLessThan(tile.frame.width, app.windows.firstMatch.frame.width * 0.55, "\(id) stretches across the screen.")
+            }
         }
         let percy = app.buttons["face-Percy"].firstMatch
         XCTAssertTrue(findAbove(percy), "Percy has no face in Family.")
@@ -365,7 +373,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 5), "Looking for bills doesn't open them.")
     }
 
-    /// Settings is how the household is set up, in rows that fit on one screen, and each opens its page.
+    /// Settings has what is just for you, then how the household is set up, and each opens its page.
     @MainActor
     func testSettingsHasOneRowForEachThing() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
@@ -374,6 +382,9 @@ final class FlowTests: FlowTestCase {
         openSettings()
         snap("Settings")
         XCTAssertTrue(app.buttons["settings-people"].firstMatch.exists, "Settings has no People and invites.")
+        for id in ["matters", "notifications", "home", "look", "travel", "health", "lock"] {
+            XCTAssertTrue(app.buttons["settings-you-\(id)"].firstMatch.exists || findAbove(app.buttons["settings-you-\(id)"].firstMatch), "Settings has no \(id) for you.")
+        }
         XCTAssertFalse(app.buttons["settings-home"].exists, "Home Assistant shows in a build without it.")
         for (row, title) in pages {
             openSettings(row)
@@ -387,7 +398,7 @@ final class FlowTests: FlowTestCase {
     func testYouHasWhatIsOnlyForYou() throws {
         // Somebody is always you once Inglenook has been unlocked, which a test's never is.
         try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookOwner", "Sam", "-InglenookOpenTab", "You"])
-        for id in ["notifications", "home", "look", "travel", "health", "private", "lock"] {
+        for id in ["matters", "notifications", "home", "look", "travel", "health", "private", "lock"] {
             XCTAssertTrue(find(app.buttons["you-\(id)"].firstMatch), "You has no \(id).")
         }
         snap("You")
@@ -405,11 +416,33 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.tab("Home").isSelected, "Your page left the tab you were on.")
     }
 
+    /// What matters most is picked from your face, and is first on Home after the day. A tap opens it, and Back is Home.
+    @MainActor
+    func testWhatMattersMostComesFirstOnHome() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookOwner", "Sam", "-InglenookOpenTab", "You"])
+        reach(app.buttons["you-matters"].firstMatch)
+        for id in ["recipes", "gifts", "bills"] { reach(app.buttons["matters-\(id)"].firstMatch) }
+        let fourth = app.buttons["matters-money"].firstMatch
+        XCTAssertTrue(find(fourth) || findAbove(fourth))
+        XCTAssertFalse(fourth.isEnabled, "A fourth can be picked.")
+        snap("What matters most")
+        goBack()
+        app.buttons["way-out"].firstMatch.tap()
+        let recipes = app.buttons["home-pick-recipes"].firstMatch, gifts = app.buttons["home-pick-gifts"].firstMatch
+        XCTAssertTrue(find(gifts), "What was picked isn't on Home.")
+        snap("Home, with what matters most")
+        XCTAssertLessThan(recipes.frame.minY, gifts.frame.minY, "They aren't in the order they were picked.")
+        gifts.tap()
+        XCTAssertTrue(app.navigationBars["Gift ideas"].waitForExistence(timeout: 5), "A pick doesn't open.")
+        goBack()
+        XCTAssertTrue(gifts.waitForExistence(timeout: 5), "Back from a pick isn't Home.")
+    }
+
     /// Settings has the search Family has, and what it finds opens in Settings, wherever it lives.
     @MainActor
     func testTheSearchInSettingsStaysThere() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
-        for (words, id, title) in [("tidy", "tidyUp", "Tidy up"), ("health", "health", "Health"), ("invite", "people", "People and invites"), ("quiet", "briefing", "Notifications")] {
+        for (words, id, title) in [("tidy", "tidyUp", "Tidy up"), ("calories", "food", "Food tracking"), ("invite", "people", "People and invites"), ("quiet", "briefing", "Notifications")] {
             openSettings()
             let search = app.searchFields.firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 5), "Settings has no search.")
@@ -428,7 +461,7 @@ final class FlowTests: FlowTestCase {
     /// The names the tabs had before still open what they were.
     @MainActor
     func testTheOldTabNamesStillOpenTheirPlace() throws {
-        for (name, tab, seen) in [("Today", "Calendar", "day-0"), ("Board", "Calendar", "calendar-menu"), ("To do", "Family", "todo-aims"),
+        for (name, tab, seen) in [("Today", "Calendar", "day-0"), ("Board", "Calendar", "calendar-menu"), ("To do", "Everyday", "todo-aims"),
                                   ("Ask", "Home", "")] {
             try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenTab", name])
             XCTAssertTrue(app.tab(tab).isSelected, "\(name) doesn't open in \(tab).")
@@ -1856,7 +1889,7 @@ final class FlowTests: FlowTestCase {
         try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookSeedSpeaking"])
         let talk = app.buttons["home-talk"].firstMatch
         let mark = app.descendants(matching: .any).matching(identifier: "speaking-mark").firstMatch
-        for tab in ["Home", "Calendar", "Family", "Settings"] {
+        for tab in ["Home", "Calendar", "Everyday", "Family", "Settings"] {
             openTab(tab)
             // An iPad has the conversation beside the day, with its own Stop reading.
             if tab == "Home", UIDevice.current.userInterfaceIdiom == .pad {

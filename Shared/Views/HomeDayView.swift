@@ -3,7 +3,7 @@ import SwiftUI
 
 // Home (Michael, 30 Dec 2026): the moment at the top, the day, and a few cards, with everything else under one line.
 // What matters most just now is judged by plain code (`HomeJudge`), and gets better with time (`HomeHabits`). There is
-// no menu here: the lists are in Family, the rest of the calendar in Calendar, and holding a card changes what shows.
+// no menu here: the lists are in Everyday, the rest of the calendar in Calendar, and holding a card changes what shows.
 // Drawn from what is on the device, with no brain (rule 12), and nothing new is read or sent.
 
 /// Today on the stage, before anything is said and whenever you go back to it.
@@ -61,7 +61,7 @@ struct HomeDayView: View {
                             VStack(spacing: 12) { underTheDay(home) }.frame(maxWidth: .infinity)
                         }
                     } else {
-                        if home.deck.moment != .quiet { day(home) }
+                        if home.deck.moment == .quiet { night(home) } else { day(home) }
                         underTheDay(home)
                     }
                     quietLine(home)
@@ -115,7 +115,7 @@ struct HomeDayView: View {
         // A change waiting under a to-do is said there, if its row is on show. Any other has a card of its own, and takes a place.
         func waiting(_ deck: HomeDeck) -> StageWaiting {
             let id = HomeCardID.part(.toDos)
-            let isShown = deck.shown.contains(id) || (isOpen && deck.rest.contains(id))
+            let isShown = deck.shown.contains(id) || picks(deck).contains(.toDo) || (isOpen && deck.rest.contains(id))
             return StageWaiting(pending: model.pending, rows: isShown ? Set(rows.map { StagePlacement.Anchor.reminder($0.id) }) : [])
         }
         var deck = model.homeDeck(today, cards: cards, after: last)
@@ -162,7 +162,8 @@ struct HomeDayView: View {
         } else if model.systemRefusesCalendars {
             VStack(alignment: .leading, spacing: 12) { SystemRefusedRows(id: .calendar, chooseAgain: false) }.homeCard()
         }
-        if !home.today.rows.isEmpty {
+        // In the small hours it is the night's own card already.
+        if !home.today.rows.isEmpty, home.today.night?.kind != .today {
             // No identifier here: on the whole card it takes the place of its rows' own.
             HomeDayCard(rows: home.today.rows, day: now, now: now, open: { viewing = $0 }, openDinner: { show(.meals) })
         }
@@ -174,9 +175,32 @@ struct HomeDayView: View {
         }
     }
 
-    /// What waits for a tap, then the few cards, and what Home learned after them.
+    private func heading(_ night: HomeNight) -> String {
+        switch night.kind {
+        case .today: "Today"
+        case .tomorrow: "Tomorrow"
+        case .comingUp: night.day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        }
+    }
+
+    /// The day that is coming, under the night's sentence.
+    @ViewBuilder private func night(_ home: HomeNow) -> some View {
+        if let night = home.today.night {
+            HomeDayCard(rows: night.rows, day: night.day, now: now,
+                        heading: heading(night),
+                        open: { viewing = $0 }, openDinner: {})
+        }
+    }
+
+    /// What this person said matters most, but for a to-do card already at the top because it must be seen.
+    private func picks(_ deck: HomeDeck) -> [FeaturePlace] {
+        model.vault.homeLayout.picks.filter { $0.isOffered(by: model) && !($0 == .toDo && deck.first.contains(.part(.toDos))) }
+    }
+
+    /// What waits for a tap, what matters most, then the few cards, and what Home learned after them.
     @ViewBuilder private func underTheDay(_ home: HomeNow) -> some View {
         HomeWaitingCard(items: home.onTop)
+        HomePicks(picks: picks(home.deck), context: home.context, problem: $problem)
         cards(home.deck.cards, home)
         learned(home.deck.moment)
     }

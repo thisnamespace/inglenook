@@ -19,11 +19,11 @@ final class MacFlowTests: XCTestCase {
 
     // MARK: Flows
 
-    /// Each place opens from the Go menu's shortcuts, Command-1 to Command-4.
+    /// Each place opens from the Go menu's shortcuts, Command-1 to Command-5.
     @MainActor
     func testEveryPlaceOpensFromTheGoMenu() throws {
         launch()
-        for (index, place) in ["Home", "Calendar", "Family", "Settings"].enumerated() {
+        for (index, place) in ["Home", "Calendar", "Everyday", "Family", "Settings"].enumerated() {
             app.typeKey(String(index + 1), modifierFlags: .command)
             // Home's window is named after the day, and has the conversation beside it.
             let opened = place == "Home" ? app.staticTexts["Quick add"].firstMatch : window(titled: place)

@@ -13,6 +13,8 @@ extension AppModel {
         let rows: [HomeDayRow]
         /// What comes next, by day, once nothing more is on.
         let ahead: HomeAhead?
+        /// The plan for the day that is coming, once Home has gone quiet.
+        let night: HomeNight?
         let headline: HomeHeadline
         let toDo: [FamilyReminder]
     }
@@ -33,11 +35,15 @@ extension AppModel {
         let dinner = showsDinner
             ? meals.homeDinner(on: MealDay.stamp(now, calendar: calendar), people: mealPeople, isMorning: calendar.component(.hour, from: now) < 12) : nil
         let rows = HomeDayRows.rows(today, needs: needs, people: vault.profiles.people, me: me, dinner: dinner, now: now, calendar: calendar)
-        // In the evening the sentence at the top has tomorrow.
+        // In the evening the sentence at the top has tomorrow, and at night its plan is under it.
         let ahead = reads && moment == .day ? HomeAhead(after: HomeDay(today, now: now), events: events, now: now, calendar: calendar) : nil
+        let night = reads && moment == .quiet
+            ? HomeNight(events: events, people: vault.profiles.people, me: me, now: now, calendar: calendar) { day, on in
+                EventNeeds.needs(on: day, events: on, facts: vault.memory, people: vault.people, calendar: calendar)
+            } : nil
         let headline = HomeHeadline(moment: moment, events: reads ? events : nil, leaveBy: homeLeaveBy, me: me, now: now, calendar: calendar,
                                     time: { $0.formatted(.dateTime.hour().minute()) })
-        return HomeToday(now: now, moment: moment, events: today, rows: rows, ahead: ahead, headline: headline, toDo: homeToDos())
+        return HomeToday(now: now, moment: moment, events: today, rows: rows, ahead: ahead, night: night, headline: headline, toDo: homeToDos())
     }
 
     private var homeLeaveBy: [String: Date] {
@@ -75,12 +81,14 @@ extension AppModel {
         // So does whatever the sentence at the top is about.
         var said = Set(today.events.map { HomeCard.event($0.id) })
         if let ahead = today.ahead { said.formUnion(ahead.events.map { HomeCard.event($0.id) }) }
+        if let night = today.night { said.formUnion(night.events.map { HomeCard.event($0.id) }) }
         if let id = today.headline.eventID { said.insert(HomeCard.event(id)) }
         let before = last?.keeping { id in
             layout.choice(for: id) != .never && (layout.choice(for: id) == .always || use.uses(anyOf: Self.areas(of: id)))
         }
         let hasProblem = saveProblem != nil || openedPreviousVault || !vault.unreadNames.isEmpty
-        return HomeJudge.choose(cards, choices: layout, leans: vault.homeHabits.leans(at: homeTime(now: today.now), mode: homeLearning), said: said,
+        // What matters most has a place of its own, so its card isn't said twice.
+        return HomeJudge.choose(cards.filter { !layout.isSaidByAPick($0) }, choices: layout, leans: vault.homeHabits.leans(at: homeTime(now: today.now), mode: homeLearning), said: said,
                                 taken: taken + (hasProblem ? 1 : 0), moment: today.moment, now: today.now, after: before)
     }
 
@@ -108,7 +116,7 @@ extension AppModel {
     /// Whether a part has a card to draw with nothing in it. The rest draw nothing until there is something.
     private func homeCanShow(_ part: HomePart) -> Bool { part.feature != nil || part == .toDos }
 
-    /// The parts with something to say. One that isn't here is in Family, unless it was asked for.
+    /// The parts with something to say. One that isn't here is on its own page, unless it was asked for.
     private func partCards(_ today: HomeToday) -> [HomeCard] {
         let now = today.now, calendar = Calendar.current
         var cards: [HomeCard] = []

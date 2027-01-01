@@ -197,7 +197,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeAssistant, name: "Home Assistant",
-            reads: "The names of your to-do lists, and the open items on the one you pick in Family, Shopping list, Add by voice",
+            reads: "The names of your to-do lists, and the open items on the one you pick in Everyday, Shopping list, Add by voice",
             writes: "Items on that list: adds them and ticks them off. Nothing else in your home is read or changed",
             // The address is the user's own (rule 1). No brain sees anything from it.
             hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
@@ -228,7 +228,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .foodLabels, name: "Food labels",
             reads: "Nothing of yours. With it on, a barcode you scan or type is looked up at Open Food Facts, which answers with the product's name, brand, figures and allergens",
-            writes: "In the vault: each answer, so a product is asked for once, and the item you say it is. Delete one in Family, Shopping list, Food labels",
+            writes: "In the vault: each answer, so a product is asked for once, and the item you say it is. Delete one in Everyday, Shopping list, Food labels",
             // One host, and only the barcode goes. A label is public information about a product,
             // but which products a family buys is theirs, so no brain is shown them.
             hosts: [FoodLabels.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
@@ -322,7 +322,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .meals, name: "Meals",
             reads: "The meals planned for the next two weeks and who each is for, and your recipes. The names of foods you have in, only when you ask for a dish for them. Never what anyone tracks, the shopping list, your shops or prices",
-            writes: "Puts a dish on the plan, saves a recipe, or adds to the shopping list, when you say yes. Each recipe an AI suggests is marked as its own in Family, Meals, Recipes",
+            writes: "Puts a dish on the plan, saves a recipe, or adds to the shopping list, when you say yes. Each recipe an AI suggests is marked as its own in Everyday, Recipes",
             // Kept in the vault, so no host. A cloud brain gets at most titles, with people as labels
             // such as "Child B"; ingredients go only to a brain on the user's own key, if they choose
             // Everything. Off until switched on: meals work with no brain (rule 12).

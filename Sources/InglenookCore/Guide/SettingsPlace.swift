@@ -1,11 +1,11 @@
 import Foundation
 
-/// A page with settings on it, with the words people look for it by, for the search in Family and in
+/// A page with settings on it, with the words people look for it by, for the search in Everyday, Family and
 /// Settings, which finds every one of them wherever it is (`path`). The sources in Connections are found by the same words
 /// (`sources(for:)`).
 public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiable {
     case brain, connections, skills, sentLog, knows, madeByAI, doneWithoutAsking, spending
-    case whatIUse, editHome, people, onlyMe, briefing, evenings, weekNames, travel, visitors, checkIns
+    case whatIUse, matters, editHome, people, onlyMe, briefing, evenings, weekNames, travel, visitors, checkIns
     case meals, shopping, house, stars, firsts, collections, daysOut
     case money, bills, moneyLock, gifts, steps, extraSupport, nextWeek
     case emails, savePayments, healthPlan, books, stories, aims, wishes, recipes, ways, pastConversations
@@ -26,6 +26,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .doneWithoutAsking: "Done without asking"
         case .spending: "AI costs"
         case .whatIUse: "Change what I use"
+        case .matters: "What matters most"
         case .editHome: "What Home shows"
         case .people: "People and invites"
         case .onlyMe: "Only me"
@@ -40,7 +41,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .house: "The house"
         case .stars: "Chore stars"
         case .firsts: "Firsts and questions"
-        case .collections: "All collections"
+        case .collections: "Collections"
         case .daysOut: "Days out"
         case .money: "Money"
         case .bills: "Bills and renewals"
@@ -93,6 +94,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .doneWithoutAsking: "undo changes history"
         case .spending: "what ai costs cost money spending spend limit tokens"
         case .whatIUse: "help hide simple less home set up choose guide start"
+        case .matters: "important favourite favourites priorities priority first pick home order top"
         case .editHome: "edit home cards order pin widgets arrange move"
         case .people: "family names children kids partner wife husband invite birthdays age allergies profile add person whose calendar home town where i live postcode"
         case .onlyMe: "private hidden secret"
@@ -149,7 +151,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
     /// Which of the things a person may want a hand with it is for. None for what is for everyone.
     public var areas: Set<HelpArea> {
         switch self {
-        case .brain, .connections, .skills, .sentLog, .knows, .madeByAI, .doneWithoutAsking, .spending, .whatIUse, .editHome, .people, .onlyMe,
+        case .brain, .connections, .skills, .sentLog, .knows, .madeByAI, .doneWithoutAsking, .spending, .whatIUse, .matters, .editHome, .people, .onlyMe,
              .briefing, .evenings, .look, .voice, .emails, .books, .pastConversations, .lock, .backup, .watch, .about,
              .privacy, .screens, .help, .privateChats, .calendars: []
         case .weekNames, .findTime, .shareDay: [.days]

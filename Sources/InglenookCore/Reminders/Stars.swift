@@ -336,6 +336,7 @@ public enum Possessive {
     public static func of(_ name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return trimmed }
-        return trimmed + "'s"
+        // You, before you have given your name.
+        return trimmed == ProfileBook.ownerPlaceholderName ? "My" : trimmed + "'s"
     }
 }

@@ -10,5 +10,12 @@ enum OnDeviceModel {
     static func session(instructions: String) -> LanguageModelSession {
         LanguageModelSession(model: SystemLanguageModel.default, instructions: instructions)
     }
+
+    /// The same model on this device, for reading the person's own words back as plain text, such as marking the names in
+    /// them. Apple's usual guard stops ordinary family words here, and Apple offers this setting for work of that kind.
+    /// Never for writing anything new, and never for what a child may ask for.
+    static func reader(instructions: String) -> LanguageModelSession {
+        LanguageModelSession(model: SystemLanguageModel(guardrails: .permissiveContentTransformations), instructions: instructions)
+    }
 }
 #endif

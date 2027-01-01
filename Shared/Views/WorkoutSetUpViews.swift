@@ -188,6 +188,14 @@ struct WorkoutAskView: View {
                 Section {
                     if let problem = desk.problem { NoticeRow(problem, kind: .warning) }
                     Button("Try again") { model.askForWorkouts() }
+                    // Never a dead end: Inglenook's own plan needs no AI.
+                    Button("Make one without AI") {
+                        switch model.makeWorkoutPlan() {
+                        case .success(let plan): desk.draft = plan
+                        case .failure(let why): desk.problem = why.localizedDescription
+                        }
+                    }
+                    .accessibilityIdentifier("workouts-ask-plain")
                 }
                 .lookRows()
             }
@@ -288,7 +296,7 @@ struct WorkoutDraftView: View {
         Form {
             if hasStarted {
                 Section {
-                    NoticeRow("Your plan has started. It's in Family, Health, Home workouts.", kind: .done)
+                    NoticeRow("Your plan has started. It's in Everyday, Home workouts.", kind: .done)
                     NavigationLink("Open it") { WorkoutsView() }
                 }
                 .lookRows()

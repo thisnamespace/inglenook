@@ -424,41 +424,24 @@ enum Surface {
     }
 }
 
-/// A pushed screen's title. A large title doesn't wrap, so at the accessibility text sizes one of
-/// more than about 12 letters was cut short ("Bills and ren"). There it goes inline, as
-/// `BrainKeyView` does, and so it does on an iPad, where a large one sat at the window's edge, away from the column
-/// its page is in. On an iPhone it stays large at every other size.
+/// A pushed screen's title, in the bar beside Back. A large one left most of a phone's top empty above the first thing on
+/// the page (1 Jan 2027), was cut short at the accessibility text sizes ("Bills and ren"), and changed height as the page
+/// under it settled. In the bar it has one size everywhere.
 struct PushedTitle: ViewModifier {
     let title: Text
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.pushesLargeTitles) private var pushesLargeTitles
-    @Environment(\.titlesStayInBar) private var titlesStayInBar
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var widthClass
-    private var isSmall: Bool { typeSize.isAccessibilitySize || titlesStayInBar || widthClass == .regular }
-    #endif
 
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
             #if os(iOS)
-            .navigationBarTitleDisplayMode(isSmall ? .inline : pushesLargeTitles ? .large : .automatic)
+            .navigationBarTitleDisplayMode(.inline)
             #endif
             .solidHeader()
     }
 }
 
-extension EnvironmentValues {
-    /// Set round the pages of a tab whose first title sits in the bar, as Settings' and Family's do. A page left to itself
-    /// takes its title's place from the page before it, which may not have its own yet when the two come together, as after
-    /// a lock. These keep their own, under Back.
-    @Entry var pushesLargeTitles = false
-    /// Set round the pages Home shows in its own place. A large title there went under the header.
-    @Entry var titlesStayInBar = false
-}
-
 extension View {
-    /// `navigationTitle`, inline at the accessibility text sizes so a long title isn't cut.
+    /// `navigationTitle`, in the bar beside Back.
     func pushedTitle(_ title: LocalizedStringKey) -> some View {
         modifier(PushedTitle(title: Text(title)))
     }

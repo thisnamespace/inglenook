@@ -25,8 +25,13 @@ public struct CloudWords: Sendable, Equatable {
     /// shared text, a phrase from Siri or a Shortcut, words a screen of Inglenook's wrote. Amounts
     /// in the context and the earlier turns always go, whichever it is.
     public var questionTyped: Bool
+    /// The parts of `question` someone typed or said, where the rest is Inglenook's own fixed words, such as a list of
+    /// dumbbells ticked. Only these are read by Apple's model, for there is nothing of anyone's in the rest. Plain code
+    /// still cleans and checks all of it. Nil for all of the question.
+    public var theirs: [String]?
 
-    public init(question: String, items: [ContextItem] = [], history: [ConversationTurn] = [], questionTyped: Bool = false) {
+    public init(question: String, items: [ContextItem] = [], history: [ConversationTurn] = [], questionTyped: Bool = false, theirs: [String]? = nil) {
+        self.theirs = theirs
         self.question = question
         self.items = items
         self.history = history
@@ -79,7 +84,7 @@ public enum CloudShieldStop: Error, Equatable, Sendable, LocalizedError {
                 + "Try again later, or switch that check off in Settings, AI, What is taken out."
         case .modelFailed:
             "Apple's on-device model couldn't check your words for personal details, even in smaller parts, so nothing was sent. "
-                + "Try it once more. If it stops again, send it as two or three shorter messages, or take out the names and private details yourself."
+                + "Say it another way, or in shorter messages. You can also switch that check off in Settings, AI, What is taken out: your own lists there still apply."
         case .tooLong:
             "That's too long to check on this device, so nothing was sent. Send it in smaller parts."
         case .stillFound(let found):
@@ -127,6 +132,8 @@ public struct CloudShield: Sendable {
     static let mostSharedParts = 6
     /// A part Apple's model couldn't read is tried once more in pieces of this size.
     static let smallPartLength = 500
+    /// And a piece of that it couldn't read, once more in pieces of about a sentence.
+    static let smallestPartLength = 150
 
     // MARK: The three steps
 
@@ -139,7 +146,8 @@ public struct CloudShield: Sendable {
         var first = try plain(words, into: &swaps)
         if rules.checksWithModel {
             guard let model else { throw CloudShieldStop.modelUnavailable }
-            let own = [first.question] + first.history.filter { $0.role == .user }.map(\.text)
+            let typed = first.theirs ?? [first.question]
+            let own = typed + first.history.filter { $0.role == .user }.map(\.text)
             var parts = Self.parts(of: swaps.written(own.joined(separator: "\n")))
             guard parts.count <= Self.mostParts else { throw CloudShieldStop.tooLong }
             // The items on their own, so the same week reads the same and needn't be read again.
@@ -154,9 +162,7 @@ public struct CloudShield: Sendable {
                 } catch {
                     // Apple's model can give up on a long part, such as a list. It is tried once more in smaller pieces
                     // before anything is refused, and nothing goes unless every piece has been read.
-                    for piece in Self.parts(of: part, length: Self.smallPartLength) where piece.contains(where: \.isLetter) {
-                        do { found += try await model(piece).found } catch { throw CloudShieldStop.modelFailed }
-                    }
+                    found += try await Self.inPieces(part, lengths: [Self.smallPartLength, Self.smallestPartLength], model: model)
                 }
             }
             first = Self.map(first) { text, part in
@@ -164,6 +170,23 @@ public struct CloudShield: Sendable {
             }
         }
         return try finish(first, swaps)
+    }
+
+    /// A part Apple's model gave up on, in smaller and smaller pieces. One that is already as small isn't asked again: it
+    /// would be answered the same.
+    private static func inPieces(_ text: String, lengths: [Int], model: @Sendable (String) async throws -> ShieldModelResult) async throws -> [ShieldFinding] {
+        guard let length = lengths.first else { throw CloudShieldStop.modelFailed }
+        let pieces = parts(of: text, length: length), rest = Array(lengths.dropFirst())
+        guard pieces.count > 1 else { return try await inPieces(text, lengths: rest, model: model) }
+        var found: [ShieldFinding] = []
+        for piece in pieces where piece.contains(where: \.isLetter) {
+            do {
+                found += try await model(piece).found
+            } catch {
+                found += try await inPieces(piece, lengths: rest, model: model)
+            }
+        }
+        return found
     }
 
     /// The text in parts the model can read, cut where a line or a word ends.
@@ -287,6 +310,7 @@ public struct CloudShield: Sendable {
     private static func map(_ words: CloudWords, _ change: (String, Part) -> String) -> CloudWords {
         var words = words
         words.question = change(words.question, Part(amountsStay: words.questionTyped))
+        words.theirs = words.theirs.map { $0.map { change($0, Part(amountsStay: words.questionTyped)) } }
         for index in words.items.indices {
             let part = Part(contactOnly: words.items[index].source == .profiles)
             words.items[index].title = change(words.items[index].title, part)

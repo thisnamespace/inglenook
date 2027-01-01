@@ -726,7 +726,7 @@ struct HomeHouseCard: View {
         case .shoes(let children):
             note(ClothesSays.shoes(children.map(\.name)),
                  also: children.map { child in
-                     HomeNoteChoice("\(child.name)'s are too small", "arrow.up.right") { model.changeClothes { $0.need(WornSize.shoes, sizeUp: true, for: child.id) } }
+                     HomeNoteChoice("\(Possessive.of(child.name)) are too small", "arrow.up.right") { model.changeClothes { $0.need(WornSize.shoes, sizeUp: true, for: child.id) } }
                  }) {
                 Button("They fit") { model.changeClothes { $0.shoesFit(children.map(\.id), now: now, calendar: .current) } }
             }

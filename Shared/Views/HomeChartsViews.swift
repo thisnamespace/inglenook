@@ -535,7 +535,7 @@ struct HomeOwnStickersView: View {
                 let ready = model.vault.stickers.drawn.filter { drawn in !charts.own.contains { $0.id == HomeOwnSticker.id(for: drawn.id) } }
                 Section {
                     if ready.isEmpty {
-                        Text(model.vault.stickers.drawn.isEmpty ? "None drawn yet. Add them in Family, To do, Chore stars, New stickers." : "Your home has all of them.")
+                        Text(model.vault.stickers.drawn.isEmpty ? "None drawn yet. Add them in Family, Chore stars, New stickers." : "Your home has all of them.")
                             .foregroundStyle(Brand.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }

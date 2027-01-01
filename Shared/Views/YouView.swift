@@ -1,8 +1,8 @@
 import InglenookCore
 import SwiftUI
 
-// You, from your face on Home (Michael, 30 Dec 2026): what only changes things for the person whose device this is.
-// How the household is set up is in Settings.
+// You, from your face (Michael, 30 Dec 2026): what only changes things for the person whose device this is.
+// The same rows are first in Settings, where how the household is set up comes after them.
 
 struct YouView: View {
     @Environment(AppModel.self) private var model
@@ -17,17 +17,7 @@ struct YouView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                     .lookRows()
                 Section {
-                    row("Notifications", value: model.vault.briefing.level.label, systemImage: "bell", id: "notifications") { BriefingSettingsView() }
-                    row("What Home shows", systemImage: "slider.horizontal.3", id: "home") { EditHomeView() }
-                    row("Look and voice", systemImage: "paintpalette", id: "look") { LookSettingsView() }
-                    row(SettingsPlace.travel.title, systemImage: "car", id: "travel") { TravelSettingsView() }
-                    #if os(iOS)
-                    row(YourHealth.title, value: healthOn == 0 ? "Off" : "\(healthOn) on", systemImage: "heart", id: "health") { YourHealthView() }
-                    #endif
-                    if model.brainAvailable, model.vault.offersPrivateChats {
-                        row("Private chats", systemImage: "eye.slash", id: "private") { PrivateChatsPage(started: openConversation) }
-                    }
-                    row("Lock", value: model.vault.app.lockAfter.label, systemImage: "lock", id: "lock") { LockSettingsView() }
+                    JustForYouRows(prefix: "you", isSheet: true, openConversation: openConversation)
                 }
                 .lookRows()
                 if let owner {
@@ -88,21 +78,52 @@ struct YouView: View {
         .accessibilityIdentifier("you-header")
     }
 
-    private func row(_ title: String, value: String? = nil, systemImage: String, id: String, @ViewBuilder page: @escaping () -> some View) -> some View {
-        // On a page of it a drag down only scrolls. It closed all of You, and Back was the way meant.
-        NavigationLink { page().wayOut(nil, holdsSwipe: true) } label: { PlaceRow(title, value: value, systemImage: systemImage) }
-            .accessibilityIdentifier("you-\(id)")
-    }
-
     private static let yourPage = "Your page in Family"
-
-    private var healthOn: Int { YourHealth.sources.filter { model.vault.policy.allows(.read, on: $0) }.count }
 
     /// Home, on the conversation, which a private chat is one of.
     private func openConversation() {
         dismiss()
         IntentInbox.shared.pendingAsk = .onlyOpens
     }
+}
+
+/// What only changes things for the person whose device this is: on You, and first in Settings.
+struct JustForYouRows: View {
+    @Environment(AppModel.self) private var model
+    /// The start of each row's identifier.
+    let prefix: String
+    /// On You, a sheet, where a page of it has its own way out.
+    let isSheet: Bool
+    /// Home, on the conversation, which a private chat is one of.
+    let openConversation: () -> Void
+
+    var body: some View {
+        let picks = model.vault.homeLayout.picks.count
+        row(SettingsPlace.matters.title, value: picks == 0 ? nil : "\(picks) picked", systemImage: "heart.circle", id: "matters") { WhatMattersView() }
+        row("Notifications", value: model.vault.briefing.level.label, systemImage: "bell", id: "notifications") { BriefingSettingsView() }
+        row("What Home shows", systemImage: "slider.horizontal.3", id: "home") { EditHomeView() }
+        row("Look and voice", systemImage: "paintpalette", id: "look") { LookSettingsView() }
+        row(SettingsPlace.travel.title, systemImage: "car", id: "travel") { TravelSettingsView() }
+        #if os(iOS)
+        row(YourHealth.title, value: healthOn == 0 ? "Off" : "\(healthOn) on", systemImage: "heart", id: "health") { YourHealthView() }
+        #endif
+        if model.brainAvailable, model.vault.offersPrivateChats {
+            row("Private chats", systemImage: "eye.slash", id: "private") { PrivateChatsPage(started: openConversation) }
+        }
+        row("Lock", value: model.vault.app.lockAfter.label, systemImage: "lock", id: "lock") { LockSettingsView() }
+    }
+
+    private func row(_ title: String, value: String? = nil, systemImage: String, id: String, @ViewBuilder page: @escaping () -> some View) -> some View {
+        NavigationLink {
+            // On a page of You a drag down only scrolls. It closed all of You, and Back was the way meant.
+            if isSheet { page().wayOut(nil, holdsSwipe: true) } else { page() }
+        } label: {
+            PlaceRow(title, value: value, systemImage: systemImage)
+        }
+        .accessibilityIdentifier("\(prefix)-\(id)")
+    }
+
+    private var healthOn: Int { YourHealth.sources.filter { model.vault.policy.allows(.read, on: $0) }.count }
 }
 
 /// What Inglenook may read from Apple Health, for you and nobody else.

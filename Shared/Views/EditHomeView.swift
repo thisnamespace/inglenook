@@ -39,6 +39,14 @@ struct EditHomeView: View {
         let asides = layout.all.filter { $0.homePart == nil }
         List {
             Section {
+                NavigationLink { WhatMattersView() } label: {
+                    ValueRow(SettingsPlace.matters.title, value: layout.picks.isEmpty ? "Nothing yet" : layout.picks.map(\.title).joined(separator: ", "))
+                }
+                .accessibilityIdentifier("edit-home-matters")
+            }
+            .lookRows()
+
+            Section {
                 ForEach(parts) { part in HomeChoiceRow(id: .part(part), note: part.usually, choices: part.choices) }
                 ForEach(asides) { id in HomeChoiceRow(id: id, note: nil, choices: HomeChoice.allCases) }
             } footer: {
@@ -68,7 +76,7 @@ struct EditHomeView: View {
                 .accessibilityHint("Takes back every choice here")
                 .accessibilityIdentifier("edit-home-reset")
                 .alert("Take back every choice here?", isPresented: $confirmingReset) {
-                    Button("Reset Home", role: .destructive) { model.update { $0.homeLayout = .standard } }
+                    Button("Reset Home", role: .destructive) { model.update { $0.homeLayout = $0.homeLayout.withoutChoices } }
                     Button("Cancel", role: .cancel) {}
                 }
             } footer: {
