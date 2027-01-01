@@ -21,7 +21,7 @@ import Testing
 
     static func policy(_ access: AccessLevel = .readWrite, approvals: [String: Approval] = [:]) -> AccessPolicy {
         var policy = AccessPolicy()
-        for source in [ConnectorID.calendar, .reminders, .meals] { policy.set(Grant(access: access, approvals: approvals), for: source) }
+        for source in [ConnectorID.calendar, .reminders, .meals, .messages, .mail, .invites] { policy.set(Grant(access: access, approvals: approvals), for: source) }
         return policy
     }
 
@@ -31,8 +31,9 @@ import Testing
 
     static func room(_ waiting: Int = 1) -> SpokenYes.Room { SpokenYes.Room(isUnlocked: true, waiting: waiting) }
 
-    static func standing(_ changes: [SpokenYes.Change], in room: SpokenYes.Room? = nil, policy: AccessPolicy = policy()) -> SpokenYes.Standing {
-        SpokenYes.standing(changes, in: room ?? Self.room(changes.count), policy: policy, now: now, calendar: calendar)
+    static func standing(_ changes: [SpokenYes.Change], in room: SpokenYes.Room? = nil, policy: AccessPolicy = policy(),
+                         level: SpokenYesLevel = .addAndPlan) -> SpokenYes.Standing {
+        SpokenYes.standing(changes, in: room ?? Self.room(changes.count), policy: policy, level: level, now: now, calendar: calendar)
     }
 
     /// Only the tap does it, and what is said about it says so.
@@ -100,9 +101,103 @@ import Testing
 
     /// Words from an email, a paste, Siri, a Shortcut or a brain are never a yes.
     @Test func onlyThePersonsOwnWordsAreAYes() {
-        for kind in [OfferKind.addAsked, .changeAsked] {
+        for kind in [OfferKind.addAsked, .changeAsked, .deleteAsked, .sendAsked] {
             #expect(OfferAnswer.read("yes", to: SpokenOffer(kind), isOwnWords: false) == nil)
         }
+    }
+
+    // MARK: The two levels
+
+    static func dentistGoes(_ change: (inout SpokenYes.Change) -> Void = { _ in }) -> SpokenYes.Change {
+        var deleted = Self.change(ProposedAction(tool: "calendar.delete", arguments: ["eventID": "e1"]), title: "Dentist")
+        deleted.start = calendar.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 9))
+        change(&deleted)
+        return deleted
+    }
+
+    static func text(_ body: String, to: String = "Gran") -> SpokenYes.Change {
+        SpokenYes.Change(action: ProposedAction(tool: "messages.draft", arguments: ["to": to, "body": body]), proposer: .onDeviceBrain)
+    }
+
+    @Test func aDinnerIsPlannedByAYes() {
+        var dinner = Self.change(ProposedAction(tool: MealProposal.planTool, arguments: ["day": "2027-01-01", "slot": "dinner", "title": "Fish pie"]))
+        #expect(Self.needsTap(Self.standing([dinner]), because: "read out"), "Nothing to say it with")
+        dinner.sentence = "Plan dinner on Friday 1 January: Fish pie"
+        #expect(Self.standing([dinner]) == .word(.addAsked, question: "I'll plan dinner on Friday 1 January: Fish pie. Shall I?"))
+    }
+
+    @Test func atTheFullerLevelAnEventIsDeletedByAYes() {
+        let question = "I'll delete Dentist on Friday 1 January at 09:00, in Family. Shall I?"
+        #expect(Self.standing([Self.dentistGoes()], level: .deleteAndSend) == .word(.deleteAsked, question: question))
+        #expect(Self.needsTap(Self.standing([Self.dentistGoes()]), because: "deletes something"))
+        #expect(OfferAnswer.read("yes, delete it", to: SpokenOffer(.deleteAsked), isOwnWords: true) == .yes([]))
+        #expect(OfferAnswer.read("don't delete it", to: SpokenOffer(.deleteAsked), isOwnWords: true) == .no)
+    }
+
+    /// What Undo couldn't put back as it was, and what others would notice, keep the tap.
+    @Test func atTheFullerLevelSomeDeletesStillNeedTheTap() {
+        for (change, why) in [(Self.dentistGoes { $0.repeats = true }, "more than one way"), (Self.dentistGoes { $0.copies = 2 }, "more than one way"),
+                              (Self.dentistGoes { $0.hasGuests = true }, "invited"), (Self.dentistGoes { $0.isFromOthers = true }, "someone else wrote"),
+                              (Self.dentistGoes { $0.isSharedOutside = true }, "outside the family"), (Self.dentistGoes { $0.action.fromMail = true }, "someone else wrote"),
+                              (Self.dentistGoes { $0.proposer = .macApp }, "someone else wrote"), (Self.dentistGoes { $0.start = nil }, "read out"),
+                              (Self.dentistGoes { $0.action.arguments["span"] = "future" }, "more than one way")] {
+            #expect(Self.needsTap(Self.standing([change], level: .deleteAndSend), because: why), "\(why)")
+        }
+        for tool in ToolDescriptor.all where tool.id.lowercased().contains("delete") && tool.id != "calendar.delete" {
+            #expect(Self.needsTap(Self.standing([Self.change(ProposedAction(tool: tool.id, arguments: [:]))], level: .deleteAndSend), because: "deletes something"), "\(tool.id)")
+        }
+    }
+
+    @Test func atTheFullerLevelAMessageIsFilledInByAYes() {
+        #expect(Self.standing([Self.text("Running ten minutes late")], level: .deleteAndSend)
+            == .word(.sendAsked, question: "I'll fill in a message to Gran, for you to send: \u{201C}Running ten minutes late\u{201D}. Shall I?"))
+        #expect(Self.needsTap(Self.standing([Self.text("Running late")]), because: "leaves this device"))
+        #expect(Self.needsTap(Self.standing([Self.text("Here's \u{A3}20 for the window cleaner")], level: .deleteAndSend), because: "money"))
+        #expect(Self.needsTap(Self.standing([Self.text(String(repeating: "long ", count: 60))], level: .deleteAndSend), because: "read out"))
+        #expect(Self.needsTap(Self.standing([Self.text("Hello", to: "")], level: .deleteAndSend), because: "read out"))
+        #expect(Self.needsTap(Self.standing([Self.text("One"), Self.text("Two")], level: .deleteAndSend), because: "more than one to send"))
+        #expect(Self.needsTap(Self.standing([Self.text("One"), Self.change(Self.dentist)], level: .deleteAndSend), because: "more than one kind"))
+        #expect(Self.needsTap(Self.standing([Self.dentistGoes(), Self.change(Self.dentist)], level: .deleteAndSend), because: "more than one kind"))
+    }
+
+    /// At neither level: a Shortcut, money, the home, and what Inglenook does later by itself.
+    @Test func atTheFullerLevelEverythingElseStillNeedsTheTap() {
+        let may = SpokenYes.tools.union(SpokenYes.deletes).union(SpokenYes.sends)
+        #expect(SpokenYes.deletes == ["calendar.delete"] && SpokenYes.sends == ["messages.draft", "mail.draft", "calendar.invite"])
+        for tool in ToolDescriptor.all where !may.contains(tool.id) {
+            guard case .tap = Self.standing([Self.change(ProposedAction(tool: tool.id, arguments: ["title": "Swimming"]), title: "Swimming")], level: .deleteAndSend) else {
+                Issue.record("\(tool.id) was made by a yes")
+                continue
+            }
+        }
+        var room = Self.room()
+        room.isChilds = true
+        #expect(Self.needsTap(Self.standing([Self.dentistGoes()], in: room, level: .deleteAndSend), because: "child's device"))
+        room = Self.room()
+        room.isShared = true
+        #expect(Self.needsTap(Self.standing([Self.text("Hello")], in: room, level: .deleteAndSend), because: "Anyone in the room"))
+    }
+
+    /// A delete is only said back to words that ask for one.
+    @Test func aDeleteOrAMessageHasToBeAskedFor() {
+        let gone = [Self.dentistGoes().action], said = [Self.text("Hello").action]
+        for words in ["Delete the dentist on Friday", "cancel the dentist", "can you take the dentist off Friday", "Please remove the dentist"] {
+            #expect(SpokenYes.wasAskedFor(gone, in: words), "\(words)")
+        }
+        for words in ["What's on Friday?", "The dentist is on Friday", "add the dentist on Friday", "don't delete the dentist", "move the dentist to ten"] {
+            #expect(!SpokenYes.wasAskedFor(gone, in: words), "\(words)")
+        }
+        #expect(SpokenYes.wasAskedFor(said, in: "Text Gran hello") && SpokenYes.wasAskedFor(said, in: "can you tell Gran I'm late"))
+        #expect(!SpokenYes.wasAskedFor(said, in: "When is Gran coming?") && !SpokenYes.wasAskedFor(said + gone, in: "text Gran and delete the dentist"))
+    }
+
+    @Test func theChoiceIsKeptAndOneThatCantBeReadIsTheStricter() throws {
+        #expect(AppSettings.standard.spokenYes == .deleteAndSend)
+        var app = AppSettings.standard
+        app.spokenYes = .addAndPlan
+        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(app)).spokenYes == .addAndPlan)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).spokenYes == .deleteAndSend)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data(#"{"spokenYes":"everything"}"#.utf8)).spokenYes == .addAndPlan)
     }
 
     // MARK: What it never does
@@ -158,7 +253,7 @@ import Testing
                 continue
             }
         }
-        #expect(SpokenYes.tools == ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool])
+        #expect(SpokenYes.tools == ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool, MealProposal.planTool])
         // Each of them stays on the device, whatever is added to the manifest later.
         for tool in SpokenYes.tools { #expect(ToolDescriptor.descriptor(tool)?.leavesDeviceTo == nil, "\(tool)") }
     }

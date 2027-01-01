@@ -119,6 +119,21 @@ struct AIMoreSections: View {
             FooterText("Routines AI proposed. None runs until you approve it.")
         }
         .lookRows()
+        Section {
+            // A row for each, so a long choice wraps at the largest text instead of being cut in a menu.
+            Picker("What a yes can do", selection: Binding(
+                get: { model.vault.app.spokenYes },
+                set: { level in model.update { $0.app.spokenYes = level } })) {
+                ForEach(SpokenYesLevel.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } header: {
+            SectionHeader("What a yes can do")
+        } footer: {
+            FooterText(model.vault.app.spokenYes.footer)
+        }
+        .lookRows()
         #if os(macOS)
         Section {
             Toggle("Let AI apps on this Mac use Inglenook", isOn: Binding(

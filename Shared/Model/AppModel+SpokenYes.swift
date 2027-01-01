@@ -35,7 +35,7 @@ extension AppModel {
 
     /// Whether a yes is enough for these cards as things are now.
     private func standing(of items: [PendingAction]) -> SpokenYes.Standing {
-        SpokenYes.standing(items.map { spokenChange($0) }, in: room, policy: vault.policy)
+        SpokenYes.standing(items.map { spokenChange($0) }, in: room, policy: vault.policy, level: vault.app.spokenYes)
     }
 
     private var room: SpokenYes.Room {
@@ -59,8 +59,13 @@ extension AppModel {
         if item.action.tool == MealProposal.shopTool {
             isShared = vault.shoppingIsSharedOutside
         }
+        // Said as the card says it, or not at all: a dinner that can't be planned is the card's to explain.
+        let dinner = item.action.tool != MealProposal.planTool ? nil
+            : (try? MealProposal.plan(from: item.action.arguments, book: vault.meals, profiles: vault.profiles, now: Date(), calendar: .current))
+                .map { MealProposal.sentence(for: $0, profiles: vault.profiles, calendar: .current) }
         return SpokenYes.Change(action: item.action, proposer: item.proposer, place: facts.place, title: facts.title, isSharedOutside: isShared,
-                                hasGuests: facts.hasGuests, isFromOthers: facts.isFromOthers, repeats: facts.repeats, copies: max(copies(of: item).count, 1))
+                                hasGuests: facts.hasGuests, isFromOthers: facts.isFromOthers, repeats: facts.repeats, copies: max(copies(of: item).count, 1),
+                                sentence: dinner, start: facts.start, isAllDay: facts.isAllDay)
     }
 
     // MARK: The answer

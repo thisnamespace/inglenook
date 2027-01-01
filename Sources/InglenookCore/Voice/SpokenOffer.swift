@@ -37,6 +37,12 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     case addAsked
     /// Changes the event or the reminder the person asked to change, once it has been said back. The same.
     case changeAsked
+    /// Deletes the event the person asked to delete, once it has been said back, with Undo. Only where they have left
+    /// Settings, AI, What a yes can do, at the fuller level. Only `SpokenYes` gives it.
+    case deleteAsked
+    /// Fills in the message, the email or the invite the person asked for, once it has been said back, in iOS's own
+    /// sheet. They tap Send there, so nothing has left at the yes. The same.
+    case sendAsked
 
     // These wait for a tap (rule 4), and so do money and locks.
     case deletes
@@ -51,7 +57,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     /// Whether a yes in words does it. A new kind has to be put on one side or the other here.
     public var takesWords: Bool {
         switch self {
-        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked: true
+        case .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked, .deleteAsked, .sendAsked: true
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: false
         }
     }
@@ -68,7 +74,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .changesLater: "That changes what I do later by myself"
         case .money: "That's about money"
         case .homeLock: "That's a lock, a garage door or the alarm"
-        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked: "That's a change"
+        case .change, .goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked, .deleteAsked, .sendAsked: "That's a change"
         }
     }
 
@@ -93,6 +99,8 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
                          "put them in", "put them on", "that is right", "that is it", "correct", "perfect", "lovely", "confirm", "confirm it"]
         case .changeAsked: ["change it", "change that", "change them", "move it", "move that", "that is right", "that is it", "correct", "perfect", "lovely",
                             "confirm", "confirm it"]
+        case .deleteAsked: ["delete it", "delete that", "delete them", "remove it", "that is right", "that is it", "correct", "confirm", "confirm it"]
+        case .sendAsked: ["send it", "send that", "fill it in", "that is right", "that is it", "correct", "perfect", "lovely", "confirm", "confirm it"]
         case .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: ["confirm", "confirm it", "add it", "delete it", "send it", "lock it", "unlock it"]
         }
     }
@@ -104,7 +112,7 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
         case .hideCalendar: ["hide"]
         case .splitConversation: ["split"]
         case .planDinner: ["lets have", "we will have", "have"]
-        case .phonesAI, .overLimit, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
+        case .phonesAI, .overLimit, .shopForDinner, .addQuestion, .addBook, .addToHome, .keepFromPrivate, .addAsked, .changeAsked, .deleteAsked, .sendAsked, .deletes, .leavesDevice, .othersWords, .changesLater, .money, .homeLock, .change: []
         }
     }
 
@@ -171,7 +179,7 @@ public enum OfferAnswer: Sendable, Equatable {
                       "of course", "sounds good", "that is fine", "fine", "why not"]
     static let noWords = ["no", "nope", "nah", "leave it", "leave it as it is", "leave them", "stay here", "stay in this one", "not now", "never mind", "do not",
                      "do not bother", "no need", "cancel", "skip it", "start a new one", "keep it as it is", "keep both", "not that one", "leave it out", "forget it", "do not add it", "do not add that",
-                     "do not add them", "do not change it"]
+                     "do not add them", "do not change it", "do not delete it", "do not send it"]
     static let politeness: Set<String> = ["thanks", "thank", "you", "cheers", "inglenook", "ingle"]
     private static let openings: Set<String> = ["oh", "um", "er", "erm", "well", "right", "actually", "hmm"]
     private static let places: [String: Int] = ["first": 0, "second": 1, "third": 2, "fourth": 3, "1st": 0, "2nd": 1, "3rd": 2, "1": 0, "2": 1, "3": 2, "two": 1, "three": 2]

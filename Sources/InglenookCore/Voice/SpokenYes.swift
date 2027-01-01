@@ -9,13 +9,54 @@ import Foundation
 // writes is read here but the change itself, which goes through `ActionValidator` when it is asked about and again
 // at the yes. Everything else in rule 4 waits for the tap, whatever is said.
 
+/// How much a yes in words may do (the owner's decision in the hand-over of 1 January 2027: two levels, starting at
+/// the fuller). Money, locks, the garage and the alarm are at neither, and nor is anything from someone else's words or
+/// that changes what Inglenook does later by itself.
+public enum SpokenYesLevel: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// Events, reminders, shopping and dinners: adding them, and changing an event or a reminder.
+    case addAndPlan
+    /// The same, with deleting an event, and a message, an email or an invite filled in to send.
+    case deleteAndSend
+
+    /// What a vault with no choice in it has. A choice this build can't read is the stricter, `addAndPlan`.
+    public static let standard = SpokenYesLevel.deleteAndSend
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .addAndPlan: "Adding and planning"
+        case .deleteAndSend: "Deleting and sending too"
+        }
+    }
+
+    /// What Settings says under the choice.
+    public var footer: String {
+        let first = switch self {
+        case .addAndPlan: "When you ask for an event, a reminder, shopping or a dinner, I say it back and your yes adds it. Deleting and sending need your tap."
+        case .deleteAndSend: "When you ask, I say it back and your yes does it: adding and planning, deleting an event, and filling in a message, an email or an invite. You still tap Send yourself."
+        }
+        return first + " You can undo what was added, changed or deleted. Money, locks, the garage and the alarm always need your tap."
+    }
+}
+
 public enum SpokenYes {
     /// How long the question stands. After that a yes could be for anything, and only the tap is left.
     public static let goodFor: TimeInterval = 2 * 60
     /// The most changes read out at once.
     public static let mostAtOnce = 5
-    /// The only changes a yes makes. No delete, bill, chore, person, message or anything at home.
-    public static let tools: Set<String> = ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool]
+    /// The only changes a yes makes at either level. No bill, chore, person or anything at home.
+    public static let tools: Set<String> = ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool, MealProposal.planTool]
+    /// The only delete a yes makes: one event, which Undo can put back. A reminder, a photo, a calendar or several at
+    /// once can't all be put back, so those take the tap.
+    public static let deletes: Set<String> = ["calendar.delete"]
+    /// What a yes fills in to send. Nothing has left until the person taps Send on iOS's own sheet, so closing that is
+    /// the Undo. Not a Shortcut, which can do anything once it is opened.
+    public static let sends: Set<String> = [OutgoingMessage.tool, OutgoingEmail.tool, InviteFile.tool]
+    /// The longest message or email said whole. More is read on the card, and takes the tap.
+    public static let longestMessage = 240
+    /// Kept in Inglenook itself, so there is no calendar or list to name.
+    private static let placeless: Set<String> = [MealProposal.shopTool, MealProposal.planTool, OutgoingMessage.tool, OutgoingEmail.tool]
     static let updates: Set<String> = ["calendar.update", "reminders.update"]
 
     /// One change waiting, with what the app has just read about where it goes.
@@ -36,9 +77,15 @@ public enum SpokenYes {
         public var repeats: Bool
         /// How many calendars it is in: with more than one, which to change is a choice on the card.
         public var copies: Int
+        /// A dinner, said as its card says it: "Plan dinner on Friday 8 January: Fish pie". Nil for anything else.
+        public var sentence: String?
+        /// When the event to delete or invite to starts, and whether it is all day.
+        public var start: Date?
+        public var isAllDay: Bool
 
         public init(action: ProposedAction, proposer: Proposer, place: String? = nil, title: String? = nil, isSharedOutside: Bool = false,
-                    hasGuests: Bool = false, isFromOthers: Bool = false, repeats: Bool = false, copies: Int = 1) {
+                    hasGuests: Bool = false, isFromOthers: Bool = false, repeats: Bool = false, copies: Int = 1, sentence: String? = nil,
+                    start: Date? = nil, isAllDay: Bool = false) {
             self.action = action
             self.proposer = proposer
             self.place = place
@@ -48,6 +95,9 @@ public enum SpokenYes {
             self.isFromOthers = isFromOthers
             self.repeats = repeats
             self.copies = copies
+            self.sentence = sentence
+            self.start = start
+            self.isAllDay = isAllDay
         }
     }
 
@@ -82,22 +132,37 @@ public enum SpokenYes {
 
     /// Whether a yes is enough for these, all together, here and now. Asked as the question is put, and again at the
     /// yes, when anything may have changed.
-    public static func standing(_ changes: [Change], in room: Room, policy: AccessPolicy, now: Date = Date(), calendar: Calendar = .current) -> Standing {
+    public static func standing(_ changes: [Change], in room: Room, policy: AccessPolicy, level: SpokenYesLevel, now: Date = Date(),
+                                calendar: Calendar = .current) -> Standing {
         guard room.isUnlocked else { return .tap(tap("Inglenook is locked")) }
         if room.isChilds { return .tap(tap(childsDevice)) }
         if room.isShared { return .tap(tap("Anyone in the room could have said that")) }
         if room.isPrivateChat { return .tap(tap("That stays when this private chat has gone")) }
         guard !changes.isEmpty else { return .tap(tap(OfferKind.change.why)) }
         for change in changes {
-            if let reason = why(change) { return .tap(tap(reason)) }
+            if let reason = why(change, level: level) { return .tap(tap(reason)) }
             // Off, read only or Never: the tap wouldn't do it either, so its reason is said by itself.
             if case .denied(let reason) = ActionValidator.decide(change.action, policy: policy, from: change.proposer) { return .tap(reason + ".") }
         }
         guard room.waiting == changes.count else { return .tap(tap("Something else is waiting as well")) }
+        let kind = kind(of: changes)
+        guard let kind else { return .tap(tap("That's more than one kind of thing")) }
+        // One sheet can be filled in at a time.
+        guard kind != .sendAsked || changes.count == 1 else { return .tap(tap("There's more than one to send")) }
         guard changes.count <= mostAtOnce, let question = self.question(for: changes, now: now, calendar: calendar) else {
             return .tap(tap("That's more than I can read out"))
         }
-        return .word(changes.allSatisfy { updates.contains($0.action.tool) } ? .changeAsked : .addAsked, question: question)
+        return .word(kind, question: question)
+    }
+
+    /// What a yes to these is for. Nil where a delete or something to send is among other things, since one yes for
+    /// both could be meant for one of them.
+    private static func kind(of changes: [Change]) -> OfferKind? {
+        let asked = changes.map(\.action.tool)
+        if asked.allSatisfy(deletes.contains) { return .deleteAsked }
+        if asked.allSatisfy(sends.contains) { return .sendAsked }
+        guard asked.allSatisfy(tools.contains) else { return nil }
+        return asked.allSatisfy(updates.contains) ? .changeAsked : .addAsked
     }
 
     /// "Add milk to the shopping list" goes straight on, unless other people would see it there or a child asked: then a
@@ -111,18 +176,20 @@ public enum SpokenYes {
     private static let sharedOutside = "That's shared with people outside the family"
 
     /// Why one change needs the tap, or nil when a yes is enough.
-    static func why(_ change: Change) -> String? {
+    static func why(_ change: Change, level: SpokenYesLevel) -> String? {
         let action = change.action
         let kind = OfferKind.of(action, from: change.proposer)
-        guard kind == .change else { return kind.why }
+        let goesFurther = level == .deleteAndSend && (deletes.contains(action.tool) || sends.contains(action.tool))
+        guard kind == .change || (goesFurther && (kind == .deletes || kind == .leavesDevice)) else { return kind.why }
         // A skill's changes wait, as a Mac app's do.
-        guard change.proposer == .onDeviceBrain || change.proposer == .cloudBrain, tools.contains(action.tool) else { return OfferKind.change.why }
+        guard change.proposer == .onDeviceBrain || change.proposer == .cloudBrain, tools.contains(action.tool) || goesFurther else { return OfferKind.change.why }
         if change.isFromOthers { return OfferKind.othersWords.why }
-        if change.hasGuests { return "Other people are invited to that" }
+        if change.hasGuests, action.tool != InviteFile.tool { return "Other people are invited to that" }
         if change.isSharedOutside { return sharedOutside }
+        if action.tool == "calendar.delete", EventSpan(arguments: action.arguments) != .thisEvent { return "There's more than one way to do that" }
         if action.tool != MealProposal.shopTool, action.arguments.values.contains(where: NeverOutside.hasAmount) { return OfferKind.money.why }
         let asksRepeat = [EventRepeat.argument, EventRepeat.untilArgument].contains { !(action.arguments[$0] ?? "").isEmpty }
-        if change.repeats || change.copies > 1 || (asksRepeat && updates.contains(action.tool)) { return "There's more than one way to do that" }
+        if (change.repeats && action.tool != InviteFile.tool) || (change.copies > 1 && action.tool != InviteFile.tool) || (asksRepeat && updates.contains(action.tool)) { return "There's more than one way to do that" }
         return nil
     }
 
@@ -156,7 +223,7 @@ public enum SpokenYes {
         let a = change.action.arguments
         // Shopping has no calendar or list to name. Anything else that can't say where it goes isn't said in full.
         let place = change.place.flatMap(whole)
-        if change.action.tool != MealProposal.shopTool, place == nil { return nil }
+        if !placeless.contains(change.action.tool), place == nil { return nil }
         let into = sayingPlace ? place.map { ", in \($0)" } ?? "" : ""
         switch change.action.tool {
         case "calendar.create":
@@ -195,9 +262,34 @@ public enum SpokenYes {
             guard let names = try? MealProposal.shopping(from: a), names.count < MealProposal.maxShoppingItems else { return nil }
             let said = names.compactMap(whole)
             return said.count == names.count ? "add \(Recipients.list(said)) to the shopping list" : nil
+        case MealProposal.planTool:
+            guard let said = change.sentence, said.hasPrefix("Plan "), !said.contains("\u{2026}"), whole(a["title"]) != nil else { return nil }
+            return "plan" + said.dropFirst(4)
+        case "calendar.delete", InviteFile.tool:
+            guard let title = change.title.flatMap(whole), let start = change.start else { return nil }
+            let time = change.isAllDay ? "" : " at " + ProposedDate.format(start, "HH:mm", calendar)
+            let which = "\(title) on \(day(start, now: now, calendar: calendar))\(time)\(into)"
+            return change.action.tool == InviteFile.tool ? "get an invite ready for \(which), for you to pick who it goes to" : "delete \(which)"
+        case OutgoingMessage.tool:
+            guard let draft = OutgoingMessage(arguments: a), let body = message(draft.body), let who = names(draft.named) else { return nil }
+            return "fill in a message to \(who), for you to send: \u{201C}\(body)\u{201D}"
+        case OutgoingEmail.tool:
+            guard let draft = OutgoingEmail(arguments: a), let body = message(draft.body), let who = names(draft.named), let subject = whole(draft.subject) else { return nil }
+            return "fill in an email to \(who) about \(subject), for you to send: \u{201C}\(body)\u{201D}"
         default:
             return nil
         }
+    }
+
+    /// What a message says, as it will be written, or nil when it is too long to say or has more than one line.
+    private static func message(_ text: String) -> String? {
+        text.isEmpty || text.count > longestMessage || text.contains(where: \.isNewline) ? nil : text
+    }
+
+    /// Who it is to, or nil when that isn't known or is too long to say.
+    private static func names(_ named: [String]) -> String? {
+        let said = named.compactMap { whole($0) }
+        return said.isEmpty || said.count != named.count || said.count > mostAtOnce ? nil : Recipients.list(said)
     }
 
     /// A title as it will be written, or nil when it is too long to say whole or has more than one line.
@@ -237,6 +329,8 @@ public enum SpokenYes {
 
     // MARK: Whether it was asked for
 
+    private static let deleteVerbs: Set<String> = ["delete", "remove", "cancel", "scrap", "bin", "drop", "take", "clear"]
+    private static let sendVerbs: Set<String> = ["text", "message", "email", "send", "tell", "invite", "write", "let", "ask", "reply", "share"]
     private static let verbs: Set<String> = [
         "add", "put", "book", "schedule", "remind", "create", "make", "move", "change", "rename", "reschedule", "shift", "bring", "push", "set", "pencil", "pop",
         "stick", "note", "get", "swap"
@@ -256,6 +350,10 @@ public enum SpokenYes {
     public static func wasAskedFor(_ actions: [ProposedAction], in said: String, correcting: Bool = false) -> Bool {
         let words = OfferAnswer.tidied(said)
         guard !actions.isEmpty, !words.isEmpty else { return false }
+        // A delete or something to send is only ever said back to words that ask for just that.
+        for (kind, wanted) in [(deletes, deleteVerbs), (sends, sendVerbs)] where actions.contains(where: { kind.contains($0.tool) }) {
+            return actions.allSatisfy { kind.contains($0.tool) } && !["never", "do"].contains(words[0]) && asksForSomething(words, verbs: wanted)
+        }
         if startsWithNever(words) { return false }
         if asksForSomething(words) { return true }
         guard !isQuestion(words), !said.contains("?") else { return false }
@@ -287,7 +385,7 @@ public enum SpokenYes {
         return asking.contains(first) && !(first == "do" && rest.dropFirst().first == "not")
     }
 
-    private static func asksForSomething(_ words: [String]) -> Bool {
+    private static func asksForSomething(_ words: [String], verbs: Set<String> = verbs) -> Bool {
         let isQuestion = isQuestion(words)
         return words.indices.contains { index in
             guard verbs.contains(words[index]) else { return false }

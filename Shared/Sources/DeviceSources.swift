@@ -170,6 +170,9 @@ final class DeviceSources {
         var hasGuests = false
         var isFromOthers = false
         var repeats = false
+        /// When the event starts, to say which one it is.
+        var start: Date?
+        var isAllDay = false
     }
 
     func facts(of action: ProposedAction, personTags: [String: String]) -> ChangeFacts {
@@ -177,11 +180,11 @@ final class DeviceSources {
         case "calendar.create", "reminders.create":
             let calendar = newItemCalendar(action, personTags: personTags)
             return ChangeFacts(calendarID: calendar?.calendarIdentifier, place: calendar?.title)
-        case "calendar.update":
+        case "calendar.update", "calendar.delete", InviteFile.tool:
             guard let event = try? occurrence(action.arguments["eventID"] ?? "") else { return ChangeFacts() }
             return ChangeFacts(calendarID: event.calendar.calendarIdentifier, place: event.calendar.title, title: event.title,
                                hasGuests: event.hasAttendees, isFromOthers: CalendarReader.isFromOthers(event),
-                               repeats: event.hasRecurrenceRules || event.isDetached)
+                               repeats: event.hasRecurrenceRules || event.isDetached, start: event.startDate, isAllDay: event.isAllDay)
         case "reminders.update":
             guard remindersAllowed, let reminder = store.calendarItem(withIdentifier: action.arguments["reminderID"] ?? "") as? EKReminder else { return ChangeFacts() }
             return ChangeFacts(calendarID: reminder.calendar.calendarIdentifier, place: reminder.calendar.title, title: reminder.title,
