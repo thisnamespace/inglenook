@@ -5,7 +5,7 @@ import SwiftUI
 /// the day chosen in full under them, and a day under a day where they don't fit and at the largest text sizes.
 /// Everyone has their colour, and every event says whose it is in words too.
 ///
-/// It is the same seven days as Day's strip (`WeekStrip`): today and the six after it, then a week at a time.
+/// It is Monday to Sunday of the week that holds the day on show, then a week at a time.
 struct WeekBoardView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -34,8 +34,8 @@ struct WeekBoardView: View {
     }
     /// The day picked, which is the one in full under the columns. Nil for today.
     private var chosen: Date? { if let day { day.wrappedValue } else { ownDay } }
-    private var offset: Int { WeekStrip.page(of: chosen ?? now, now: now, calendar: .current) }
-    private var days: [Date] { WeekStrip.week(offset, now: now, calendar: .current) }
+    private var days: [Date] { WeekBoard.mondayWeek(of: chosen ?? now, calendar: .current) }
+    private var showsThisWeek: Bool { days.contains(Calendar.current.startOfDay(for: now)) }
 
     private func choose(_ picked: Date) {
         let kept = WeekStrip.kept(picked, now: now, calendar: .current)
@@ -43,15 +43,22 @@ struct WeekBoardView: View {
     }
 
     /// The arrows: the same weekday, that many weeks on or back.
-    private var stepping: Binding<Int> {
-        Binding(get: { offset }, set: { choose(WeekStrip.moved(chosen ?? now, weeks: $0 - offset, calendar: .current)) })
+    private func move(weeks: Int) {
+        choose(WeekStrip.moved(chosen ?? now, weeks: weeks, calendar: .current))
     }
 
     var body: some View {
         let clashes = ClashDetector.clashes(in: events)
         let week = board(days, clashes: clashes)
         VStack(alignment: .leading, spacing: 16) {
-            WeekStepper(title: title, offset: stepping)
+            WeekStepper(title: title, offset: Binding(get: { 0 }, set: { move(weeks: $0) }),
+                        previousLabel: "Week before", nextLabel: "Week after")
+            if !showsThisWeek {
+                Button { choose(now) } label: { Text("This week").tapHeight() }
+                    .buttonStyle(.borderless)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("week-this")
+            }
             if !calendarOn {
                 SourceOffCard(id: .calendar)
             } else if model.systemRefusesCalendars {
@@ -67,7 +74,8 @@ struct WeekBoardView: View {
                 // Equal, and as tall as the fullest, so the week reads as one band.
                 HStack(alignment: .top, spacing: Self.columnGap) {
                     ForEach(week.days) { day in
-                        WeekColumn(day: day, past: day.date < Calendar.current.startOfDay(for: now), isChosen: day.id == shown?.id, clashes: clashes, open: open) {
+                        WeekColumn(day: day, past: day.date < Calendar.current.startOfDay(for: now), isChosen: day.id == shown?.id,
+                                   isRead: isRead, clashes: clashes, open: open) {
                             choose(day.date)
                         }
                     }
@@ -86,8 +94,8 @@ struct WeekBoardView: View {
         .frame(maxWidth: columns ? .infinity : readingWidth)
         .frame(maxWidth: .infinity)
         .onChange(of: days, initial: true) { _, days in read(days) }
-        // Again when the calendar changes, and when it is switched on.
-        .onChange(of: model.events) { _, _ in read(days) }
+        // Again when the calendar is read again, after a change to any day of the week, and when it is switched on.
+        .onChange(of: model.calendarReads) { _, _ in read(days) }
         .onChange(of: calendarOn) { _, _ in read(days) }
     }
 
@@ -114,7 +122,7 @@ struct WeekBoardView: View {
     }
 
     private var title: String {
-        if offset == 0 { return "This week" }
+        if showsThisWeek { return "This week" }
         guard let first = days.first, let last = days.last else { return "Week" }
         let sameMonth = Calendar.current.isDate(first, equalTo: last, toGranularity: .month)
         let from = sameMonth ? first.formatted(.dateTime.day()) : first.formatted(.dateTime.day().month(.wide))
@@ -128,6 +136,8 @@ private struct WeekColumn: View {
     let day: WeekBoard.Day
     let past: Bool
     let isChosen: Bool
+    /// False while the calendar isn't read, when no day is called quiet.
+    let isRead: Bool
     let clashes: [Clash]
     let open: ((FamilyEvent) -> Void)?
     let choose: () -> Void
@@ -145,6 +155,7 @@ private struct WeekColumn: View {
                 OpensFromWeek(event: event, open: open) { WeekEventCard(event: event, day: day.date, clashes: clashes) }
             }
             WeekExtras(day: day, font: .caption)
+            if isRead, day.isEmpty { Text("Nothing on").font(.caption).foregroundStyle(Brand.inkMuted) }
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
