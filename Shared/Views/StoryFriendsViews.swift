@@ -169,7 +169,7 @@ struct StoryFriendCard: View {
                 Picker("Made by", selection: Binding(get: { friend.madeBy }, set: { child in
                     problem = model.changeStoryFriends { try $0.change(friend.id, now: Date()) { $0.madeBy = child } }
                 })) {
-                    Text("Nobody in particular").tag(FamilyProfile.ID?.none)
+                    Text("Nobody").tag(FamilyProfile.ID?.none)
                     ForEach(model.firstsChildren) { Text($0.name).tag(FamilyProfile.ID?.some($0.id)) }
                 }
                 if friend.madeBy != nil {
@@ -491,7 +491,7 @@ struct StoryFriendForm: View {
         Section {
             if !model.firstsChildren.isEmpty {
                 Picker("Made by", selection: Binding(get: { boxes.typed.madeBy }, set: { boxes.typed.madeBy = $0 })) {
-                    Text("Nobody in particular").tag(UUID?.none)
+                    Text("Nobody").tag(UUID?.none)
                     ForEach(model.firstsChildren) { Text($0.name).tag(UUID?.some($0.id)) }
                 }
             }

@@ -266,7 +266,7 @@ struct HomeStoryPage: View {
             Picker("This book belongs to", selection: Binding(get: { child?.id }, set: { id in
                 change(story, id.map { HomeStory.Named(child: $0, friend: story.named?.friend) })
             })) {
-                Text("Nobody in particular").tag(FamilyProfile.ID?.none)
+                Text("Nobody").tag(FamilyProfile.ID?.none)
                 ForEach(children) { Text($0.name).tag(FamilyProfile.ID?.some($0.id)) }
             }
             .accessibilityIdentifier("story-belongs")

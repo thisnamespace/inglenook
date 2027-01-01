@@ -12,6 +12,7 @@ final class AccessibilityAuditTests: XCTestCase {
     override func record(_ issue: XCTIssue) {
         var issue = issue
         issue.add(XCTAttachment(screenshot: XCUIScreen.main.screenshot()))
+        ScreenInWords.log(after: issue)
         super.record(issue)
     }
 
@@ -3315,6 +3316,8 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Dates in email, further down", "Look again", 50),
         // A name over its value, a line each, in a row 370 points wide.
         ("A deleted event, large text", "Calendar, Sam", 94),
+        // A name over its value, which wraps to two lines: three in a row 370 points wide.
+        ("A workout being done, large text", "Today, 3 sets of 8 to 12", 140),
         // One line beside a symbol: 558 points wide, 29 of them the symbol's, and the words need the other 529.
         ("Family, no invite", "iCloud needs you to sign in again.", 20),
         // Fields whose label for VoiceOver is longer than the words they show, "Name or code" and "A name or a code".

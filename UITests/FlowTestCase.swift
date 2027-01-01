@@ -21,6 +21,12 @@ class FlowTestCase: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// What was on screen goes in the log, for someone who can't open the report.
+    override func record(_ issue: XCTIssue) {
+        ScreenInWords.log(after: issue)
+        super.record(issue)
+    }
+
     // MARK: Launching
 
     /// - Parameters:
@@ -310,14 +316,18 @@ class FlowTestCase: XCTestCase {
         let day = app.buttons["day-\(daysFromNow)"].firstMatch
         // The strip is Monday to Sunday, so late in a week the day may be in the one after, a swipe away.
         let today = app.buttons["day-0"].firstMatch
-        if findAbove(today, swipes: 4), !day.exists, daysFromNow > 0 {
-            // Across the strip, as a finger goes. A swipe on the day alone is no wider than it, which turns no page.
-            let across = today.frame.midY / app.frame.height
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: across))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: across)))
-        }
+        if findAbove(today, swipes: 4), !day.exists, daysFromNow > 0 { showWeekAfter(from: today) }
         XCTAssertTrue(findAbove(day, swipes: 4), "The week strip has no day \(daysFromNow) from now.", file: file, line: line)
         day.tap()
+    }
+
+    /// Swipes the week strip on a week, as a finger goes: across the strip and not along one day, which late in the week is
+    /// at the screen's edge.
+    @MainActor
+    func showWeekAfter(from day: XCUIElement) {
+        let height = day.frame.midY / app.frame.height
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: height))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: height)))
     }
 
     /// Where a page's own bar ends, on an iPhone. A row with its middle above this gives its tap to the bar.

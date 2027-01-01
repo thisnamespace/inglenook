@@ -119,7 +119,7 @@ struct HomeStoryMaker: View {
                     typed.leaveOut = StoryWish.lines((child.flatMap { book.leaveOut[$0] } ?? []) + typedFirst)
                     typed.wish.friends.removeAll { id in book.friend(id).map { !book.mayBeIn($0, storyBy: child) } ?? true }
                 })) {
-                    Text("Nobody in particular").tag(FamilyProfile.ID?.none)
+                    Text("Nobody").tag(FamilyProfile.ID?.none)
                     ForEach(model.firstsChildren) { Text($0.name).tag(FamilyProfile.ID?.some($0.id)) }
                 }
             }

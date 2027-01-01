@@ -1419,7 +1419,7 @@ final class FlowTests: FlowTestCase {
 
         // A week on, by a swipe across the strip: seven more days, and a way back to today.
         let heading = app.staticTexts["week-stepper-title"].firstMatch, day = heading.label
-        app.buttons["day-1"].firstMatch.swipeLeft()
+        showWeekAfter(from: app.buttons["day-1"].firstMatch)
         XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
         XCTAssertNotEqual(heading.label, day, "A swipe left the heading as it was.")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier MATCHES 'day--?[0-9]+'")).count, 7, "The week on show doesn't have seven days.")
