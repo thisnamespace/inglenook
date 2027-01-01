@@ -41,6 +41,19 @@ public enum EverydayRequest {
         return parts.joined(separator: "\n\n")
     }
 
+    /// The most of the person's own words that the shield checks in one go, with room to spare.
+    static let ownWords = 22_000
+
+    /// Leaves out the oldest talk when it and a long question would be more than the shield can check, so a long paste
+    /// is still sent. A question too long by itself is left to the shield, which says so.
+    public static func fit(_ history: [ConversationTurn], alongside characters: Int) -> [ConversationTurn] {
+        var kept = history[...]
+        while !kept.isEmpty, characters + kept.reduce(0, { $0 + ($1.role == .user ? $1.text.count : 0) }) > ownWords {
+            kept = kept.dropFirst()
+        }
+        return Array(kept)
+    }
+
     /// The tool versions this model takes. Models before 4.6 take the earlier ones.
     static func isEarlier(_ model: String) -> Bool {
         let numbers = model.split(separator: "-").compactMap { $0.count <= 2 ? Int($0) : nil }
@@ -66,11 +79,12 @@ public enum EverydayRequest {
     ///   - searches: how many web searches it may run, and pages it may open. None means no tools at all.
     ///   - paused: what a reply that stopped with `pause_turn` had written, sent back as it came.
     public static func make(model: String, apiKey: String?, system: String, history: [ConversationTurn], question: String,
-                            searches: Int, paused: [[String: Any]]? = nil) throws -> URLRequest {
+                            searches: Int, paused: [[String: Any]]? = nil, files: [AskAttachment] = [], fileWords: [String] = []) throws -> URLRequest {
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !key.isEmpty else { throw BrainError.missingAPIKey }
         var turns = history.filter { !$0.text.isEmpty }.suffix(maxHistoryTurns)
         while turns.first?.role == .assistant { turns = turns.dropFirst() }
+<<<<<<< HEAD
         // The person's own messages in a row, such as one that got no answer and the next, go as one.
         var messages: [[String: Any]] = []
         for turn in turns + [ConversationTurn(role: .user, text: question)] {
@@ -80,6 +94,14 @@ public enum EverydayRequest {
             } else {
                 messages.append(["role": turn.role.rawValue, "content": turn.text])
             }
+=======
+        var messages: [[String: Any]] = turns.map { ["role": $0.role.rawValue, "content": $0.text] }
+        let attached = AskAttachments.blocks(files, words: fileWords)
+        if attached.isEmpty {
+            messages.append(["role": "user", "content": question])
+        } else {
+            messages.append(["role": "user", "content": attached + [["type": "text", "text": question]]])
+>>>>>>> origin/feat/chat-photos
         }
         if let paused { messages.append(["role": "assistant", "content": paused]) }
         var body: [String: Any] = ["model": model, "max_tokens": maxTokens, "stream": true, "system": system, "messages": messages]
@@ -133,8 +155,10 @@ public enum EverydayWords {
 
 extension WhatWasSent {
     /// An answer from the everyday lane.
-    public static func everyday(searched: [String], removed: [ShieldDetail] = [], isPrivate: Bool = false) -> WhatWasSent {
+    public static func everyday(searched: [String], removed: [ShieldDetail] = [], isPrivate: Bool = false,
+                                attached: String? = nil) -> WhatWasSent {
         var lines = ["Your question and the everyday talk before it went to Anthropic, at \(EverydayRequest.host). Nothing went from your calendar, reminders, lists or family."]
+        if let attached { lines.append("\(attached) went with it. Inglenook doesn't keep it.") }
         if let removed = ShieldDetail.sentence(removed) { lines.append("Swapped for labels before it went: \(removed).") }
         if !searched.isEmpty {
             lines.append(isPrivate ? "Claude searched the web for the words above. The Sent log doesn't keep them, as this is a private chat."
