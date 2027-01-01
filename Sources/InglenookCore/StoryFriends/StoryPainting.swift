@@ -27,7 +27,7 @@ public enum StoryPaintCompany: Sendable, CaseIterable {
     public var maker: String { switch self { case .gemini: "Google" } }
     public var host: String { switch self { case .gemini: "generativelanguage.googleapis.com" } }
     /// Keeps up to four characters the same from picture to picture, as many as a story may have.
-    public var paintModel: String { switch self { case .gemini: "gemini-3.1-flash-image" } }
+    public var paintModel: String { switch self { case .gemini: "gemini-nano-banana-2.1" } }
     public var lookModel: String { switch self { case .gemini: "gemini-3.5-flash-lite" } }
 
     /// The one way a picture or words for one are put in a request.
