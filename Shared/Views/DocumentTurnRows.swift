@@ -18,7 +18,7 @@ struct DocumentTurnRows: View {
                 Text(turn.document.title)
                     .font(.headline)
                 Text(turn.kind.name)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.inkMuted)
             }
         } icon: {
             Image(systemName: turn.kind.symbol)
