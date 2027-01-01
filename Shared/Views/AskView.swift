@@ -45,6 +45,7 @@ struct AskPage: View {
             }
         }
         .canBeTalkedTo(overAnotherScreen ? .over : .home)
+        .environment(\.isInConversation, true)
         .navigationTitle(title)
         // Over a private chat, whatever is under it: that it is one, who answers and the way out.
         .modifier(PrivateChatMark())
@@ -430,7 +431,7 @@ struct ConversationThread: View {
                 }
                 StopReadingButton()
                 AskBox(question: $question, typing: $typing,
-                       placeholder: model.exchanges.isEmpty ? "What's on this week?" : "Reply",
+                       placeholder: model.askSubject != nil ? "Ask about it" : model.exchanges.isEmpty ? "What's on this week?" : "Reply",
                        thinking: thinking, send: send) { words in
                     sendUnlessDistressed(words, spoken: true) { model.sayAloud(words) }
                 }
@@ -645,7 +646,7 @@ struct ConversationThread: View {
         guard let result = exchange.result else {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield || exchange.offersOwnKey)
         }
-        if model.helpTurn?.turn == exchange.id { return true }
+        if model.helpTurn?.turn == exchange.id || model.subjectNotTold(in: exchange) != nil { return true }
         if exchange.document != nil { return true }
         if result.pastShown != nil { return true }
         if let everyday = exchange.everyday, !everyday.sources.isEmpty || everyday.offersWebSearch { return true }
@@ -686,6 +687,7 @@ struct ConversationThread: View {
             if exchange.calendarCheck == nil { AskShortcutRow(question: exchange.question) }
             FreeTimeRow(exchange: exchange)
         }
+        AskAboutTurnRows(exchange: exchange, disabled: thinking)
         if let weather = exchange.weather { WeatherTurnRows(exchange: exchange, turn: weather, disabled: thinking) }
         if let web = exchange.web {
             // Results, or Yes and Skip while web search waits for an answer.

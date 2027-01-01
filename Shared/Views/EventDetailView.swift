@@ -87,7 +87,7 @@ struct EventDetailView: View {
                 // Find a time and Move are plain code (rule 12); both open the form, and the change
                 // is the user's own Save. Move shows once the event can be changed.
                 let fixesClash = clash != nil && (mayChange || !model.canWriteCalendar)
-                if mayChange || place != nil || fixesClash {
+                if mayChange || place != nil || fixesClash || model.offersAskAbout(.event) {
                     Section {
                         if mayChange {
                             Button("Edit") { form = EditorSeed(editing: event) }
@@ -106,6 +106,7 @@ struct EventDetailView: View {
                                     .accessibilityHint("Opens it with its time ready to change")
                             }
                         }
+                        AskAboutRow(subject: model.thisOne(event), goesBack: true)
                     }
                     .lookRows()
                 }

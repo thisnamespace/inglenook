@@ -268,26 +268,29 @@ extension AppModel {
         case .newConversation:
             // The question goes with the person into the new one, and isn't left in the old.
             let files = askFiles.files, held = askFiles.held
+            let about = exchanges.first { $0.id == id }?.subject
             drop(id)
             newConversation()
             // So do the picture or file it is about, which a new conversation otherwise clears.
             if held != nil { (askFiles.files, askFiles.held) = (files, held) }
-            await send(nil, turn)
+            await send(nil, turn, about: about)
         case .onDevice:
             guard case .question(let words, let feature, _, let handedOver, let pastedHere) = turn.waiting else { return }
+            let about = exchanges.first { $0.id == id }?.subject
             drop(id)
-            await say(words, feature: feature, using: .onDevice, spoken: turn.spoken, handedOver: handedOver, picksUp: false, pastedHere: pastedHere)
+            await say(words, feature: feature, using: .onDevice, spoken: turn.spoken, handedOver: handedOver, picksUp: false, pastedHere: pastedHere, about: about)
         }
     }
 
     /// Sends what waited, once.
-    private func send(_ id: Exchange.ID?, _ turn: CostTurn, agreed: Bool = true) async {
+    private func send(_ id: Exchange.ID?, _ turn: CostTurn, agreed: Bool = true, about: AskSubject? = nil) async {
+        let about = about ?? exchanges.first { $0.id == id }?.subject
         if let id { drop(id) }
         costs.agreedOnce = agreed
         defer { costs.agreedOnce = false }
         switch turn.waiting {
         case .question(let words, let feature, let brain, let handedOver, let pastedHere):
-            await say(words, feature: feature, using: brain, spoken: turn.spoken, handedOver: handedOver, picksUp: false, pastedHere: pastedHere)
+            await say(words, feature: feature, using: brain, spoken: turn.spoken, handedOver: handedOver, picksUp: false, pastedHere: pastedHere, about: about)
         case .search(let words, let cleaned, let kind, let ownWords):
             let exchange = Exchange(question: words, brain: brain(for: .ask))
             appendExchange(exchange)

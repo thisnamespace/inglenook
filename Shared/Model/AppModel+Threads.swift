@@ -62,9 +62,10 @@ extension AppModel {
     /// "Carry on with that one instead", tapped or said: the reply is asked again in the conversation it was meant for.
     func carryOnWithThatOne(spoken: Bool = false) async {
         guard let left = leftBehind, let id = left.id else { return }
+        let about = exchanges.first?.subject
         makeWay()
         openConversation(id)
-        await say(left.question, feature: left.feature, spoken: spoken, handedOver: left.handedOver, picksUp: false)
+        await say(left.question, feature: left.feature, spoken: spoken, handedOver: left.handedOver, picksUp: false, about: about)
     }
 
     // MARK: One long conversation, split

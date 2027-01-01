@@ -1521,6 +1521,7 @@ struct FactEditor: View {
                 FooterText("\(item.provenance). \(item.createdAt.formatted(date: .long, time: .omitted)).")
             }
             .lookRows()
+            AskAboutSection(subject: .fact(item, onlyMe: model.vault.onlyMe))
             Section {
                 DangerButton("Delete") {
                     model.update { $0.memory.removeAll { $0.id == item.id } }

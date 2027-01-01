@@ -691,6 +691,8 @@ struct DishEditor: View {
             MealWarningsSection(warnings: MealCheck.warnings(for: checked, in: model.meals, people: people),
                                 allergyMatters: MealCheck.allergyMatters(for: [checked], people: people))
 
+            if let saved { AskAboutSection(subject: model.thisOne(saved, at: slot, on: day)) }
+
             if saved != nil {
                 Section {
                     DangerButton("Take off the plan") {

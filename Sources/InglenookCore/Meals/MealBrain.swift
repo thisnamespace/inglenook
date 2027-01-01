@@ -19,8 +19,6 @@ public enum MealBrief {
     ///   `ContextGate` drops at Titles only.
     public static func items(_ book: MealBook, profiles: ProfileBook, level: CloudVisibility, now: Date, calendar: Calendar) -> [ContextItem] {
         guard level > .none else { return [] }
-        let labels = profiles.labels
-        let everyone = Set(profiles.people.map(\.id))
         // A cookery book's words are its writer's, so what a brain proposes after them waits for a tap (rule 4).
         let fromBooks = Set(book.recipes.filter { $0.source == .book }.map(\.id))
         var items: [ContextItem] = []
@@ -31,30 +29,42 @@ public enum MealBrief {
             for meal in book.plan.meals(on: day) {
                 for dish in meal.dishes {
                     number += 1
-                    // Labels, never names: the profiles item says which label is whom, if the brain may know.
-                    let eaters = dish.eaters.compactMap { labels.label(for: $0) }
-                    let whom = eaters.isEmpty ? "" : Set(dish.eaters) == everyone && everyone.count > 1
-                        ? ", for everyone" : ", for " + eaters.joined(separator: ", ")
-                    var title = "\(meal.slot.label): \(MealText.oneLine(dish.title))\(whom)"
-                    for swap in dish.swaps {
-                        let who = swap.eaters.compactMap { labels.label(for: $0) }.joined(separator: ", ")
-                        if !who.isEmpty { title += ". \(who) has \(MealText.oneLine(swap.title)) instead" }
-                    }
-                    items.append(ContextItem(id: "M\(number)", source: .meals, title: title, when: day,
-                                             fromOthers: dish.recipeID.map { fromBooks.contains($0) } ?? false))
+                    items.append(item(for: dish, at: meal.slot, on: day, id: "M\(number)", profiles: profiles, fromBooks: fromBooks))
                 }
             }
         }
         for (index, recipe) in book.recipesByTitle.prefix(maxRecipes).enumerated() {
-            var parts = ["Recipe: \(MealText.oneLine(recipe.title))", "serves \(recipe.serves)"]
-            if let minutes = recipe.minutes { parts.append("\(minutes) minutes") }
-            if !recipe.tags.isEmpty { parts.append(recipe.tags.joined(separator: ", ")) }
-            let ingredients = recipe.ingredients.map(\.line).joined(separator: "; ")
-            items.append(ContextItem(id: "R\(index + 1)", source: .meals, title: parts.joined(separator: ", "),
-                                     detail: level == .full && !ingredients.isEmpty ? "Ingredients: \(ingredients)" : nil,
-                                     fromOthers: fromBooks.contains(recipe.id)))
+            items.append(item(for: recipe, id: "R\(index + 1)", level: level))
         }
         return items
+    }
+
+    /// One dish on the plan, by its day, its meal and who it is for, as a label.
+    /// - Parameter fromBooks: the recipes read from a cookery book, whose words are its writer's.
+    static func item(for dish: Dish, at slot: MealSlot, on day: String, id: String, profiles: ProfileBook, fromBooks: Set<Recipe.ID>) -> ContextItem {
+        let labels = profiles.labels
+        let everyone = Set(profiles.people.map(\.id))
+        // Labels, never names: the profiles item says which label is whom, if the brain may know.
+        let eaters = dish.eaters.compactMap { labels.label(for: $0) }
+        let whom = eaters.isEmpty ? "" : Set(dish.eaters) == everyone && everyone.count > 1
+            ? ", for everyone" : ", for " + eaters.joined(separator: ", ")
+        var title = "\(slot.label): \(MealText.oneLine(dish.title))\(whom)"
+        for swap in dish.swaps {
+            let who = swap.eaters.compactMap { labels.label(for: $0) }.joined(separator: ", ")
+            if !who.isEmpty { title += ". \(who) has \(MealText.oneLine(swap.title)) instead" }
+        }
+        return ContextItem(id: id, source: .meals, title: title, when: day, fromOthers: dish.recipeID.map { fromBooks.contains($0) } ?? false)
+    }
+
+    /// One recipe: its name, and its ingredients in the detail, which `ContextGate` drops at Titles only.
+    static func item(for recipe: Recipe, id: String, level: CloudVisibility) -> ContextItem {
+        var parts = ["Recipe: \(MealText.oneLine(recipe.title))", "serves \(recipe.serves)"]
+        if let minutes = recipe.minutes { parts.append("\(minutes) minutes") }
+        if !recipe.tags.isEmpty { parts.append(recipe.tags.joined(separator: ", ")) }
+        let ingredients = recipe.ingredients.map(\.line).joined(separator: "; ")
+        return ContextItem(id: id, source: .meals, title: parts.joined(separator: ", "),
+                           detail: level == .full && !ingredients.isEmpty ? "Ingredients: \(ingredients)" : nil,
+                           fromOthers: recipe.source == .book)
     }
 }
 

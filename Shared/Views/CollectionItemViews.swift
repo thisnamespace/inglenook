@@ -263,6 +263,7 @@ struct CollectionItemView: View {
                 if item.state != .have { FooterText("Bought is only for you to see. It's never shared with the family.") }
             }
             .lookRows()
+            AskAboutSection(subject: .collectionItem(item, in: collection))
             Section {
                 ForEach(item.priceWords(), id: \.self) { Text($0).foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true) }
                 if let page = item.lastPrice?.address {

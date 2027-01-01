@@ -21,6 +21,7 @@ struct AskBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            AskAboutChip()
             AskFilesTray()
             TextField(placeholder, text: $question, axis: .vertical)
                 // Fewer lines at the accessibility sizes, where five took most of the screen and
