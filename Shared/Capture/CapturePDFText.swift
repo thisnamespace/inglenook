@@ -38,7 +38,7 @@ enum CapturePDFText {
     }
 
     /// The page as a PNG, 2,000 pixels on the long side, on white.
-    private static func render(_ page: PDFPage) -> Data? {
+    static func render(_ page: PDFPage) -> Data? {
         guard let ref = page.pageRef else { return nil }
         let box = ref.getBoxRect(.mediaBox)
         guard box.width > 0, box.height > 0 else { return nil }
