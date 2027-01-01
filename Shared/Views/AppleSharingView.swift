@@ -49,6 +49,7 @@ struct AppleSharingView: View {
             }
             .lookRows()
         }
+        .lookPage()
         .pushedTitle(AppleSharing.title)
         .onAppear {
             desk.isOpen = true
