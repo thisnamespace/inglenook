@@ -646,6 +646,7 @@ struct ConversationThread: View {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield || exchange.offersOwnKey)
         }
         if model.helpTurn?.turn == exchange.id { return true }
+        if result.pastShown != nil { return true }
         if let everyday = exchange.everyday, !everyday.sources.isEmpty || everyday.offersWebSearch { return true }
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
@@ -692,6 +693,7 @@ struct ConversationThread: View {
         if let firsts = exchange.firsts { FirstsTurnRows(turn: firsts) }
         if let nextWeek = exchange.nextWeek { NextWeekTurnRows(turn: nextWeek) }
         if let books = exchange.books { BooksTurnRows(turn: books) }
+        if let past = exchange.result?.pastShown { PastFoundRow(past: past) }
         if let stories = exchange.stories { StoryTurnRows(turn: stories) }
         if let ways = exchange.ways { WayTurnRows(turn: ways) }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }

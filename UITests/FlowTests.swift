@@ -1864,6 +1864,24 @@ final class FlowTests: FlowTestCase {
         snap("The old one in Past conversations")
     }
 
+    /// With Past conversations on, a question that looks back is answered with the conversation it came from, which opens.
+    @MainActor
+    func testAsksAboutAPastConversation() throws {
+        try launch(brain: .scripted, script: ["when do the bins": ["reply": "The bins go out on Tuesday."],
+                                              "decide about the bins": ["reply": "You settled on Tuesday."]])
+        turnOn("Past conversations", to: "Read only")
+        ask("When do the bins go out?", expecting: "The bins go out on Tuesday.")
+        type("Start a new conversation", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(answer("The bins go out on Tuesday.").waitForNonExistence(timeout: 5), "It didn't start a new one.")
+        ask("What did we decide about the bins?", expecting: "You settled on Tuesday.")
+        let from = app.buttons["past-from"].firstMatch
+        XCTAssertTrue(from.waitForExistence(timeout: 5) || find(from), "It doesn't say where the answer came from.")
+        snap("From an earlier conversation")
+        from.tap()
+        XCTAssertTrue(answer("The bins go out on Tuesday.").waitForExistence(timeout: 5), "The earlier conversation didn't open.")
+    }
+
     /// A conversation about to-dos, put back as after a lock, leaves Home on the day.
     @MainActor
     func testAKeptConversationLeavesHomeOnTheDay() throws {

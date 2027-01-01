@@ -112,6 +112,9 @@ final class AppModel {
         /// The events, reminders and facts the answer talks about, from what the brain was shown.
         /// Shown beneath it from Inglenook's own data, never from the brain's words.
         var mentions: [ContextItem] = []
+        /// The past conversations a question about what was said before was answered from (`PastSearch`). Nil for any
+        /// other question, and for a turn put back after a lock.
+        var pastShown: PastShown?
         /// Changes this answer proposed, which wait under it for Confirm or Skip.
         var proposed: [PendingAction.ID] = []
         /// What was said back before the question a yes answers (`SpokenYes`). Nil when only the tap will do.
@@ -2377,7 +2380,9 @@ final class AppModel {
         // Anything that isn't about the family goes to the everyday lane, which is told nothing of theirs and can propose
         // nothing, whichever AI answers (`AppModel+Everyday.swift`). Claude's own has the web as well.
         // One asked again, such as of another AI after a failure or of a stronger model, is in the lane it was in.
-        let mayBeEveryday = feature == .ask && !aboutHealth && !aboutBooks
+        // One about what was said before needs the family's lane and its fuller checks, whether or not the source is on.
+        let asksAboutPast = feature == .ask && !handedOver && PastSearch.isAbout(asked)
+        let mayBeEveryday = feature == .ask && !aboutHealth && !aboutBooks && !asksAboutPast
         if mayBeEveryday, answerWhatEverydaySent(asked, exchange: exchange.id, spoken: spoken) { return }
         let inEverydayLane = mayBeEveryday && isEverydayQuestion(asked, exchange: exchange.id, from: way, handedOver: handedOver, pastedHere: pastedHere)
         let isEveryday = inEverydayLane && hasClaudesEveryday(settings)
@@ -2770,6 +2775,8 @@ final class AppModel {
     }
 
     private func pickUpThread(for question: String) {
+        // The answer itself goes back to it, and opens it.
+        if vault.policy.allows(.read, on: .conversations), PastSearch.isAbout(question) { return }
         guard vault.conversations.picksUp, !staysHere(question),
               OwnAnswers.answer(question, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles, aloud: false) == nil else { return }
         pickedUp = vault.conversations.pickUps(question, names: vault.people + vault.profiles.people.map(\.name)).compactMap { match in
@@ -3069,6 +3076,8 @@ final class AppModel {
     }
 
     var pickedUp: [PickedUp] = []
+    /// Past conversations was offered as a source, which is once while Inglenook runs. In memory only.
+    @ObservationIgnored var saidPastIsOff = false
 
     /// The offer a "yes" would answer now (`AppModel+Offers.swift`). In memory only.
     var liveOffer: LiveOffer?
@@ -3158,11 +3167,13 @@ final class AppModel {
         // Asked again here of the brain that answers, whatever the caller said.
         let showsHealth = aboutHealth && kind == .onDevice
         let showsBooks = aboutBooks && vault.booksMayGo(to: kind)
+        // What was said before, for the person's own question in Ask and nobody else's: not Siri's, a Shortcut's or a skill's.
+        let past = isTurn && feature == .ask && typed && !isEveryday && !aboutHealth && !aboutBooks ? lookBack(for: question, brain: kind) : nil
         let all: [ContextItem]
         if showsBooks {
             all = BookBrief.items(vault.books, for: question, onDevice: kind == .onDevice, now: Date(), calendar: .current)
         } else {
-            all = showsHealth ? await movementContext() + read : read
+            all = showsHealth ? await movementContext() + read : read + (past?.found.items ?? [])
         }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
@@ -3175,7 +3186,7 @@ final class AppModel {
         // Apple's models take a set number of items: how many depends on the phone (OnDeviceBudget).
         // They are shared fairly between sources, the nearest of each first, every allergy always
         // goes, and long notes are cut (`ContextShare`).
-        let namedIDs = Set(named.map(\.id)).union(visible.filter { MovementBrief.sources.contains($0.source) || $0.source == .myBooks }.map(\.id))
+        let namedIDs = Set(named.map(\.id)).union(visible.filter { MovementBrief.sources.contains($0.source) || [.myBooks, .conversations].contains($0.source) }.map(\.id))
         if kind == .onDevice {
             visible = ContextShare.fit(visible, limit: OnDeviceBrain.contextItemLimit, keeping: namedIDs)
         }
@@ -3228,8 +3239,9 @@ final class AppModel {
         // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
                                      visitors: vault.visitors.people.map(\.name))
+        let showsPast = words.items.contains { $0.source == .conversations }
         let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil,
-                      showsBooks ? BookBrief.manner : nil, isEveryday ? EverydayHandBack.elsewhere : nil, isEveryday ? everyday?.note : nil,
+                      showsBooks ? BookBrief.manner : nil, showsPast ? PastSearch.manner : nil, isEveryday ? EverydayHandBack.elsewhere : nil, isEveryday ? everyday?.note : nil,
                       chat == nil ? nil : PrivateChatWords.manner, handsUp ? HandUp.note : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
         // Two of the person's own messages in a row, such as one that got no answer and this one, go as one.
@@ -3404,7 +3416,10 @@ final class AppModel {
         if isRepeat { result.reply += "\n\n" + SameAnswer.note }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
-        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && $0.source != .myBooks && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
+        result.mentions = reply.mentioned(in: visible.filter { ![.profiles, .myBooks, .conversations].contains($0.source) && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
+
+        result.pastShown = past?.keeping(visible, saidBefore: !history.isEmpty)
+        if result.pastShown?.isOff == true { saidPastIsOff = true }
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)

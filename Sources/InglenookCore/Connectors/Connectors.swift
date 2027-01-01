@@ -40,6 +40,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case fridgePhotos
     /// One person's own list of books and what they thought of them, for a question about it (30 Dec 2026).
     case myBooks
+    /// What was said in past conversations, for a question that goes back to one (1 Jan 2027).
+    case conversations
     /// Open Library, for a book's author, year, pages and series, by its ISBN or its title and author (30 Dec 2026).
     case bookDetails
     /// A picture or file the person attaches to an everyday question, sent to Claude on their own or the family's key
@@ -261,6 +263,14 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
             ownKeyMaxCloudVisibility: .full, maxAccess: .read),
         ConnectorManifest(
+            id: .conversations, name: "Past conversations",
+            reads: "What you asked before and the answers, only for a question that looks back, such as \"What did we decide about the holiday?\". Each AI sees only conversations you had with that AI. Apple's AI on this device may see them all. Never a private chat, one shared with the family, or anything from Apple Health",
+            writes: "Nothing. How long conversations are kept is in Settings, Privacy",
+            // Kept in the vault already, so no host. Only a brain on the user's own key may be given any, and only what it
+            // said itself (`PastSearch`, `ContextGate`). Mac apps, Private Cloud Compute, Ollama and the Claude app never are.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
+            ownKeyMaxCloudVisibility: .full, maxAccess: .read),
+        ConnectorManifest(
             id: .bookDetails, name: "Book details",
             reads: "Nothing of yours but the one book you tap Look up on: its ISBN, or its title and author if it has none. Never whether you've read it, your stars or what you thought",
             writes: "In the vault, with that book: the author, year, pages and series you choose to use",
@@ -476,6 +486,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         if id == .meals && visibility == .summary { return "Meal and recipe names, no ingredients" }
         if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
         if id == .myBooks && visibility == .summary { return "Titles and authors" }
+        if id == .conversations && visibility == .summary { return "Titles and days" }
         if id == .homeAbilities && visibility == .summary { return "Facts you kept, with labels for names" }
         return visibility.label
     }

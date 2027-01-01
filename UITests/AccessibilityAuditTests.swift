@@ -2554,6 +2554,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Who can see the books", seeded + ["-InglenookOpenSettings", "booksettings"], true),
             ("My books as a source", seeded + ["-InglenookOpenSettings", "mybooks"], true),
             ("Book details as a source", seeded + ["-InglenookOpenSettings", "bookdetails"], true),
+            ("Past conversations as a source", seeded + ["-InglenookOpenSettings", "conversations"], true),
             ("Known, with books", seeded + ["-InglenookOpenSettings", "knows"], true),
             ("My books, just begun", quiet + ["-InglenookOpenSettings", "books"], true),
             ("Books read, none", quiet + ["-InglenookOpenSettings", "bookshelf"], true),

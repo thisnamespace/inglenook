@@ -98,7 +98,8 @@ public enum ContextShare {
     /// Long notes and titles cut short. A profile with an allergy keeps its whole title.
     static func trimmed(_ item: ContextItem) -> ContextItem {
         var item = item
-        if let detail = item.detail { item.detail = cut(detail, to: detailLimit) }
+        // `PastSearch` has cut what was said before already, to fit a small window.
+        if let detail = item.detail, item.source != .conversations { item.detail = cut(detail, to: detailLimit) }
         if !holdsAllergy(item) { item.title = cut(item.title, to: titleLimit) }
         return item
     }

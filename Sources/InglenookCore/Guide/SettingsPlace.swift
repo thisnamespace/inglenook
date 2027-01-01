@@ -217,6 +217,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .fridgePhotos: "camera cupboard"
         case .askPictures: "camera photo pdf attach picture"
         case .myBooks, .bookDetails: "reading"
+        case .conversations: "history chats search look back earlier said"
         case .webSearch: "internet google look up online"
         case .ownDevices: "ipad mac sync"
         case .newStickers: "draw"
