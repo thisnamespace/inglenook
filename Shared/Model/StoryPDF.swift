@@ -1,4 +1,5 @@
 import CoreTransferable
+import CoreGraphics
 import Foundation
 import InglenookCore
 import UniformTypeIdentifiers
