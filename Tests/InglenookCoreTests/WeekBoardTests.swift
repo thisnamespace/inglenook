@@ -86,6 +86,66 @@ struct WeekBoardTests {
         #expect(Self.board([Self.event("Old", day: 1)], offset: -1).summary.isEmpty)
     }
 
+    /// London, with Sunday as its first weekday, which Calendar's Week takes no notice of.
+    static let london: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        calendar.firstWeekday = 1
+        return calendar
+    }()
+
+    static func inLondon(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0) -> Date {
+        london.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+    }
+
+    @Test func aWeekRunsOverTheEndOfAMonth() {
+        let week = WeekBoard.mondayWeek(of: Self.inLondon(2026, 9, 30, 12), calendar: Self.london)
+        #expect(week == [Self.inLondon(2026, 9, 28), Self.inLondon(2026, 9, 29), Self.inLondon(2026, 9, 30), Self.inLondon(2026, 10, 1),
+                         Self.inLondon(2026, 10, 2), Self.inLondon(2026, 10, 3), Self.inLondon(2026, 10, 4)])
+    }
+
+    @Test func aWeekRunsOverTheNewYear() {
+        // Thursday 31 December 2026: Monday 28 December to Sunday 3 January 2027.
+        let now = Self.inLondon(2026, 12, 31, 18)
+        let week = WeekBoard.mondayWeek(of: now, calendar: Self.london)
+        #expect(week.count == 7)
+        #expect(week.first == Self.inLondon(2026, 12, 28))
+        #expect(week.last == Self.inLondon(2027, 1, 3))
+        #expect(WeekBoard.mondayToSunday(of: now, calendar: Self.london)
+            == DateInterval(start: Self.inLondon(2026, 12, 28), end: Self.inLondon(2027, 1, 4)))
+    }
+
+    @Test func aSundayEndsTheWeekThatBeganOnTheMonday() {
+        let monday = Self.inLondon(2026, 12, 28)
+        for date in [Self.inLondon(2027, 1, 3), Self.inLondon(2027, 1, 3, 23), monday] {
+            #expect(WeekBoard.mondayToSunday(of: date, calendar: Self.london).start == monday)
+        }
+        // The next Monday begins the next week.
+        #expect(WeekBoard.mondayToSunday(of: Self.inLondon(2027, 1, 4), calendar: Self.london).start == Self.inLondon(2027, 1, 4))
+    }
+
+    @Test func aWeekTheClocksChangeInHasSevenDays() {
+        // Forward on Sunday 29 March 2026 and back on Sunday 25 October: an hour short, and an hour long.
+        for (month, monday, sunday, next, hours) in [(3, 23, 29, 30, 167), (10, 19, 25, 26, 169)] {
+            let date = Self.inLondon(2026, month, sunday, 12)
+            let interval = WeekBoard.mondayToSunday(of: date, calendar: Self.london)
+            #expect(interval.start == Self.inLondon(2026, month, monday))
+            #expect(interval.end == Self.inLondon(2026, month, next))
+            #expect(interval.duration == Double(hours) * 3600)
+            #expect(WeekBoard.mondayWeek(of: date, calendar: Self.london) == (monday...sunday).map { Self.inLondon(2026, month, $0) })
+        }
+    }
+
+    /// The same moment is Sunday in London and Monday in Auckland.
+    @Test func theTimeZoneSaysWhichWeekItIs() {
+        var auckland = Self.london
+        auckland.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        let moment = Self.inLondon(2027, 1, 3, 18)
+        #expect(WeekBoard.mondayToSunday(of: moment, calendar: Self.london).start == Self.inLondon(2026, 12, 28))
+        #expect(WeekBoard.mondayToSunday(of: moment, calendar: auckland).start
+            == auckland.date(from: DateComponents(year: 2027, month: 1, day: 4))!)
+    }
+
     /// The number beside the busiest day is the one the strip of days has, all-day events with it.
     @Test func theBusiestDayCountsAllThatIsOnIt() {
         let timed = ["Swimming", "Vet", "Call"].map { Self.event($0, day: 7) }
