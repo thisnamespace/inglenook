@@ -146,9 +146,12 @@ extension AppModel {
             var result = AskResult(reply: "")
             result.check = EverydaySendCheck(kinds: needed, goes: shielded?.words.question ?? words.question,
                                              earlierTurns: split.history, fileWords: split.words,
-                                             attached: AskAttachments.count(files), removed: shielded?.removed ?? [])
+                                             attached: AskAttachments.count(files), removed: shielded?.removed ?? [],
+                                             pictures: files.filter(\.isPicture).count)
             return EverydayAnswered(result: result)
         }
+        // The last look at what goes with it, whichever way it came here: what a yes covered doesn't count (`PictureRule`).
+        if let why = pictureStop(files) { throw PictureStopped(words: why) }
         words = shielded?.words ?? words
         words.history = split.history
         let labels = shielded?.restoring

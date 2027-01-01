@@ -64,4 +64,49 @@ extension FlowTests {
         XCTAssertFalse(text(containing: "I can't see any specs").exists, "Claude says nothing was shared.")
         snap("An earlier message that got no answer is still seen")
     }
+
+    private static let withAPicture = ["-InglenookSeedWebSearch", "-InglenookSeedEveryday", "-InglenookSeedAskPicture"]
+
+    /// A picture with a person in it, on a child's device (1 Jan 2027): it says why it can't go, and the only thing to do is
+    /// take it out. The picture is drawn, and what was found in it is invented (`AskPictureSeed`).
+    @MainActor
+    func testAChildsPictureWithAPersonStops() throws {
+        try launch(brain: .scripted, arguments: Self.withAPicture + ["person", "child"])
+        open("Ask")
+        let why = "There's a person in this picture, so it can't be sent."
+        XCTAssertTrue(app.descendants(matching: .any)["picture-stopped"].firstMatch.waitForExistence(timeout: 15), "It doesn't say why.")
+        XCTAssertTrue(text(containing: why).exists)
+        snap("A child's picture that can't go")
+        for way in ["Crop", "Crop it", "Send to Claude", "Don't send"] {
+            XCTAssertFalse(app.buttons[way].firstMatch.exists, "A child is offered \(way).")
+        }
+        app.navigationBars.buttons["Take it out"].firstMatch.tap()
+        XCTAssertTrue(text(containing: why).waitForNonExistence(timeout: 5), "The picture is still there.")
+        XCTAssertFalse(app.buttons["ask-send"].firstMatch.isEnabled, "There is something left to send.")
+    }
+
+    /// An adult is told of a person and a page before either goes. Don't send keeps the picture by the box, and only
+    /// the tap sends it.
+    @MainActor
+    func testAnAdultIsToldWhatWasFound() throws {
+        try launch(brain: .scripted, arguments: Self.withAPicture + ["both"])
+        open("Ask")
+        XCTAssertTrue(text(containing: "You'll be asked before it goes to Claude.").waitForExistence(timeout: 15), "Nothing is said beside the box.")
+        let send = app.buttons["ask-send"].firstMatch, told = app.descendants(matching: .any)["picture-check"].firstMatch
+        send.tap()
+        let agree = app.buttons["Agree and send"].firstMatch
+        if agree.waitForExistence(timeout: 5) { agree.tap() }
+        XCTAssertTrue(told.waitForExistence(timeout: 15), "It went without being asked about.")
+        XCTAssertTrue(told.label.contains("There's a person and a page of writing in this picture."), told.label)
+        XCTAssertTrue(told.label.contains("api.anthropic.com") && told.label.contains("can't be called back"), told.label)
+        snap("What was found in a picture")
+        app.navigationBars.buttons["Don't send"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "OK, not sent.").waitForExistence(timeout: 5), "It doesn't say that nothing went.")
+
+        send.tap()
+        XCTAssertTrue(told.waitForExistence(timeout: 15), "The second time it wasn't asked about.")
+        XCTAssertTrue(find(app.buttons["picture-check-send"].firstMatch), "There is no way to send it.")
+        app.buttons["picture-check-send"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "It is an invented drawing of a blue square.").waitForExistence(timeout: 15), "The tap didn't send it.")
+    }
 }

@@ -5,13 +5,26 @@ import PDFKit
 // Pictures and files in an everyday question (Michael, 31 Dec 2026). Each is read and checked on this device as it is
 // added, and nothing goes until Send or the spoken question itself. A face, a page of writing or a file waits for a yes
 // first, as other high-risk questions do (`EverydayRisk`). They go to Claude's everyday lane, which is told nothing of
-// the family's, with no web search. See `AskAttachment`.
+// the family's, with no web search. What may go by what was found in it is `PictureRule`'s. See `AskAttachment`.
 extension AppModel {
     /// Pictures and files go to Claude only, on their own key or the family's.
     var picturesGoToClaude: Bool { picturesMayGo(to: brain(for: .ask)) }
 
     private func picturesMayGo(to settings: BrainSettings) -> Bool {
         settings.kind == .claude && (vault.brainKey(for: .claude) != nil || vault.asksBeforeFamilyKey(.claude))
+    }
+
+    /// Nobody has said this is an adult's device, so no picture with anything found in it goes, and no file.
+    var picturesAreAChilds: Bool { !vault.isAnAdultsPhone }
+
+    /// Why pictures have nowhere to go. A child is never sent to buy a key.
+    var noClaudeWords: String { picturesAreAChilds ? PictureRule.needsGrownUp : AskAttachments.notClaude }
+
+    /// Why these can't go, as things stand now, or nil when they can go or only want a yes.
+    func pictureStop(_ files: [AskAttachment]) -> String? {
+        let isChild = picturesAreAChilds
+        guard case .stops = PictureRule.standing(files, isChild: isChild) else { return nil }
+        return files.lazy.compactMap { PictureRule.stopWords($0, isChild: isChild) }.first ?? AskAttachmentStop.notChecked.words
     }
 
     /// Whether one may be added now. Says why not where the switch is on and the family's key hasn't been agreed to yet.
@@ -36,6 +49,7 @@ extension AppModel {
             return
         }
         let desk = askFiles, turn = desk.turn
+        desk.isAChilds = { [weak self] in self?.picturesAreAChilds ?? true }
         desk.busy += 1
         defer { if turn == desk.turn { desk.busy -= 1 } }
         guard let whole = await FoodPhotoOnDevice.redraw(photo), let made = await lookedAt(whole, crop: .whole) else {
@@ -62,30 +76,43 @@ extension AppModel {
         desk.files[index].attachment = made.attachment
         desk.files[index].shown = made.shown
         desk.files[index].isSent = false
+        desk.approval.forget(id)
         desk.waiting = nil
+    }
+
+    /// Crop it, from the question that waits: the words go back in the box, and the new picture is looked at afresh.
+    func cropBeforeSending(_ id: UUID, to crop: CropBox) {
+        changeBeforeSending()
+        Task { await cropAskPicture(id, to: crop) }
     }
 
     private func lookedAt(_ whole: FoodPhotoOnDevice.Drawn, crop: CropBox,
                           id: UUID = UUID()) async -> (attachment: AskAttachment, shown: FoodPhotoOnDevice.Drawn)? {
         guard let made = await FoodPhotoOnDevice.picture(from: whole, crop: crop) else { return nil }
-        let findings = await findings(of: made.clean)
-        let looked = AskAttachments.looked(at: made.clean, findings: findings)
-        let attachment = AskAttachment(id: id, content: .picture(made.clean), hasPerson: looked.hasPerson, hasPage: looked.hasPage, stop: looked.stop)
+        let findings = await findings(of: made.clean, cropped: crop != .whole)
+        let attachment = AskAttachment(id: id, content: .picture(made.clean), found: AskAttachments.looked(at: made.clean, findings: findings).found)
         return (attachment, made.shown)
     }
 
-    private func findings(of picture: CleanPicture) async -> FoodPhotoFindings {
+    private func findings(of picture: CleanPicture, cropped: Bool = false) async -> FoodPhotoFindings {
         #if DEBUG
-        // An invented picture, so there is nothing to find.
-        if isUITest { return FoodPhotoFindings(picture: picture.id, faces: 0, people: 0, document: 0, codes: [], text: []) }
+        // An invented picture, so there is nothing to find but what the test asks for.
+        if isUITest { return AskPictureSeed.findings(picture, cropped: cropped) }
         #endif
         return await FoodPhotoOnDevice.check(picture)
     }
 
     /// A PDF or a text file, read on this device.
     func addAskFile(_ data: Data, name: String) async {
-        guard state == .unlocked, mayAddAskFile() else { return }
+        guard state == .unlocked else { return }
         let desk = askFiles, turn = desk.turn
+        // However it came: chosen, dropped or pasted.
+        guard !picturesAreAChilds else {
+            desk.note = PictureRule.noFiles
+            return
+        }
+        guard mayAddAskFile() else { return }
+        desk.isAChilds = { [weak self] in self?.picturesAreAChilds ?? true }
         if let refusal = AskAttachments.refusesFile(with: desk.attachments) {
             desk.note = refusal
             return
@@ -136,19 +163,16 @@ extension AppModel {
         // A scan: each page is drawn again and checked as a photo is. One that can't be stops the whole file.
         let turn = askFiles.turn
         var clean: [CleanPicture] = []
-        var hasPerson = false
-        var stop: AskAttachmentStop?
+        var found: Set<PictureFound> = []
         for page in 0..<count {
             guard turn == askFiles.turn, let drawn = await document.drawn(page), let whole = await FoodPhotoOnDevice.redraw(drawn),
                   let made = await FoodPhotoOnDevice.picture(from: whole, crop: .whole) else {
                 return .failure(FileProblem(words: AskAttachments.unreadable))
             }
-            let looked = AskAttachments.looked(at: made.clean, findings: await findings(of: made.clean))
+            found.formUnion(AskAttachments.looked(at: made.clean, findings: await findings(of: made.clean)).found)
             clean.append(made.clean)
-            hasPerson = hasPerson || looked.hasPerson
-            stop = stop ?? looked.stop
         }
-        return .success(AskAttachment(content: .scan(clean), hasPerson: hasPerson, stop: stop))
+        return .success(AskAttachment(content: .scan(clean), found: found))
     }
 
     // MARK: Sending
@@ -215,13 +239,30 @@ extension AppModel {
         return waiting.check
     }
 
-    /// Send to Claude: the card's tap, or a plain yes. It covers that question.
+    /// What a picture's own sheet is about, or nil when none is wanted: on a child's device the picture that can't go, and
+    /// for an adult what was found in the pictures of a question that waits.
+    var pictureSheet: AskPictureSheet? {
+        let desk = askFiles
+        if picturesAreAChilds {
+            guard desk.busy == 0, let file = desk.files.first(where: { PictureRule.stopWords($0.attachment, isChild: true) != nil }) else { return nil }
+            return .stopped(file.id)
+        }
+        guard let waiting = desk.waiting, waiting.turn == exchanges.last?.id, !waiting.check.pictureFound.isEmpty else { return nil }
+        return .asks(waiting.turn)
+    }
+
+    /// Send to Claude: the card's tap, or a plain yes where nothing but words goes. It covers that question.
     func sendAfterYes(spoken: Bool = false) async {
         guard let waiting = askFiles.waiting, waiting.turn == exchanges.last?.id else { return }
         askFiles.waiting = nil
         let files = askFiles.attachments.filter { waiting.files.contains($0.id) }
         guard files.count == waiting.files.count else {
             askFiles.note = AskAttachments.goneSince
+            return
+        }
+        // Asked again now: the profile, or what was found, may have changed since the card was put up.
+        if case .stops = PictureRule.standing(files, isChild: picturesAreAChilds) {
+            endWaiting(waiting, saying: pictureStop(files) ?? AskAttachmentStop.notChecked.words)
             return
         }
         askFiles.approval.yes(waiting.check.kinds, question: waiting.question, files: files)
@@ -232,7 +273,11 @@ extension AppModel {
     func dontSend() {
         guard let waiting = askFiles.waiting else { return }
         askFiles.waiting = nil
-        var result = AskResult(reply: AskAttachments.notSent)
+        endWaiting(waiting, saying: AskAttachments.notSent)
+    }
+
+    private func endWaiting(_ waiting: AskFilesDesk.Waiting, saying words: String) {
+        var result = AskResult(reply: words)
         result.staysHere = true
         editExchange(waiting.turn) {
             $0.result = result
@@ -249,7 +294,8 @@ extension AppModel {
         askDraftPasted = waiting.handedOver
     }
 
-    /// A plain yes or no to a question that waits, in this person's own voice. One yes sends that question.
+    /// A plain yes or no to a question that waits, in this person's own voice. One yes sends that question, but never a
+    /// picture, which takes a tap: someone else in the room can say yes.
     private func answerSendYes(_ said: String) async -> Bool {
         let desk = askFiles
         guard let waiting = desk.waiting else { return false }
@@ -258,7 +304,9 @@ extension AppModel {
             // Said something else, or too late: only the card's tap will do now.
             return false
         }
-        if yes {
+        if yes, desk.attachments.contains(where: { waiting.files.contains($0.id) && $0.holdsPictures }) {
+            AnswerSpeaker.shared.speak(PictureRule.tapOnly, voice: vault.voice, plainly: true)
+        } else if yes {
             await sendAfterYes(spoken: true)
         } else {
             dontSend()
@@ -284,7 +332,7 @@ extension AppModel {
         appendExchange(exchange)
         guard picturesMayGo(to: settings), vault.isOn(.askPictures), !desk.isStopped else {
             let why = picturesMayGo(to: settings) ? desk.stopWords ?? (vault.asksBeforeFamilyKey(.claude) ? AskAttachments.agreeFirst : AskAttachmentStop.notChecked.words)
-                : AskAttachments.notClaude
+                : noClaudeWords
             answer(exchange.id, reply: why, web: nil, plainly: true)
             return
         }
@@ -371,7 +419,7 @@ extension AppModel {
     func filesToAskAgain(_ exchange: Exchange, of brain: BrainSettings?) -> [AskAttachment]? {
         guard exchange.attached != nil else { return [] }
         guard picturesMayGo(to: brain ?? self.brain(for: .ask)) else {
-            askFiles.note = AskAttachments.notClaude
+            askFiles.note = noClaudeWords
             return nil
         }
         guard let files = filesAgain(for: exchange) else {

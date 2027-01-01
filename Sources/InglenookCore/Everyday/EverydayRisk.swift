@@ -31,8 +31,8 @@ public enum EverydayRisk {
             case .password: "This looks like it has a password or sign-in in it"
             case .pasted: "This looks like a pasted letter or document"
             case .file: "This has a file with it"
-            case .face: "There is a face or a person in the picture"
-            case .page: "The picture is of a page of writing"
+            case .face: PictureRule.title([.person])
+            case .page: PictureRule.title([.page])
             }
         }
     }
@@ -239,6 +239,9 @@ public struct EverydayApproval: Sendable, Equatable {
         if !question.isEmpty { questions.insert(question) }
         files.formUnion(going.map(\.id))
     }
+
+    /// Cropped, so it is a new picture, and a yes to the one before doesn't cover it.
+    public mutating func forget(_ file: UUID) { files.remove(file) }
 }
 
 /// The card under a question that waits for a yes.
@@ -256,9 +259,11 @@ public struct EverydaySendCheck: Sendable, Equatable {
     public var attached: String
     /// The kinds of detail swapped for labels.
     public var removed: [ShieldDetail]
+    /// How many pictures go, for the words.
+    public var pictures: Int
 
     public init(kinds: Set<EverydayRisk.Kind>, goes: String, earlier: Int = 0, earlierTurns: [ConversationTurn] = [], fileWords: [String] = [],
-                attached: String = "", removed: [ShieldDetail] = []) {
+                attached: String = "", removed: [ShieldDetail] = [], pictures: Int = 1) {
         self.kinds = kinds
         self.goes = goes
         self.earlier = max(earlier, earlierTurns.count)
@@ -266,6 +271,7 @@ public struct EverydaySendCheck: Sendable, Equatable {
         self.fileWords = fileWords
         self.attached = attached
         self.removed = removed
+        self.pictures = pictures
     }
 
     public static let send = "Send to Claude"
@@ -273,7 +279,17 @@ public struct EverydaySendCheck: Sendable, Equatable {
     public static let change = "Change it"
     public static let showAll = "Show everything that goes"
 
-    public var reason: String { EverydayRisk.reason(kinds) + "." }
+    /// What was found in the pictures, which are looked at before the tap. Empty when it waits for its words alone.
+    public var pictureFound: [PictureFound] {
+        [kinds.contains(.face) ? .person : nil, kinds.contains(.page) ? .page : nil].compactMap { $0 }
+    }
+
+    /// Why it asks, with everything found in a picture named.
+    public var reason: String {
+        let words = kinds.subtracting([.face, .page])
+        return [words.isEmpty ? nil : EverydayRisk.reason(words) + ".",
+                pictureFound.isEmpty ? nil : PictureRule.title(pictureFound, several: pictures > 1) + "."].compactMap { $0 }.joined(separator: " ")
+    }
 
     /// What goes with it, besides the words shown.
     public var alsoGoes: String? {
@@ -283,10 +299,10 @@ public struct EverydaySendCheck: Sendable, Equatable {
         return parts.isEmpty ? nil : "With it: " + parts.joined(separator: " and ") + "."
     }
 
-    /// Said under the question, and out loud. A face or a page is named. For words, it says they were looked through.
+    /// Said under the question, and out loud. What a picture has in it is `PictureRule`'s to say. For words, it says they
+    /// were looked through.
     public var asks: String {
-        if kinds.contains(.face) { return AskAttachments.personLine + " Send it to Claude?" }
-        if kinds.contains(.page) { return "This picture is of a page of writing. Send it to Claude?" }
+        if !pictureFound.isEmpty { return PictureRule.asks(pictureFound, several: pictures > 1) }
         let taken = removed.isEmpty ? "" : " I've taken out the private details I found."
         return "This looks personal." + taken + " Send it to Claude?"
     }

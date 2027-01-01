@@ -49,11 +49,19 @@ final class AskFilesDesk {
 
     var attachments: [AskAttachment] { files.map(\.attachment) }
 
+    /// Whether this device is a child's, asked each time so that a profile changed since counts. Set as something is added,
+    /// and a child's until then.
+    @ObservationIgnored var isAChilds: @MainActor () -> Bool = { true }
+
     /// Something hasn't been checked or can't go as it is.
-    var isStopped: Bool { busy > 0 || files.contains { $0.attachment.stop != nil } }
+    var isStopped: Bool { stopWords != nil }
 
     /// Why they can't go as they are, or nil when they can.
-    var stopWords: String? { busy > 0 ? AskAttachments.stillChecking : files.lazy.compactMap(\.attachment.stopWords).first }
+    var stopWords: String? {
+        guard busy == 0 else { return AskAttachments.stillChecking }
+        let isChild = isAChilds()
+        return files.lazy.compactMap { PictureRule.stopWords($0.attachment, isChild: isChild) }.first
+    }
 
     var hasUnsent: Bool { files.contains { !$0.isSent } }
 
@@ -77,5 +85,19 @@ final class AskFilesDesk {
         waiting = nil
         approval = EverydayApproval()
         held = nil
+    }
+}
+
+/// A sheet of a picture's own, over whatever is in front (`AskPictureSheets`).
+enum AskPictureSheet: Identifiable, Equatable {
+    /// An adult, told what was found, by the turn that waits.
+    case asks(UUID)
+    /// A child's picture that can't go, by the picture.
+    case stopped(UUID)
+
+    var id: UUID {
+        switch self {
+        case .asks(let id), .stopped(let id): id
+        }
     }
 }

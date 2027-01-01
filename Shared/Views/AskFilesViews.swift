@@ -5,8 +5,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Pictures and files by the box: the + menu's ways to add one, what is waiting shown small above the words with a cross,
-// the screen that says where they go the first time, and the card under a question that waits for a yes
-// (`AppModel+AskFiles.swift`).
+// the screen that says where they go the first time, what was found in a picture before it goes (`PictureRule`), and the
+// card under a question that waits for a yes (`AppModel+AskFiles.swift`).
 
 /// What can be picked, from the menu.
 enum AskPick: Int, Identifiable {
@@ -49,6 +49,11 @@ struct AskPickers: ViewModifier {
             .onChange(of: pick) { _, wanted in
                 guard let wanted else { return }
                 pick = nil
+                // A file is a page of writing, so a child's device takes none.
+                if wanted == .file, model.picturesAreAChilds {
+                    model.askFiles.note = PictureRule.noFiles
+                    return
+                }
                 if model.vault.policy.allows(.read, on: .askPictures), model.picturesGoToClaude { open(wanted) } else { intro = wanted }
             }
             .sheet(item: $intro) { wanted in
@@ -102,6 +107,9 @@ struct AskPickers: ViewModifier {
                 .ignoresSafeArea()
             }
             #endif
+            #if DEBUG
+            .task { await AskPictureSeed.open(in: model) }
+            #endif
     }
 
     private func open(_ wanted: AskPick) {
@@ -132,7 +140,9 @@ private struct AskPicturesIntro: View {
                         .accessibilityIdentifier("ask-pictures-switch")
                     AddressRow("Goes to", address: EverydayRequest.host)
                 } footer: {
-                    FooterText("A photo, PDF or text file you attach goes to Claude, made by Anthropic, when you send your question. It asks first about a face, a page of writing or a file. Inglenook never keeps it, and nothing of your family's goes with it.")
+                    FooterText(model.picturesAreAChilds
+                        ? PictureRule.childIntro + " A picture goes to Claude, made by Anthropic, when you send your question. Inglenook never keeps it, and nothing of your family's goes with it."
+                        : "A photo, PDF or text file you attach goes to Claude, made by Anthropic, when you send your question. It asks first about a face, a page of writing or a file. Inglenook never keeps it, and nothing of your family's goes with it.")
                 }
                 .lookRows()
                 if model.vault.policy.allows(.read, on: .askPictures) {
@@ -140,6 +150,8 @@ private struct AskPicturesIntro: View {
                         if model.picturesGoToClaude {
                             Button("Continue", action: carryOn)
                                 .accessibilityIdentifier("ask-pictures-continue")
+                        } else if model.picturesAreAChilds {
+                            Text(PictureRule.needsGrownUp)
                         } else {
                             Text(AskAttachments.notClaude)
                             NavigationLink("Choose Claude or add a key") { BrainSettingsView() }
@@ -191,15 +203,24 @@ struct AskFilesTray: View {
                         .foregroundStyle(Color.primary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                // Crop beside what it is for: one that can't go, or one with a person in it.
-                if let file = desk.files.first(where: { !$0.isSent && ($0.attachment.stop != nil || $0.attachment.hasPerson) }), let whole = file.whole {
+                if model.picturesAreAChilds {
+                    // The only thing to do with one that can't go.
+                    if let file = desk.files.first(where: { PictureRule.stopWords($0.attachment, isChild: true) != nil }) {
+                        Button(PictureRule.takeItOut) { desk.remove(file.id) }
+                            .font(.footnote)
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("ask-take-out")
+                    }
+                } else if let file = desk.files.first(where: { !$0.isSent && !$0.attachment.found.isEmpty }), let whole = file.whole {
+                    // Crop beside what it is for: one that can't go, or one with a person or a page in it.
                     Button("Crop", systemImage: "crop") { cropping = Cropping(id: file.id, whole: whole) }
                         .font(.footnote)
                         .buttonStyle(.borderless)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("ask-crop")
                 }
-                if !model.picturesGoToClaude, !desk.files.isEmpty {
+                if !model.picturesGoToClaude, !model.picturesAreAChilds, !desk.files.isEmpty {
                     NavigationLink("Choose Claude or add a key") { BrainSettingsView() }
                         .font(.footnote)
                         .frame(minHeight: 44)
@@ -222,9 +243,14 @@ struct AskFilesTray: View {
         let desk = model.askFiles
         var lines: [String] = []
         if let note = desk.note { lines.append(note) }
-        if let stop = desk.files.lazy.compactMap(\.attachment.stopWords).first { lines.append(stop) }
-        if desk.files.contains(where: { !$0.isSent && $0.attachment.hasPerson }) { lines.append(AskAttachments.personLine) }
-        if !model.picturesGoToClaude, !desk.files.isEmpty { lines.append(AskAttachments.notClaude) }
+        let isChild = model.picturesAreAChilds
+        if let stop = desk.files.lazy.compactMap({ PictureRule.stopWords($0.attachment, isChild: isChild) }).first { lines.append(stop) }
+        for file in desk.files where !file.isSent {
+            guard case .asks(let found) = PictureRule.standing(file.attachment.found, isChild: isChild) else { continue }
+            let note = PictureRule.note(found, isPicture: file.attachment.isPicture)
+            if !lines.contains(note) { lines.append(note) }
+        }
+        if !model.picturesGoToClaude, !desk.files.isEmpty { lines.append(model.noClaudeWords) }
         if !desk.files.isEmpty, !desk.hasUnsent { lines.append("Goes again with a follow-up.") }
         return lines
     }
@@ -281,17 +307,30 @@ struct EverydayCheckRows: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("send-check")
-        if !check.earlierTurns.isEmpty || !check.fileWords.isEmpty || !files.isEmpty {
-            DisclosureGroup(EverydaySendCheck.showAll) { everything }
-                .accessibilityIdentifier("send-check-all")
-        }
+        EverydayGoes(check: check)
         Button(EverydaySendCheck.send) { model.answering { await model.sendAfterYes() } }
         Button(EverydaySendCheck.dontSend) { model.dontSend() }
         Button(EverydaySendCheck.change) { model.changeBeforeSending() }
     }
+}
+
+/// Everything that goes with a question that waits, to open and read.
+private struct EverydayGoes: View {
+    @Environment(AppModel.self) private var model
+    let check: EverydaySendCheck
+    /// The pictures are on the screen already.
+    var withoutPictures = false
+
+    var body: some View {
+        if !check.earlierTurns.isEmpty || !check.fileWords.isEmpty || !files.isEmpty {
+            DisclosureGroup(EverydaySendCheck.showAll) { everything }
+                .accessibilityIdentifier(withoutPictures ? "picture-check-all" : "send-check-all")
+        }
+    }
 
     /// The pictures that would go: each one, or each page of a scan.
     private var files: [CleanPicture] {
+        guard !withoutPictures else { return [] }
         let going = model.askFiles.waiting?.files ?? []
         return model.askFiles.attachments.filter { going.contains($0.id) }.flatMap { file -> [CleanPicture] in
             switch file.content {
@@ -331,6 +370,160 @@ struct EverydayCheckRows: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// What was found in a picture, before anything goes. An adult may leave it, crop it or send it. A child may only take it out.
+private struct AskPictureSheets: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// False while another screen is in front, so one picture never opens two.
+    let isInFront: Bool
+    @State private var shown: AskPictureSheet?
+
+    private var wanted: AskPictureSheet? { isInFront ? model.pictureSheet : nil }
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: wanted) {
+                if shown != wanted { shown = nil }
+                guard let wanted, shown == nil else { return }
+                // Once the picker or the sheet that asks for consent has gone, so that this one isn't refused.
+                do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+                shown = wanted
+            }
+            .sheet(item: Binding(get: { shown }, set: { if $0 == nil { left() } })) { sheet in
+                switch sheet {
+                case .asks: PictureCheckSheet()
+                case .stopped(let id): PictureStoppedSheet(id: id)
+                }
+            }
+    }
+
+    /// Swiped away: an adult's question isn't sent, and a child's picture is taken out. Only what this sheet was about.
+    private func left() {
+        switch shown {
+        case .asks(let turn): if model.askFiles.waiting?.turn == turn { model.dontSend() }
+        case .stopped(let id): model.askFiles.remove(id)
+        case nil: break
+        }
+        shown = nil
+    }
+}
+
+extension View {
+    /// Shows what was found in a picture. `isInFront` is false while another screen covers this one.
+    func askPictureSheets(when isInFront: Bool) -> some View { modifier(AskPictureSheets(isInFront: isInFront)) }
+}
+
+/// An adult's: what was found, the very pictures, and the tap that sends them.
+private struct PictureCheckSheet: View {
+    @Environment(AppModel.self) private var model
+    /// Held, so the words don't go as the sheet does.
+    @State private var check: EverydaySendCheck?
+    @State private var pictures: [AskFilesDesk.File] = []
+    @State private var cropping: AskFilesDesk.File?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let check {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(check.reason).font(.headline)
+                            Text(PictureRule.consequence(check.pictureFound, several: check.pictures > 1))
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("picture-check")
+                    }
+                    .lookRows()
+                    ForEach(Array(pictures.enumerated()), id: \.element.id) { index, file in
+                        Section {
+                            if case .picture(let picture) = file.attachment.content {
+                                CleanPictureView(picture: picture)
+                                    .frame(maxWidth: .infinity, maxHeight: 260)
+                                    .accessibilityLabel(pictures.count == 1 ? "The picture" : "Picture \(index + 1) of \(pictures.count)")
+                            }
+                            if file.whole != nil, !file.attachment.found.isEmpty {
+                                Button(pictures.count == 1 ? PictureRule.crop : "Crop picture \(index + 1)") { cropping = file }
+                                    .accessibilityIdentifier("picture-check-crop-\(index + 1)")
+                            }
+                        }
+                        .lookRows()
+                    }
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Your question").font(.footnote.weight(.semibold))
+                            Text(check.goes)
+                            if let also = check.alsoGoes { Text(also).font(.footnote) }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        EverydayGoes(check: check, withoutPictures: true)
+                        Button(EverydaySendCheck.send) { model.answering { await model.sendAfterYes() } }
+                            .accessibilityIdentifier("picture-check-send")
+                    }
+                    .lookRows()
+                }
+            }
+            .lookPage()
+            .navigationTitle("Before it goes")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .wayOut(.answer(EverydaySendCheck.dontSend)) { model.dontSend() }
+        }
+        .onAppear {
+            guard check == nil, let waiting = model.askFiles.waiting else { return }
+            check = waiting.check
+            pictures = model.askFiles.files.filter { waiting.files.contains($0.id) && $0.attachment.isPicture }
+        }
+        .sheet(item: $cropping) { file in
+            FoodPhotoCropView(whole: file.whole, hint: "Drag the corners so only what should go is left.") { model.cropBeforeSending(file.id, to: $0) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 520)
+        #else
+        .presentationDetents([.large])
+        #endif
+    }
+}
+
+/// A child's: why it can't go and what to do instead. Its one button takes the picture out.
+private struct PictureStoppedSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let id: UUID
+    /// Held, so the words don't go as the sheet does.
+    @State private var words = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(words)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("picture-stopped")
+                }
+                .lookRows()
+            }
+            .lookPage()
+            .navigationTitle("Not this one")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .wayOut(.answer(PictureRule.takeItOut)) { model.askFiles.remove(id) }
+        }
+        .onAppear {
+            guard words.isEmpty, let file = model.askFiles.files.first(where: { $0.id == id }) else { return }
+            words = PictureRule.stopWords(file.attachment, isChild: true) ?? ""
+        }
+        #if os(macOS)
+        .frame(minWidth: 400, minHeight: 260)
+        #else
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .solidSheet()
+        #endif
     }
 }
 

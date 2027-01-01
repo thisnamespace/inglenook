@@ -206,7 +206,48 @@ struct AskAttachmentTests {
         #expect(!checked.hasPage)
     }
 
-    private static func looked(codes: [String] = [], text: [String] = []) -> (stop: AskAttachmentStop?, hasPerson: Bool, hasPage: Bool) {
+    /// Each look on its own: with any one of them missing, nothing is known of the picture and it stops, for anyone.
+    @Test(arguments: ["faces", "people", "document", "codes", "text"])
+    func oneCheckMissingStops(_ missing: String) {
+        let clean = FoodPhotoTests.clean()
+        var findings = FoodPhotoFindings(picture: clean.id, faces: 1, people: 0, document: 0, codes: [], text: [])
+        switch missing {
+        case "faces": findings.faces = nil
+        case "people": findings.people = nil
+        case "document": findings.document = nil
+        case "codes": findings.codes = nil
+        default: findings.text = nil
+        }
+        let looked = AskAttachments.looked(at: clean, findings: findings)
+        #expect(looked.stop == .notChecked && looked.found == [.notChecked])
+        #expect(PictureRule.standing(looked.found, isChild: false) == .stops([.notChecked]))
+    }
+
+    /// The findings of a picture as it was don't count for it once it is cropped.
+    @Test func anotherPicturesFindingsStop() {
+        let before = FoodPhotoTests.clean()
+        let findings = FoodPhotoFindings(picture: "another", faces: 0, people: 0, document: 0, codes: [], text: [])
+        #expect(AskAttachments.looked(at: before, findings: findings).found == [.notChecked])
+        var approval = EverydayApproval()
+        let photo = picture(person: true)
+        approval.yes([.face], files: [photo])
+        approval.forget(photo.id)
+        #expect(approval.needed([.face], files: [photo]) == [.face])
+    }
+
+    @Test func whatWasFoundIsKeptWithThePicture() {
+        #expect(Self.looked().found == [])
+        #expect(Self.looked(text: ["Dear Juno", String(repeating: "the meeting has moved ", count: 12)]).found == [.page])
+        #expect(Self.looked(codes: ["otpauth://totp/Example?secret=ABC"]).found == [.code])
+        #expect(Self.looked(text: ["CVV", "123"]).found == [.secret])
+        // A secret beats a code, and both are known.
+        let both = Self.looked(codes: [""], text: ["CVV", "123"])
+        #expect(both.stop == .secret && both.found == [.secret, .code])
+        // A product's own barcode is nothing.
+        #expect(Self.looked(codes: ["5000159407236"]).found == [])
+    }
+
+    private static func looked(codes: [String] = [], text: [String] = []) -> (stop: AskAttachmentStop?, hasPerson: Bool, hasPage: Bool, found: Set<PictureFound>) {
         let clean = FoodPhotoTests.clean()
         return AskAttachments.looked(at: clean, findings: FoodPhotoFindings(picture: clean.id, faces: 0, people: 0, document: 0, codes: codes, text: text))
     }
@@ -359,6 +400,29 @@ struct AskFilesWiringTests {
             #expect(try #require(model.range(of: reader)).lowerBound < goes, "\(reader)")
         }
         #expect(goes < (try #require(model.range(of: "answerShopping(asked"))).lowerBound)
+    }
+
+    /// A card put up before the profile changed, or before a crop, can't let a picture by: the rule is asked as it goes.
+    @Test func theRuleIsAskedAgainJustBeforeTheSend() throws {
+        let files = try source("Shared/Model/AppModel+AskFiles.swift")
+        let send = try #require(OutsideClearingSourceTests.body(of: "func sendAfterYes(", in: files))
+        let asked = try #require(send.range(of: "PictureRule.standing(")), approved = try #require(send.range(of: "approval.yes("))
+        #expect(asked.lowerBound < approved.lowerBound)
+        let everyday = try source("Shared/Model/AppModel+Everyday.swift")
+        let stop = try #require(everyday.range(of: "if let why = pictureStop(files) { throw")), make = try #require(everyday.range(of: "EverydayRequest.make("))
+        #expect(stop.lowerBound < make.lowerBound)
+        #expect(files.contains("var picturesAreAChilds: Bool { !vault.isAnAdultsPhone }"))
+        #expect(!files.contains("costAsker"), "It takes someone nobody has said is an adult for one")
+    }
+
+    @Test func aPictureTakesATapAndAChildsDeviceTakesNoFile() throws {
+        let files = try source("Shared/Model/AppModel+AskFiles.swift")
+        let yes = try #require(OutsideClearingSourceTests.body(of: "func answerSendYes(", in: files))
+        let pictures = try #require(yes.range(of: "if yes, desk.attachments.contains(where: { waiting.files.contains($0.id) && $0.holdsPictures }) {"))
+        #expect(pictures.lowerBound < (try #require(yes.range(of: "sendAfterYes("))).lowerBound)
+        let add = try #require(OutsideClearingSourceTests.body(of: "func addAskFile(", in: files))
+        #expect(try #require(add.range(of: "guard !picturesAreAChilds")).lowerBound < (try #require(add.range(of: "readAskFile("))).lowerBound)
+        #expect(try source("Shared/Views/AskFilesViews.swift").contains("if wanted == .file, model.picturesAreAChilds {"))
     }
 
     @Test func askingAgainSendsTheSameFilesOrNothing() throws {
