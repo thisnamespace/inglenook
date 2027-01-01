@@ -286,8 +286,17 @@ final class FlowTests: FlowTestCase {
             snap("A day chosen in the week")
         }
         let control = app.segmentedControls.firstMatch, top = control.exists ? control.frame.minY : 0
-        app.buttons["Next week"].firstMatch.tap()
-        XCTAssertFalse(app.staticTexts["This week"].exists)
+        app.buttons["Week after"].firstMatch.tap()
+        XCTAssertNotEqual(app.staticTexts["week-stepper-title"].firstMatch.label, "This week")
+        // One tap back to this week, then the week before, and on to the week after again.
+        let thisWeek = app.buttons["week-this"].firstMatch
+        XCTAssertTrue(thisWeek.waitForExistence(timeout: 5), "Another week has no way back to this week.")
+        thisWeek.tap()
+        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5), "This week didn't come back.")
+        app.buttons["Week before"].firstMatch.tap()
+        XCTAssertTrue(thisWeek.waitForExistence(timeout: 5), "The week before isn't on show.")
+        thisWeek.tap()
+        app.buttons["Week after"].firstMatch.tap()
         // The day picked in one is the day in the other two, with one way back to today, and the control doesn't move.
         let back = app.buttons["today.back"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5), "Another week has no way back to today.")
