@@ -157,3 +157,16 @@ struct FakePhone {
         await FamilySync.run(&replica, over: client, now: date)
     }
 }
+
+extension FamilyReplica {
+    /// These bytes as this phone would send them: signed by it, and sealed with the family's key.
+    func planted(_ bytes: Data, named name: String, with key: FamilyKey? = nil) throws -> FamilyCloudRecord {
+        let signed = try FamilySignedRecord(bytes, named: name, by: deviceKey(), deviceID: deviceID).encoded
+        guard let key = key ?? currentKey else { throw FamilyCryptoError.badKey }
+        return FamilyCloudRecord(name: name, type: .item, payload: try key.seal(signed, recordName: name, recordType: Self.itemType))
+    }
+
+    func planted(_ record: FamilyRecord, with key: FamilyKey? = nil) throws -> FamilyCloudRecord {
+        try planted(record.encoded(), named: record.name, with: key)
+    }
+}

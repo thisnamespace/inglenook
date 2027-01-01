@@ -109,7 +109,7 @@ struct FamilyStoredTests {
         let key = try #require(family.sam.replica.currentKey)
         let box = try #require(await family.cloud.records[fact.recordName]?.record.payload)
         let plain = try key.open(box, recordName: fact.recordName, recordType: FamilyReplica.itemType)
-        let sealed = try #require(try JSONSerialization.jsonObject(with: plain) as? [String: Any])
+        let sealed = try #require(try JSONSerialization.jsonObject(with: FamilySignedRecord(reading: plain).record) as? [String: Any])
         #expect(Set(sealed.keys) == ["v", "kind", "name", "counter", "device"])
         #expect(sealed["name"] as? String == fact.recordName)
 

@@ -494,10 +494,9 @@ struct FamilyJoiningTests {
 
     @Test func anItemFromANewerVersionIsSkippedWithANoteAndKept() async throws {
         var family = try await Self.family()
-        let key = try #require(family.sam.replica.currentKey)
         let newer = Data(#"{"v":2,"kind":"skill","counter":1,"device":"00000000-0000-0000-0000-000000000001","deleted":false}"#.utf8)
         let name = "skill.0001"
-        await family.cloud.plant(FamilyCloudRecord(name: name, type: .item, payload: try key.seal(newer, recordName: name, recordType: "Item")))
+        await family.cloud.plant(try family.sam.replica.planted(newer, named: name))
         await family.alex.sync()
         #expect(family.alex.replica.updateNote == FamilySync.updateNote)
         #expect(family.alex.replica.members.count == 4)
