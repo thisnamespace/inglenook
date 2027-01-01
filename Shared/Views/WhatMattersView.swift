@@ -6,11 +6,21 @@ import SwiftUI
 // device only, and listed in What Inglenook knows (rule 6). Everyday and Family keep their own order.
 
 struct WhatMattersView: View {
+    var body: some View {
+        List { WhatMattersSections { EmptyView() } }
+            .pushedTitle("What matters most")
+            .lookPage()
+    }
+}
+
+/// What is picked, something of the page's own, then the rest to pick from. The set-up asks with the same.
+struct WhatMattersSections<Between: View>: View {
     @Environment(AppModel.self) private var model
+    @ViewBuilder let between: Between
 
     var body: some View {
         let picks = model.vault.homeLayout.picks, isFull = picks.count >= HomeLayout.mostPicks
-        List {
+        Group {
             Section {
                 if picks.isEmpty {
                     Text("Nothing picked yet").foregroundStyle(Brand.inkMuted)
@@ -25,6 +35,7 @@ struct WhatMattersView: View {
                 FooterText(isFull ? "That's all three. Tap one to take it out." : "Pick up to three. They come after your day, in the order you pick them.")
             }
             .lookRows()
+            between
             ForEach(PlaceGroup.allCases) { group in
                 let places = group.places.filter { $0.isOffered(by: model) && !picks.contains($0) }
                 if !places.isEmpty {
@@ -37,8 +48,6 @@ struct WhatMattersView: View {
                 }
             }
         }
-        .pushedTitle("What matters most")
-        .lookPage()
     }
 
     private func row(_ place: FeaturePlace, number: Int?, isOn: Bool, isFull: Bool) -> some View {

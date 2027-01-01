@@ -332,6 +332,7 @@ struct HelpSettingsView: View {
 
     var body: some View {
         Form {
+            ShowAroundHelpSection()
             Section {
                 HowThisWorksLink("Finding things", paragraphs: Self.findingThings)
                 #if os(iOS)

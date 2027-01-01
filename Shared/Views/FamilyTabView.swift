@@ -328,8 +328,10 @@ extension FeaturePlace {
         }
     }
 
-    /// The feature itself, on whichever pages it was opened from.
-    @MainActor @ViewBuilder var page: some View {
+    /// The feature itself, on whichever pages it was opened from. The first time, it says what it is.
+    @MainActor var page: some View { bare.explainsItself(self) }
+
+    @MainActor @ViewBuilder private var bare: some View {
         switch self {
         case .toDo: ToDoView()
         case .shopping: GroceryListView()

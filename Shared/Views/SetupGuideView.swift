@@ -474,9 +474,9 @@ struct SetupGuideView: View {
 
     private var endWords: String {
         switch guide {
-        case .healthPlan: "It's in Health, Health plan. Change any of it there, or run this again with Help me choose."
-        case .eatingWell: "Plan some meals and the week fills in. Change any of it in Health, \(TrackingSettingsView.title)."
-        case .workouts: "Your first workout is in Health, Home workouts. Change any of it there, or run this again with Help me choose."
+        case .healthPlan: "It's in Everyday, Health plan. Change any of it there, or run this again with Help me choose."
+        case .eatingWell: "Plan some meals and the week fills in. Change any of it in Everyday, Food tracking, \(TrackingSettingsView.title)."
+        case .workouts: "Your first workout is in Everyday, Home workouts. Change any of it there, or run this again with Help me choose."
         }
     }
 }

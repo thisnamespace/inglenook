@@ -125,6 +125,8 @@ extension EnvironmentValues {
     @Entry var homeTaps = 0
     /// Opens You, from your face: what only changes things for you.
     @Entry var openYou = OpenYouAction(window: nil)
+    /// Starts the tour, over this window's tabs.
+    @Entry var startTour = StartTourAction(window: nil)
 }
 
 /// Switches a window's tab. It holds the window's own `WindowTab`, compared by identity, rather
@@ -158,6 +160,15 @@ struct OpenYouAction {
     }
 }
 
+/// Starts the tour. It holds the window for the reason `OpenTabAction` does.
+struct StartTourAction {
+    fileprivate let window: WindowTab?
+
+    @MainActor func callAsFunction() {
+        window?.tour = .home
+    }
+}
+
 /// The tab one window shows. Each window has its own, so two windows on a Mac or an iPad can
 /// show different tabs.
 @MainActor
@@ -176,6 +187,8 @@ final class WindowTab {
     private(set) var stops: [AppTab: PlaceStop] = [:]
     private(set) var visits: [AppTab: Int] = [:]
     var showsYou = false
+    /// Where the tour is, while it is on.
+    var tour: TourStop?
 
     /// - Parameter start: test mode only, where "-InglenookOpenTab" asked to begin.
     init(_ selected: AppTab, start: StartingPlace? = nil) {
@@ -450,6 +463,8 @@ private struct WindowTabs: View {
         .environment(\.openTab, OpenTabAction(window: window))
         .environment(\.homeTaps, window.homeTaps)
         .environment(\.openYou, OpenYouAction(window: window))
+        .environment(\.startTour, StartTourAction(window: window))
+        .overlay(alignment: .bottom) { TourCard(stop: Bindable(window).tour) { window.show(AppTab($0)) } }
     }
 
     var body: some View {

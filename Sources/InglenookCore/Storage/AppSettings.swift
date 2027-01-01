@@ -87,6 +87,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var watch: WatchChoices = .standard
     /// How much a yes in words may do. A choice, and nothing about the family.
     public var spokenYes: SpokenYesLevel = .standard
+    /// The features that have said what they are, as they were first opened, by name. Settings, Help clears it.
+    public var explained: Set<String> = []
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -100,7 +102,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen, watch, spokenYes }
+    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen, watch, spokenYes, explained }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -119,6 +121,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         toDoGrouping = (try? c.decodeIfPresent(ToDoGrouping.self, forKey: .toDoGrouping)) ?? .dueDate
         answered = (try? c.decodeIfPresent(Set<String>.self, forKey: .answered)) ?? []
         outsideHintAt = try? c.decodeIfPresent(Date.self, forKey: .outsideHintAt)
+        explained = (try? c.decodeIfPresent(Set<String>.self, forKey: .explained)) ?? []
         // A look this build doesn't have is the standard one.
         look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? .standard
         appearance = (try? c.decodeIfPresent(LookAppearance.self, forKey: .appearance)) ?? .automatic

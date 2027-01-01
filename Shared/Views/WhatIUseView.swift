@@ -11,6 +11,16 @@ struct WhatIUseView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var nothingTicked = false
     @State private var choice = ConnectionChoice()
+    /// What Inglenook is has been read, on a first run.
+    @State private var hasMet = false
+    @State private var guide: SetupGuide?
+    @Environment(\.startTour) private var startTour
+
+    /// The first time through, and not someone changing what they chose.
+    private var isFirstRun: Bool { !model.vault.app.setupHidden }
+    private var isMeeting: Bool {
+        isFirstRun && !hasMet && page == .choose && model.vault.whatIUse.chosen == nil && model.vault.whatIUse.ticks.isEmpty
+    }
 
     private var page: WhatIUse.Page { model.vault.whatIUse.page(model.vault.policy) }
 
@@ -22,7 +32,8 @@ struct WhatIUseView: View {
                     ConnectProgressSection(progress: progress)
                 } else {
                     switch page {
-                    case .choose: choosing
+                    case .choose: if isMeeting { meeting } else { choosing }
+                    case .matters: matters
                     case .connect: connecting
                     case .done: finished
                     }
@@ -32,7 +43,7 @@ struct WhatIUseView: View {
                 switchOn(model.vault.whatIUse.toList(model.vault.policy))
             }
             // A new list for each page, so it opens at the top.
-            .id(model.connecting.progress == nil ? Self.name(page) : "asking")
+            .id(model.connecting.progress != nil ? "asking" : isMeeting ? "meet" : Self.name(page))
             .lookPage()
             .navigationTitle(model.vault.app.setupHidden ? "Change what I use" : "Setting up")
             #if os(iOS)
@@ -67,6 +78,7 @@ struct WhatIUseView: View {
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 600)
         #endif
+        .setupGuide($guide)
         .onAppear {
             guard model.vault.whatIUse.stage == nil else { return }
             #if DEBUG
@@ -91,8 +103,64 @@ struct WhatIUseView: View {
     private static func name(_ page: WhatIUse.Page) -> String {
         switch page {
         case .choose: "choose"
+        case .matters: "matters"
         case .connect: "connect"
         case .done: "done"
+        }
+    }
+
+    // MARK: What this is
+
+    @ViewBuilder private var meeting: some View {
+        Section {
+            UseHeading("A hand with family life", detail: "Inglenook keeps your days, lists, meals and the house in one place, and helps when you ask.")
+        }
+        .listRowBackground(Color.clear)
+        .lookRows()
+        Section {
+            fact("It stays yours", "There is no Inglenook server. What you put in is encrypted on your own devices.", "lock")
+            fact("You decide", "You choose what it may read and what it may do, and you can change your mind at any time.", "switch.2")
+            fact("It works without AI", "Lists, meals, reminders and the calendar all do. AI is there if you'd like it.", "sparkles")
+        }
+        .lookRows()
+        Section {
+            MainButton("Get started") { hasMet = true }.accessibilityIdentifier("use-start")
+        } footer: {
+            FooterText("It takes a few minutes. You can skip any of it and come back.")
+        }
+        .listRowBackground(Color.clear)
+        .lookRows()
+    }
+
+    private func fact(_ title: String, _ line: String, _ symbol: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.semibold).foregroundStyle(Color.primary)
+                Text(line).foregroundStyle(Brand.inkMuted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Brand.tileInk).accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: What matters most
+
+    @ViewBuilder private var matters: some View {
+        Section {
+            UseHeading("What matters most to you?", detail: "Pick up to three. They come first on Home, and you can change them at any time.")
+        }
+        .listRowBackground(Color.clear)
+        .lookRows()
+        WhatMattersSections {
+            // Above the long list, so it is never a hunt.
+            Section {
+                MainButton(model.vault.homeLayout.picks.isEmpty ? "Skip this" : "Continue") { model.update { $0.whatIUse.passWhatMatters() } }
+                    .accessibilityIdentifier("use-matters-next")
+            }
+            .listRowBackground(Color.clear)
+            .lookRows()
         }
     }
 
@@ -133,7 +201,8 @@ struct WhatIUseView: View {
             nothingTicked = true
             return AccessibilityNotification.Announcement("Tick at least one, or tap Skip").post()
         }
-        model.update { $0.confirmWhatIUse() }
+        let asks = isFirstRun && model.vault.whatIUse.chosen == nil
+        model.update { $0.confirmWhatIUse(asksWhatMatters: asks) }
     }
 
     // MARK: What it may use
@@ -193,6 +262,7 @@ struct WhatIUseView: View {
         FoundPeopleSection()
         family
         if model.connecting.outcome != nil { ConnectNeedsSection() }
+        if isFirstRun { next }
         Section {
             MainButton("Done") {
                 model.finishWhatIUse()
@@ -201,6 +271,31 @@ struct WhatIUseView: View {
             .accessibilityIdentifier("use-done")
         }
         .listRowBackground(Color.clear)
+        .lookRows()
+    }
+
+    /// On a first run: one thing to set up now, who answers, and the tour. All of it is there later too.
+    @ViewBuilder private var next: some View {
+        if let one = model.vault.homeLayout.picks.first(where: { model.guide(for: $0) != nil }) {
+            Section {
+                Button("Set up \(one.title)") { guide = model.guide(for: one) }.accessibilityIdentifier("use-set-up-one")
+            } footer: {
+                FooterText("A few questions, and it is ready to use.")
+            }
+            .lookRows()
+        }
+        Section {
+            NavigationLink { BrainSettingsView() } label: { ValueRow("Who answers you", value: model.vault.brain.kind.name) }
+                .accessibilityIdentifier("use-ai")
+            Button("Show me around") {
+                model.finishWhatIUse()
+                dismiss()
+                startTour()
+            }
+            .accessibilityIdentifier("use-tour")
+        } footer: {
+            FooterText("The tour is six short stops. It is in Settings, Help whenever you want it.")
+        }
         .lookRows()
     }
 

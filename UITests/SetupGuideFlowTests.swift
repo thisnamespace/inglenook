@@ -38,3 +38,32 @@ extension FlowTests {
         XCTAssertTrue(find(text(containing: "That's set up")), "It wasn't set up.")
     }
 }
+
+/// Being shown round (1 Jan 2027).
+extension FlowTests {
+    @MainActor
+    func testTheTourGoesRoundTheTabs() throws {
+        try launch(arguments: ["-InglenookOpenSettings", "help"])
+        reach(app.buttons["help-tour"].firstMatch)
+        let next = app.buttons["tour-next"].firstMatch
+        for title in ["Home", "Calendar", "Everyday", "Family", "Settings", "Ask for anything"] {
+            XCTAssertTrue(text(containing: title).waitForExistence(timeout: 5), "The tour has no \(title).")
+            snap("The tour, \(title)")
+            XCTAssertTrue(next.isHittable, "Next is out of reach at \(title).")
+            next.tap()
+        }
+        XCTAssertTrue(next.waitForNonExistence(timeout: 5), "The tour doesn't end.")
+    }
+
+    @MainActor
+    func testAPartSaysWhatItIsOnce() throws {
+        try launch(arguments: ["-InglenookExplain", "-InglenookOpenTab", "Bills and renewals"])
+        XCTAssertTrue(text(containing: "How it works").waitForExistence(timeout: 8), "It doesn't say what it is.")
+        snap("What a part is, the first time")
+        reach(app.buttons["first-look"].firstMatch)
+        openFront("Everyday")
+        reach(app.buttons["place-bills"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 5))
+        XCTAssertFalse(text(containing: "How it works").waitForExistence(timeout: 2), "It says it again.")
+    }
+}

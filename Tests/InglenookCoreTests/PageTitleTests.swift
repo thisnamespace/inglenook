@@ -39,6 +39,8 @@ struct PageTitleTests {
     @Test func everyPageInTheSearchIsCalledWhatItsRowSays() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Shared/Views"])
         let source = try OutsideClearingSourceTests.source("Shared/Views/FamilyTabView.swift")
+            // A feature's page is this, with what it says of itself the first time.
+            .replacingOccurrences(of: "private var bare: some View {", with: "var page: some View {")
         let parts = source.components(separatedBy: "@ViewBuilder var page: some View {")
         try #require(parts.count == 3, "The two lists of pages have moved: read them where they are now")
         let family = Self.pages(in: parts[1].components(separatedBy: "\n    }\n").first ?? "")

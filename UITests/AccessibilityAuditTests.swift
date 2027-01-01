@@ -4095,12 +4095,21 @@ final class AccessibilityAuditTests: XCTestCase {
             app.launchArguments = ["-InglenookUITestMode", "-InglenookHomeCalm", "day", "-InglenookShowSetup", "-InglenookShowWelcome"]
                 + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
             app.launch()
+            XCTAssertTrue(app.buttons["use-start"].firstMatch.waitForExistence(timeout: 8), "The first run doesn't say what Inglenook is.")
+            settle(app)
+            try auditAtLargeText(app, "What Inglenook is" + suffix, into: &findings)
+            tapWhenVisible(app.buttons["use-start"].firstMatch, in: app, reach: 20)
             let days = app.buttons["use-days"].firstMatch
             XCTAssertTrue(days.waitForExistence(timeout: 8), "The first run doesn't ask what you want a hand with.")
             settle(app)
             try auditAtLargeText(app, "The short set-up" + suffix, into: &findings)
             tapWhenVisible(days, in: app)
             tapWhenVisible(app.buttons["use-continue"].firstMatch, in: app, reach: 20)
+            let on = app.buttons["use-matters-next"].firstMatch
+            XCTAssertTrue(on.waitForExistence(timeout: 5), "It doesn't ask what matters most.")
+            settle(app)
+            try auditAtLargeText(app, "What matters most, on a first run" + suffix, into: &findings)
+            tapWhenVisible(on, in: app, reach: 20)
             let notNow = app.buttons["use-not-now"].firstMatch
             XCTAssertTrue(notNow.waitForExistence(timeout: 5), "It doesn't ask for calendars.")
             settle(app)
