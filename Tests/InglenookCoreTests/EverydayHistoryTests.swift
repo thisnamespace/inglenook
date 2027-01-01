@@ -307,10 +307,29 @@ struct ShieldSmallerPartsTests {
         }
     }
 
+    @Test func onePieceItCannotReadIsReadByTheSentence() async throws {
+        let bad = "The red cagoule is by the door and the wellies are on the step."
+        let words = CloudWords(question: bad + " " + String(repeating: "Is there a path by the river? ", count: 8), questionTyped: true)
+        #expect(words.question.count <= CloudShield.smallPartLength)
+        _ = try await CloudShield(names: nil).clean(words, model: { part in
+            guard part.count <= CloudShield.smallestPartLength else { throw TooMuch() }
+            return ShieldModelResult(found: [])
+        })
+        // Still refused by itself, nothing goes.
+        await #expect(throws: CloudShieldStop.modelFailed) {
+            _ = try await CloudShield(names: nil).clean(words, model: { part in
+                guard !part.contains("cagoule") else { throw TooMuch() }
+                return ShieldModelResult(found: [])
+            })
+        }
+    }
+
     @Test func itSaysWhatToDo() {
         let said = CloudShieldStop.modelFailed.localizedDescription
         #expect(said.contains("nothing was sent"))
         #expect(said.contains("shorter messages"))
-        #expect(!said.contains("Change them a little"))
+        #expect(said.contains("What is taken out"))
+        // The same words are read the same way, so trying again is no use.
+        #expect(!said.contains("once more"))
     }
 }

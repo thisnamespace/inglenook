@@ -220,7 +220,7 @@ extension AppModel {
         let desk = workoutDesk, words = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let question = desk.question, !desk.isWorking else { return nil }
         if let stop = WorkoutAsk.stops(words) { return stop.errorDescription }
-        desk.answers.append(WorkoutAsk.Answer(question: question.text, answer: words))
+        desk.answers.append(WorkoutAsk.Answer(question: question.text, answer: words, isPicked: question.choices.contains(words)))
         desk.question = nil
         askForWorkouts()
         return nil
@@ -286,7 +286,7 @@ extension AppModel {
         // One sheet has to be gone before another can open.
         if asked { try await Task.sleep(for: .milliseconds(450)) }
         // The family's names go as labels. What was shown is what goes, word for word.
-        let clean = try await vault.storyShield.clean(CloudWords(question: ask.words), model: shieldStep)
+        let clean = try await vault.storyShield.clean(CloudWords(question: ask.words, theirs: ask.typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         guard await workoutDesk.show(clean.words.question, recipient: chosen.kind.noun) else { throw CancellationError() }
         guard stillOpen(mark) else { throw LockedMeanwhile() }

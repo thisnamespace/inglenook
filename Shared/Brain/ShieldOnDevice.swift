@@ -121,10 +121,20 @@ enum ShieldOnDevice {
         if #available(iOS 26.0, macOS 26.0, *) {
             // A new session each time, so nothing from one search is in the next.
             let session = OnDeviceModel.session(instructions: instructions)
-            // Greedy, so the same search is always cleaned the same way.
-            let response = try await session.respond(to: prompt + text, generating: GuidedShield.self,
-                                                     options: GenerationOptions(sampling: .greedy))
-            return ShieldModelResult(found: response.content.found)
+            do {
+                // Greedy, so the same search is always cleaned the same way.
+                let response = try await session.respond(to: prompt + text, generating: GuidedShield.self,
+                                                         options: GenerationOptions(sampling: .greedy))
+                return ShieldModelResult(found: response.content.found)
+            } catch {
+                try Task.checkCancellation()
+                // Apple stops the form for ordinary words too, and would stop the same words every time. The same model is
+                // asked for a plain list, and a list that can't be read is a check that failed.
+                let reader = OnDeviceModel.reader(instructions: instructions + "\n" + ShieldPlainRead.howToAnswer)
+                let reply = try await reader.respond(to: prompt + text, options: GenerationOptions(sampling: .greedy)).content
+                guard let result = ShieldPlainRead.found(in: reply, of: text) else { throw error }
+                return result
+            }
         }
         #endif
         throw BrainError.unreadableResponse(OnDeviceStatus.deviceNotEligible.message)

@@ -16,7 +16,9 @@ public struct WorkoutAsk: Sendable, Equatable {
     public struct Answer: Sendable, Equatable {
         public let question: String
         public let answer: String
-        public init(question: String, answer: String) { self.question = question; self.answer = answer }
+        /// One of the choices the AI offered, so the words are the AI's and say nothing of anyone.
+        public let isPicked: Bool
+        public init(question: String, answer: String, isPicked: Bool = false) { self.question = question; self.answer = answer; self.isPicked = isPicked }
     }
 
     public struct Question: Sendable, Equatable {
@@ -31,6 +33,8 @@ public struct WorkoutAsk: Sendable, Equatable {
 
     /// As it goes, but for the shield.
     public let words: String
+    /// The answers someone typed, as they are in `words`. The rest is Inglenook's own, or the AI's questions and choices.
+    public let typed: [String]
     public let mayAsk: Bool
     let allowed: [WorkoutExercise]
     let days: Int
@@ -64,6 +68,7 @@ public struct WorkoutAsk: Sendable, Equatable {
             lines.append("Asked: \(Self.oneLine(answer.question))")
             lines.append("Answer: " + (answer.answer.isEmpty ? "skipped" : Self.oneLine(answer.answer)))
         }
+        typed = answers.filter { !$0.isPicked }.map { Self.oneLine($0.answer) }.filter { !$0.isEmpty }
         words = ([Self.start] + lines + [Self.end]).joined(separator: "\n")
     }
 
