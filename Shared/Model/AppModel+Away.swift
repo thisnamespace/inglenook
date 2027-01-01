@@ -207,7 +207,11 @@ extension AppModel {
         case .craft(let craft, let children): return .craft(craft, children: children, result.id)
         case .sticker(let drawing, let words): return .sticker(drawing, words: words, result.id)
         case .foods(let names, let place, let needUsing):
-            guard meals.pantry.isOn else { return nil }
+            // What's in was switched off since, so there is nowhere for them to go, and the row goes too.
+            guard meals.pantry.isOn else {
+                putAwayResult(result.id)
+                return nil
+            }
             fridgePhoto.clear()
             fridgePhoto.place = place
             fridgePhoto.finds.add(names, from: place, needUsing: needUsing, beside: meals.pantry)
