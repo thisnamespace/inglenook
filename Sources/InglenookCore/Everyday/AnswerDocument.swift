@@ -8,6 +8,8 @@ public struct AnswerDocument: Sendable, Hashable {
     public let title: String
     /// The rest of the answer. The heading used as the title isn't said twice.
     public let blocks: [AnswerBlock]
+    /// The same words as they were written, with their marks, for a Markdown file.
+    public let text: String
 
     /// A table wider than this has no room for its words on A4, so each of its rows is written as a line.
     static let mostColumns = 14
@@ -26,22 +28,33 @@ public struct AnswerDocument: Sendable, Hashable {
         }
         self.title = title.isEmpty ? "Answer" : title
         self.blocks = blocks.flatMap(Self.fitted)
+        text = Self.words(under: answer)
     }
 
     /// A document the person has gone over: their own title and words, with the same marks an answer has.
     public init(title: String, text: String) {
         let title = Self.oneLine(title)
         self.title = title.isEmpty ? "Document" : String(title.prefix(Self.longestTitle))
+        self.text = text
         blocks = AnswerText.parse(text).flatMap(Self.fitted)
     }
 
     /// What the boxes start with: the title an answer would be saved under, and the rest of it as it was written.
     public static func draft(answer: String, question: String) -> (title: String, text: String) {
         let whole = AnswerDocument(answer: answer, question: question)
+        return (whole.title, whole.text)
+    }
+
+    private static func words(under answer: String) -> String {
         var lines = answer.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n", omittingEmptySubsequences: false)
         // The heading it opens with is the title, so it isn't in the words as well.
         if case .heading(_, let spans)? = AnswerText.parse(answer).first, !oneLine(AnswerText.words(spans)).isEmpty, !lines.isEmpty { lines.removeFirst() }
-        return (whole.title, lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+        return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The title as a heading and the words as they are, in UTF-8.
+    public static func markdown(title: String, text: String) -> Data {
+        Data("# \(oneLine(title))\n\n\(text.trimmingCharacters(in: .whitespacesAndNewlines))\n".utf8)
     }
 
     private static func oneLine(_ text: String) -> String {
