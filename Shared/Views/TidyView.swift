@@ -239,8 +239,10 @@ struct TidyView: View {
 
     private func warning(_ batch: Batch) -> String {
         switch batch {
-        case .events, .reminders: "They go from every device signed in to the same account. Inglenook can't bring them back."
-        case .calendars, .lists: "They go from every device signed in to the same account."
+        case .events: "They go from every device signed in to the same account. " + DeletedEvents.question(count: picked(.events).count, canKeep: !model.saysNoCopyKept)
+        case .reminders: "They go from every device signed in to the same account. Inglenook can't bring them back."
+        case .calendars: "They go from every device signed in to the same account. Inglenook can't bring back a calendar or what is in it."
+        case .lists: "They go from every device signed in to the same account."
         }
     }
 

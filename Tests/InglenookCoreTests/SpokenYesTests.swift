@@ -111,8 +111,14 @@ import Testing
     static func dentistGoes(_ change: (inout SpokenYes.Change) -> Void = { _ in }) -> SpokenYes.Change {
         var deleted = Self.change(ProposedAction(tool: "calendar.delete", arguments: ["eventID": "e1"]), title: "Dentist")
         deleted.start = calendar.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 9))
+        deleted.keptForUndo = true
         change(&deleted)
         return deleted
+    }
+
+    /// A delete asked for where a yes may do it although a file can't be seen.
+    static func goesWithFileUnseen(_ change: SpokenYes.Change, level: SpokenYesLevel = .deleteAndSend) -> SpokenYes.Standing {
+        SpokenYes.standing([change], in: room(), policy: policy(), level: level, now: now, calendar: calendar, withUnseenFile: true)
     }
 
     static func text(_ body: String, to: String = "Gran") -> SpokenYes.Change {
@@ -126,22 +132,38 @@ import Testing
         #expect(Self.standing([dinner]) == .word(.addAsked, question: "I'll plan dinner on Friday 1 January: Fish pie. Shall I?"))
     }
 
-    @Test func atTheFullerLevelAnEventIsDeletedByAYes() {
-        let question = "I'll delete Dentist on Friday 1 January at 09:00, in Family. Shall I?"
-        #expect(Self.standing([Self.dentistGoes()], level: .deleteAndSend) == .word(.deleteAsked, question: question))
-        #expect(Self.needsTap(Self.standing([Self.dentistGoes()]), because: "deletes something"))
+    /// iOS doesn't say whether an event has a file attached, so no yes deletes one for now.
+    @Test func aYesDeletesNothingWhileAFileCannotBeSeen() {
+        #expect(!SpokenYes.deletesWithUnseenFile && SpokenYes.Change(action: Self.dentist, proposer: .onDeviceBrain).mayHoldFile)
+        #expect(Self.needsTap(Self.standing([Self.dentistGoes()], level: .deleteAndSend), because: "file attached"))
+        // Nothing in Settings says otherwise.
+        #expect(SpokenYesLevel.deleteAndSend.label == "Sending too" && !SpokenYesLevel.deleteAndSend.footer.contains("deleting an event"))
+        #expect(SpokenYesLevel.deleteAndSend.footer.contains("deleting needs your tap"))
+        #expect(SpokenYesLevel.deleteAndSend.footer(deletes: true).contains("deleting an event"))
+    }
+
+    @Test func withThatAllowedItSaysTheFileIsLost() {
+        let question = "I'll delete Dentist on Friday 1 January at 09:00, in Family. You can put it back for 30 days, but not a file attached to it. Shall I?"
+        #expect(Self.goesWithFileUnseen(Self.dentistGoes()) == .word(.deleteAsked, question: question))
+        #expect(Self.needsTap(Self.goesWithFileUnseen(Self.dentistGoes(), level: .addAndPlan), because: "deletes something"))
         #expect(OfferAnswer.read("yes, delete it", to: SpokenOffer(.deleteAsked), isOwnWords: true) == .yes([]))
         #expect(OfferAnswer.read("don't delete it", to: SpokenOffer(.deleteAsked), isOwnWords: true) == .no)
     }
 
+    @Test func noCopyMeansATap() {
+        let noCopy = Self.dentistGoes { $0.keptForUndo = false }
+        #expect(Self.needsTap(Self.standing([noCopy], level: .deleteAndSend), because: "couldn't keep a copy"))
+        #expect(Self.needsTap(Self.goesWithFileUnseen(noCopy), because: "couldn't keep a copy"))
+    }
+
     /// What Undo couldn't put back as it was, and what others would notice, keep the tap.
-    @Test func atTheFullerLevelSomeDeletesStillNeedTheTap() {
+    @Test func guestsRepeatsAndSharedStillNeedATap() {
         for (change, why) in [(Self.dentistGoes { $0.repeats = true }, "more than one way"), (Self.dentistGoes { $0.copies = 2 }, "more than one way"),
                               (Self.dentistGoes { $0.hasGuests = true }, "invited"), (Self.dentistGoes { $0.isFromOthers = true }, "someone else wrote"),
                               (Self.dentistGoes { $0.isSharedOutside = true }, "outside the family"), (Self.dentistGoes { $0.action.fromMail = true }, "someone else wrote"),
                               (Self.dentistGoes { $0.proposer = .macApp }, "someone else wrote"), (Self.dentistGoes { $0.start = nil }, "read out"),
                               (Self.dentistGoes { $0.action.arguments["span"] = "future" }, "more than one way")] {
-            #expect(Self.needsTap(Self.standing([change], level: .deleteAndSend), because: why), "\(why)")
+            #expect(Self.needsTap(Self.goesWithFileUnseen(change), because: why), "\(why)")
         }
         for tool in ToolDescriptor.all where tool.id.lowercased().contains("delete") && tool.id != "calendar.delete" {
             #expect(Self.needsTap(Self.standing([Self.change(ProposedAction(tool: tool.id, arguments: [:]))], level: .deleteAndSend), because: "deletes something"), "\(tool.id)")
@@ -157,7 +179,8 @@ import Testing
         #expect(Self.needsTap(Self.standing([Self.text("Hello", to: "")], level: .deleteAndSend), because: "read out"))
         #expect(Self.needsTap(Self.standing([Self.text("One"), Self.text("Two")], level: .deleteAndSend), because: "more than one to send"))
         #expect(Self.needsTap(Self.standing([Self.text("One"), Self.change(Self.dentist)], level: .deleteAndSend), because: "more than one kind"))
-        #expect(Self.needsTap(Self.standing([Self.dentistGoes(), Self.change(Self.dentist)], level: .deleteAndSend), because: "more than one kind"))
+        #expect(Self.needsTap(SpokenYes.standing([Self.dentistGoes(), Self.change(Self.dentist)], in: Self.room(2), policy: Self.policy(), level: .deleteAndSend,
+                                                 now: Self.now, calendar: Self.calendar, withUnseenFile: true), because: "more than one kind"))
     }
 
     /// At neither level: a Shortcut, money, the home, and what Inglenook does later by itself.

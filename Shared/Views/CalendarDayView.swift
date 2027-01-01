@@ -129,6 +129,8 @@ struct CalendarDayView: View {
                 } else {
                     otherDaySections
                 }
+
+                deletedSection
             }
             #if os(iOS)
             // The week and the day sit close, as one block, with the space of a list's own sections.
@@ -347,6 +349,18 @@ struct CalendarDayView: View {
         MealsTodaySection(day: selectedDay)
     }
 
+    /// The way to what was deleted, only while there is something to put back.
+    @ViewBuilder private var deletedSection: some View {
+        let count = model.vault.deletedEvents.items.count
+        if count > 0 {
+            Section {
+                NavigationLink { DeletedEventsView() } label: { ValueRow("Recently deleted", value: "\(count)") }
+                    .accessibilityIdentifier("calendar-recently-deleted")
+            }
+            .lookRows()
+        }
+    }
+
     private let maxToDo = 5
 
     private func showProblem(_ text: String) {
@@ -557,6 +571,9 @@ struct PendingRow: View {
                 if let line = ProposedCopies.line(copies) {
                     Text(line).font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
+                if let back = whatComesBack(copies, repeats: spans.count > 1) {
+                    Text(back).font(.footnote).foregroundStyle(Brand.inkMuted)
+                }
                 if let from = item.from {
                     Text("From: \(from)").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
@@ -624,6 +641,22 @@ struct PendingRow: View {
     }
 
     private var deleting: Bool { item.action.tool == "calendar.delete" }
+
+    /// Before the tap on a delete: where the event goes, and what of it can't be put back.
+    private func whatComesBack(_ copies: [CalendarCopy], repeats: Bool) -> String? {
+        switch item.action.tool {
+        case "calendar.delete":
+            let ids = copies.isEmpty ? [item.action.arguments["eventID"] ?? ""] : copies.map(\.id)
+            guard let back = model.whatComesBack(ids) else { return nil }
+            return repeats ? EventSpan.question(deleting: true, changesRepeat: false) + " " + back : back
+        case "calendar.deleteMany":
+            return DeletedEvents.question(count: TidyRules.ids(item.action.arguments["eventIDs"]).count, canKeep: !model.saysNoCopyKept)
+        case "calendar.deleteCalendars":
+            return "Inglenook can't bring back a calendar or what is in it."
+        default:
+            return nil
+        }
+    }
 
     private func confirm() {
         confirmSpan(nil)

@@ -48,7 +48,7 @@ final class AppModel {
         case putBackReminder(DeviceSources.ReminderBefore)
         case reopenReminder(id: String)
         /// An event the person's own yes deleted, added back as it was.
-        case restoreEvent(DeviceSources.EventCopy)
+        case restoreEvent(DeviceSources.EventCopy, kept: DeletedEvent.ID?)
         case forgetMemory(id: UUID)
         case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
         case removeDish(id: UUID)
@@ -635,11 +635,15 @@ final class AppModel {
 
     /// What was just deleted, for Undo. Only the line that offers Undo holds it (`ResultDesk`): in memory, until the
     /// line goes or Inglenook locks (rule 6).
-    struct DeletedEvent {
+    struct HeldEvent {
         let date: Date
-        /// Each copy deleted: one, or every copy of an event that was in several calendars.
-        fileprivate let copies: [DeviceSources.EventCopy]
+        /// Each copy deleted: one, or every copy of an event that was in several calendars, with its place in Recently
+        /// deleted.
+        fileprivate let copies: [(copy: DeviceSources.EventCopy, kept: DeletedEvent.ID?)]
     }
+
+    /// Events put back since Inglenook opened, so that Undo and Put back can't add one twice. Identifiers alone.
+    @ObservationIgnored var putBackEvents: Set<DeletedEvent.ID> = []
 
     struct DeletedReminder {
         let date: Date
@@ -699,6 +703,7 @@ final class AppModel {
             let isNew = vault.profiles.ensureOwner(), isJoined = vault.joinPeople()
             if isNew || isJoined { persist() }
             dropUnusedPictures()
+            tidyDeletedEvents()
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
             // Where you were when it locked: put back, then deleted from the vault.
@@ -1362,7 +1367,7 @@ final class AppModel {
     /// change too, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
     /// birthday calendars are left. This and later ones of a repeating event
     /// is not offered Undo: iOS lets no app put the later days back into the series.
-    private func deleting(_ asked: EventDelete) async -> (message: String, refused: Bool, held: DeletedEvent?) {
+    private func deleting(_ asked: EventDelete) async -> (message: String, refused: Bool, held: HeldEvent?) {
         let event = asked.event
         let targets = asked.allCopies && !event.changeableCopies.isEmpty ? event.changeableCopies : [CalendarCopy(of: event)]
         let actions = targets.map { asked.span.applied(to: ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id])) }
@@ -1373,19 +1378,25 @@ final class AppModel {
     }
 
     /// Deletes each copy, each its own `calendar.delete` already checked by `ActionValidator`.
-    /// Apple's Calendar has no bin, so what each copy held is handed back for Undo. Each copy is
-    /// found by its own id and occurrence date; one that can't be found is named and left.
+    /// Apple's Calendar has no bin, so what each copy held goes to Recently deleted first (`deleteOneEvent`), and is
+    /// handed back for Undo. Each copy is found by its own id and occurrence date; one that can't be found is named and left.
     private func deleteCopies(_ targets: [(CalendarCopy, ProposedAction)], title: String,
-                              undoable: Bool = true) async -> (message: String, refused: Bool, held: DeletedEvent?) {
+                              undoable: Bool = true) async -> (message: String, refused: Bool, held: HeldEvent?) {
         let mark = openMark
-        var copies: [DeviceSources.EventCopy] = []
+        // As the question said, before the first of them can change it.
+        let goesUnkept = saysNoCopyKept
+        var copies: [(copy: DeviceSources.EventCopy, kept: DeletedEvent.ID?)] = []
+        var kept = 0, asked = 0
         var outcome = CopiesOutcome()
         var message = ""
         for (target, action) in targets {
             do {
                 let copy = undoable ? sources.copyOfEvent(id: target.id) : nil
-                message = try await perform(action).message
-                if let copy { copies.append(copy) }
+                let gone = try deleteOneEvent(action, goesUnkept: goesUnkept)
+                message = gone.message
+                if gone.isKept { kept += 1 }
+                if gone.mayBeKept { asked += 1 }
+                if let copy { copies.append((copy, gone.kept)) }
                 outcome.done.append(target)
             } catch {
                 outcome.refused.append(CopyRefusal(copy: target, message: error.localizedDescription))
@@ -1393,13 +1404,14 @@ final class AppModel {
         }
         if targets.count > 1 {
             message = outcome.sentence("Deleted", title: title)
+            if !outcome.done.isEmpty { message = DeletedEvents.said(message, kept: kept, of: asked) }
         } else if let refusal = outcome.refused.first {
             message = refusal.message
         }
         let date = Date()
         await refresh()
         // Locked meanwhile: the copies kept for Undo don't stay in memory.
-        return (message, !outcome.refused.isEmpty, copies.isEmpty || !stillOpen(mark) ? nil : DeletedEvent(date: date, copies: copies))
+        return (message, !outcome.refused.isEmpty, copies.isEmpty || !stillOpen(mark) ? nil : HeldEvent(date: date, copies: copies))
     }
 
     /// The copies a waiting change or delete may offer, the one it names first: an event in several
@@ -1416,6 +1428,7 @@ final class AppModel {
         let copies = self.copies(of: item)
         guard copies.count > 1 else { return await confirm(item) }
         let title = ProposedCopies.event(for: item.action, in: events)?.title ?? "the event"
+        let goesUnkept = saysNoCopyKept
         pending.removeAll { $0.id == item.id }
         let actions = ProposedCopies.actions(item.action, copies: copies)
         // Check again: the grant may have changed since the brain asked.
@@ -1426,6 +1439,8 @@ final class AppModel {
         }
         if item.action.tool == "calendar.delete" {
             let gone = await deleteCopies(Array(zip(copies, actions)), title: title, undoable: false)
+            // Nothing could be kept, and the card hadn't said so: it is there again, and says it now.
+            if !goesUnkept, saysNoCopyKept { pending.append(item) }
             return (gone.message, gone.refused)
         }
         do {
@@ -1439,7 +1454,7 @@ final class AppModel {
 
     /// Adds back the event just deleted, within `undoWindow`. The person's own tap, on
     /// their own delete. Guests can't be added back: iOS lets no app set them.
-    private func undoDeleteEvent(_ deleted: DeletedEvent) async -> String {
+    private func undoDeleteEvent(_ deleted: HeldEvent) async -> String {
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else {
             return "This can no longer be undone here."
         }
@@ -1447,7 +1462,7 @@ final class AppModel {
         var messages: [String] = []
         for copy in deleted.copies {
             do {
-                messages.append(try sources.restoreEvent(copy))
+                messages.append(try undoDelete(copy.copy, kept: copy.kept))
             } catch {
                 messages.append(error.localizedDescription)
             }
@@ -3845,7 +3860,13 @@ final class AppModel {
             return (reason, true)
         }
         if action.isForHome { return await confirmAtHome(item) }
-        do { return (try await performMarked(action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
+        do {
+            return (try await performMarked(action, from: item.proposer, by: item.by).message, false)
+        } catch {
+            // Its card is there again, and says that there will be no copy.
+            if error is NoCopyKept { pending.append(item) }
+            return (error.localizedDescription, true)
+        }
     }
 
     /// What a waiting change or delete may offer for a repeating event, read live: this one, this
@@ -3891,7 +3912,7 @@ final class AppModel {
             case .putBackEvent(let before): try sources.putBack(before)
             case .putBackReminder(let before): try sources.putBack(before)
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
-            case .restoreEvent(let copy): _ = try sources.restoreEvent(copy)
+            case .restoreEvent(let copy, let kept): _ = try undoDelete(copy, kept: kept)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
             case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
             case .removeDish(let id): setMeals { $0.plan.remove(dish: id) }
@@ -3956,9 +3977,9 @@ final class AppModel {
             let repeats = eventRepeats(id: id)
             // One with guests can't be put back as it was: iOS lets no app invite them again.
             let copy = repeats ? nil : sources.copyOfEvent(id: id).flatMap { $0.hadGuests ? nil : $0 }
-            message = try sources.deleteEvent(action.arguments)
-            undo = copy.map { .restoreEvent($0) }
-            forgetEventOwner(deleted: id, span: EventSpan(arguments: action.arguments), repeats: repeats)
+            let gone = try deleteOneEvent(action, goesUnkept: saysNoCopyKept)
+            message = gone.message
+            undo = copy.map { .restoreEvent($0, kept: gone.kept) }
         case "reminders.create":
             let made = try sources.createReminder(action.arguments)
             message = made.message
@@ -4013,7 +4034,7 @@ final class AppModel {
             undo = made.undo
         case "photos.find": message = try await photos.find(action.arguments)
         case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
-        case "calendar.deleteMany": message = try await sources.deleteEvents(TidyRules.ids(action.arguments["eventIDs"]))
+        case "calendar.deleteMany": message = try await deleteSeveralEvents(TidyRules.ids(action.arguments["eventIDs"]))
         case "reminders.deleteMany": message = try await sources.deleteReminders(TidyRules.ids(action.arguments["reminderIDs"]))
         case "calendar.deleteCalendars":
             message = try await sources.removeCalendars(TidyRules.ids(action.arguments["calendarIDs"]), lists: false)

@@ -73,13 +73,14 @@ extension DeviceSources {
 
     // MARK: Deletes. Only after ActionValidator and the person's tap.
 
-    func deleteEvents(_ ids: [String]) async throws -> String {
+    /// Returns what was done and the identifiers of those that went, so what was kept of the rest can be let go.
+    func deleteEvents(_ ids: [String]) async throws -> (message: String, removed: Set<String>) {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         let library = await tidyLibrary()
         // An id taken from Today carries its day as well; Tidy's ids are the identifier alone.
         let identifiers = ids.map { EventOccurrenceRef(token: $0).identifier }
         let checked = TidyRules.checkEventDelete(identifiers, events: library.events, calendars: library.calendars)
-        var removed = 0
+        var removed: Set<String> = []
         do {
             for id in checked.allowed {
                 // Tidy never offers a repeating event, so the identifier alone names it. The look-up
@@ -87,15 +88,15 @@ extension DeviceSources {
                 guard let event = EventKitOccurrences(store: store).firstOccurrence(withIdentifier: id),
                       !event.hasRecurrenceRules, !event.isDetached else { continue }
                 try store.remove(event, span: .thisEvent, commit: false)
-                removed += 1
+                removed.insert(id)
             }
             try store.commit()
         } catch {
             store.reset()
             throw error
         }
-        return "Deleted " + TidyRules.count(removed, "event", "events")
-            + Self.heldBack(checked.heldBack + checked.allowed.count - removed)
+        return ("Deleted " + TidyRules.count(removed.count, "event", "events")
+            + Self.heldBack(checked.heldBack + checked.allowed.count - removed.count), removed)
     }
 
     func deleteReminders(_ ids: [String]) async throws -> String {

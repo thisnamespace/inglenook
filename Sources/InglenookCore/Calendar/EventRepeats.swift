@@ -288,7 +288,7 @@ public enum EventSpan: String, Codable, Sendable, CaseIterable {
     /// put the later days back into the series as they were, and a new series would be a copy.
     public static func question(deleting: Bool, changesRepeat: Bool) -> String {
         if deleting {
-            return "This event repeats. Only this one can be added back with Undo; this and later ones can't."
+            return "This event repeats. Only this one can be put back; this and later ones can't."
         }
         return changesRepeat
             ? "This event repeats. A change to how it repeats is for this one and every later one."

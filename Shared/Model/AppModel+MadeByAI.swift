@@ -108,7 +108,12 @@ extension AppModel {
         }
         do {
             switch item.ref {
-            case .event(let id): try sources.removeEvent(id: id)
+            case .event(let id):
+                // Kept in Recently deleted, as any event deleted here is.
+                _ = try keepingCopy(of: id, mayBeKept: true, goesUnkept: saysNoCopyKept) {
+                    try sources.removeEvent(id: id)
+                    return ""
+                }
             case .series(let id): try sources.removeSeries(id: id)
             case .reminder(let id): try sources.deleteReminder(id: id)
             case .memory(let id): update { $0.memory.removeAll { $0.id == id } }

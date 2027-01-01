@@ -84,6 +84,7 @@ enum BoardSeed {
         if FamilyChatSeed.isOn { vault = FamilyChatSeed.vault(vault, now: now) }
         if WaysSeed.isOn { vault = WaysSeed.vault(vault) }
         if NextWeekSeed.isOn { vault = NextWeekSeed.vault(vault, now: now) }
+        if DeletedEventsSeed.isOn { vault = DeletedEventsSeed.vault(vault, now: now) }
         if HomeDaySeed.isOn || HomeDaySeed.hasLearned { vault = HomeDaySeed.vault(vault, now: now) }
         return vault
     }

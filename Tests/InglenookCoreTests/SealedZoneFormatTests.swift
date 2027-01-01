@@ -149,6 +149,8 @@ import Testing
                                   "stories",
                                   // What one adult said would make next week easier.
                                   "nextWeek",
+                                  // Events deleted on this device, to put back.
+                                  "deletedEvents",
                                   // How the family gets to places, with this person's own National Rail key.
                                   "ways",
                                   // Which sites were agreed to for pictures on this device.

@@ -1,3 +1,4 @@
+import CoreLocation
 import EventKit
 import Foundation
 import InglenookCore
@@ -502,7 +503,8 @@ final class DeviceSources {
     /// A repeating event comes back as the one occurrence that was deleted, as a one-off on that day
     /// with no repeat rule: iOS lets no app take a deleted day out of a series' exceptions, and a new
     /// rule would make a second series. Every other day is left as it is.
-    func restoreEvent(_ copy: EventCopy) throws -> String {
+    /// Returns what was done and the new event's id.
+    func restoreEvent(_ copy: EventCopy) throws -> (message: String, id: String) {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let calendar = store.calendar(withIdentifier: copy.calendarID), calendar.allowsContentModifications else {
             throw DeviceSourceError.invalid("The calendar it was in can no longer be changed, so Inglenook couldn't add \(copy.title) back.")
@@ -522,7 +524,110 @@ final class DeviceSources {
         for alarm in copy.alarms { event.addAlarm(alarm) }
         try store.save(event, span: .thisEvent, commit: true)
         let back = "Added \(copy.title) back to \(calendar.title)."
-        return copy.hadGuests ? back + " Its guests couldn't be added back: iOS lets no app set them." : back
+        return (copy.hadGuests ? back + " Its guests couldn't be added back: iOS lets no app set them." : back, CalendarReader.reference(of: event))
+    }
+
+    // MARK: Recently deleted (`DeletedEvents`)
+
+    /// The same occurrence as it can be written down, for the vault: everything iOS shows of it but its guests. Nil when
+    /// it can't be found.
+    func keptCopy(id: String) -> DeletedEvent? {
+        guard let event = try? occurrence(id) else { return nil }
+        var place: KeptPlaceOnMap?
+        if let spot = event.structuredLocation, let point = spot.geoLocation?.coordinate {
+            place = KeptPlaceOnMap(name: spot.title ?? event.location ?? "", latitude: point.latitude, longitude: point.longitude, radius: spot.radius)
+        }
+        return DeletedEvent(title: event.title ?? "Untitled", calendarID: event.calendar.calendarIdentifier, calendarName: event.calendar.title,
+                            start: event.startDate, end: event.endDate, isAllDay: event.isAllDay, timeZoneID: event.timeZone?.identifier,
+                            location: event.location, place: place, notes: event.notes, url: event.url?.absoluteString,
+                            alarms: (event.alarms ?? []).map(Self.keptAlarm), availability: event.availability.rawValue, hadGuests: event.hasAttendees,
+                            wasOneOfSeries: event.hasRecurrenceRules || event.isDetached)
+    }
+
+    /// `EKAlarm` can't be encoded, so each is written down by hand.
+    private static func keptAlarm(_ alarm: EKAlarm) -> KeptAlarm {
+        guard alarm.type == .display || alarm.type == .audio else { return .unknown }
+        if let spot = alarm.structuredLocation {
+            guard let point = spot.geoLocation?.coordinate, alarm.proximity != .none else { return .unknown }
+            return .place(name: spot.title ?? "", latitude: point.latitude, longitude: point.longitude, radius: spot.radius, arriving: alarm.proximity == .enter)
+        }
+        if let date = alarm.absoluteDate { return .at(date) }
+        return .before(seconds: -alarm.relativeOffset)
+    }
+
+    private static func spot(_ name: String, _ latitude: Double, _ longitude: Double, _ radius: Double) -> EKStructuredLocation {
+        let spot = EKStructuredLocation(title: name)
+        spot.geoLocation = CLLocation(latitude: latitude, longitude: longitude)
+        spot.radius = radius
+        return spot
+    }
+
+    private static func alarm(_ kept: KeptAlarm) -> EKAlarm? {
+        switch kept {
+        case .before(let seconds): return EKAlarm(relativeOffset: -seconds)
+        case .at(let date): return EKAlarm(absoluteDate: date)
+        case .place(let name, let latitude, let longitude, let radius, let arriving):
+            let alarm = EKAlarm()
+            alarm.structuredLocation = spot(name, latitude, longitude, radius)
+            alarm.proximity = arriving ? .enter : .leave
+            return alarm
+        case .unknown: return nil
+        }
+    }
+
+    /// Whether the calendar has an event of this name at this time already, such as one put back by hand.
+    func holds(_ kept: DeletedEvent, in calendarID: String) -> Bool {
+        guard calendarAllowed, let calendar = store.calendar(withIdentifier: calendarID) else { return false }
+        let start = kept.times().start
+        let near = store.predicateForEvents(withStart: start.addingTimeInterval(-60), end: start.addingTimeInterval(60), calendars: [calendar])
+        return store.events(matching: near).contains {
+            ($0.title ?? "Untitled") == kept.title && $0.isAllDay == kept.isAllDay && abs($0.startDate.timeIntervalSince(start)) < 1
+        }
+    }
+
+    /// Adds an event from Recently deleted back, as one event. Throws, with nothing added, when it can't be.
+    /// Returns what was done and the new event's id.
+    func restore(_ kept: DeletedEvent, to calendarID: String) throws -> (message: String, id: String) {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        guard let calendar = store.calendar(withIdentifier: calendarID), calendar.allowsContentModifications else {
+            throw DeviceSourceError.invalid("That calendar can't be changed. Choose another.")
+        }
+        let times = kept.times()
+        let event = EKEvent(eventStore: store)
+        event.title = kept.title
+        event.calendar = calendar
+        event.isAllDay = kept.isAllDay
+        event.startDate = times.start
+        event.endDate = times.end
+        event.timeZone = kept.timeZoneID.flatMap(TimeZone.init(identifier:))
+        // The one or the other: a place on the map writes its name as the location, and a location alone takes the map away.
+        if let place = kept.place {
+            event.structuredLocation = Self.spot(place.name, place.latitude, place.longitude, place.radius)
+        } else {
+            event.location = kept.location
+        }
+        event.notes = kept.notes
+        event.url = kept.url.flatMap(URL.init(string:))
+        // A calendar that has no free and busy setting, or not this one, refuses it.
+        if let availability = EKEventAvailability(rawValue: kept.availability), Self.takes(availability, calendar) { event.availability = availability }
+        for alarm in kept.alarms.compactMap(Self.alarm) { event.addAlarm(alarm) }
+        do {
+            try store.save(event, span: .thisEvent, commit: true)
+        } catch {
+            store.reset()
+            throw error
+        }
+        return ("Added \(kept.title) back to \(calendar.title).", CalendarReader.reference(of: event))
+    }
+
+    private static func takes(_ availability: EKEventAvailability, _ calendar: EKCalendar) -> Bool {
+        switch availability {
+        case .busy: calendar.supportedEventAvailabilities.contains(.busy)
+        case .free: calendar.supportedEventAvailabilities.contains(.free)
+        case .tentative: calendar.supportedEventAvailabilities.contains(.tentative)
+        case .unavailable: calendar.supportedEventAvailabilities.contains(.unavailable)
+        default: false
+        }
     }
 
     /// Returns what was done and the new reminder's id, so "Allow and tell me" can undo it.

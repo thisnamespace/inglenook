@@ -36,9 +36,10 @@ extension FlowTests {
         XCTAssertFalse(eventRow(title).exists, "It is still in the calendar.")
     }
 
-    /// Asked to delete an event, a yes to hearing it said back does it, with Undo.
+    /// Asked to delete an event, a yes isn't enough while iOS can't say whether it has a file attached: it says so, and
+    /// the tap does it.
     @MainActor
-    func testAYesDeletesTheEventSaidBack() throws {
+    func testADeleteAskedForStillNeedsTheTap() throws {
         let title = unique("Vet")
         try launch(brain: .scripted, script: [
             "cancel": ["reply": "I can delete it.", "actions": [["tool": "calendar.delete", "arguments": ["eventID": "{{id:\(title)}}"]]]]
@@ -47,15 +48,12 @@ extension FlowTests {
         addEvent(title)
         open("Ask")
         send("Please cancel the vet")
-        let saidBack = text(containing: "I'll delete \(title) on ").waitForExistence(timeout: 10)
-        // All the words on the screen, since a failure or a refusal isn't in the answer's own bubble.
-        let said = saidBack ? [] : app.staticTexts.allElementsBoundByIndex.map(\.label)
-        XCTAssertTrue(saidBack, "It wasn't said back. The screen said: \(said)")
-        snap("A delete said back")
-        send("Yes, delete it")
-        XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "A yes didn't delete it, or there is no Undo.")
-        XCTAssertFalse(app.buttons["Confirm"].exists, "Its card is still there.")
-        snap("Deleted with a yes")
+        XCTAssertTrue(find(app.buttons["Confirm"].firstMatch), "The delete has no card.")
+        XCTAssertFalse(text(containing: "I'll delete \(title) on ").exists, "A yes was asked for.")
+        XCTAssertTrue(find(text(containing: "Recently deleted for 30 days")), "The card doesn't say where it goes.")
+        snap("A delete on its card")
+        reach(app.buttons["Confirm"].firstMatch)
+        XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForNonExistence(timeout: 5), "Its card is still there.")
         open("Today")
         XCTAssertFalse(eventRow(title).exists, "It is still in the calendar.")
     }

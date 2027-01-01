@@ -2625,6 +2625,19 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Recently deleted events: the list, one with the most that can't be put back, the empty list, and what is known, at
+    /// both sizes.
+    @MainActor
+    func testRecentlyDeletedEventsPassTheAudit() throws {
+        let seeded = ["-InglenookSeedDeleted"]
+        try auditSeeded([
+            ("Recently deleted events", seeded + ["-InglenookOpenSettings", "deletedevents"], true),
+            ("A deleted event", seeded + ["-InglenookOpenSettings", "deletedevent"], true),
+            ("Recently deleted events, with none", ["-InglenookOpenSettings", "deletedevents"], true),
+            ("Known, with deleted events", seeded + ["-InglenookOpenSettings", "knows"], true)
+        ])
+    }
+
     /// Home, calmer (30 Dec 2026), as a person finds it: a full day, a quiet one, an evening, and once it is quiet, then
     /// with only some of it in use, and its offer. Then the short set-up and Family, whose search finds every setting, at both sizes.
     @MainActor

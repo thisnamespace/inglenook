@@ -57,6 +57,8 @@ enum SettingsScreen: Hashable {
     case stories, story, storyMoment, newStory, playStory, saveStory, storyChapters, remembered
     /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
     case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
+    /// Recently deleted events, and the last one, with "-InglenookSeedDeleted" (`DeletedEventsSeed`).
+    case deletedEvents, deletedEvent
     /// The family's chat, with "-InglenookSeedFamilyChat" (`FamilyChatSeed`).
     case familyChats, familyChat, familyChatOption, familyChatStart, familyChatAbout
     /// How we get there, with "-InglenookSeedWays" (`WaysSeed`).
@@ -205,6 +207,8 @@ enum SettingsScreen: Hashable {
         case "nextweekask": self = .nextWeekAsk
         case "nextweekoffers": self = .nextWeekOffers
         case "nextweekhard": self = .nextWeekHard
+        case "deletedevents": self = .deletedEvents
+        case "deletedevent": self = .deletedEvent
         case "familychats": self = .familyChats
         case "familychat": self = .familyChat
         case "familychatoption": self = .familyChatOption
@@ -308,6 +312,7 @@ enum SettingsScreen: Hashable {
              .modelSizes, .sizeCheck, .everyModel, .emails, .emailsFound, .companyLogosSites, .bundledLogos, .whatIUse, .switchOnSeveral, .calendarsAndLists, .homePlace,
              .homeLinkNext, .spokenAtHome, .fromHome, .fromHomeRead, .fromHomeChange, .homePeople,
              .familyChats, .familyChat, .familyChatOption, .familyChatStart, .familyChatAbout: .settings
+        case .deletedEvents, .deletedEvent: .settings
         default: .family
         }
     }
@@ -425,6 +430,8 @@ enum SettingsScreen: Hashable {
         case .nextWeekAsk: NextWeekShot(words: "")
         case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
         case .nextWeekHard: NextWeekShot(words: "I can't cope with it all")
+        case .deletedEvents: DeletedEventsView()
+        case .deletedEvent: LastDeletedEventView()
         case .familyChats: FamilyChatsView()
         case .familyChat: FamilyChatShot(part: .chat)
         case .familyChatOption: FamilyChatShot(part: .option)

@@ -15,7 +15,8 @@ import Foundation
 public enum SpokenYesLevel: String, Codable, Sendable, CaseIterable, Identifiable {
     /// Events, reminders, shopping and dinners: adding them, and changing an event or a reminder.
     case addAndPlan
-    /// The same, with deleting an event, and a message, an email or an invite filled in to send.
+    /// The same, with a message, an email or an invite filled in to send, and deleting an event where that is allowed at
+    /// all (`SpokenYes.deletesWithUnseenFile`).
     case deleteAndSend
 
     /// What a vault with no choice in it has. A choice this build can't read is the stricter, `addAndPlan`.
@@ -26,15 +27,19 @@ public enum SpokenYesLevel: String, Codable, Sendable, CaseIterable, Identifiabl
     public var label: String {
         switch self {
         case .addAndPlan: "Adding and planning"
-        case .deleteAndSend: "Deleting and sending too"
+        case .deleteAndSend: SpokenYes.deletesWithUnseenFile ? "Deleting and sending too" : "Sending too"
         }
     }
 
     /// What Settings says under the choice.
-    public var footer: String {
+    public var footer: String { footer(deletes: SpokenYes.deletesWithUnseenFile) }
+
+    /// - Parameter deletes: whether a yes may delete an event. Nothing is promised here that only the tap does.
+    func footer(deletes: Bool) -> String {
         let first = switch self {
         case .addAndPlan: "When you ask for an event, a reminder, shopping or a dinner, I say it back and your yes adds it. Deleting and sending need your tap."
-        case .deleteAndSend: "When you ask, I say it back and your yes does it: adding and planning, deleting an event, and filling in a message, an email or an invite. You still tap Send yourself."
+        case .deleteAndSend where deletes: "When you ask, I say it back and your yes does it: adding and planning, deleting an event, and filling in a message, an email or an invite. You still tap Send yourself."
+        case .deleteAndSend: "When you ask, I say it back and your yes does it: adding and planning, and filling in a message, an email or an invite. You still tap Send yourself, and deleting needs your tap."
         }
         return first + " You can undo what was added, changed or deleted. Money, locks, the garage and the alarm always need your tap."
     }
@@ -47,6 +52,12 @@ public enum SpokenYes {
     public static let mostAtOnce = 5
     /// The only changes a yes makes at either level. No bill, chore, person or anything at home.
     public static let tools: Set<String> = ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool, MealProposal.planTool]
+    /// Whether a yes may delete an event that may have a file attached, which iOS never shows an app and Inglenook
+    /// couldn't put back. False until Michael says otherwise, and since no event can be told to have none, **no yes
+    /// deletes an event while it is**.
+    public static let deletesWithUnseenFile = false
+    public static let noCopy = "I couldn't keep a copy of that"
+    static let unseenFile = "I can't see whether it has a file attached, which I couldn't put back"
     /// The only delete a yes makes: one event, which Undo can put back. A reminder, a photo, a calendar or several at
     /// once can't all be put back, so those take the tap.
     public static let deletes: Set<String> = ["calendar.delete"]
@@ -82,10 +93,14 @@ public enum SpokenYes {
         /// When the event to delete or invite to starts, and whether it is all day.
         public var start: Date?
         public var isAllDay: Bool
+        /// The whole of the event to delete can be copied first, for Recently deleted.
+        public var keptForUndo: Bool
+        /// It may have a file attached. Always true of a real event: EventKit has no way to tell.
+        public var mayHoldFile: Bool
 
         public init(action: ProposedAction, proposer: Proposer, place: String? = nil, title: String? = nil, isSharedOutside: Bool = false,
                     hasGuests: Bool = false, isFromOthers: Bool = false, repeats: Bool = false, copies: Int = 1, sentence: String? = nil,
-                    start: Date? = nil, isAllDay: Bool = false) {
+                    start: Date? = nil, isAllDay: Bool = false, keptForUndo: Bool = false, mayHoldFile: Bool = true) {
             self.action = action
             self.proposer = proposer
             self.place = place
@@ -98,6 +113,8 @@ public enum SpokenYes {
             self.sentence = sentence
             self.start = start
             self.isAllDay = isAllDay
+            self.keptForUndo = keptForUndo
+            self.mayHoldFile = mayHoldFile
         }
     }
 
@@ -134,13 +151,19 @@ public enum SpokenYes {
     /// yes, when anything may have changed.
     public static func standing(_ changes: [Change], in room: Room, policy: AccessPolicy, level: SpokenYesLevel, now: Date = Date(),
                                 calendar: Calendar = .current) -> Standing {
+        standing(changes, in: room, policy: policy, level: level, now: now, calendar: calendar, withUnseenFile: deletesWithUnseenFile)
+    }
+
+    /// - Parameter withUnseenFile: `deletesWithUnseenFile`, either way, for the tests.
+    static func standing(_ changes: [Change], in room: Room, policy: AccessPolicy, level: SpokenYesLevel, now: Date, calendar: Calendar,
+                         withUnseenFile: Bool) -> Standing {
         guard room.isUnlocked else { return .tap(tap("Inglenook is locked")) }
         if room.isChilds { return .tap(tap(childsDevice)) }
         if room.isShared { return .tap(tap("Anyone in the room could have said that")) }
         if room.isPrivateChat { return .tap(tap("That stays when this private chat has gone")) }
         guard !changes.isEmpty else { return .tap(tap(OfferKind.change.why)) }
         for change in changes {
-            if let reason = why(change, level: level) { return .tap(tap(reason)) }
+            if let reason = why(change, level: level, withUnseenFile: withUnseenFile) { return .tap(tap(reason)) }
             // Off, read only or Never: the tap wouldn't do it either, so its reason is said by itself.
             if case .denied(let reason) = ActionValidator.decide(change.action, policy: policy, from: change.proposer) { return .tap(reason + ".") }
         }
@@ -176,7 +199,7 @@ public enum SpokenYes {
     private static let sharedOutside = "That's shared with people outside the family"
 
     /// Why one change needs the tap, or nil when a yes is enough.
-    static func why(_ change: Change, level: SpokenYesLevel) -> String? {
+    static func why(_ change: Change, level: SpokenYesLevel, withUnseenFile: Bool = deletesWithUnseenFile) -> String? {
         let action = change.action
         let kind = OfferKind.of(action, from: change.proposer)
         let goesFurther = level == .deleteAndSend && (deletes.contains(action.tool) || sends.contains(action.tool))
@@ -190,6 +213,10 @@ public enum SpokenYes {
         if action.tool != MealProposal.shopTool, action.arguments.values.contains(where: NeverOutside.hasAmount) { return OfferKind.money.why }
         let asksRepeat = [EventRepeat.argument, EventRepeat.untilArgument].contains { !(action.arguments[$0] ?? "").isEmpty }
         if (change.repeats && action.tool != InviteFile.tool) || (change.copies > 1 && action.tool != InviteFile.tool) || (asksRepeat && updates.contains(action.tool)) { return "There's more than one way to do that" }
+        if deletes.contains(action.tool) {
+            if !change.keptForUndo { return noCopy }
+            if change.mayHoldFile, !withUnseenFile { return unseenFile }
+        }
         return nil
     }
 
@@ -214,9 +241,11 @@ public enum SpokenYes {
     public static func question(for changes: [Change], sayingPlace: Bool = true, now: Date, calendar: Calendar) -> String? {
         let clauses = changes.compactMap { clause($0, sayingPlace: sayingPlace, now: now, calendar: calendar) }
         guard !clauses.isEmpty, clauses.count == changes.count else { return nil }
-        guard clauses.count > 1 else { return "I'll \(clauses[0]). Shall I?" }
+        let mayLoseFile = changes.contains { deletes.contains($0.action.tool) && $0.mayHoldFile }
+        let shallI = (mayLoseFile ? "You can put \(clauses.count > 1 ? "them" : "it") back for \(DeletedEvents.days) days, but not a file attached to \(clauses.count > 1 ? "them" : "it"). " : "") + "Shall I?"
+        guard clauses.count > 1 else { return "I'll \(clauses[0]). \(shallI)" }
         let each = clauses.map { $0.prefix(1).uppercased() + $0.dropFirst() + "." }
-        return "That's \(clauses.count) changes. \(each.joined(separator: " ")) Shall I?"
+        return "That's \(clauses.count) changes. \(each.joined(separator: " ")) \(shallI)"
     }
 
     static func clause(_ change: Change, sayingPlace: Bool = true, now: Date, calendar: Calendar) -> String? {

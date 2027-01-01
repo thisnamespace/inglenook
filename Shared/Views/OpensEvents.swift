@@ -75,6 +75,8 @@ private struct AsksToDeleteEvent: ViewModifier {
             text += " \(EventRowStyle.list(fixed)) can't be changed from here, so \(fixed.count == 1 ? "its copy stays" : "their copies stay")."
         }
         if model.eventRepeats(id: event.id) { text += " " + EventSpan.question(deleting: true, changesRepeat: false) }
+        let asked = event.changeableCopies.count > 1 ? event.changeableCopies.map(\.id) : [event.id]
+        if let back = model.whatComesBack(asked) { text += " " + back }
         return text
     }
 }

@@ -1565,6 +1565,33 @@ final class FlowTests: FlowTestCase {
         deleteEvent(title)
     }
 
+    /// An event deleted here is in Recently deleted, from What Inglenook knows, and Put back adds it to its calendar again.
+    @MainActor
+    func testDeletedEventCanBePutBack() throws {
+        let title = unique("Dentist")
+        try launch()
+        turnOn("Calendars")
+        addEvent(title)
+        deleteEvent(title)
+
+        openPrivacy("What Inglenook knows")
+        reach(app.buttons["deleted-events"].firstMatch)
+        let row = app.buttons.matching(NSPredicate(format: "identifier == 'deleted-event' AND label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The event isn't in Recently deleted.")
+        XCTAssertTrue(row.label.contains("Goes on "), "It doesn't say when it goes: \(row.label)")
+        snap("Recently deleted events")
+        row.tap()
+        XCTAssertTrue(find(text(containing: "If a file was attached")), "It doesn't say what can't come back.")
+        snap("A deleted event")
+        reach(app.buttons["deleted-event-put-back"].firstMatch)
+        XCTAssertTrue(text(containing: "Added \(title) back to ").waitForExistence(timeout: 5), "It doesn't say it was put back.")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "It is still in Recently deleted.")
+
+        open("Today")
+        XCTAssertTrue(find(eventRow(title)), "It isn't in Calendar again.")
+        deleteEvent(title)
+    }
+
     /// A fact added in What Inglenook knows is listed as the person's own, and can be deleted (rule 6).
     @MainActor
     func testRememberAndForgetAFact() throws {

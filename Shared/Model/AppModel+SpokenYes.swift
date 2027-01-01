@@ -63,9 +63,12 @@ extension AppModel {
         let dinner = item.action.tool != MealProposal.planTool ? nil
             : (try? MealProposal.plan(from: item.action.arguments, book: vault.meals, profiles: vault.profiles, now: Date(), calendar: .current))
                 .map { MealProposal.sentence(for: $0, profiles: vault.profiles, calendar: .current) }
+        let isDelete = SpokenYes.deletes.contains(item.action.tool)
         return SpokenYes.Change(action: item.action, proposer: item.proposer, place: facts.place, title: facts.title, isSharedOutside: isShared,
                                 hasGuests: facts.hasGuests, isFromOthers: facts.isFromOthers, repeats: facts.repeats, copies: max(copies(of: item).count, 1),
-                                sentence: dinner, start: facts.start, isAllDay: facts.isAllDay)
+                                sentence: dinner, start: facts.start, isAllDay: facts.isAllDay,
+                                // EventKit has no way to tell whether there is a file, so there may always be one.
+                                keptForUndo: isDelete && canKeepCopy(of: item.action.arguments["eventID"] ?? ""), mayHoldFile: true)
     }
 
     // MARK: The answer
@@ -116,6 +119,11 @@ extension AppModel {
             guard let item = pending.first(where: { $0.id == id }) else { continue }
             if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) {
                 said.append(reason)
+                continue
+            }
+            // A delete by a yes never goes without a copy. One before it may have shown that none can be saved.
+            if SpokenYes.deletes.contains(item.action.tool), saysNoCopyKept {
+                said.append(SpokenYes.tap(SpokenYes.noCopy))
                 continue
             }
             pending.removeAll { $0.id == id }

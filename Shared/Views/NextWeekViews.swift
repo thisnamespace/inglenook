@@ -212,8 +212,8 @@ private struct NextWeekOfferRow: View {
                 button.confirmationDialog("Delete \(dropping?.title ?? "this")?", isPresented: Binding(get: { dropping != nil }, set: { if !$0 { dropping = nil } }),
                                           titleVisibility: .visible, presenting: dropping) { event in
                     Button("Delete from the calendar", role: .destructive) { Task { outcome = await model.deleteEvent(event) } }
-                } message: { _ in
-                    Text("This one time only. Anyone who shares the calendar loses it too.")
+                } message: { event in
+                    Text(["This one time only. Anyone who shares the calendar loses it too.", model.whatComesBack([event.id])].compactMap { $0 }.joined(separator: " "))
                 }
             }
         }
