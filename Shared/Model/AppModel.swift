@@ -47,6 +47,8 @@ final class AppModel {
         case putBackEvent(DeviceSources.EventBefore)
         case putBackReminder(DeviceSources.ReminderBefore)
         case reopenReminder(id: String)
+        /// An event the person's own yes deleted, added back as it was.
+        case restoreEvent(DeviceSources.EventCopy)
         case forgetMemory(id: UUID)
         case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
         case removeDish(id: UUID)
@@ -3835,6 +3837,7 @@ final class AppModel {
             case .putBackEvent(let before): try sources.putBack(before)
             case .putBackReminder(let before): try sources.putBack(before)
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
+            case .restoreEvent(let copy): _ = try sources.restoreEvent(copy)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
             case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
             case .removeDish(let id): setMeals { $0.plan.remove(dish: id) }
@@ -3897,7 +3900,10 @@ final class AppModel {
         case "calendar.delete":
             let id = action.arguments["eventID"] ?? ""
             let repeats = eventRepeats(id: id)
+            // One with guests can't be put back as it was: iOS lets no app invite them again.
+            let copy = repeats ? nil : sources.copyOfEvent(id: id).flatMap { $0.hadGuests ? nil : $0 }
             message = try sources.deleteEvent(action.arguments)
+            undo = copy.map { .restoreEvent($0) }
             forgetEventOwner(deleted: id, span: EventSpan(arguments: action.arguments), repeats: repeats)
         case "reminders.create":
             let made = try sources.createReminder(action.arguments)

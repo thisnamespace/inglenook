@@ -21,7 +21,7 @@ extension AppModel {
         case .removeEvent(let id): return .event(id)
         case .removeSeries(let id): return .series(id)
         case .removeReminder(let id): return .reminder(id)
-        case .reopenReminder, .putHomeBack, .putBackEvent, .putBackReminder: return nil
+        case .reopenReminder, .putHomeBack, .putBackEvent, .putBackReminder, .restoreEvent: return nil
         case .forgetMemory(let id): return .memory(id)
         case .removeProfileTag(let profile, let field, let tag): return .tag(profile: profile, field: field, tag: tag)
         case .removeDish(let id): return .dish(id)

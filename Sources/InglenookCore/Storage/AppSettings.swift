@@ -85,6 +85,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var dockedScreen: DockedScreen = .standard
     /// What this phone's Apple Watch may show and say, once it is on. Two switches.
     public var watch: WatchChoices = .standard
+    /// How much a yes in words may do. A choice, and nothing about the family.
+    public var spokenYes: SpokenYesLevel = .standard
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -98,7 +100,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen, watch }
+    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen, watch, spokenYes }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -123,6 +125,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         collectionLayout = (try? c.decodeIfPresent(CollectionLayout.self, forKey: .collectionLayout)) ?? .pictures
         dockedScreen = (try? c.decodeIfPresent(DockedScreen.self, forKey: .dockedScreen)) ?? .standard
         watch = (try? c.decodeIfPresent(WatchChoices.self, forKey: .watch)) ?? .standard
+        // None yet is the standard one, and one that can't be read is the stricter.
+        spokenYes = c.contains(.spokenYes) ? (try? c.decode(SpokenYesLevel.self, forKey: .spokenYes)) ?? .addAndPlan : .standard
         // Checked again: a name from elsewhere is read into every brain's instructions.
         assistantName = (try? c.decodeIfPresent(String.self, forKey: .assistantName)).flatMap { $0 }.flatMap { (try? AssistantName.checked($0, family: [])) ?? nil }
     }
