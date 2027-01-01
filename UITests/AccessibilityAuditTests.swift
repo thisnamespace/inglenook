@@ -1182,9 +1182,9 @@ final class AccessibilityAuditTests: XCTestCase {
                                "-InglenookOwner", "Robin", "-InglenookOpenSettings", "healthPlan"]
         app.launch()
         var findings: [String] = []
-        XCTAssertTrue(app.buttons["Start a plan"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["health-plan-form"].firstMatch.waitForExistence(timeout: 10))
         try auditAtLargeText(app, "Health plan, with none", into: &findings)
-        tapWhenVisible(app.buttons["Start a plan"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["health-plan-form"].firstMatch, in: app)
         settle(app)
         try auditAtLargeText(app, "Starting a health plan", into: &findings)
         tapWhenVisible(app.buttons["health-plan-start"].firstMatch, in: app, reach: 20)

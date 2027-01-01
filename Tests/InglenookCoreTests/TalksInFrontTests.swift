@@ -33,6 +33,8 @@ import Testing
         "NextWeekViews.swift": 1,
         // The exact words before a story is asked for, which needs an answer first, and the distress card.
         "HomeStoryMakerViews.swift": 2,
+        // A guide's distress card.
+        "SetupGuideView.swift": 1,
         // Not a sheet at all: the sums for a plate.
         "HealthMealViews.swift": 1,
     ]

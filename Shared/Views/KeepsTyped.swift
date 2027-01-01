@@ -193,6 +193,8 @@ struct KeptFormView: View {
         case .homeStory:
             // One being read has an identifier, and one still being made has none.
             if kept.id == nil { HomeStoryMaker(wish: StoryWish()) } else if let id, vault.storyFriends.story(id)?.state == .toRead { HomeStoryReadFirst(storyID: id) } else { KeptFormGone() }
+        case .setupGuide:
+            if let guide = SetupGuide(name: kept.id, person: within) { SetupGuideView(guide: guide) } else { KeptFormGone() }
         }
     }
 

@@ -26,10 +26,19 @@ struct TrackingSettingsView: View {
     static let title = "Who tracks what"
 
     @Environment(AppModel.self) private var model
+    @State private var guide: SetupGuide?
 
     var body: some View {
         let people = model.mealPeople
         Form {
+            if let me = model.planPerson, people.contains(where: { $0.id == me.id }), model.meals.tracking.tracking(for: me).isOff {
+                Section {
+                    HelpMeChooseButton(.eatingWell(me.id), opens: $guide)
+                } footer: {
+                    FooterText("A few questions about what you'd like, and Inglenook fills in the rest for you.")
+                }
+                .lookRows()
+            }
             Section {
                 if people.isEmpty {
                     NoticeRow("Add the family in Settings, People and invites first")
@@ -54,6 +63,7 @@ struct TrackingSettingsView: View {
         }
         .navigationTitle(Self.title)
         .lookPage()
+        .setupGuide($guide)
     }
 
     static func summary(_ tracking: PersonTracking) -> String {
@@ -65,6 +75,7 @@ struct TrackingSettingsView: View {
 /// What one person tracks.
 struct PersonTrackingView: View {
     @Environment(AppModel.self) private var model
+    @State private var guide: SetupGuide?
     let personID: UUID
 
     var body: some View {
@@ -72,6 +83,8 @@ struct PersonTrackingView: View {
             let tracking = model.meals.tracking.tracking(for: person)
             let isChild = person.mayBeChild
             Form {
+                // For them to answer themselves, so only on their own.
+                if !isChild, person.id == model.planPerson?.id { Section { HelpMeChooseButton(.eatingWell(person.id), opens: $guide) }.lookRows() }
                 Section {
                     pick(.variety, person, tracking)
                     pick(.goodSources, person, tracking)
@@ -125,6 +138,7 @@ struct PersonTrackingView: View {
             .pushedTitle(person.name)
             .scrollDismissesKeyboard(.immediately)
             .lookPage()
+            .setupGuide($guide)
         }
     }
 
@@ -183,10 +197,10 @@ private struct TargetSection: View {
         } header: {
             SectionHeader(pick.label)
         }
-        .onAppear {
-            if let saved = target?.amount, saved > 0, amount.isEmpty {
-                amount = saved == saved.rounded() ? String(Int(saved)) : String(saved)
-            }
+        // As it opens, and when a guide fills it in. What is being typed is the target already.
+        .onChange(of: target?.amount, initial: true) { _, saved in
+            guard let saved, saved > 0, Double(amount.replacingOccurrences(of: ",", with: ".")) != saved else { return }
+            amount = saved == saved.rounded() ? String(Int(saved)) : String(saved)
         }
         .lookRows()
     }
