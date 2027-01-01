@@ -419,7 +419,7 @@ extension AppModel {
     /// Whether Try again is offered under an answer.
     func mayTryAgain(_ exchange: Exchange) -> Bool {
         guard exchange.id == exchanges.last?.id, exchange.brain != nil, !exchange.plainly, !exchange.pasted, exchange.web == nil,
-              exchange.weather == nil else { return false }
+              exchange.weather == nil, exchange.document == nil else { return false }
         return filesAgain(for: exchange) != nil
     }
 

@@ -646,6 +646,7 @@ struct ConversationThread: View {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield || exchange.offersOwnKey)
         }
         if model.helpTurn?.turn == exchange.id { return true }
+        if exchange.document != nil { return true }
         if let everyday = exchange.everyday, !everyday.sources.isEmpty || everyday.offersWebSearch { return true }
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
@@ -693,6 +694,7 @@ struct ConversationThread: View {
         if let nextWeek = exchange.nextWeek { NextWeekTurnRows(turn: nextWeek) }
         if let books = exchange.books { BooksTurnRows(turn: books) }
         if let stories = exchange.stories { StoryTurnRows(turn: stories) }
+        if let document = exchange.document { DocumentTurnRows(turn: document) }
         if let ways = exchange.ways { WayTurnRows(turn: ways) }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
         if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
@@ -730,11 +732,11 @@ struct ConversationThread: View {
                 }
             }
             // The same question to the next model up, where one was chosen for it.
-            StrongerRows(exchange: exchange, disabled: thinking)
+            if exchange.document == nil { StrongerRows(exchange: exchange, disabled: thinking) }
             // Something out of sight that this was about, offered once, or the way to change what is used.
             if let help = model.helpTurn, help.turn == exchange.id { HelpTurnRows(turn: help) }
             // Web search is on, and the brain answered: the same question can go to the web instead.
-            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.news == nil, exchange.everyday == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.news == nil, exchange.everyday == nil, exchange.document == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }

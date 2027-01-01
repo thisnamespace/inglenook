@@ -45,6 +45,26 @@ extension FlowTests {
         snap("Make a document")
     }
 
+    /// "Put this conversation in a document": Claude writes up what it has already seen, and a card offers it.
+    @MainActor
+    func testMakesADocumentOfTheConversation() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedWebSearch", "-InglenookSeedEveryday"])
+        open("Ask")
+        put("How do I make pancakes?")
+        let agree = app.buttons["Agree and send"].firstMatch
+        if agree.waitForExistence(timeout: 5) { agree.tap() }
+        XCTAssertTrue(text(containing: "Whisk flour, egg and milk.").waitForExistence(timeout: 10), "The answer didn't come.")
+
+        put("Put this conversation in a document")
+        XCTAssertTrue(text(containing: "I've made a PDF of what we've found.").waitForExistence(timeout: 10), "No document was made.")
+        let open = app.buttons["document-card-open"].firstMatch
+        XCTAssertTrue(find(open) && find(app.buttons["document-card-save"].firstMatch), "The card has no way to open or save it.")
+        snap("A document of the conversation")
+        open.tap()
+        XCTAssertTrue(app.navigationBars["Make a document"].waitForExistence(timeout: 5), "The document didn't open.")
+        XCTAssertTrue(find(app.buttons["document-markdown"].firstMatch), "It can't be saved as Markdown.")
+    }
+
     /// A message that got no answer still goes with the next ones (Michael's recording, 31 Dec 2026). The first question
     /// fails, as when the connection drops ("-InglenookEverydayFailsFirst"), and `EverydaySeed` answers the last one
     /// from what the request carried. The PC is invented.
