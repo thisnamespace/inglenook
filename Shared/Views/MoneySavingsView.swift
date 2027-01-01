@@ -173,7 +173,7 @@ struct RegularPaymentsSection: View {
                 ForEach(found) { regular in
                     Marked(PlaceFace(payee: regular.payee)) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(regular.place)
+                            Text(model.moneyWords(regular.place))
                             Text(model.moneyWords(regular.text)).foregroundStyle(Brand.inkMuted)
                         }
                     }
