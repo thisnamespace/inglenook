@@ -161,6 +161,7 @@ extension AppModel {
         case statements(AwayResult)
         case prices(AwayResult)
         case book(KeptBook, [BookLookUp.Found], AwayResult.ID)
+        case craft(Craft, children: [FamilyProfile.ID], AwayResult.ID)
         case conversation
 
         var id: String {
@@ -171,6 +172,7 @@ extension AppModel {
             case .statements(let result): "statements \(result.id)"
             case .prices(let result): "prices \(result.id)"
             case .book(_, _, let id): "book \(id)"
+            case .craft(_, _, let id): "craft \(id)"
             case .conversation: "conversation"
             }
         }
@@ -196,6 +198,7 @@ extension AppModel {
         case .statements, .behindMoneyLock: return .statements(result)
         case .prices: return .prices(result)
         case .book(let kept, let found): return .book(kept, found, result.id)
+        case .craft(let craft, let children): return .craft(craft, children: children, result.id)
         case .question:
             await placeAwayAnswers()
             return .conversation
@@ -231,7 +234,7 @@ extension AppModel {
         case .letter: return .letter(ReopenedCapture(capture: KeptCapture(drafts: []), form: nil), result.id)
         case .recipes: return .recipes(result.id)
         case .statement: return .statements(result)
-        case .photos, .collection, .book, .prices, .question: return nil
+        case .photos, .collection, .book, .prices, .craft, .question: return nil
         }
     }
 

@@ -99,6 +99,25 @@ import Testing
         return vault
     }
 
+    /// An idea for something to make waits to be looked at, and goes if Profiles, whose age band it was asked with, is off.
+    @Test func anIdeaToMakeWaitsToBeLookedAt() throws {
+        let idea = Craft(id: "new-hedgehog", name: "Paper hedgehog", ages: 4...9, minutes: 20, mess: .clean, needs: [.paper, .glue],
+                         steps: ["Fold a sheet into a fan."], by: "Claude")
+        let job = AwayResult(kind: .craft, name: "Something new to make", startedAt: Self.now, sources: [.profiles])
+        let found = job.ended(.craft(idea, children: [UUID()]), found: 1, at: Self.now)
+        #expect(found.line == "An idea to look at" && found.hasReview && !found.canCarryOn)
+        #expect(job.ended(nil, stop: .failed, at: Self.now).line == "It didn't finish.")
+        #expect(try JSONDecoder().decode(AwayResult.self, from: JSONEncoder().encode(found)) == found)
+        var vault = Self.open()
+        vault.policy.set(Grant(access: .read), for: .profiles)
+        vault.away.put(found)
+        vault.settleAway(now: Self.now)
+        #expect(vault.away.results == [found] && vault.outings.crafts.kept.isEmpty)
+        vault.policy.set(Grant(access: .off), for: .profiles)
+        vault.settleAway(now: Self.now)
+        #expect(vault.away.results.isEmpty)
+    }
+
     @Test func onlyTheVaultsHalfOfTheKeyOpensAPiece() throws {
         let key = AwaySeal.newPrivateKey(), other = AwaySeal.newPrivateKey(), found = Self.prices()
         let sealed = try AwaySeal.seal(.result(found), to: key.publicKey)

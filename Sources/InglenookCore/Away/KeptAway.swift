@@ -16,6 +16,8 @@ public enum AwayFinding: Codable, Sendable, Equatable {
     case recipes([[PrintedLine]], book: String)
     /// Shop prices, by the key of the item on the list.
     case prices([PriceSeen], asked: [PriceQuery])
+    /// A brain's idea for something to make, once it has passed the same checks as always, and which children it is for.
+    case craft(Craft, children: [FamilyProfile.ID])
     case question(AwayAnswer)
 }
 
@@ -136,6 +138,7 @@ public struct AwayResult: Codable, Sendable, Equatable, Identifiable {
         switch kind {
         case .question: return "Answered"
         case .photos: return "Looked through"
+        case .craft: return found == 0 ? "No idea came that was right" : "An idea to look at"
         case .statement: return says("statement read", "statements read") + (total > found ? ", \(total - found) couldn't be" : "") + choosing
         case .recipes: return says("page read", "pages read") + choosing
         case .letter: return (found == 0 ? "Nothing to add was found" : says("thing found to add", "things found to add")) + choosing

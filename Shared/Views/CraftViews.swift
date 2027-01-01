@@ -178,6 +178,47 @@ private struct CraftRows: View {
     }
 }
 
+/// The idea a brain thought of while the person was away. It is among the rest only once they keep it.
+struct AwayCraftView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let craft: Craft
+    let childIDs: [FamilyProfile.ID]
+    let resultID: AwayResult.ID
+    @State private var making: CraftIdea?
+    @State private var notice: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    CraftRows(idea: model.craftIdea(craft, for: childIDs), hasSaid: true, onMake: { making = model.craftIdea(craft, for: childIDs) }, onNote: { notice = $0 })
+                    Button("Keep this idea") {
+                        model.keepCraft(craft)
+                        model.putAwayResult(resultID)
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("away-keep-craft")
+                } footer: {
+                    FooterText("Kept, it is among the ideas under Things to make. Nothing is kept until you tap.")
+                }
+                .lookRows()
+            }
+            .lookPage()
+            .navigationTitle("Something new")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .wayOut(.close)
+            .resultBanner($notice)
+            .navigationDestination(item: $making) { CraftStepsView(idea: $0) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 480)
+        #endif
+    }
+}
+
 /// One step at a time, large, and read aloud if wanted.
 struct CraftStepsView: View {
     @Environment(AppModel.self) private var model

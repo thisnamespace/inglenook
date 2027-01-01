@@ -29,6 +29,8 @@ public enum AwayKind: String, Codable, Sendable, CaseIterable, Hashable {
     case recipes
     /// Check prices, for the shopping list.
     case prices
+    /// Think of something new, for Things to make.
+    case craft
     /// A question in the conversation. Never a private chat's.
     case question
 }
