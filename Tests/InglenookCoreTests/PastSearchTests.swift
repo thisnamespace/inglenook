@@ -231,7 +231,7 @@ import Testing
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel.swift")
         #expect(app.contains("let asksAboutPast = feature == .ask && !handedOver && PastSearch.isAbout(asked)"))
         #expect(app.contains("!aboutBooks && !asksAboutPast"))
-        #expect(app.contains("let past = isTurn && feature == .ask && typed && !isEveryday && !aboutHealth && !aboutBooks ? lookBack("))
+        #expect(app.contains("let past = isTurn && feature == .ask && typed && !isEveryday && !aboutHealth && !aboutBooks && about == nil ? lookBack("))
         #expect(app.contains("if vault.policy.allows(.read, on: .conversations), PastSearch.isAbout(question) { return }"))
         // No other way in: not for a skill, the Mac connector, a widget or Siri.
         for file in try RepositoryRulesTests.swiftFiles(in: ["Shared", "Widget", "ShareExtension", "Sources"]) where file.source.contains("PastSearch.found(") {

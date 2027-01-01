@@ -347,7 +347,7 @@ import Testing
     @Test func nothingElseIsToldOfIt() throws {
         for file in try RepositoryRulesTests.swiftFiles(in: ["Shared", "Widget", "Watch", "WatchWidget", "ShareExtension"]) {
             #expect(!file.source.contains("NSUserActivity") && !file.source.contains("CSSearchable"), "\(file.path)")
-            let mayName = ["AppModel", "PrivateChat", "AskView", "HomeTalk", "WhatWasSent"].contains { file.path.contains($0) }
+            let mayName = ["AppModel", "PrivateChat", "AskView", "HomeTalk", "WhatWasSent", "PastFoundRow"].contains { file.path.contains($0) }
             // The page of settings about them, `privateChats`, may be found from anywhere: it holds none.
             if !mayName { #expect(!file.source.replacingOccurrences(of: "privateChats", with: "").contains("privateChat"), "\(file.path)") }
         }
