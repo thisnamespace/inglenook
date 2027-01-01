@@ -16,7 +16,7 @@ struct LunchSettingsSection: View {
                 .accessibilityIdentifier("lunches-on")
             if lunches.isOn || lunches.knowsSomething {
                 ForEach(model.mealPeople) { person in
-                    Picker("\(person.name)'s lunch", selection: Binding(get: { lunches.place(of: person.id) },
+                    Picker("\(Possessive.of(person.name)) lunch", selection: Binding(get: { lunches.place(of: person.id) },
                                                                        set: { place in model.setMeals { $0.pantry.setLunchPlace(place, for: person.id) } })) {
                         Text("Not said").tag(LunchPlace?.none)
                         ForEach(LunchPlace.allCases, id: \.self) { Text($0.label).tag(LunchPlace?.some($0)) }
@@ -42,7 +42,7 @@ struct LunchPlaceQuestion: View {
         // Someone out for lunch on some days is asked about those.
         let answers = LunchPlace.allCases.filter { $0 != .home || !model.meals.eatsLunchOut(person.id) }
         VStack(alignment: .leading, spacing: 2) {
-            Text("Can \(person.name)'s lunch be heated there?")
+            Text("Can \(Possessive.of(person.name)) lunch be heated there?")
             Text("So it's only offered what is safe. Change it in Family, Meals, Use what we have.")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)
@@ -169,7 +169,7 @@ struct HomeLeftoverCard: View {
                 // Only what is safe is offered, so where they have it comes first.
                 let skip = HomeNoteChoice("Don't ask about \(person.name)", "xmark") { model.setMeals { $0.pantry.skipLunchQuestion(for: person.id) } }
                 let also: [HomeNoteChoice] = next.uses.map(choice) + freeze + [skip] + leave
-                HomeNoteCard(card, title: "Can \(person.name)'s lunch be heated there?", lines: [note], also: also) {
+                HomeNoteCard(card, title: "Can \(Possessive.of(person.name)) lunch be heated there?", lines: [note], also: also) {
                     HomeAnswers(title: "Answer for \(person.name)", identifier: "lunch-place") {
                         ForEach(LunchPlace.allCases.filter { $0 != .home || !model.meals.eatsLunchOut(person.id) }, id: \.self) { place in
                             Button(place.answer) { model.setMeals { $0.pantry.setLunchPlace(place, for: person.id) } }

@@ -1851,7 +1851,7 @@ final class AppModel {
         guard let removed else { return }
         let held = DeletedProfile(date: Date(), removed: removed, outings: outings, wishes: wishes,
                                   clothes: clothes, sitter: sitter, calendars: calendars)
-        ResultDesk.shared.say("Deleted \(removed.profile.name)'s profile", undo: {
+        ResultDesk.shared.say("Deleted \(Possessive.of(removed.profile.name)) profile", undo: {
             self.undoDeleteProfile(held)
             // Their story friends and stories say who made them again, and what to leave out is back.
             self.changeStoryFriends { $0.giveBack(id, from: friendsBefore) }
@@ -4155,9 +4155,9 @@ final class AppModel {
         var profiles = vault.profiles
         let tag = try profiles.addTag(a["text"] ?? "", to: field, for: profile.id,
                                       source: LearningSource(proposer: proposer, fromMail: action.fromMail), learnedBy: by)
-        guard let tag else { return ("\(profile.name)'s \(field.phrase) already include that.", nil) }
+        guard let tag else { return ("\(Possessive.of(profile.name)) \(field.phrase) already include that.", nil) }
         update { $0.profiles = profiles }
-        return ("Added \u{201C}\(tag.text)\u{201D} to \(profile.name)'s \(field.phrase).",
+        return ("Added \u{201C}\(tag.text)\u{201D} to \(Possessive.of(profile.name)) \(field.phrase).",
                 .removeProfileTag(profile: profile.id, field: field, tag: tag.id))
     }
 

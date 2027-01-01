@@ -53,7 +53,7 @@ struct HealthWeekSection: View {
                         }
                     }
                 } header: {
-                    SectionHeader("\(person.name)'s meals today")
+                    SectionHeader("\(Possessive.of(person.name)) meals today")
                 } footer: {
                     FooterText(access == .readWrite
                                ? "I ate this writes the meal's figures to Apple Health. If your diet app logs the same meal, Health will hold it twice."

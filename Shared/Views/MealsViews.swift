@@ -54,7 +54,7 @@ struct MealsSettingsView: View {
                         set: { person in model.setMeals { $0.thisPerson = person } })) {
                         Text("Everyone's").tag(UUID?.none)
                         ForEach(people) { person in
-                            Text("\(person.name)'s").tag(UUID?.some(person.id))
+                            Text("\(Possessive.of(person.name))").tag(UUID?.some(person.id))
                         }
                     }
                 } footer: {

@@ -81,8 +81,8 @@ struct ChildClothesView: View {
             .lookRows()
             if clothes != ChildClothes.none(childID) {
                 Section {
-                    DangerButton("Delete \(child.name)'s clothes") { confirmingDelete = true }
-                        .confirmationDialog("Delete what is kept about \(child.name)'s clothes?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    DangerButton("Delete \(Possessive.of(child.name)) clothes") { confirmingDelete = true }
+                        .confirmationDialog("Delete what is kept about \(Possessive.of(child.name)) clothes?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) { model.changeClothes { $0.forget(childID) } }
                         } message: {
                             Text("Sizes, what they need and the last look go. Anything put away stays, for whoever it fits.")

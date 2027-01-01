@@ -280,7 +280,7 @@ struct GiftPersonView: View {
             }
             birthday(person)
             Section {
-                DangerButton("Delete \(person.name)'s gift ideas") { confirmingDelete = true }
+                DangerButton("Delete \(Possessive.of(person.name)) gift ideas") { confirmingDelete = true }
             }
             .lookRows()
         }

@@ -645,7 +645,7 @@ struct StoryFriendsKnownSection: View {
                     }
                     ForEach(model.firstsChildren.filter { book.leaveOut[$0.id] != nil }) { child in
                         NavigationLink { StoryLeaveOutView(childID: child.id) } label: {
-                            ValueRow("Left out of \(child.name)'s stories", value: book.leaveOut[child.id, default: []].joined(separator: ", "))
+                            ValueRow("Left out of \(Possessive.of(child.name)) stories", value: book.leaveOut[child.id, default: []].joined(separator: ", "))
                         }
                     }
                 } else {

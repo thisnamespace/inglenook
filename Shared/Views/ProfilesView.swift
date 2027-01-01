@@ -81,7 +81,7 @@ struct DeletableProfileRow: View {
         }
         // An alert, not a confirmation dialog, as Erase is: on an iPhone the dialog opens as a popover
         // with no Cancel (Michael, 29 Dec 2026: the big deletes only).
-        .alert("Delete \(profile.name)'s profile?", isPresented: $confirmingDelete) {
+        .alert("Delete \(Possessive.of(profile.name)) profile?", isPresented: $confirmingDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete profile", role: .destructive) {
                 Task { if await model.mayDeleteProfile(profile.id) { model.deleteProfile(profile.id) } else { refused = true } }
@@ -367,7 +367,7 @@ struct ProfileEditor: View {
             saveNotes()
         }
         .alert(OwnerChange.refused, isPresented: $refused) { Button("OK", role: .cancel) {} }
-        .alert("Delete \(profile.name)'s profile?", isPresented: $confirmDelete) {
+        .alert("Delete \(Possessive.of(profile.name)) profile?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete profile", role: .destructive) { delete() }
         } message: {
