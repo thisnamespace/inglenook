@@ -55,6 +55,8 @@ enum SettingsScreen: Hashable {
     case books, book, newBook, bookShelf, bookImport, bookImported, bookSettings
     /// With "-InglenookSeedStories" (`StorySeed`).
     case stories, story, storyMoment, newStory, playStory, saveStory, storyChapters, remembered
+    /// Story friends. "-InglenookStoryFriendsPart" asks for a card, the maker or the sketchpad (`StoryFriendsShot`).
+    case storyFriends
     /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
     case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
     /// The family's chat, with "-InglenookSeedFamilyChat" (`FamilyChatSeed`).
@@ -194,6 +196,7 @@ enum SettingsScreen: Hashable {
         case "bookimported": self = .bookImported
         case "booksettings": self = .bookSettings
         case "stories": self = .stories
+        case "storyfriends": self = .storyFriends
         case "story": self = .story
         case "storymoment": self = .storyMoment
         case "newstory": self = .newStory
@@ -414,6 +417,7 @@ enum SettingsScreen: Hashable {
         case .bookImported: BooksShot(part: .imported)
         case .bookSettings: BooksSettingsView()
         case .stories: StoriesView()
+        case .storyFriends: StoryFriendsShot()
         case .story: StoriesShot(part: .story)
         case .storyMoment: StoriesShot(part: .moment)
         case .newStory: StoriesShot(part: .newStory)

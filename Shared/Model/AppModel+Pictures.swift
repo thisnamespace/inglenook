@@ -113,13 +113,13 @@ extension AppModel {
         return stillOpen(mark) ? decoded?.image : nil
     }
 
-    /// Deletes the file of each picture no item has had for a week (`PictureTidying`). Only as Inglenook
+    /// Deletes the file of each picture nothing has pointed at for a week (`PictureTidying`). Only as Inglenook
     /// opens, never straight after a change: until that is saved, the vault on the disk still points
     /// at the old picture.
     func dropUnusedPictures() {
         guard state == .unlocked, vault.unreadSections.isEmpty, !isUITest else { return }
         let store = CollectionPictureStore()
-        let step = PictureTidying.step(files: store.all(), kept: vault.collections.pictureIDs, since: vault.unusedPictures)
+        let step = PictureTidying.step(files: store.all(), kept: vault.keptPictureIDs, since: vault.unusedPictures)
         step.delete.forEach(store.delete)
         if step.since != vault.unusedPictures { update { $0.unusedPictures = step.since } }
     }

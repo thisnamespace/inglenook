@@ -50,6 +50,13 @@ struct StoriesView: View {
                 }
                 .lookRows()
                 Section {
+                    NavigationLink("Story friends") { StoryFriendsView() }
+                        .accessibilityIdentifier("story-friends")
+                } footer: {
+                    FooterText("Made together: you hold the phone, they do the inventing.")
+                }
+                .lookRows()
+                Section {
                     NavigationLink("Someone who has died") { RememberedView() }
                     HowThisWorksLink(paragraphs: [
                         "Stories are kept in the vault on this device, and nothing is learned from one.",

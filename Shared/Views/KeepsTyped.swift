@@ -188,6 +188,8 @@ struct KeptFormView: View {
             found(vault.ways.ways.first { $0.id == id }) { way in NavigationStack { WayForm(way: way) } }
         case .collection:
             NewCollectionSheet { _ in }
+        case .storyFriend:
+            found(vault.storyFriends.friends.first { $0.id == id }) { StoryFriendForm(subject: StoryFriendForm.Subject(friend: $0)) }
         }
     }
 

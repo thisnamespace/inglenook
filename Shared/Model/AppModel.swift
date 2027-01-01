@@ -846,6 +846,7 @@ final class AppModel {
             vault.meals.forget(person: gone)
             vault.healthPlan.forget(person: gone)
             vault.aims.forget(person: gone)
+            vault.storyFriends.forget(gone)
             vault.house.changeClothes { $0.forget(gone) }
             vault.daysThatMatter.sitter.forget(person: gone)
             if let name = family.first(where: { $0.id == gone })?.name { vault.takeNameOff(name) }
@@ -1804,6 +1805,7 @@ final class AppModel {
         var removed: ProfileBook.Removed?
         let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
         let calendars = vault.personTags
+        let friendsMade = vault.storyFriends.friends.filter { $0.madeBy == id }.map(\.id)
         update {
             removed = $0.profiles.remove(id)
             $0.outings.forget(id)
@@ -1812,7 +1814,11 @@ final class AppModel {
         guard let removed else { return }
         let held = DeletedProfile(date: Date(), removed: removed, outings: outings, wishes: wishes,
                                   clothes: clothes, sitter: sitter, calendars: calendars)
-        ResultDesk.shared.say("Deleted \(removed.profile.name)'s profile", undo: { self.undoDeleteProfile(held) })
+        ResultDesk.shared.say("Deleted \(removed.profile.name)'s profile", undo: {
+            self.undoDeleteProfile(held)
+            // Their story friends say who made them again.
+            for friend in friendsMade { self.changeStoryFriends { try $0.change(friend, now: Date()) { $0.madeBy = id } } }
+        })
     }
 
     /// Puts back the profile just deleted, within `undoWindow`.
