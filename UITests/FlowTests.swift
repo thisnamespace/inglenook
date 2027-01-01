@@ -338,7 +338,7 @@ final class FlowTests: FlowTestCase {
     func testFamilyHasEveryonePlacesAndASearch() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
         for (tab, ids) in [("Everyday", ["toDo", "shopping", "meals", "recipes", "house", "bills", "money", "tidyUp", "workouts", "healthPlan", "steps", "food"]),
-                           ("Family", ["daysOut", "crafts", "stars", "aims", "stories", "storyFriends", "gifts", "collections", "firsts", "books"])] {
+                           ("Family", ["daysOut", "crafts", "stars", "aims", "storyFriends", "stories", "gifts", "collections", "firsts", "books"])] {
             openFront(tab)
             snap(tab)
             var before: CGRect?

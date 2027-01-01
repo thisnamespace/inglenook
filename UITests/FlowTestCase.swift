@@ -141,8 +141,8 @@ class FlowTestCase: XCTestCase {
     static let everydayPlaces = ["To do": "toDo", "Shopping list": "shopping", "Meals": "meals", "Recipes": "recipes", "The house": "house",
                                  "Bills and renewals": "bills", "Money": "money", "Tidy up": "tidyUp", "Home workouts": "workouts",
                                  "Health plan": "healthPlan", "Steps and standing": "steps", "Food tracking": "food"]
-    static let familyPlaces = ["Days out": "daysOut", "Things to make": "crafts", "Chore stars": "stars", "Family aims": "aims", "Stories": "stories",
-                               "Story friends": "storyFriends", "Gift ideas": "gifts", "Collections": "collections",
+    static let familyPlaces = ["Days out": "daysOut", "Things to make": "crafts", "Chore stars": "stars", "Family aims": "aims", "Memories": "stories",
+                               "Bedtime stories": "storyFriends", "Gift ideas": "gifts", "Collections": "collections",
                                "Firsts and questions": "firsts", "My books": "books"]
 
     /// The tab a feature is on, and the end of its identifier. Nil for anything else.
