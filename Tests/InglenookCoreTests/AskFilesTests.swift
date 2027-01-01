@@ -344,7 +344,7 @@ struct AskFilesWiringTests {
     }
 
     @Test func aStoppedAnswerAboutHealthOrBooksIsToldToNoBrain() throws {
-        #expect(try source("Shared/Model/AppModel.swift").contains("sawHealth: aboutHealth, staysHere: aboutBooks)"))
+        #expect(try source("Shared/Model/AppModel.swift").contains("sawHealth: aboutHealth, staysHere: aboutBooks || about?.hereOnly == true)"))
         let files = try source("Shared/Model/AppModel+AskFiles.swift")
         #expect(files.contains("if !sawHealth, !staysHere { remember(id, question: question, reply: reply, for: brain) }"))
         #expect(files.contains("result.sawHealth = sawHealth"))

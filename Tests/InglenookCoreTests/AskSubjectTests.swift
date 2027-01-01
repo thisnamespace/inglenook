@@ -16,7 +16,7 @@ struct AskSubjectTests {
 
     private func event(_ title: String = "Dentist", in days: Int = 3, calendarID: String = "home", notes: String? = "Bring the blue form", fromOthers: Bool = false) -> FamilyEvent {
         let start = calendar.date(byAdding: .day, value: days, to: now)!
-        return FamilyEvent(id: "event-\(title)", title: title, start: start, end: start.addingTimeInterval(1800), calendarID: calendarID, location: "4 Thimble Row",
+        return FamilyEvent(id: "event-1", title: title, start: start, end: start.addingTimeInterval(1800), calendarID: calendarID, location: "4 Thimble Row",
                            notes: notes, fromOthers: fromOthers)
     }
 
@@ -191,7 +191,7 @@ struct AskSubjectTests {
         fresh.when = "Fri 8 Jan 16:00 to 16:30"
         let other = ContextItem(id: "other", source: .calendar, title: "Swimming")
         let shown = try #require(dentist.shown(among: [other, fresh], policy: policy(.full), brain: .claude))
-        #expect(shown.map(\.id) == ["event-Dentist", "other"] && shown[0].when == fresh.when)
+        #expect(shown.map(\.id) == ["event-1", "other"] && shown[0].when == fresh.when)
         // And a small model's window keeps it, however much else there is.
         let many = [dentist.item] + (0..<50).map { ContextItem(id: "x\($0)", source: .calendar, title: "Swimming") }
         #expect(ContextShare.fit(many, limit: 5, keeping: [dentist.item.id]).first?.id == dentist.item.id)
