@@ -208,6 +208,7 @@ struct AnswerMenu: ViewModifier {
     @State private var kind = AnswerFileKind.pdf
     @State private var fileName = ""
     @State private var isSaving = false
+    @State private var isMaking = false
     @State private var failure: String?
 
     func body(content: Content) -> some View {
@@ -216,6 +217,7 @@ struct AnswerMenu: ViewModifier {
             ShareLink(item: reply) { Label("Share", systemImage: "square.and.arrow.up") }
             Button("Save as PDF", systemImage: "doc.richtext") { save(.pdf) }
             Button("Save as Word", systemImage: "doc.text") { save(.word) }
+            Button("Make a document", systemImage: "doc.badge.plus") { isMaking = true }
             // Notes is on the share sheet, with the question as the note's name.
             ShareLink(item: reply, subject: Text(ConversationTitle.of(exchange.question))) {
                 Label("Save as a note", systemImage: "note.text")
@@ -230,6 +232,11 @@ struct AnswerMenu: ViewModifier {
         .fileExporter(isPresented: $isSaving, document: file, contentType: kind.type, defaultFilename: fileName) { outcome in
             file = nil
             if case .failure(let error) = outcome { failure = error.localizedDescription }
+        }
+        .sheet(isPresented: $isMaking) {
+            MakeDocumentView(answer: reply, question: ConversationTitle.of(exchange.question))
+                .environment(model)
+                .talksInFront()
         }
         .alert("It wasn't saved", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") {}

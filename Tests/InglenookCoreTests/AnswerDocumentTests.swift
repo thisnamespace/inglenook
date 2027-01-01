@@ -177,4 +177,23 @@ struct AnswerDocumentTests {
             entry += 46 + name
         }
     }
+
+    // MARK: Make a document
+
+    @Test func aDocumentStartsWithTheAnswersOwnTitleAndWords() {
+        let headed = AnswerDocument.draft(answer: "# Packing for Wales\n\n- Boots\n- **Two** coats", question: "What do we need?")
+        #expect(headed.title == "Packing for Wales" && headed.text == "- Boots\n- **Two** coats")
+        let plain = AnswerDocument.draft(answer: "Take boots.", question: "What do we need?")
+        #expect(plain.title == "What do we need?" && plain.text == "Take boots.")
+    }
+
+    @Test func whatThePersonChangedIsWhatIsSaved() {
+        let made = AnswerDocument(title: " Our  list ", text: "## First\n\nBoots")
+        #expect(made.title == "Our list" && made.fileName == "Our list" && made.blocks.count == 2)
+        #expect(AnswerDocument(title: "  ", text: "Boots").title == "Document")
+        // Left as it came, it is the same document the menu saves.
+        let answer = "# Packing\n\nTake boots."
+        let draft = AnswerDocument.draft(answer: answer, question: "What?")
+        #expect(AnswerDocument(title: draft.title, text: draft.text) == AnswerDocument(answer: answer, question: "What?"))
+    }
 }
