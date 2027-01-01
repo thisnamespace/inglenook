@@ -179,6 +179,16 @@ import Testing
         }
     }
 
+    /// A list keeps its rows' words where VoiceOver can find them, whatever is over the list, so an amount goes from the words.
+    @Test func aCoveredStatementsRowsHaveNoAmount() throws {
+        let statement = try OutsideClearingSourceTests.source("Shared/Views/StatementView.swift")
+        for words in ["month.headline", "soFar.text", "detail", "total.text(previous: month.month.previous)", "place.text"] {
+            #expect(statement.contains("model.moneyWords(\(words))"), "\(words)")
+        }
+        let regular = try OutsideClearingSourceTests.source("Shared/Views/MoneySavingsView.swift")
+        #expect(regular.contains("model.moneyWords(regular.text)"))
+    }
+
     /// Two PIN fields each with a Done showed two of them above the keys.
     @Test func thePINHasOneDone() throws {
         let source = try OutsideClearingSourceTests.source("Shared/Views/MoneyLockViews.swift")

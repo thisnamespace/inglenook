@@ -200,10 +200,10 @@ struct StatementView: View {
                     ForEach(months) { Text($0.label).tag($0) }
                 }
             }
-            Text(month.headline)
-            if let soFar = month.soFar { Text(soFar.text).foregroundStyle(Brand.inkMuted) }
+            Text(model.moneyWords(month.headline))
+            if let soFar = month.soFar { Text(model.moneyWords(soFar.text)).foregroundStyle(Brand.inkMuted) }
             if let before = month.spentBefore {
-                Text("\(MoneyText.pounds(before)) spent in \(month.month.previous.label).").foregroundStyle(Brand.inkMuted)
+                Text(model.moneyWords("\(MoneyText.pounds(before)) spent in \(month.month.previous.label).")).foregroundStyle(Brand.inkMuted)
             }
         } header: {
             SectionHeader(month.month.label)
@@ -218,7 +218,7 @@ struct StatementView: View {
                     NavigationLink {
                         CategoryPayments(category: total.category, month: month.month, payments: payments, categories: work.categories, sort: sort)
                     } label: {
-                        Marked(PlaceFace(total.category)) { Text(total.text(previous: month.month.previous)) }
+                        Marked(PlaceFace(total.category)) { Text(model.moneyWords(total.text(previous: month.month.previous))) }
                     }
                 }
             } header: {
@@ -232,7 +232,7 @@ struct StatementView: View {
         if !work.places.isEmpty {
             Section {
                 ForEach(work.places.prefix(5)) { place in
-                    Marked(PlaceFace(place)) { ValueRow(place.name, value: place.text) }
+                    Marked(PlaceFace(place)) { ValueRow(place.name, value: model.moneyWords(place.text)) }
                 }
                 if work.places.count > 5 {
                     NavigationLink("Every place") { PlacesView(month: month.month, places: work.places, sort: sort) }
@@ -246,7 +246,7 @@ struct StatementView: View {
         let looks = worthALook(month) + work.often.map(\.text)
         if !looks.isEmpty {
             Section {
-                ForEach(looks, id: \.self) { NoticeRow($0, kind: .warning) }
+                ForEach(looks, id: \.self) { NoticeRow(model.moneyWords($0), kind: .warning) }
             } header: {
                 SectionHeader("Worth a look")
             }
@@ -420,7 +420,7 @@ private struct CategoryMenu: View {
             Marked(face) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).foregroundStyle(Color.primary)
-                    Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    Text(model.moneyWords(detail)).font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
                 .multilineTextAlignment(.leading)
             }

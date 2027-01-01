@@ -174,7 +174,7 @@ struct RegularPaymentsSection: View {
                     Marked(PlaceFace(payee: regular.payee)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(regular.place)
-                            Text(regular.text).foregroundStyle(Brand.inkMuted)
+                            Text(model.moneyWords(regular.text)).foregroundStyle(Brand.inkMuted)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -183,11 +183,11 @@ struct RegularPaymentsSection: View {
                     .accessibilityHidden(model.moneyIsLocked)
                     if model.canWriteReminders {
                         Button("Say what it is", systemImage: "square.and.pencil") { name(regular) }
-                            .accessibilityLabel("Say what \(regular.place), \(regular.price.text), is")
+                            .accessibilityLabel(model.moneyIsLocked ? "Say what it is" : "Say what \(regular.place), \(regular.price.text), is")
                             .accessibilityHidden(model.moneyIsLocked)
                     }
                     Button("It isn't regular", systemImage: "xmark.circle") { settle(regular) }
-                        .accessibilityLabel("\(regular.place), \(regular.price.text), isn't regular")
+                        .accessibilityLabel(model.moneyIsLocked ? "It isn't regular" : "\(regular.place), \(regular.price.text), isn't regular")
                         .accessibilityHidden(model.moneyIsLocked)
                 }
                 AllowWritingRows(id: .reminders)
