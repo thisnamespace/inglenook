@@ -79,6 +79,7 @@ enum VaultSync {
         .stories: "Stories aren't setup, and don't travel this way",
         .house: "The house isn't setup, and doesn't travel this way",
         .nextWeek: "One answer, on this device",
+        .storyFriends: "Kept on this device, as their drawings don't travel",
         .ways: "Holds this device's National Rail key"
     ]
 }

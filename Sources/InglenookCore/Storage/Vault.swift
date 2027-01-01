@@ -150,6 +150,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// been asked whether it helped (`NextWeekBook`). On this device only: a copy never carries it. Listed in What
     /// Inglenook knows (rule 6).
     public var nextWeek: NextWeekBook = .off
+    /// Story friends: characters a child made up, in their own words, each with a sealed drawing beside the vault
+    /// (`StoryFriends`). On this device only, and no brain is shown one. Listed in What Inglenook knows (rule 6).
+    public var storyFriends: StoryFriends = .empty
     /// Days out: where the family went, who went and how each liked it, and ideas passed over. No
     /// brain sees it. Listed in What Inglenook knows and on each person's page (rule 6).
     public var outings: OutingBook = .empty
@@ -352,6 +355,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
         case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits, away, setupHere
+        case storyFriends
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -418,6 +422,7 @@ public struct Vault: Codable, Sendable, Equatable {
         books = (try? c.decodeIfPresent(MyBooks.self, forKey: .books)) ?? .empty
         stories = (try? c.decodeIfPresent(StoryBook.self, forKey: .stories)) ?? .empty
         nextWeek = (try? c.decodeIfPresent(NextWeekBook.self, forKey: .nextWeek)) ?? .off
+        storyFriends = (try? c.decodeIfPresent(StoryFriends.self, forKey: .storyFriends)) ?? .empty
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
         wishes = (try? c.decodeIfPresent(WishBook.self, forKey: .wishes)) ?? .empty
@@ -682,6 +687,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.aims = aims.forAnotherDevice
         copy.firsts = copy.firsts.forAnotherDevice
         copy.nextWeek = .off
+        copy.storyFriends = .empty
         copy.ways = ways.forAnotherDevice
         copy.stepsTogether = .off
         copy.daysThatMatter = daysThatMatter.forAnotherDevice
@@ -754,6 +760,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.aims = next.aims.keepingChoices(of: aims)
         next.stepsTogether = stepsTogether
         next.nextWeek = nextWeek
+        next.storyFriends = storyFriends
         next.ways = ways.restoring(copy.ways)
         next.daysThatMatter = next.daysThatMatter.keepingOwn(of: daysThatMatter)
         // A copy never holds conversations, so restoring one leaves this device's alone.
