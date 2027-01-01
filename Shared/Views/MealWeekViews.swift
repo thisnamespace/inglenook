@@ -100,6 +100,9 @@ struct WeekStepper: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     let title: String
     @Binding var offset: Int
+    /// What VoiceOver calls the two arrows.
+    var previousLabel = "Previous week"
+    var nextLabel = "Next week"
 
     var body: some View {
         Group {
@@ -137,12 +140,12 @@ struct WeekStepper: View {
 
     private var previous: some View {
         Button { offset -= 1 } label: { arrow("chevron.backward") }
-            .accessibilityLabel("Previous week")
+            .accessibilityLabel(previousLabel)
     }
 
     private var next: some View {
         Button { offset += 1 } label: { arrow("chevron.forward") }
-            .accessibilityLabel("Next week")
+            .accessibilityLabel(nextLabel)
     }
 
     private func arrow(_ name: String) -> some View {
