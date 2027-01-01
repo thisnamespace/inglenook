@@ -158,7 +158,7 @@ public enum PrivacyLines {
         case .myBooks:
             return "Off hides your books from every AI, Apple's on-device AI too. My books still works, and is still kept."
         case .conversations:
-            return "Off hides past conversations from every AI, Apple's on-device AI too. You can still open and search them, and they are kept for as long as you chose."
+            return "Off hides past conversations from every AI, Apple's on-device AI too. You can still open and search them, and they are still kept for as long as you chose."
         default:
             return "Off means Inglenook doesn't read it at all."
         }

@@ -190,6 +190,14 @@ import Testing
                          "Add what's left to the shopping list", "Who decided to have a dog?", ""] { #expect(!PastSearch.isAbout(question), "\(question)") }
     }
 
+    /// Plain code that answers before any AI leaves these alone.
+    @Test func noPlainAnswerTakesIt() {
+        for question in [Self.holiday, "What did we say about the boiler?", "What did we talk about yesterday?"] {
+            #expect(DiaryQuestion.read(question, after: nil, people: [:], now: Self.now, calendar: Self.calendar) == nil, "\(question)")
+            #expect(OwnAnswers.answer(question, gifts: Vault.fresh.gifts, collections: Vault.fresh.collections, profiles: Vault.fresh.profiles, aloud: false) == nil)
+        }
+    }
+
     /// Nothing said of what it was about: the day, or the last one. A name is looked for as a name.
     @Test func aDayOrANameFindsOne() {
         let party = Said(question: "Ideas for Ella's party?", reply: "A climbing wall.", brain: .onDevice)
