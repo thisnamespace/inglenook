@@ -77,26 +77,25 @@ extension AppModel {
         guard state == .unlocked, foodPhoto.checked == shown, foodPhoto.busy == nil, !foodPhoto.draft.needsCare, !numbersHidden else { return }
         let session = foodPhoto
         session.run(.asking) { [weak self] turn in
-            guard let self else { return }
-            let model = self.vault.foodPhotoModel
+            guard let self, let owner = self.foodPhotoPerson?.id else { return }
+            let model = self.vault.foodPhotoModel, settings = BrainSettings(kind: .claude, model: model)
+            // If they leave, only the foods and amounts that come back are kept, sealed, and never the picture.
+            let eaten = Date(), job = AwayResult(kind: .food, name: "A food photo", startedAt: eaten, sources: [.foodPhotos])
             do {
-                try await self.agreeCost(BrainSettings(kind: .claude, model: model), CostEstimate.photo)
+                try await self.agreeCost(settings, CostEstimate.photo)
                 // Locked, cancelled or another picture while that was asked: nothing goes.
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
-                // Built from the settings as they are now, so switching food photos off stops it.
-                let request = try self.vault.foodPhotoRequest(shown)
-                let networkGuard = self.vault.foodPhotoGuard
-                let isUITest = self.isUITest
-                // In the Sent log before it goes, then marked with how it ended, even if Inglenook locked meanwhile.
-                let answer = try await self.logged(EgressRecord(host: FoodPhotoAsk.host, purpose: FoodPhotoAsk.purpose, sources: [.foodPhotos],
-                                                                bytesSent: request.httpBody?.count ?? 0)) { () async throws -> Data in
-                    // No network in UI tests: an invented answer, once the same guard has passed it.
-                    if isUITest { return try FoodPhotoSeed.answer(to: request, networkGuard: networkGuard) }
-                    return try await self.counted(request, networkGuard: networkGuard, for: .photos).data
-                }
-                // Locked, cancelled or another picture by now: the answer is dropped unread.
-                guard self.state == .unlocked, session.isCurrent(turn) else { return }
-                session.draft.setFoods(try FoodPhotoAsk.foods(from: answer))
+                let found = try await self.keepGoing(job, asking: .claude, { [weak self] _ -> [PlateFood] in
+                    guard let self, self.state == .unlocked, session.isCurrent(turn) else { throw LockedMeanwhile() }
+                    self.awayWork.maySpend(job.id, AwaySpending(settings, for: .photos, guess: CostEstimate.photo))
+                    return try await self.askAboutPlate(shown)
+                }, found: { foods in
+                    job.ended(foods.isEmpty ? nil : .plate(foods.map(KeptPlateFood.init), eaten: eaten, owner: owner), found: foods.count)
+                })
+                // Locked or left by now, and it is on Home, or cancelled, and it is dropped.
+                guard let foods = found, self.state == .unlocked, session.isCurrent(turn) else { return }
+                guard !foods.isEmpty else { return session.say(FoodPhotoAsk.Problem.noFood.words) }
+                session.draft.setFoods(foods)
                 session.say("Claude named these. Put right anything that's wrong.")
             } catch {
                 guard self.state == .unlocked, session.isCurrent(turn) else { return }
@@ -105,12 +104,35 @@ extension AppModel {
         }
     }
 
+    /// The one request. The picture is only in it, and goes with it. None when Claude saw no food.
+    private func askAboutPlate(_ shown: CheckedPicture) async throws -> [PlateFood] {
+        // Built from the settings as they are now, so switching food photos off stops it.
+        let request = try vault.foodPhotoRequest(shown)
+        let networkGuard = vault.foodPhotoGuard
+        let isUITest = isUITest
+        // In the Sent log before it goes, then marked with how it ended, even if Inglenook locked meanwhile.
+        let answer = try await logged(EgressRecord(host: FoodPhotoAsk.host, purpose: FoodPhotoAsk.purpose, sources: [.foodPhotos],
+                                                   bytesSent: request.httpBody?.count ?? 0)) { () async throws -> Data in
+            // No network in UI tests: an invented answer, once the same guard has passed it.
+            if isUITest { return try FoodPhotoSeed.answer(to: request, networkGuard: networkGuard) }
+            return try await self.counted(request, networkGuard: networkGuard, for: .photos).data
+        }
+        do {
+            return try FoodPhotoAsk.foods(from: answer)
+        } catch FoodPhotoAsk.Problem.noFood {
+            return []
+        }
+    }
+
     // MARK: Saving it
 
-    /// What this adult has on today's plan, for "Which meal is it?".
+    /// When the meal was eaten: now, or when its photo was sent for one opened from Home (`FoodPhotoSession.reopen`).
+    private var foodPhotoEaten: Date { foodPhoto.eaten ?? Date() }
+
+    /// What this adult has on that day's plan, for "Which meal is it?".
     var foodPhotoPlanned: [FoodPhotos.PlannedDish] {
         guard let person = foodPhotoPerson else { return [] }
-        return FoodPhotos.planned(on: MealDay.stamp(Date(), calendar: .current), for: person.id, in: vault.meals)
+        return FoodPhotos.planned(on: MealDay.stamp(foodPhotoEaten, calendar: .current), for: person.id, in: vault.meals)
     }
 
     /// Everything Save needs: the foods confirmed, which meal it is, and the figure if one is to go to Health.
@@ -125,7 +147,7 @@ extension AppModel {
     func saveFoodPhoto() async {
         guard state == .unlocked, foodPhotosOn, canSaveFoodPhoto, let person = foodPhotoPerson else { return }
         let session = foodPhoto
-        let now = Date(), day = MealDay.stamp(now, calendar: .current)
+        let eaten = foodPhotoEaten, day = MealDay.stamp(eaten, calendar: .current)
         var planned: FoodPhotos.PlannedDish?
         if case .planned(let id) = session.which {
             planned = foodPhotoPlanned.first { $0.id == id }
@@ -137,7 +159,7 @@ extension AppModel {
         }
         let id = planned?.id ?? UUID()
         let entry = foodPhotosReachHealth && session.toHealth
-            ? FoodPhotos.entry(for: session.draft, planned: planned, id: id, now: now, calendar: .current) : nil
+            ? FoodPhotos.entry(for: session.draft, planned: planned, id: id, now: eaten, calendar: .current) : nil
         let meal = PhotoMeal(id: id, person: person.id, day: day, title: planned?.title ?? session.draft.title, mark: session.mark, inHealth: entry != nil)
         let wasEaten = vault.meals.eaten.contains(id), figure = entry == nil ? nil : session.draft.figure
         let earlier = vault.foodLog.meals.first { $0.id == id }
@@ -161,6 +183,7 @@ extension AppModel {
         }
         guard stillOpen(open) else { return }
         if planned != nil, entry != nil { setMeals { $0.setEaten(id, true) } }
+        if let waiting = session.awayID { putAwayResult(waiting) }
         // Every copy of the picture goes now.
         foodPhoto.clear()
         foodPhoto.saved = FoodPhotoSession.Saved(meal: meal, wasEaten: wasEaten, figure: figure)

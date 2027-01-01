@@ -22,6 +22,8 @@ public enum AwayFinding: Codable, Sendable, Equatable {
     case sticker(StickerDrawing, words: String)
     /// The names of foods, each still to be confirmed, and where the photo was of. Never the photo.
     case foods([String], place: FoodPlace, needUsing: Bool)
+    /// The foods on a plate, each still to be confirmed, when it was eaten and whose photo it was. Never the photo.
+    case plate([KeptPlateFood], eaten: Date, owner: FamilyProfile.ID)
     /// What a search for a better deal found, and the words it went with. Never the bill, or what is paid.
     case deal([WebResult], sent: String)
     case question(AwayAnswer)
@@ -147,6 +149,8 @@ public struct AwayResult: Codable, Sendable, Equatable, Identifiable {
         case .craft: return found == 0 ? "No idea came that was right" : "An idea to look at"
         case .sticker: return found == 0 ? "No drawing came that Inglenook will show" : "A drawing to look at"
         case .fridge: return found == 0 ? "No food was named" : says("food to confirm", "foods to confirm")
+        // Never which, how much or a figure.
+        case .food: return found == 0 ? "No food was found" : says("food to check", "foods to check")
         case .deal: return found == 0 ? "Nothing came back with a page to show" : says("page to look at", "pages to look at")
         case .statement: return says("statement read", "statements read") + (total > found ? ", \(total - found) couldn't be" : "") + choosing
         case .recipes: return says("page read", "pages read") + choosing
@@ -260,6 +264,9 @@ public struct KeptAway: Codable, Sendable, Equatable {
         }
     }
 
+    /// Takes out those it is true of.
+    mutating func drop(_ unwanted: (AwayResult) -> Bool) { results.removeAll(where: unwanted) }
+
     /// With a money lock on, no statement's lines are here that its key doesn't close, and none stay that nothing can open.
     mutating func follow(_ lock: MoneyLock?) {
         results.removeAll { result in
@@ -306,6 +313,7 @@ extension Vault {
         guard !away.results.isEmpty else { return }
         away.tidy(policy, keep: app.keepConversations, now: now)
         away.follow(moneyLock)
+        away.followFoodPhotos(of: FoodPhotos.person(in: profiles)?.id, numbersHidden: healthPlan.numbersHidden)
     }
 
     /// What a collection's job may go on with while Inglenook is locked, taken as it locks: the switches for web search and

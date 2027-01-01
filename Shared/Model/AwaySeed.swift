@@ -6,7 +6,7 @@ import InglenookCore
 /// - "-InglenookSeedAway done": shop prices and a school letter, both finished.
 /// - "-InglenookSeedAway part": a collection's prices, stopped with two of three found.
 /// - "-InglenookSeedAway stopped": a question and a price check, with nothing found and Carry on.
-/// - "-InglenookSeedAway more": something new to make, a sticker, the foods in a photo of the fridge and a better deal.
+/// - "-InglenookSeedAway more": something new to make, a sticker, the foods in a photo of the fridge and of a plate, and a better deal.
 enum AwaySeed {
     private static let asked: String? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -18,7 +18,7 @@ enum AwaySeed {
     static func vault(_ fresh: Vault, now: Date = Date()) -> Vault {
         var vault = fresh
         // What each came from is on, or it would go at once.
-        for id in [ConnectorID.meals, .capture, .webSearch, .productPictures, .profiles, .newStickers, .fridgePhotos] where vault.policy.grant(for: id) == .off {
+        for id in [ConnectorID.meals, .capture, .webSearch, .productPictures, .profiles, .newStickers, .fridgePhotos, .foodPhotos] where vault.policy.grant(for: id) == .off {
             vault.policy.set(Grant(access: .read), for: id)
         }
         let earlier = now.addingTimeInterval(-20 * 60)
@@ -51,6 +51,13 @@ enum AwaySeed {
             }
             vault.away.put(AwayResult(kind: .fridge, name: "Photo of the fridge", startedAt: earlier, total: 2, found: 2, sources: [.fridgePhotos],
                                       finding: .foods(["Cheddar", "Carrots"], place: .fridge, needUsing: false)))
+            // Only for an adult whose device it is, as food photos are.
+            if FoodPhotos.person(in: vault.profiles) == nil, let adult = vault.profiles.people.first(where: { $0.stage == .adult }) { vault.profiles.owner = adult.id }
+            if let owner = FoodPhotos.person(in: vault.profiles)?.id {
+                let foods = [PlateFood(named: "Tomato soup", grams: 300, kcal: 150), PlateFood(named: "Toast", grams: 60)].compactMap { $0 }
+                vault.away.put(AwayResult(kind: .food, name: "A food photo", startedAt: earlier, total: 1, found: foods.count, sources: [.foodPhotos],
+                                          finding: .plate(foods.map(KeptPlateFood.init), eaten: earlier, owner: owner)))
+            }
             let deal = WebResult(shop: "Meadow Broadband", what: "Full fibre 150", price: nil, url: "https://www.example.com/fibre", seenAt: earlier)
             vault.away.put(AwayResult(kind: .deal, name: "A better deal", startedAt: earlier, total: 1, found: 1, sources: [.webSearch],
                                       finding: .deal([deal], sent: "home broadband deals")))

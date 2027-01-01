@@ -64,13 +64,14 @@ extension FlowTests {
         snap("What it had found")
     }
 
-    /// Something to make, a sticker, the foods in a photo and a deal each open to be looked at, and closing keeps them.
+    /// Something to make, a sticker, the foods in two photos and a deal each open to be looked at, and closing keeps them.
     @MainActor
     func testTheOtherThingsDoneWhileAwayOpenToo() throws {
         try launch(arguments: Self.away + ["more"])
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open on the day.")
         for (kind, title, shown) in [("craft", "Something new", "Paper hedgehog"), ("sticker", "A new sticker", "a purple dragon"),
-                                     ("fridge", "What is in", "foods aren't confirmed yet"), ("deal", "A better deal", "Full fibre 150")] {
+                                     ("fridge", "What is in", "foods aren't confirmed yet"),
+                                     ("food", "Log a meal", "Check it before you save it"), ("deal", "A better deal", "Full fibre 150")] {
             reach(row(kind))
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "The \(kind) row doesn't open what was found.")
             XCTAssertTrue(find(text(containing: shown)), "\(title) doesn't show it.")

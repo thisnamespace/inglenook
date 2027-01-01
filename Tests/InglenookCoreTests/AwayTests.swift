@@ -143,6 +143,22 @@ import Testing
         }
     }
 
+    /// The foods in a photo of a meal, by the same way. Only for the adult who took it.
+    @Test func aPlateWaitsToBeChecked() throws {
+        var vault = try FridgeAskTests.vault(on: false)
+        vault.policy.set(Grant(access: .read), for: .foodPhotos)
+        let owner = try #require(vault.profiles.owner), food = try #require(PlateFood(named: "Tomato soup", grams: 300, kcal: 150))
+        let job = AwayResult(kind: .food, name: "A food photo", startedAt: Self.now, sources: [.foodPhotos])
+        let found = job.ended(.plate([KeptPlateFood(food)], eaten: Self.now, owner: owner), found: 1, at: Self.now)
+        #expect(found.line == "1 food to check" && found.hasReview && !found.canCarryOn)
+        #expect(job.ended(nil, at: Self.now).line == "No food was found" && !job.ended(nil, at: Self.now).hasReview)
+        #expect(try JSONDecoder().decode(AwayResult.self, from: JSONEncoder().encode(found)) == found)
+        _ = vault.takeInAway([.result(found)], now: Self.now)
+        #expect(vault.away.results == [found] && vault.foodLog == .empty, "Nothing is logged before a tap")
+        vault.settleAway(now: Self.now.addingTimeInterval(3 * 86_400))
+        #expect(vault.away.results.isEmpty)
+    }
+
     /// Only names are kept of a photo of the fridge.
     @Test func noPictureIsKeptOfWhatIsInTheFridge() throws {
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FridgeAsk.swift")

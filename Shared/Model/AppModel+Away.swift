@@ -164,6 +164,7 @@ extension AppModel {
         case craft(Craft, children: [FamilyProfile.ID], AwayResult.ID)
         case sticker(StickerDrawing, words: String, AwayResult.ID)
         case foods(AwayResult.ID)
+        case plate(AwayResult.ID)
         case deal([WebResult], sent: String, AwayResult.ID)
         case conversation
 
@@ -178,6 +179,7 @@ extension AppModel {
             case .craft(_, _, let id): "craft \(id)"
             case .sticker(_, _, let id): "sticker \(id)"
             case .foods(let id): "foods \(id)"
+            case .plate(let id): "plate \(id)"
             case .deal(_, _, let id): "deal \(id)"
             case .conversation: "conversation"
             }
@@ -216,6 +218,9 @@ extension AppModel {
             fridgePhoto.place = place
             fridgePhoto.finds.add(names, from: place, needUsing: needUsing, beside: meals.pantry)
             return .foods(result.id)
+        case .plate(let foods, let eaten, _):
+            foodPhoto.reopen(KeptPlateFood.foods(foods), eaten: eaten, for: result.id)
+            return .plate(result.id)
         case .deal(let results, let sent): return .deal(results, sent: sent, result.id)
         case .question:
             await placeAwayAnswers()
@@ -252,7 +257,7 @@ extension AppModel {
         case .letter: return .letter(ReopenedCapture(capture: KeptCapture(drafts: []), form: nil), result.id)
         case .recipes: return .recipes(result.id)
         case .statement: return .statements(result)
-        case .photos, .collection, .book, .prices, .craft, .sticker, .fridge, .deal, .question: return nil
+        case .photos, .collection, .book, .prices, .craft, .sticker, .fridge, .food, .deal, .question: return nil
         }
     }
 
