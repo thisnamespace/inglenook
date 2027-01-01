@@ -14,6 +14,7 @@ struct NewStickersView: View {
     @State private var problem: String?
     @State private var done: String?
     @State private var working = false
+    @State private var watch = AwayWatch()
 
     private var on: Bool { model.vault.isOn(.newStickers) }
     private var hasKey: Bool { !model.vault.lacksKey(for: .newStickers) }
@@ -43,6 +44,7 @@ struct NewStickersView: View {
             }
             kept
         }
+        .waitsWith(watch)
         .pushedTitle("New stickers")
         .lookPage()
     }
@@ -149,7 +151,7 @@ struct NewStickersView: View {
         working = true
         forgetNotes()
         Task {
-            switch await model.drawSticker(words) {
+            switch await model.drawSticker(words, for: watch) {
             case .drawing(let made):
                 drawing = made
                 askedFor = words
@@ -158,6 +160,7 @@ struct NewStickersView: View {
                 idea = own
             case .problem(let words):
                 problem = words
+            case nil: break
             }
             working = false
         }
@@ -168,5 +171,57 @@ struct NewStickersView: View {
         drawing = nil
         typed = ""
         done = "Kept. Children can pick it now."
+    }
+}
+
+/// A sticker drawn while the grown-up was away. Nobody can pick it until they have looked and tapped Use it.
+struct AwayStickerView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let drawing: StickerDrawing
+    let words: String
+    let resultID: AwayResult.ID
+
+    var body: some View {
+        let isFull = model.vault.stickers.drawn.count >= DrawnSticker.most
+        NavigationStack {
+            Form {
+                Section {
+                    StickerDrawingView(drawing: drawing)
+                        .frame(maxWidth: 220)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityAddTraits(.isImage)
+                        .accessibilityLabel("The drawing of \(words)")
+                    Text(words).fixedSize(horizontal: false, vertical: true)
+                    if isFull { NoticeRow("That's \(DrawnSticker.most) stickers, the most kept. Delete one in New stickers first.", kind: .warning) }
+                    Button("Use it") {
+                        model.setStickers { $0.keep(DrawnSticker(words: words, drawing: drawing, at: Date())) }
+                        close()
+                    }
+                    .disabled(isFull)
+                    .accessibilityIdentifier("away-use-sticker")
+                    DangerButton("No thanks") { close() }
+                } footer: {
+                    FooterText("Nothing is kept until you tap Use it.")
+                }
+                .lookRows()
+            }
+            .lookPage()
+            .navigationTitle("A new sticker")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .wayOut(.close)
+        }
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 480)
+        #endif
+    }
+
+    private func close() {
+        model.putAwayResult(resultID)
+        dismiss()
     }
 }

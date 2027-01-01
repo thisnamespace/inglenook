@@ -9,6 +9,7 @@ struct DealLookView: View {
     @State private var words: String
     @State private var looking = false
     @State private var look: AppModel.DealLook?
+    @State private var watch = AwayWatch()
 
     init(item: DueItem) {
         self.item = item
@@ -39,19 +40,34 @@ struct DealLookView: View {
             }
             .lookRows()
             switch look {
-            case .found(let sent, let results): found(results, sent: sent)
+            case .found(let sent, let results): DealResults(results: results, sent: sent, paying: item.extras.price)
             case .stopped(let why): Section { NoticeRow(why, kind: .problem) }.lookRows()
             case nil: EmptyView()
             }
         }
+        .waitsWith(watch)
         .pushedTitle("A better deal")
         .lookPage()
         .coversMoney()
     }
 
-    private func found(_ results: [WebResult], sent: String) -> some View {
+    private func start() async {
+        looking = true
+        look = nil
+        look = await model.lookForDeal(words, for: watch)
+        looking = false
+    }
+}
+
+/// What came back, each page opened only by a tap, set against what is paid where that is known.
+private struct DealResults: View {
+    let results: [WebResult]
+    let sent: String
+    var paying: Price?
+
+    var body: some View {
         Section {
-            if let price = item.extras.price { ValueRow("You pay", value: price.text) }
+            if let paying { ValueRow("You pay", value: paying.text) }
             if results.isEmpty { Text("Nothing came back with a page to show.") }
             ForEach(results) { result in
                 if let url = URL(string: result.url) {
@@ -60,7 +76,7 @@ struct DealLookView: View {
                             Text(result.shop)
                             Text(result.what).foregroundStyle(Brand.inkMuted)
                             Text(result.price ?? "No price shown").foregroundStyle(Brand.inkMuted)
-                            if let against = DealSearch.against(result.price, paying: item.extras.price) {
+                            if let against = DealSearch.against(result.price, paying: paying) {
                                 Text(against).font(.footnote).foregroundStyle(Color.primary)
                             }
                         }
@@ -76,11 +92,39 @@ struct DealLookView: View {
         }
         .lookRows()
     }
+}
 
-    private func start() async {
-        looking = true
-        look = nil
-        look = await model.lookForDeal(words)
-        looking = false
+/// What a search found while the person was away. What they pay isn't kept with it, so nothing is set against it here.
+struct AwayDealView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let results: [WebResult]
+    let sent: String
+    let resultID: AwayResult.ID
+
+    var body: some View {
+        NavigationStack {
+            List {
+                DealResults(results: results, sent: sent)
+                Section {
+                    DangerButton("Delete these") {
+                        model.putAwayResult(resultID)
+                        dismiss()
+                    }
+                } footer: {
+                    FooterText("They go by themselves after three days.")
+                }
+                .lookRows()
+            }
+            .lookPage()
+            .navigationTitle("A better deal")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .wayOut(.close)
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 480)
+        #endif
     }
 }

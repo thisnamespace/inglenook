@@ -395,7 +395,7 @@ struct SavingsTests {
     /// The search is handed words and never a bill, so a price can't go with them.
     @Test func theSearchIsNeverHandedABill() throws {
         let source = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Deals.swift")
-        #expect(source.contains("func lookForDeal(_ words: String) async") && source.contains("ownWords: false"))
+        #expect(source.contains("func lookForDeal(_ words: String, for screen: AwayWatch?) async") && source.contains("ownWords: false"))
         for word in ["DueItem", "Price(", "extras", "billNotes", "moneyMonths", "Statement"] { #expect(!source.contains(word), "It mentions \(word)") }
     }
 

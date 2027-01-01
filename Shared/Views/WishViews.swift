@@ -284,7 +284,7 @@ struct WishView: View {
     private func start() async {
         looking = true
         look = nil
-        look = await model.lookForDeal(words)
+        look = await model.lookForDeal(words, for: nil)
         looking = false
     }
 

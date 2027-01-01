@@ -47,6 +47,20 @@ struct FridgePhotoButton: View {
     }
 }
 
+/// The foods named while the person was away, each to confirm as ever. The picture has gone.
+struct AwayFoodsView: View {
+    @Environment(AppModel.self) private var model
+    let resultID: AwayResult.ID
+
+    var body: some View {
+        FridgePhotoSheet(needUsing: false) { words in
+            model.putAwayResult(resultID)
+            _ = ResultDesk.shared.say(words)
+        }
+        .onDisappear { model.fridgePhoto.clear() }
+    }
+}
+
 /// The photos, then each food found, to confirm, change or skip.
 private struct FridgePhotoSheet: View {
     @Environment(AppModel.self) private var model

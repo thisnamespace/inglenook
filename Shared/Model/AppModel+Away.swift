@@ -162,6 +162,9 @@ extension AppModel {
         case prices(AwayResult)
         case book(KeptBook, [BookLookUp.Found], AwayResult.ID)
         case craft(Craft, children: [FamilyProfile.ID], AwayResult.ID)
+        case sticker(StickerDrawing, words: String, AwayResult.ID)
+        case foods(AwayResult.ID)
+        case deal([WebResult], sent: String, AwayResult.ID)
         case conversation
 
         var id: String {
@@ -173,6 +176,9 @@ extension AppModel {
             case .prices(let result): "prices \(result.id)"
             case .book(_, _, let id): "book \(id)"
             case .craft(_, _, let id): "craft \(id)"
+            case .sticker(_, _, let id): "sticker \(id)"
+            case .foods(let id): "foods \(id)"
+            case .deal(_, _, let id): "deal \(id)"
             case .conversation: "conversation"
             }
         }
@@ -199,6 +205,14 @@ extension AppModel {
         case .prices: return .prices(result)
         case .book(let kept, let found): return .book(kept, found, result.id)
         case .craft(let craft, let children): return .craft(craft, children: children, result.id)
+        case .sticker(let drawing, let words): return .sticker(drawing, words: words, result.id)
+        case .foods(let names, let place, let needUsing):
+            guard meals.pantry.isOn else { return nil }
+            fridgePhoto.clear()
+            fridgePhoto.place = place
+            fridgePhoto.finds.add(names, from: place, needUsing: needUsing, beside: meals.pantry)
+            return .foods(result.id)
+        case .deal(let results, let sent): return .deal(results, sent: sent, result.id)
         case .question:
             await placeAwayAnswers()
             return .conversation
@@ -234,7 +248,7 @@ extension AppModel {
         case .letter: return .letter(ReopenedCapture(capture: KeptCapture(drafts: []), form: nil), result.id)
         case .recipes: return .recipes(result.id)
         case .statement: return .statements(result)
-        case .photos, .collection, .book, .prices, .craft, .question: return nil
+        case .photos, .collection, .book, .prices, .craft, .sticker, .fridge, .deal, .question: return nil
         }
     }
 

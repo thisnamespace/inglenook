@@ -6,7 +6,7 @@ import Foundation
 // here is `Codable`, so neither a picture nor a suggestion can be written into the vault.
 
 /// Where the photo was taken, which says what a food in it is likely to be. Rice in the fridge has been cooked.
-public enum FoodPlace: String, Sendable, CaseIterable, Hashable {
+public enum FoodPlace: String, Codable, Sendable, CaseIterable, Hashable {
     case fridge, cupboard, freezer
 
     public var label: String {

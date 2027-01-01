@@ -18,6 +18,12 @@ public enum AwayFinding: Codable, Sendable, Equatable {
     case prices([PriceSeen], asked: [PriceQuery])
     /// A brain's idea for something to make, once it has passed the same checks as always, and which children it is for.
     case craft(Craft, children: [FamilyProfile.ID])
+    /// A sticker Claude drew, and the words it was asked with.
+    case sticker(StickerDrawing, words: String)
+    /// The names of foods, each still to be confirmed, and where the photo was of. Never the photo.
+    case foods([String], place: FoodPlace, needUsing: Bool)
+    /// What a search for a better deal found, and the words it went with. Never the bill, or what is paid.
+    case deal([WebResult], sent: String)
     case question(AwayAnswer)
 }
 
@@ -139,6 +145,9 @@ public struct AwayResult: Codable, Sendable, Equatable, Identifiable {
         case .question: return "Answered"
         case .photos: return "Looked through"
         case .craft: return found == 0 ? "No idea came that was right" : "An idea to look at"
+        case .sticker: return found == 0 ? "No drawing came that Inglenook will show" : "A drawing to look at"
+        case .fridge: return found == 0 ? "No food was named" : says("food to confirm", "foods to confirm")
+        case .deal: return found == 0 ? "Nothing came back with a page to show" : says("page to look at", "pages to look at")
         case .statement: return says("statement read", "statements read") + (total > found ? ", \(total - found) couldn't be" : "") + choosing
         case .recipes: return says("page read", "pages read") + choosing
         case .letter: return (found == 0 ? "Nothing to add was found" : says("thing found to add", "things found to add")) + choosing

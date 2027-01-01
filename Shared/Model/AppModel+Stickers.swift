@@ -166,8 +166,10 @@ extension AppModel {
     }
 
     /// Sends the words on the screen to Claude, after the grown-up's own tap, and nothing else. What comes
-    /// back is only shown: it is kept when they tap Use it.
-    func drawSticker(_ typed: String) async -> StickerReply {
+    /// back is only shown: it is kept when they tap Use it. It goes on if they leave `screen`, and the drawing is then on
+    /// Home to look at.
+    /// - Returns: nil when it finished away.
+    func drawSticker(_ typed: String, for screen: AwayWatch) async -> StickerReply? {
         guard state == .unlocked else { return .problem("Unlock Inglenook first.") }
         guard vault.newStickersOn else { return .problem(StickerArtist.Refusal.off.message) }
         let words: String
@@ -179,22 +181,26 @@ extension AppModel {
         // No network in UI tests: an invented drawing.
         if isUITest { return StickerSeed.drawing.map(StickerReply.drawing) ?? .problem("No drawing.") }
         #endif
-        let mark = openMark
+        let settings = BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil)
+        let guess = CostEstimate.short(characters: words.count)
+        let job = AwayResult(kind: .sticker, name: "A new sticker", sources: [.newStickers])
         do {
-            try await agreeCost(BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil),
-                                CostEstimate.short(characters: words.count))
-            let request = try StickerArtist.request(words: words, on: vault.newStickersOn, apiKey: vault.brainKey(for: .claude),
-                                                    model: vault.brain.kind == .claude ? vault.brain.model : nil)
-            let networkGuard = vault.newStickersGuard
-            let sent = try await logged(EgressRecord(host: StickerArtist.host, purpose: StickerArtist.purpose, sources: [.newStickers],
-                                                     bytesSent: request.httpBody?.count ?? 0)) {
-                try await counted(request, networkGuard: networkGuard, for: .stickers)
+            try await agreeCost(settings, guess)
+            let answer = try await keepGoing(job, asking: .claude, for: screen, { [weak self] _ -> StickerArtist.Answer in
+                guard let self, self.state == .unlocked else { throw LockedMeanwhile() }
+                self.awayWork.maySpend(job.id, AwaySpending(settings, for: .stickers, guess: guess))
+                return try await self.askForSticker(words)
+            }, found: { answer in
+                guard case .drawing(let drawing) = answer else { return job.ended(nil) }
+                return job.ended(.sticker(drawing, words: words), found: 1)
+            })
+            return switch answer {
+            case .drawing(let drawing): .drawing(drawing)
+            case .instead(let idea): .instead(idea)
+            case nil: nil
             }
-            guard stillOpen(mark) else { return .problem("Locked before the drawing came back.") }
-            switch try StickerArtist.answer(from: sent.data) {
-            case .drawing(let drawing): return .drawing(drawing)
-            case .instead(let idea): return .instead(idea)
-            }
+        } catch is LockedMeanwhile {
+            return .problem("Locked before the drawing came back.")
         } catch let stopped as CostNotAgreed {
             return .problem(stopped.localizedDescription)
         } catch let refusal as StickerArtist.Refusal {
@@ -211,6 +217,18 @@ extension AppModel {
         } catch {
             return .problem("The drawing didn't finish. Check the connection and try again.")
         }
+    }
+
+    /// The one request, built from the settings as they are now, so switching New stickers off stops it.
+    private func askForSticker(_ words: String) async throws -> StickerArtist.Answer {
+        let request = try StickerArtist.request(words: words, on: vault.newStickersOn, apiKey: vault.brainKey(for: .claude),
+                                                model: vault.brain.kind == .claude ? vault.brain.model : nil)
+        let networkGuard = vault.newStickersGuard
+        let sent = try await logged(EgressRecord(host: StickerArtist.host, purpose: StickerArtist.purpose, sources: [.newStickers],
+                                                 bytesSent: request.httpBody?.count ?? 0)) {
+            try await counted(request, networkGuard: networkGuard, for: .stickers)
+        }
+        return try StickerArtist.answer(from: sent.data)
     }
 
     // MARK: With the family
