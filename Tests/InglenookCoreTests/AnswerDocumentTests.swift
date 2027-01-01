@@ -74,6 +74,13 @@ struct AnswerDocumentTests {
         #expect(!name.isEmpty)
     }
 
+    @Test("A Markdown file keeps tables and headings as they were written")
+    func markdownKeepsTablesAndHeadings() {
+        let document = AnswerDocument(answer: "# Cake\n\n## Method\n\n| Size | Time |\n|---|---|\n| Small | 30 min |", question: "?")
+        let file = String(decoding: AnswerDocument.markdown(title: document.title, text: document.text), as: UTF8.self)
+        #expect(file == "# Cake\n\n## Method\n\n| Size | Time |\n|---|---|\n| Small | 30 min |\n")
+    }
+
     // MARK: What goes on paper
 
     @Test("A link is written out once, however many runs its words are in")

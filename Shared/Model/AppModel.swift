@@ -289,6 +289,8 @@ final class AppModel {
         /// A question about steps or standing that plain code answered, so "And yesterday?" can follow
         /// it. In memory only.
         var movement: MovementQuestion?
+        /// A document made in this turn (`AppModel+Documents.swift`). In memory only.
+        var document: DocumentTurn?
         /// Plain code on this device answered it, so no brain is named under it.
         var plainly = false
         /// The whole of an instruction Inglenook wrote for a brain, when `question` is the short form the
@@ -2329,6 +2331,8 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, !keeping, asksBeforeKeeping(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Add milk to the shopping list": straight on Inglenook's own list, with Undo.
         if feature == .ask, brain == nil, !handedOver, answerShopping(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "Make a PDF of this": from what is on the screen.
+        if feature == .ask, brain == nil, !handedOver, await answerDocument(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Add to Ella's story", "What did Gran say about the beach?": plain code, before any brain could be shown it.
         if feature == .ask, brain == nil, answerStories(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
