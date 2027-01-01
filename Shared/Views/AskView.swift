@@ -505,7 +505,7 @@ struct ConversationThread: View {
             Bubble(side: .inglenook) {
                 if exchange.everyday != nil {
                     AnswerView(text: reply, spoken: AskAttribution.spoken(exchange))
-                        .modifier(AnswerMenu(reply: reply))
+                        .modifier(AnswerMenu(question: exchange.question, reply: reply))
                 } else {
                     // The label goes on a wrapper, not on the text. On the Mac, selectable text
                     // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
@@ -520,7 +520,7 @@ struct ConversationThread: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel("\(AskAttribution.spoken(exchange)): \(reply)")
-                    .modifier(AnswerMenu(reply: reply))
+                    .modifier(AnswerMenu(question: exchange.question, reply: reply))
                 }
             }
             .id(Self.answerRow(exchange.id))
