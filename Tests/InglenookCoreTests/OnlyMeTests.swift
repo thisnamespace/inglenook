@@ -15,6 +15,14 @@ struct OnlyMeTests {
 
     static let book = OnlyMe(calendars: ["private"])
 
+    @Test func aFactMarkedOnlyMeStaysOnTheDevice() {
+        var vault = Vault()
+        vault.memory = [MemoryItem(text: "Sam swims on Tuesdays", origin: .user), MemoryItem(text: "The bracelet is in the shed", origin: .user)]
+        vault.onlyMe.set(OnlyMeMark(kind: .fact, itemID: vault.memory[1].contextItem.id))
+        #expect(vault.memoryItems.map(\.onlyMe) == [false, true])
+        #expect(vault.memoryForOthers.map(\.text) == ["Sam swims on Tuesdays"])
+    }
+
     @Test func aPrivateCalendarsEventsAreLeftOutForOthers() {
         let events = [Self.event("1", "Swimming", in: "family"), Self.event("2", "Collect the bracelet", in: "private")]
         #expect(Self.book.forOthers(events).map(\.title) == ["Swimming"])

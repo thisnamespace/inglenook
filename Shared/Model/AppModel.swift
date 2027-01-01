@@ -2232,7 +2232,7 @@ final class AppModel {
             items += await sources.openReminders(personTags: vault.personTags, sharedWithOthers: vault.sharedWithOthers, onlyMe: vault.onlyMe.calendars)
         }
         if vault.policy.grant(for: .memory).access >= .read {
-            items += vault.memory.map(\.contextItem)
+            items += vault.memoryItems
         }
         // Facts tapped to keep from the home, never an answer. `ContextGate` holds back those from photos.
         items += vault.homeFactItems
@@ -4466,7 +4466,7 @@ final class AppModel {
             snapshot.reminders = await sources.openReminders(personTags: vault.personTags, onlyMe: vault.onlyMe.calendars).filter { !$0.onlyMe }
         }
         if policy.grant(for: .memory).access >= .read {
-            snapshot.memory = vault.memory
+            snapshot.memory = vault.memoryForOthers
         }
         if policy.grant(for: .profiles).access >= .read {
             snapshot.profiles = vault.profiles

@@ -171,3 +171,19 @@ public struct OnlyMe: Codable, Sendable, Hashable {
         seen.forget(.calendar, gone)
     }
 }
+
+extension Vault {
+    /// What Inglenook knows, for a brain: one marked Only me is for Apple's on-device model alone (`ContextGate`).
+    public var memoryItems: [ContextItem] {
+        memory.map { fact in
+            var item = fact.contextItem
+            item.onlyMe = onlyMe.isMarked(.fact, item.id)
+            return item
+        }
+    }
+
+    /// What Inglenook knows, for an AI app on the Mac: nothing marked Only me.
+    public var memoryForOthers: [MemoryItem] {
+        memory.filter { !onlyMe.isMarked(.fact, $0.contextItem.id) }
+    }
+}
