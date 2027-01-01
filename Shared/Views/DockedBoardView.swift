@@ -18,7 +18,7 @@ struct DockedBoardView: View {
     private var handedOver: Bool {
         let inbox = IntentInbox.shared
         return inbox.pendingPhrase != nil || inbox.pendingAsk != nil || inbox.pendingChore != nil || inbox.startTalking
-            || inbox.pendingCapture != nil || ControlDoor.shared.wanted != nil || NotificationResponder.shared.pendingCheckIn != nil
+            || inbox.pendingCapture != nil || ControlDoor.shared.wanted != nil || NotificationResponder.shared.pendingCheckIn != nil || WorkoutDesk.shared.opens
     }
 
     var body: some View {

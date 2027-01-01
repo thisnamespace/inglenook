@@ -2670,6 +2670,22 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Home workouts (1 Jan 2027): none yet, setting up, a plan a few weeks in, one being done, the words that go, the source
+    /// and what is known, at both sizes.
+    @MainActor
+    func testHomeWorkoutsPassTheAudit() throws {
+        let open = ["-InglenookOwner", "Robin", "-InglenookOpenSettings", "workouts"], seeded = open + ["-InglenookSeedWorkouts"], part = "-InglenookWorkoutsPart"
+        try auditSeeded([
+            ("Home workouts, none yet", open, true),
+            ("Setting up workouts", open + [part, "setup"], false),
+            ("Home workouts, under way", seeded, true),
+            ("A workout being done", seeded + [part, "doing"], false),
+            ("The words that go for a plan", seeded + [part, "going"], false),
+            ("Workout plans, the source", seeded + [part, "source"], true),
+            ("Known, with home workouts", ["-InglenookOwner", "Robin", "-InglenookSeedWorkouts", "-InglenookOpenSettings", "knows"], true)
+        ])
+    }
+
     /// The family's chat (30 Dec 2026): the chats, one with messages, an answer and options, one chosen, a yes to give, an option
     /// to add, a conversation looked over first, what is known, then with no chats and switched off, at both sizes.
     @MainActor

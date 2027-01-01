@@ -6,7 +6,7 @@ import Foundation
 /// time it is shown again after a tab change. Plain state; the app sets iOS's idle timer from it.
 public struct AwakeHolds: Sendable, Equatable {
     public enum Holder: String, Sendable, Hashable {
-        case board, docked, call, sitting, story
+        case board, docked, call, sitting, story, workout
     }
 
     public private(set) var holders: Set<Holder> = []

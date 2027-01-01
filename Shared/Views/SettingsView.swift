@@ -125,6 +125,8 @@ struct ConnectionsView: View {
         // A child is never offered it.
         case .placeLogos: model.offersPlaceLogos
         case .storyBooks: model.mayKeepStoryFriends
+        // For adults.
+        case .workoutPlans: model.planPerson != nil
         // Only in a private build.
         case .storyPictures: model.offersStoryPictures
         default: true
@@ -143,7 +145,7 @@ struct ConnectionsView: View {
         // Apple Maps gets the start and end of each journey.
         case .travel, .weather, .daysOut: return .beyond
         // To the AI chosen for questions, whose host is not its own.
-        case .storyBooks: return .beyond
+        case .storyBooks, .workoutPlans: return .beyond
         // Another device, though it is yours.
         case .watch: return .beyond
         default: return .own
@@ -186,6 +188,7 @@ struct ConnectionsView: View {
         case .ownDevices: "laptopcomputer.and.iphone"
         case .newStickers: "paintbrush"
         case .storyBooks: "book.pages"
+        case .workoutPlans: "dumbbell"
         case .storyPictures: "paintpalette"
         case .placeSorting: "tag"
         case .companyLogos: "building.2"
@@ -681,6 +684,8 @@ struct ConnectorView: View {
             NewStickersView()
         } else if manifest.id == .storyBooks {
             StoryBooksSourceView()
+        } else if manifest.id == .workoutPlans {
+            WorkoutPlansSourceView()
         } else if manifest.id == .storyPictures {
             StoryPicturesSourceView()
         } else if manifest.id == .productPictures {
@@ -1304,6 +1309,7 @@ struct KnowsView: View {
             EmailWatchKnownSection()
             MorningExtrasKnownSection()
             HealthPlanKnownSection()
+            WorkoutsKnownSection()
             StickersKnownSection()
             WishesKnownSection()
             HomeLinkKnownSection()

@@ -125,7 +125,8 @@ extension AppModel {
             let weights = weightOn ? await HealthMovementStore.weights(from: first, to: now) : []
             // Locked while Health answered: its figures don't stay in memory.
             guard stillOpen(mark) else { return nil }
-            found = PlanFigures(workouts: workouts, exerciseMinutes: minutes, weights: weights, steps: steps)
+            // Home workouts count as strength, whether or not Apple Health has them too.
+            found = PlanFigures(workouts: workouts + (activityOn ? vault.workouts.planWorkouts(since: start) : []), exerciseMinutes: minutes, weights: weights, steps: steps)
         }
         if movement.plan != found { movement.plan = found }
         return found

@@ -41,7 +41,7 @@ enum HandedOver {
         #if os(iOS)
         if ControlDoor.shared.wanted != nil { return true }
         #endif
-        return inbox.pendingCapture != nil || NotificationResponder.shared.pendingCheckIn != nil
+        return inbox.pendingCapture != nil || NotificationResponder.shared.pendingCheckIn != nil || WorkoutDesk.shared.opens
     }
 }
 

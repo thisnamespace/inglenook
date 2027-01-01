@@ -119,6 +119,9 @@ private struct HomeTalkSheets: ViewModifier {
                 Color.clear.familyChatSheets(when: isInFront)
             }
             .background {
+                Color.clear.workoutSheet(when: isInFront)
+            }
+            .background {
                 Color.clear.sheet(item: card) { card in DistressCardView(carryOn: card.carryOn) }
             }
             .onAppear {

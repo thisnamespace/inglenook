@@ -510,6 +510,7 @@ final class AppModel {
             // "-InglenookSeedSpent" is money locked, open, with payments saved as they were spent (`SpentSeed`).
             if SpentSeed.isOn { seedSpent() }
             if PantrySeed.isOn { vault = PantrySeed.vault(vault) }
+            if WorkoutSeed.isOn { vault = WorkoutSeed.vault(vault) }
             // "-InglenookSeedFavourites" is a list of favourites with a few months of dinners behind them (`EatSeed`).
             if EatSeed.isOn { vault = EatSeed.vault(vault) }
             // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
@@ -728,6 +729,7 @@ final class AppModel {
             await restoreKeptPlace()
             guard stillOpen(mark) else { return }
             reopenEmailGuide()
+            carryOnWithWorkout()
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
             restoreKeptThread()
             tidyConversations()
@@ -772,6 +774,7 @@ final class AppModel {
         placeKeeper.saveAll()
         stickerDesk.clear()
         storyMaking.clear()
+        workoutDesk.clear()
         stopSteps()
         // A day out being looked at is there to pick up.
         keepDayOutDraft()
@@ -1179,6 +1182,7 @@ final class AppModel {
         shieldReads.clear()
         stickerDesk.clear()
         storyMaking.clear()
+        workoutDesk.clear()
         homeLinkActivity.clear()
         familyChatDesk.clear()
         // These can name a meal, someone's allergy or a list.
@@ -2415,7 +2419,8 @@ final class AppModel {
         // Steps and standing, read from Apple Health by plain code: no brain, and nothing sent.
         if readsPlainly, !handedOver, await answerMovement(asked, exchange: exchange.id, spoken: spoken) { return }
         // One plain code can't answer goes to Apple's on-device brain with the figures, and to no other.
-        let aboutHealth = feature == .ask && about == nil && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
+        let aboutHealth = feature == .ask && about == nil && !handedOver 
+            && (asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind) || settings.kind == .onDevice && asksAboutWorkouts(asked))
         // One about their books that plain code can't answer goes to the brain asked, if they allowed it to see them.
         let aboutBooks = feature == .ask && about == nil && !handedOver && BookBrief.isAbout(asked) && vault.booksMayGo(to: settings.kind)
         // Whether someone has emailed, looked up in Gmail by plain code: no brain, on this device or off it.
@@ -3243,6 +3248,8 @@ final class AppModel {
             guard let shown = about.shown(among: all, policy: vault.policy, brain: kind) else { throw AskSubjectHeldBack() }
             visible = shown
         }
+        // Home workouts are the person's own record, with no source to switch on: for Apple's AI on this device alone.
+        if showsHealth { visible = workoutContext(question, brain: kind) + visible }
         // An item the question names by id goes first, so a small model's window keeps it: Ask for
         // a suggestion names its check-in that way.
         let named = visible.filter { question.contains($0.id) }

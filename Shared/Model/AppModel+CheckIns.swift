@@ -407,7 +407,7 @@ extension AppModel {
         // one no longer wanted, as when its check-in is deleted, is removed.
         var sounds: [String: String] = [:]
         #if os(iOS)
-        let clips = CheckInPlanner.clips(checkIns: checkInsAskedHere, level: vault.lockScreenSettings.level, titles: titles)
+        let clips = CheckInPlanner.clips(checkIns: checkInsAskedHere, level: vault.lockScreenSettings.level, titles: titles) + workoutClips
         let made = await CheckInClipStore.sync(clips, voice: VoiceLibrary.voice(saved: vault.voice.identifier))
         guard stillOpen(mark) else { return }
         for clip in clips where made.contains(clip.file) {

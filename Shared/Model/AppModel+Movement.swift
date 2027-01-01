@@ -98,6 +98,8 @@ extension AppModel {
             case .week: break
             // One question a week's own (`setNextWeek`).
             case .nextWeek: break
+            // Home workouts' own (`setWorkoutReminders`).
+            case .workout: break
             }
         }
     }
@@ -114,7 +116,11 @@ extension AppModel {
         let week = planOn ? PlanNudge.next(vault.healthPlan, level: vault.briefing.level, room: room, now: now, calendar: .current) : nil
         // The one question about next week, for whoever asked for a notification too.
         let question = isGrownUpsDevice ? vault.nextWeek.nudge(level: vault.briefing.level, room: room - (week == nil ? 0 : 1), now: now, calendar: .current) : nil
-        let weekly = [week, question].compactMap { $0 }
+        let asked = [week, question].compactMap { $0 }
+        // Reminders for home workouts, in what room those leave.
+        lookBackAtWorkouts(now: now)
+        let workouts = workoutNudges(room: room - asked.count, now: now)
+        let weekly = asked + workouts
         guard !weekly.isEmpty || (steps && settings.walkNudge) || (standing && settings.standReminders) else { return await MovementScheduler.cancelAll() }
         let today = steps && settings.walkNudge ? await readMovement(now: now)?.on(now, calendar: .current)?.steps : nil
         guard stillOpen(mark) else { return }
@@ -123,7 +129,7 @@ extension AppModel {
                                        events: events, owner: me, room: room - weekly.count, now: now, calendar: .current)
             // None once this phone has gone quiet for the evening.
             .filter { !vault.daysThatMatter.evening.isQuiet($0.fire, calendar: .current) }
-        await MovementScheduler.reschedule(weekly + plan, now: now)
+        await MovementScheduler.reschedule(weekly + plan, aloud: !workoutClips.isEmpty, now: now)
     }
 
     // MARK: In Ask

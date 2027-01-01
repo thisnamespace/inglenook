@@ -67,6 +67,24 @@ enum HealthMovementStore {
         return Dictionary(grouping: Set(stood)) { calendar.startOfDay(for: $0) }.mapValues(\.count)
     }
 
+    /// iOS's own sheet to write workouts, for Save workouts to Apple Health. It reads nothing.
+    static func askToSaveWorkouts() async throws {
+        guard HealthNutritionStore.isAvailable else { throw HealthNutritionStore.Problem.unavailable }
+        try await HealthNutritionStore.ask(toShare: [HKObjectType.workoutType()], read: [])
+        guard store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { throw HealthNutritionStore.Problem.unavailable }
+    }
+
+    /// A finished home workout: its kind, its start and its end, and nothing else (rule 1).
+    static func save(workoutFrom start: Date, to end: Date) async throws {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
+        try await builder.beginCollection(at: start)
+        try await builder.endCollection(at: end)
+        _ = try await builder.finishWorkout()
+    }
+
     /// Workouts any app logged. The same one from two apps is told apart in `PlanWorkout.counted`.
     static func workouts(from start: Date, to end: Date) async -> [PlanWorkout] {
         guard HealthNutritionStore.isAvailable else { return [] }

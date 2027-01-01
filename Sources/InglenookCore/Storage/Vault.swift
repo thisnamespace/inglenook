@@ -268,6 +268,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// A health plan: the goal, the weekly targets and what was chosen with them (`HealthPlanSettings`).
     /// Never a figure from Apple Health. On this device only, as `movement` is, and listed the same way.
     public var healthPlan: HealthPlanSettings = .off
+    /// One adult's home workouts: the kit, the plan and what was recorded (`WorkoutBook`). On this device only, and
+    /// listed the same way.
+    public var workouts: WorkoutBook = .empty
     /// What AI added, to look over, and what the family's decisions teach it (`MadeByAIBook`).
     public var madeByAI = MadeByAIBook()
     /// The family this device joined, and what it shares (stage 3, switched off in this build).
@@ -359,7 +362,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
         case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits, away, setupHere
         case deletedEvents
-        case storyFriends
+        case storyFriends, workouts
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -472,6 +475,7 @@ public struct Vault: Codable, Sendable, Equatable {
         whatIUse = (try? c.decodeIfPresent(WhatIUse.self, forKey: .whatIUse)) ?? .everything
         foodLog = (try? c.decodeIfPresent(FoodPhotoBook.self, forKey: .foodLog)) ?? .empty
         healthPlan = (try? c.decodeIfPresent(HealthPlanSettings.self, forKey: .healthPlan)) ?? .off
+        workouts = (try? c.decodeIfPresent(WorkoutBook.self, forKey: .workouts)) ?? .empty
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
         ownDevices = try? c.decodeIfPresent(OwnDeviceState.self, forKey: .ownDevices)
         homeLink = try? c.decodeIfPresent(HomeLinkState.self, forKey: .homeLink)
@@ -689,6 +693,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.whatIUse = .everything
         copy.foodLog = .empty
         copy.healthPlan = .off
+        copy.workouts = .empty
         copy.aims = aims.forAnotherDevice
         copy.firsts = copy.firsts.forAnotherDevice
         copy.nextWeek = .off
@@ -764,6 +769,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.sizing = sizing.restoring(copy.sizing)
         next.foodLog = foodLog
         next.healthPlan = healthPlan
+        next.workouts = workouts
         next.aims = next.aims.keepingChoices(of: aims)
         next.stepsTogether = stepsTogether
         next.nextWeek = nextWeek

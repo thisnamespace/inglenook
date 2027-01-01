@@ -47,11 +47,16 @@ enum CheckInScheduler {
             hiddenPreviewsBodyPlaceholder: NotificationPreview.checkInRoutine.placeholder,
             options: [])
         // The briefing, each kind of nudge and the task timer: no buttons, only the placeholder.
-        let others = NotificationPreview.allCases.filter { $0 != .checkIn && $0 != .checkInRoutine }.map { preview in
+        #if os(iOS)
+        let withButtons: Set<UNNotificationCategory> = [plain, routine, WorkoutReminderButtons.category]
+        #else
+        let withButtons: Set<UNNotificationCategory> = [plain, routine]
+        #endif
+        let others = NotificationPreview.allCases.filter { preview in !withButtons.contains { $0.identifier == preview.category } }.map { preview in
             UNNotificationCategory(identifier: preview.category, actions: [], intentIdentifiers: [],
                                    hiddenPreviewsBodyPlaceholder: preview.placeholder, options: [])
         }
-        UNUserNotificationCenter.current().setNotificationCategories(Set([plain, routine] + others))
+        UNUserNotificationCenter.current().setNotificationCategories(withButtons.union(others))
     }
 
     /// Replaces every scheduled ask. Returns how many iOS holds afterwards, across the briefing,
@@ -140,6 +145,9 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
             }
             return
         }
+        #if os(iOS)
+        if await WorkoutReminderButtons.take(response) { return }
+        #endif
         // "New message in your family chat": the chats, once Inglenook is unlocked.
         if response.notification.request.identifier == FamilyChatNotice.notificationID {
             await MainActor.run { FamilyChatDesk.shared.opened = FamilyChatDesk.Opened(chat: nil) }

@@ -26,6 +26,10 @@ struct HealthHomeView: View {
                     PlaceRow("Health plan", value: planValue, systemImage: "heart.text.square")
                 }
                 .accessibilityIdentifier("health-plan")
+                NavigationLink { WorkoutsView() } label: {
+                    PlaceRow("Home workouts", value: model.workoutsOn ? "On" : "Off", systemImage: "dumbbell")
+                }
+                .accessibilityIdentifier("health-workouts")
             } footer: {
                 FooterText("For you, on this device only.")
             }

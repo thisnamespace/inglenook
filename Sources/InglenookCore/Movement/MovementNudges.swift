@@ -5,7 +5,7 @@ import Foundation
 public struct MovementNudge: Sendable, Hashable, Identifiable {
     /// `week` is a health plan's look back at the week (`PlanNudge`). `nextWeek` isn't about moving: it is the one
     /// question about next week (`NextWeekBook`), which needs the same things, fixed words and the room left over.
-    public enum Kind: String, Sendable, CaseIterable { case walk, stand, week, nextWeek }
+    public enum Kind: String, Sendable, CaseIterable { case walk, stand, week, nextWeek, workout }
 
     public var kind: Kind
     public var fire: Date
@@ -15,6 +15,8 @@ public struct MovementNudge: Sendable, Hashable, Identifiable {
     /// The kind and the time, and nothing else.
     public var key: String { "\(kind.rawValue)-\(Int(fire.timeIntervalSince1970))" }
     public var id: String { key }
+    /// May be said aloud, where that is on (`WorkoutReminders.aloud`).
+    public var isLastAsk: Bool { kind == .workout && body == WorkoutReminders.last }
 }
 
 /// Plans the afternoon nudge and the reminders to stand, ahead of time. Plain code, no AI.

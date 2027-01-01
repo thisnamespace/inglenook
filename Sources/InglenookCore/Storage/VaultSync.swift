@@ -72,6 +72,7 @@ enum VaultSync {
         .placeWords: "Words this device's web search held back",
         .movement: "Steps and standing on this device",
         .healthPlan: "Kept on this device",
+        .workouts: "Kept on this device",
         .foodLog: "Kept on this device",
         .homeHabits: "What is opened on this device",
         .stepsTogether: "Kept on this device",

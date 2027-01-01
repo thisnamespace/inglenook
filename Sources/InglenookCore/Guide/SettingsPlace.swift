@@ -222,6 +222,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .ownDevices: "ipad mac sync"
         case .newStickers: "draw"
         case .storyBooks: "story bedtime tale characters"
+        case .workoutPlans: "exercise strength weights gym training"
         case .storyPictures: "story painting drawing illustrations"
         case .placeSorting: "statement money"
         case .companyLogos, .placeLogos: "pictures money"
