@@ -12,6 +12,8 @@ enum ReopenedScreen: Equatable {
     case shopping
     /// The guide to Emails that matter, which sends you to Shortcuts and back.
     case emailGuide
+    /// What Apple may be sent, which sends you to Settings and back.
+    case appleSharing
 }
 
 /// A form put back after a lock that opens as a sheet over the tabs.
@@ -269,13 +271,26 @@ extension AppModel {
     /// The guide to Emails that matter was on screen as Inglenook locked: making the automation means going to Shortcuts,
     /// which locks it. It opens again on the tab it was on, once, after anything unsaved.
     func reopenEmailGuide() {
-        guard savedEmails.guideIsOpen else { return }
+        guard savedEmails.guideIsOpen else { return reopenAppleSharing() }
+        AppleSharingDesk.shared.isOpen = false
         savedEmails.guideIsOpen = false
         guard reopenScreen == nil else { return }
         let tab = tookHandedOver || HandedOver.isWaiting ? nil : savedEmails.guideTab
         reopenTab = tab ?? .today
         reopenScreen = .emailGuide
         // A form put back has its own tab.
+        if reopenSheet == nil, reopenCapture == nil { goToReopened(tab) }
+    }
+
+    /// The same for What Apple may be sent, whose steps are in Apple's Settings.
+    private func reopenAppleSharing() {
+        let desk = AppleSharingDesk.shared
+        guard desk.isOpen else { return }
+        desk.isOpen = false
+        guard reopenScreen == nil else { return }
+        let tab = tookHandedOver || HandedOver.isWaiting ? nil : desk.tab
+        reopenTab = tab ?? .today
+        reopenScreen = .appleSharing
         if reopenSheet == nil, reopenCapture == nil { goToReopened(tab) }
     }
 

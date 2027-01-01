@@ -2852,6 +2852,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testEmailsAndHeadlinesPassTheAudit() throws {
         func settings(_ screen: String, _ seed: String...) -> [String] { seed + ["-InglenookOpenSettings", screen] }
         try auditSeeded([
+            ("What Apple may be sent", settings("applesharing"), true),
             ("Emails that matter, Capture off", settings("emails", "-InglenookSeedEmails", "off"), true),
             ("Emails that matter, nobody listed", settings("emails", "-InglenookSeedEmails", "none"), true),
             ("Emails that matter", settings("emails", "-InglenookSeedEmails"), true),

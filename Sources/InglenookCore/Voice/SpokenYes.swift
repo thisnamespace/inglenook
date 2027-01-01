@@ -53,9 +53,9 @@ public enum SpokenYes {
     /// The only changes a yes makes at either level. No bill, chore, person or anything at home.
     public static let tools: Set<String> = ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool, MealProposal.planTool]
     /// Whether a yes may delete an event that may have a file attached, which iOS never shows an app and Inglenook
-    /// couldn't put back. False until Michael says otherwise, and since no event can be told to have none, **no yes
-    /// deletes an event while it is**.
-    public static let deletesWithUnseenFile = false
+    /// couldn't put back. Yes, as long as the question says so first (Michael's decision, 1 Jan 2027). Since no event can
+    /// be told to have none, no yes would delete an event without this.
+    public static let deletesWithUnseenFile = true
     public static let noCopy = "I couldn't keep a copy of that"
     static let unseenFile = "I can't see whether it has a file attached, which I couldn't put back"
     /// The only delete a yes makes: one event, which Undo can put back. A reminder, a photo, a calendar or several at

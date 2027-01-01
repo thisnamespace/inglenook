@@ -134,6 +134,13 @@ struct AIMoreSections: View {
             FooterText(model.vault.app.spokenYes.footer)
         }
         .lookRows()
+        Section {
+            NavigationLink(AppleSharing.title) { AppleSharingView() }
+                .accessibilityIdentifier("ai-apple-sharing")
+        } footer: {
+            FooterText("Which of Apple's own settings to turn off, step by step.")
+        }
+        .lookRows()
         #if os(macOS)
         Section {
             Toggle("Let AI apps on this Mac use Inglenook", isOn: Binding(

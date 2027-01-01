@@ -86,6 +86,7 @@ enum SettingsScreen: Hashable {
     case placeLook
     /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
     case spending, spendingLimits, spendingDay
+    case appleSharing
     /// Choose the model for me, with "-InglenookSeedSizes" (`SizeSeed`), and in a Debug build Check sizes and See every model.
     case modelSizes, sizeCheck, everyModel
     /// Every site Company logos asks. Needs no seed: the list is in the app.
@@ -162,6 +163,7 @@ enum SettingsScreen: Hashable {
         case "sitter": self = .sitter
         case "otherlogos": self = .otherLogos
         case "spending": self = .spending
+        case "applesharing": self = .appleSharing
         case "spendinglimits": self = .spendingLimits
         case "spendingday": self = .spendingDay
         case "modelsizes": self = .modelSizes
@@ -374,6 +376,7 @@ enum SettingsScreen: Hashable {
         case .sitter: SitterSheetView()
         case .otherLogos: MonthPlaceLogosView(month: MoneyMonth(StatementDay(Date(), calendar: .current)))
         case .spending: SpendingView()
+        case .appleSharing: AppleSharingView()
         case .spendingLimits: SpendingLimitsView(kind: .claude)
         case .spendingDay: SpendingDayView(kind: .claude, day: CostDay(Date(), calendar: .current))
         case .modelSizes: ModelChoosingView()

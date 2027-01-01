@@ -137,10 +137,8 @@ struct AskSubjectTests {
             }
             #expect(one.shown(among: [], policy: policy(.none), brain: .onDevice)?.first == one.item)
         }
-        // Not offered at all until Michael has said yes: one line in `AskSubject` switches them on.
-        #expect(!AskSubject.offersWhatStaysHere)
         for kind in AskSubject.Kind.allCases {
-            #expect(AskSubject.isOffered(kind, isChild: false) == !kind.staysHere)
+            #expect(AskSubject.isOffered(kind, isChild: false))
             #expect(AskSubject.isOffered(kind, isChild: true) == [.event, .reminder, .recipe].contains(kind))
         }
     }

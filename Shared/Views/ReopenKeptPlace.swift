@@ -33,6 +33,8 @@ private struct ReopensKeptPlace: ViewModifier {
                 GroceryListView()
             case .emailGuide:
                 EmailsThatMatterView()
+            case .appleSharing:
+                AppleSharingView()
             case nil:
                 EmptyView()
             }

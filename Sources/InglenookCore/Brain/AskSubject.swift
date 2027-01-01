@@ -41,8 +41,9 @@ public struct AskSubject: Sendable, Hashable {
         case hidden
     }
 
-    /// Whether a shopping item, a thing in a collection or a family aim offers the row. Off until Michael has answered.
-    public static let offersWhatStaysHere = false
+    /// Whether a shopping item, a thing in a collection or a family aim offers the row. Only Apple's AI on the
+    /// device is ever told of one (Michael's decision, 1 Jan 2027).
+    public static let offersWhatStaysHere = true
 
     public static let longestLabel = 60
     static let recipeID = "this-recipe", mealID = "this-meal"

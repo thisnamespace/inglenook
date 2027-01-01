@@ -188,7 +188,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(find(eventRow(title)), "The answer doesn't show the event it mentions.")
         snap("Answer with its event")
 
-        // No yes deletes an event while a file attached to it can't be seen (`SpokenYes`), so its card is all there is.
+        // It may be said back for a yes as well (`SpokenYes`), unless someone else's words were in sight. Its card is there either way.
         type("Please cancel it", into: growingField)
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForExistence(timeout: 10), "The delete has no card.")

@@ -48,9 +48,9 @@ public enum StoryLesson: String, Codable, Sendable, CaseIterable, Identifiable {
 
 /// A favourite from a book or a programme, named in a story for home only.
 public enum StoryVisitors {
-    /// Off until Michael has answered. This one line switches it on, and it stays out of any public version until it
-    /// has been checked.
-    public static let areOffered = false
+    /// On in this private build, words only and never to share (Michael's decision, 1 Jan 2027). It stays out of any
+    /// public version until it has been checked.
+    public static let areOffered = true
     public static let most = 2
 }
 

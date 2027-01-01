@@ -546,7 +546,10 @@ final class DeviceSources {
 
     /// `EKAlarm` can't be encoded, so each is written down by hand.
     private static func keptAlarm(_ alarm: EKAlarm) -> KeptAlarm {
+        #if os(macOS)
+        // Only the Mac has alarms that send an email or open a file.
         guard alarm.type == .display || alarm.type == .audio else { return .unknown }
+        #endif
         if let spot = alarm.structuredLocation {
             guard let point = spot.geoLocation?.coordinate, alarm.proximity != .none else { return .unknown }
             return .place(name: spot.title ?? "", latitude: point.latitude, longitude: point.longitude, radius: spot.radius, arriving: alarm.proximity == .enter)

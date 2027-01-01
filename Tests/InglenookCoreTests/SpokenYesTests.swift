@@ -132,14 +132,16 @@ import Testing
         #expect(Self.standing([dinner]) == .word(.addAsked, question: "I'll plan dinner on Friday 1 January: Fish pie. Shall I?"))
     }
 
-    /// iOS doesn't say whether an event has a file attached, so no yes deletes one for now.
-    @Test func aYesDeletesNothingWhileAFileCannotBeSeen() {
-        #expect(!SpokenYes.deletesWithUnseenFile && SpokenYes.Change(action: Self.dentist, proposer: .onDeviceBrain).mayHoldFile)
-        #expect(Self.needsTap(Self.standing([Self.dentistGoes()], level: .deleteAndSend), because: "file attached"))
-        // Nothing in Settings says otherwise.
-        #expect(SpokenYesLevel.deleteAndSend.label == "Sending too" && !SpokenYesLevel.deleteAndSend.footer.contains("deleting an event"))
-        #expect(SpokenYesLevel.deleteAndSend.footer.contains("deleting needs your tap"))
-        #expect(SpokenYesLevel.deleteAndSend.footer(deletes: true).contains("deleting an event"))
+    /// iOS doesn't say whether an event has a file attached, so the question says one can't be put back.
+    @Test func aYesDeletesAnEventOnceTheFileHasBeenSpokenOf() {
+        #expect(SpokenYes.Change(action: Self.dentist, proposer: .onDeviceBrain).mayHoldFile)
+        guard case .word(.deleteAsked, let question) = Self.standing([Self.dentistGoes()], level: .deleteAndSend) else {
+            Issue.record("It took a tap")
+            return
+        }
+        #expect(question.contains("not a file attached to it"))
+        #expect(SpokenYesLevel.deleteAndSend.label == "Deleting and sending too" && SpokenYesLevel.deleteAndSend.footer.contains("deleting an event"))
+        #expect(!SpokenYesLevel.addAndPlan.footer.contains("deleting an event"))
     }
 
     @Test func withThatAllowedItSaysTheFileIsLost() {

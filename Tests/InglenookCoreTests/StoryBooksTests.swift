@@ -229,9 +229,8 @@ struct StoryRequestTests {
         #expect(throws: StoryWishProblem.nobodyInIt) { try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish)) }
     }
 
-    @Test func aVisitorIsNotOffered() throws {
-        #expect(!StoryVisitors.areOffered, "One line switches it on, once Michael has said yes")
-        #expect(throws: StoryRefusal.brands) { try ask { $0.visitors = ["The Blue Puppy"] } }
+    @Test func aVisitorIsNamedOnlyAsAVisitor() throws {
+        #expect(throws: StoryRefusal.brands) { try ask({ $0.visitors = ["The Blue Puppy"] }, visitorsOffered: false) }
         #expect(throws: StoryRefusal.brands) { try ask { $0.trouble = "Bluey is lost" } }
         #expect(try ask({ $0.visitors = ["Bluey"] }, visitorsOffered: true).ideas.contains("Visiting for a page or two: Bluey"))
     }
