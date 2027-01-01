@@ -112,6 +112,22 @@ public struct WeekBoard: Sendable, Equatable {
     private static func weekday(_ date: Date, _ calendar: Calendar) -> String { WeekShapeRules.weekday(date, calendar) }
 }
 
+extension WeekBoard {
+    /// The days of a week as cards: a day with something on is a card of its own, and empty days
+    /// side by side share one, a line each ("Tuesday  Nothing on"), rather than a card apiece.
+    public static func cards(_ days: [Day]) -> [[Day]] {
+        var cards: [[Day]] = []
+        for day in days {
+            if day.isEmpty, let last = cards.last, last.allSatisfy(\.isEmpty) {
+                cards[cards.count - 1].append(day)
+            } else {
+                cards.append([day])
+            }
+        }
+        return cards
+    }
+}
+
 extension Calendar {
     /// The Monday to Sunday that holds a date. Every week in Inglenook is one of these, whatever day iOS is set to start a
     /// week on (Pip's decision, 1 Jan 2027).

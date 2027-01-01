@@ -170,4 +170,14 @@ struct WeekBoardTests {
         #expect(parts(day: 7, needs: [swim, forest], dinner: nil, bills: bills).map(\.text) == ["2 events need packing for"])
         #expect(parts(day: 5, needs: [swim], dinner: "Cottage pie", bills: bills).isEmpty)
     }
+
+    @Test func emptyDaysSideBySideShareACard() {
+        // Monday's assembly, Tuesday and Wednesday empty, Thursday busy, Friday's packed lunch
+        // (not dinner, so empty on the Board), Saturday's film, Sunday empty.
+        let cards = WeekBoard.cards(Self.board().days)
+        #expect(cards.map { $0.map(\.date) } == [
+            [Self.at(4, 0)], [Self.at(5, 0), Self.at(6, 0)], [Self.at(7, 0)], [Self.at(8, 0)], [Self.at(9, 0)], [Self.at(10, 0)]
+        ])
+        #expect(WeekBoard.cards([]).isEmpty)
+    }
 }
