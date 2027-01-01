@@ -169,6 +169,15 @@ extension AppModel {
         return [WorkoutReminders.aloud]
     }
 
+    /// The clip has been made, so the last ask can be said aloud and not fall silent.
+    var hasWorkoutClip: Bool {
+        #if os(iOS)
+        return workoutClips.contains { FileManager.default.fileExists(atPath: CheckInClipStore.folder.appendingPathComponent($0.file).path) }
+        #else
+        return false
+        #endif
+    }
+
     /// As Inglenook opens: takes in Not today, counts reminders left alone, and carries on with one that was under way.
     func lookBackAtWorkouts(now: Date = Date()) {
         guard state == .unlocked, workoutsOn else { return }

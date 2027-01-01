@@ -129,7 +129,7 @@ extension AppModel {
                                        events: events, owner: me, room: room - weekly.count, now: now, calendar: .current)
             // None once this phone has gone quiet for the evening.
             .filter { !vault.daysThatMatter.evening.isQuiet($0.fire, calendar: .current) }
-        await MovementScheduler.reschedule(weekly + plan, aloud: !workoutClips.isEmpty, now: now)
+        await MovementScheduler.reschedule(weekly + plan, aloud: hasWorkoutClip, now: now)
     }
 
     // MARK: In Ask

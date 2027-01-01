@@ -66,7 +66,7 @@ enum MovementScheduler {
             }
             #if os(iOS)
             // The last ask, aloud, where its clip has been made (`AppModel.workoutClips`).
-            if nudge.isLastAsk, aloud, FileManager.default.fileExists(atPath: CheckInClipStore.folder.appendingPathComponent(WorkoutReminders.aloud.file).path) {
+            if nudge.isLastAsk, aloud {
                 content.sound = UNNotificationSound(named: UNNotificationSoundName(WorkoutReminders.aloud.file))
             }
             #endif
