@@ -35,4 +35,25 @@ extension FlowTests {
         app.buttons["sketch-done"].firstMatch.tap()
         XCTAssertTrue(app.images["Their drawing"].firstMatch.waitForExistence(timeout: 10), "The drawing isn't on the form.")
     }
+
+    /// Story books (1 Jan 2027): a story isn't on the shelf until a grown-up has read it and said yes.
+    @MainActor
+    func testAStoryWaitsForAGrownUp() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "storybooks"])
+        reach(app.buttons["make-a-story"].firstMatch)
+        reach(app.switches["story-who"].firstMatch)
+        reach(app.buttons["story-ways"].firstMatch)
+        reach(app.buttons["story-way-1"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["story-read-title"].firstMatch.waitForExistence(timeout: 15), "It didn't open to be read.")
+        snap("A story to read first")
+        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(find(app.buttons["story-to-read"].firstMatch), "It isn't waiting to be read.")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "The Bus and the Wind")).count, 1, "It is on the shelf unread.")
+        reach(app.buttons["story-to-read"].firstMatch)
+        reach(app.buttons["story-yes"].firstMatch)
+        reach(app.buttons["The Bus and the Wind"].firstMatch)
+        reach(app.buttons["story-read"].firstMatch)
+        XCTAssertTrue(app.buttons["story-next-page"].firstMatch.waitForExistence(timeout: 10), "It can't be read.")
+        snap("A story being read")
+    }
 }

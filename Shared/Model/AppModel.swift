@@ -771,6 +771,7 @@ final class AppModel {
         // And what was typed on a page that saves as it goes.
         placeKeeper.saveAll()
         stickerDesk.clear()
+        storyMaking.clear()
         stopSteps()
         // A day out being looked at is there to pick up.
         keepDayOutDraft()
@@ -1177,6 +1178,7 @@ final class AppModel {
         clearThread()
         shieldReads.clear()
         stickerDesk.clear()
+        storyMaking.clear()
         homeLinkActivity.clear()
         familyChatDesk.clear()
         // These can name a meal, someone's allergy or a list.
@@ -1836,7 +1838,7 @@ final class AppModel {
         var removed: ProfileBook.Removed?
         let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
         let calendars = vault.personTags
-        let friendsMade = vault.storyFriends.friends.filter { $0.madeBy == id }.map(\.id)
+        let friendsBefore = vault.storyFriends
         update {
             removed = $0.profiles.remove(id)
             $0.outings.forget(id)
@@ -1847,8 +1849,8 @@ final class AppModel {
                                   clothes: clothes, sitter: sitter, calendars: calendars)
         ResultDesk.shared.say("Deleted \(removed.profile.name)'s profile", undo: {
             self.undoDeleteProfile(held)
-            // Their story friends say who made them again.
-            for friend in friendsMade { self.changeStoryFriends { try $0.change(friend, now: Date()) { $0.madeBy = id } } }
+            // Their story friends and stories say who made them again, and what to leave out is back.
+            self.changeStoryFriends { $0.giveBack(id, from: friendsBefore) }
         })
     }
 
@@ -3767,6 +3769,7 @@ final class AppModel {
             $0.madeByAI.dropOld()
             $0.visitors.dropOld(now: HomeClock.now, calendar: .current)
             $0.dropOldFoodPhotos(now: Date(), calendar: .current)
+            $0.storyFriends.dropUnread(now: Date())
         }
         countHeldCosts()
         guard !unloggedSends.isEmpty else { return }

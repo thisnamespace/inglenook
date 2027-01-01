@@ -1,0 +1,163 @@
+import Foundation
+
+/// A story written with an AI about the family's own story friends. Not one of the family's true stories
+/// (`FamilyStory`). Nobody but the grown-up who made it sees it before they have said yes to it.
+public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
+    public enum State: String, Codable, Sendable { case toRead, ready }
+
+    /// Something that happened, for a friend to remember in the next story.
+    public struct Remembered: Codable, Sendable, Hashable {
+        public var friend: StoryFriend.ID
+        public var words: String
+
+        public init(friend: StoryFriend.ID, words: String) {
+            self.friend = friend
+            self.words = words
+        }
+    }
+
+    public static let pageCount = 4...12
+    public static let mostTitleLetters = 80
+    /// How long one waits to be read by a grown-up before it goes.
+    public static let unreadDays = 7
+
+    public let id: UUID
+    public internal(set) var title: String
+    public internal(set) var pages: [String]
+    public internal(set) var friends: [StoryFriend.ID]
+    public internal(set) var madeBy: FamilyProfile.ID?
+    public let age: StoryAge
+    public let isBedtime: Bool
+    /// Favourites from a book or a programme, named in its words.
+    public let visitors: [String]
+    /// For good, once anyone else's character is in it: it has no way out of Inglenook.
+    public let isJustForHome: Bool
+    /// Only `StoryFriends.approve` makes one ready.
+    public internal(set) var state: State
+    /// Waiting for the grown-up's tick. Empty once it is ready.
+    public internal(set) var toRemember: [Remembered]
+    /// What was to be left out, to check changed words against. Empty once it is ready.
+    public internal(set) var leftOut: [String]
+    public let made: Date
+    /// Which AI wrote it, "Claude".
+    public let brain: String
+
+    init(id: UUID = UUID(), _ draft: HomeStoryDraft, wish: StoryWish, brain: String, now: Date) {
+        self.id = id
+        title = draft.title
+        pages = draft.pages
+        friends = wish.friends
+        madeBy = wish.madeBy
+        age = wish.age
+        isBedtime = wish.isBedtime
+        visitors = wish.visitors
+        isJustForHome = !wish.visitors.isEmpty
+        state = .toRead
+        toRemember = draft.toRemember
+        leftOut = wish.leaveOut
+        made = now
+        self.brain = brain
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, pages, friends, madeBy, age, isBedtime, visitors, isJustForHome, state, toRemember, leftOut, made, brain
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        pages = try c.decode([String].self, forKey: .pages)
+        friends = try c.decodeIfPresent([UUID].self, forKey: .friends) ?? []
+        madeBy = try c.decodeIfPresent(UUID.self, forKey: .madeBy)
+        age = (try? c.decode(StoryAge.self, forKey: .age)) ?? .twoToFour
+        isBedtime = try c.decodeIfPresent(Bool.self, forKey: .isBedtime) ?? false
+        visitors = try c.decodeIfPresent([String].self, forKey: .visitors) ?? []
+        // One that doesn't say is kept at home, and one with a visitor always is.
+        isJustForHome = (try c.decodeIfPresent(Bool.self, forKey: .isJustForHome) ?? true) || !visitors.isEmpty
+        // Anything that doesn't say a grown-up said yes waits for one.
+        state = (try? c.decode(State.self, forKey: .state)) ?? .toRead
+        toRemember = try c.decodeIfPresent([Remembered].self, forKey: .toRemember) ?? []
+        leftOut = try c.decodeIfPresent([String].self, forKey: .leftOut) ?? []
+        made = try c.decode(Date.self, forKey: .made)
+        brain = try c.decodeIfPresent(String.self, forKey: .brain) ?? "an AI"
+    }
+
+    public func isStale(now: Date) -> Bool {
+        state == .toRead && now.timeIntervalSince(made) >= Double(Self.unreadDays) * 24 * 60 * 60
+    }
+
+    /// The story to save or share, and the only way to have one. Nil for one that is just for home, and for one no
+    /// grown-up has said yes to.
+    public func paper(madeBy name: String?) -> HomeStoryPaper? {
+        guard state == .ready, !isJustForHome, visitors.isEmpty else { return nil }
+        return HomeStoryPaper(title: title, madeBy: name, pages: pages)
+    }
+}
+
+/// A story that may leave Inglenook, when a person saves or shares it. Made only by `HomeStory.paper`.
+public struct HomeStoryPaper: Sendable, Hashable {
+    public let title: String
+    public let madeBy: String?
+    public let pages: [String]
+
+    fileprivate init(title: String, madeBy: String?, pages: [String]) {
+        self.title = title
+        self.madeBy = madeBy
+        self.pages = pages
+    }
+}
+
+extension StoryFriends {
+    public static let mostStories = 100
+
+    /// Whether a friend may be in a story this child is making. Another child's is in it only if that is switched on
+    /// for the friend.
+    public func mayBeIn(_ friend: StoryFriend, storyBy child: FamilyProfile.ID?) -> Bool {
+        friend.name != nil && (friend.madeBy == nil || friend.madeBy == child || friend.othersMayUse)
+    }
+
+    public func story(_ id: HomeStory.ID) -> HomeStory? { stories.first { $0.id == id } }
+
+    /// The shelf: only what a grown-up has said yes to, newest first.
+    public var shelf: [HomeStory] { stories.filter { $0.state == .ready }.sorted { $0.made > $1.made } }
+    public var toRead: [HomeStory] { stories.filter { $0.state == .toRead }.sorted { $0.made > $1.made } }
+
+    /// Keeps a story that has passed every check, for a grown-up to read.
+    @discardableResult
+    public mutating func keep(_ draft: HomeStoryDraft, wish: StoryWish, brain: String, now: Date) throws -> HomeStory.ID {
+        guard stories.count < Self.mostStories else { throw StoryFriendProblem.tooManyStories }
+        let story = HomeStory(draft, wish: wish, brain: brain, now: now)
+        stories.append(story)
+        return story.id
+    }
+
+    /// The grown-up's yes, on the words as they are on the screen. They are checked again, whether or not any was
+    /// changed, and nothing is ready if they don't pass.
+    public mutating func approve(_ id: HomeStory.ID, title: String, pages: [String], remembering: [HomeStory.Remembered],
+                                 safety: StorySafety, now: Date) throws {
+        guard let index = stories.firstIndex(where: { $0.id == id }) else { throw StoryFriendProblem.storyGone }
+        let title = StoryText.oneLine(title), pages = pages.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        // Only what was offered, and what a friend has room for.
+        let ticked = stories[index].toRemember.filter(remembering.contains)
+        if let refusal = safety.check(HomeStoryDraft(title: title, pages: pages, toRemember: ticked)) { throw refusal }
+        stories[index].title = title
+        stories[index].pages = pages
+        stories[index].toRemember = []
+        stories[index].leftOut = []
+        stories[index].state = .ready
+        for one in ticked where (friend(one.friend)?.remembers.count ?? StoryFriend.mostRemembers) < StoryFriend.mostRemembers {
+            try change(one.friend, now: now) { $0.remembers.append(one.words) }
+        }
+    }
+
+    public mutating func deleteStory(_ id: HomeStory.ID) { stories.removeAll { $0.id == id } }
+
+    /// Those nobody read in time.
+    public mutating func dropUnread(now: Date) { stories.removeAll { $0.isStale(now: now) } }
+
+    public mutating func setLeaveOut(_ typed: [String], for child: FamilyProfile.ID) {
+        let lines = StoryWish.lines(typed)
+        leaveOut[child] = lines.isEmpty ? nil : lines
+    }
+}

@@ -284,7 +284,7 @@ enum StoryPaper {
     }
 
     /// Writes down a page, and starts another when there is no more room. Core Text, so it is the same on a Mac.
-    private final class Pen {
+    final class Pen {
         private let context: CGContext
         private let page: CGRect
         private let margin: CGFloat = 56

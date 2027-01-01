@@ -1,9 +1,10 @@
 import Foundation
 
 // Story friends (Michael's decision, 1 Jan 2027): characters a child invents while a grown-up holds the phone.
-// Plain code and no AI. The words are kept as they were said, and Inglenook never fills one in or suggests one.
-// They are in the vault on this device only, each drawing sealed in a file beside it, and no brain, copy,
-// widget or notification is given any of it. Not to be confused with the family's true stories (`StoryBook`).
+// Making one is plain code and no AI. The words are kept as they were said, and Inglenook never fills one in or suggests
+// one. They are in the vault on this device only, each drawing sealed in a file beside it, and no copy, widget or
+// notification is given any of it. An AI is told what a friend is like only to write a story they are in
+// (`StoryRequest`), and never sees a drawing. Not to be confused with the family's true stories (`StoryBook`).
 
 /// A character the family made up.
 public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
@@ -33,7 +34,7 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
     public var madeBy: FamilyProfile.ID?
     /// Someone has said "Yes, that's them".
     public var isSettled: Bool
-    /// A brother or sister may put them in a story. Off to start with.
+    /// A brother or sister may put them in a story (`StoryFriends.mayBeIn`). Off to start with.
     public var othersMayUse: Bool
     public internal(set) var made: Date
     public internal(set) var changed: Date
@@ -107,7 +108,7 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
 }
 
 public enum StoryFriendProblem: LocalizedError, Equatable {
-    case nothingSaid, tooLong, tooMany, tooManyNeverChanges, tooManyRemembers, gone
+    case nothingSaid, tooLong, tooMany, tooManyNeverChanges, tooManyRemembers, gone, tooManyStories, storyGone
 
     public var errorDescription: String? {
         switch self {
@@ -117,6 +118,8 @@ public enum StoryFriendProblem: LocalizedError, Equatable {
         case .tooManyNeverChanges: "There's room for \(StoryFriend.mostNeverChanges) things that never change."
         case .tooManyRemembers: "There's room for \(StoryFriend.mostRemembers) things they remember."
         case .gone: "They have been deleted."
+        case .tooManyStories: "There are \(StoryFriends.mostStories) stories already. Delete one first."
+        case .storyGone: "That story has been deleted."
         }
     }
 }
@@ -127,6 +130,10 @@ public struct StoryFriends: Codable, Sendable, Hashable {
     public static let empty = StoryFriends()
 
     public internal(set) var friends: [StoryFriend] = []
+    /// Stories they are in (`HomeStory`), read by a grown-up or waiting to be.
+    public internal(set) var stories: [HomeStory] = []
+    /// What a grown-up said to leave out of each child's stories, such as thunderstorms. An AI is told what, and never whose.
+    public internal(set) var leaveOut: [FamilyProfile.ID: [String]] = [:]
 
     public init() {}
 
@@ -150,11 +157,21 @@ public struct StoryFriends: Codable, Sendable, Hashable {
 
     public mutating func delete(_ id: StoryFriend.ID) { friends.removeAll { $0.id == id } }
 
-    public mutating func deleteAll() { friends = [] }
+    /// Every friend, story and list of things to leave out.
+    public mutating func deleteEverything() { self = .empty }
 
-    /// Someone deleted from People: their friends stay, and no longer say who made them.
+    /// Someone deleted from People: their friends and stories stay, and no longer say who made them.
     public mutating func forget(_ person: FamilyProfile.ID) {
         for index in friends.indices where friends[index].madeBy == person { friends[index].madeBy = nil }
+        for index in stories.indices where stories[index].madeBy == person { stories[index].madeBy = nil }
+        leaveOut[person] = nil
+    }
+
+    /// Undo for that, with what was theirs in `before`.
+    public mutating func giveBack(_ person: FamilyProfile.ID, from before: StoryFriends) {
+        for index in friends.indices where before.friend(friends[index].id)?.madeBy == person { friends[index].madeBy = person }
+        for index in stories.indices where before.story(stories[index].id)?.madeBy == person { stories[index].madeBy = person }
+        leaveOut[person] = before.leaveOut[person]
     }
 
     /// Every drawing a friend still has. A sealed file that nothing points at is deleted (`Vault.keptPictureIDs`).
@@ -176,12 +193,22 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
-    enum CodingKeys: String, CodingKey { case friends }
+    enum CodingKeys: String, CodingKey { case friends, stories, leaveOut }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         // One this build can't read is dropped, and no other. The loss is noticed (`VaultLoss`).
         friends = (try c.decodeIfPresent([Lenient<StoryFriend>].self, forKey: .friends) ?? []).compactMap(\.value)
+        stories = (try c.decodeIfPresent([Lenient<HomeStory>].self, forKey: .stories) ?? []).compactMap(\.value)
+        let left = try c.decodeIfPresent([String: [String]].self, forKey: .leaveOut) ?? [:]
+        leaveOut = Dictionary(uniqueKeysWithValues: left.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(friends, forKey: .friends)
+        try c.encode(stories, forKey: .stories)
+        try c.encode(Dictionary(uniqueKeysWithValues: leaveOut.map { ($0.key.uuidString, $0.value) }), forKey: .leaveOut)
     }
 }
 

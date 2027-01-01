@@ -42,9 +42,10 @@ struct StoryFriendsView: View {
                 } header: {
                     SectionHeader("Make a friend")
                 } footer: {
-                    FooterText("Their words are kept as they say them. Nothing is sent anywhere, and no AI is shown any of it.")
+                    FooterText("Their words are kept as they say them. An AI is told what a friend is like only when you make a story, and never sees a drawing.")
                 }
                 .lookRows()
+                HomeStoriesSection()
             }
         }
         .sheet(item: $making) { StoryFriendForm(subject: $0).talksInFront() }
@@ -165,6 +166,14 @@ struct StoryFriendCard: View {
                     Text("Nobody in particular").tag(FamilyProfile.ID?.none)
                     ForEach(model.firstsChildren) { Text($0.name).tag(FamilyProfile.ID?.some($0.id)) }
                 }
+                if friend.madeBy != nil {
+                    Toggle("Others may use them in stories", isOn: Binding(get: { friend.othersMayUse }, set: { on in
+                        problem = model.changeStoryFriends { try $0.change(friend.id, now: Date()) { $0.othersMayUse = on } }
+                    }))
+                    .accessibilityIdentifier("friend-others-may-use")
+                }
+            } footer: {
+                if friend.madeBy != nil { FooterText("For a brother or sister's story. Ask whoever made them first.") }
             }
             .lookRows()
         }
@@ -618,24 +627,34 @@ struct StoryFriendsKnownSection: View {
     @State private var confirmingDelete = false
 
     var body: some View {
-        let friends = model.vault.storyFriends.friends
-        if !friends.isEmpty {
+        let book = model.vault.storyFriends
+        if book != .empty {
             Section {
                 if model.mayKeepStoryFriends {
-                    ForEach(friends) { friend in NavigationLink(friend.title) { StoryFriendCard(friendID: friend.id) } }
+                    ForEach(book.friends) { friend in NavigationLink(friend.title) { StoryFriendCard(friendID: friend.id) } }
+                    ForEach(book.toRead + book.shelf) { story in
+                        NavigationLink { HomeStoryPage(storyID: story.id) } label: {
+                            ValueRow(story.title, value: story.state == .ready ? "A story" : "Waiting for you to read")
+                        }
+                    }
+                    ForEach(model.firstsChildren.filter { book.leaveOut[$0.id] != nil }) { child in
+                        NavigationLink { StoryLeaveOutView(childID: child.id) } label: {
+                            ValueRow("Left out of \(child.name)'s stories", value: book.leaveOut[child.id, default: []].joined(separator: ", "))
+                        }
+                    }
                 } else {
                     Text("Kept for the grown-ups, and out of sight on a child's own device")
                 }
                 DangerButton("Delete all of it") { confirmingDelete = true }
-                    .confirmationDialog("Delete every story friend?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    .confirmationDialog("Delete every story friend and story?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { model.deleteAllStoryFriends() }
                     } message: {
                         Text("Their drawings go with them. They can't be put back.")
                     }
             } header: {
-                SectionHeader("Story friends")
+                SectionHeader("Story friends and story books")
             } footer: {
-                FooterText("What was said or typed about each, and their drawing. On this device only.")
+                FooterText("What was said or typed about each friend, their drawing, the stories they are in, and what to leave out for each child. On this device only.")
             }
             .lookRows()
         }

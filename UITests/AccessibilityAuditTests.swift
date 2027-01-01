@@ -2653,6 +2653,23 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Story books (1 Jan 2027): the shelf, making one, the words that go, one to read first, its page, being read, what a child
+    /// leaves out and the source, at both sizes.
+    @MainActor
+    func testStoryBooksPassTheAudit() throws {
+        let open = ["-InglenookSeedBoard", "-InglenookOpenSettings", "storybooks"], part = "-InglenookStoryBooksPart"
+        try auditSeeded([
+            ("Story books, none made", open, true),
+            ("Making a story", open + [part, "maker"], false),
+            ("The words that go", open + [part, "words"], false),
+            ("A story to read first", open + [part, "first"], false),
+            ("A story's page", open + [part, "page"], true),
+            ("A story being read", open + [part, "reader"], true),
+            ("Leave out", open + [part, "leaveout"], true),
+            ("Story books, the source", open + [part, "source"], true)
+        ])
+    }
+
     /// The family's chat (30 Dec 2026): the chats, one with messages, an answer and options, one chosen, a yes to give, an option
     /// to add, a conversation looked over first, what is known, then with no chats and switched off, at both sizes.
     @MainActor

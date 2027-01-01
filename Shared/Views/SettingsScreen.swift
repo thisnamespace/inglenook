@@ -57,6 +57,9 @@ enum SettingsScreen: Hashable {
     case stories, story, storyMoment, newStory, playStory, saveStory, storyChapters, remembered
     /// Story friends. "-InglenookStoryFriendsPart" asks for a card, the maker or the sketchpad (`StoryFriendsShot`).
     case storyFriends
+    /// Story books. "-InglenookStoryBooksPart" asks for the maker, the words that go, a story to read first, its page or
+    /// the source (`HomeStoriesShot`).
+    case storyBooks
     /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
     case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
     /// Recently deleted events, and the last one, with "-InglenookSeedDeleted" (`DeletedEventsSeed`).
@@ -199,6 +202,7 @@ enum SettingsScreen: Hashable {
         case "booksettings": self = .bookSettings
         case "stories": self = .stories
         case "storyfriends": self = .storyFriends
+        case "storybooks": self = .storyBooks
         case "story": self = .story
         case "storymoment": self = .storyMoment
         case "newstory": self = .newStory
@@ -423,6 +427,7 @@ enum SettingsScreen: Hashable {
         case .bookSettings: BooksSettingsView()
         case .stories: StoriesView()
         case .storyFriends: StoryFriendsShot()
+        case .storyBooks: HomeStoriesShot()
         case .story: StoriesShot(part: .story)
         case .storyMoment: StoriesShot(part: .moment)
         case .newStory: StoriesShot(part: .newStory)

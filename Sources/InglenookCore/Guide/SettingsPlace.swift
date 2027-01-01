@@ -221,6 +221,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .webSearch: "internet google look up online"
         case .ownDevices: "ipad mac sync"
         case .newStickers: "draw"
+        case .storyBooks: "story bedtime tale characters"
         case .placeSorting: "statement money"
         case .companyLogos, .placeLogos: "pictures money"
         case .news: "bbc headlines"
