@@ -166,6 +166,9 @@ extension FlowTests {
     @MainActor
     func testANewPersonChoosesWhatTheyWantAHandWith() throws {
         try launch(arguments: Self.calm + ["day", "-InglenookShowSetup", "-InglenookShowWelcome"])
+        XCTAssertTrue(app.buttons["use-start"].firstMatch.waitForExistence(timeout: 8), "The first run doesn't say what Inglenook is.")
+        snap("What Inglenook is")
+        reach(app.buttons["use-start"].firstMatch)
         let days = app.buttons["use-days"].firstMatch
         XCTAssertTrue(days.waitForExistence(timeout: 8), "The first run doesn't ask what you want a hand with.")
         snap("What would you like a hand with")
@@ -173,6 +176,11 @@ extension FlowTests {
         app.buttons["use-meals"].firstMatch.tap()
         XCTAssertTrue(days.isSelected, "A tick doesn't show.")
         reach(app.buttons["use-continue"].firstMatch)
+        XCTAssertTrue(text(containing: "What matters most to you?").waitForExistence(timeout: 5), "It doesn't ask what matters most.")
+        reach(app.buttons["matters-meals"].firstMatch)
+        snap("What matters most, on a first run")
+        XCTAssertTrue(findAbove(app.buttons["use-matters-next"].firstMatch))
+        app.buttons["use-matters-next"].firstMatch.tap()
         XCTAssertTrue(text(containing: "What may Inglenook use?").waitForExistence(timeout: 5), "It doesn't ask what it may use.")
         let calendars = app.buttons["connect-calendar"].firstMatch
         XCTAssertTrue(find(calendars) && !calendars.isSelected, "Something is ticked in advance.")
@@ -192,8 +200,8 @@ extension FlowTests {
         XCTAssertTrue(app.buttons["use-done"].firstMatch.waitForNonExistence(timeout: 5))
         snap("Home for a new person")
 
-        openFamily()
-        for id in ["meals", "money"] { XCTAssertTrue(find(app.buttons["family-\(id)"].firstMatch), "Family has no \(id): its places are always there.") }
+        openFront("Everyday")
+        for id in ["meals", "money"] { XCTAssertTrue(find(app.buttons["place-\(id)"].firstMatch), "Everyday has no \(id): its places are always there.") }
         openPage("extraSupport", typing: "extra")
         snap("Something not chosen, found in Family")
         // A source, by an ordinary word.
@@ -206,12 +214,14 @@ extension FlowTests {
     @MainActor
     func testChoosingLookingAfterMyselfSwitchesItsButtonsOn() throws {
         try launch(arguments: Self.calm + ["day", "-InglenookShowSetup", "-InglenookShowWelcome", "-InglenookExtraSupportUnasked"])
+        reach(app.buttons["use-start"].firstMatch)
         let myself = app.buttons["use-myself"].firstMatch
         XCTAssertTrue(find(myself), "Looking after myself isn't one of the choices.")
         XCTAssertTrue(myself.label.contains("switches on Sit with me and Rough day"), "It doesn't say what it switches on.")
         snap("What a choice switches on")
         myself.tap()
         reach(app.buttons["use-continue"].firstMatch)
+        reach(app.buttons["use-matters-next"].firstMatch)
         reach(app.buttons["use-not-now"].firstMatch)
         XCTAssertTrue(text(containing: "That's it").waitForExistence(timeout: 5), "It asks for more than the one list.")
         reach(app.buttons["use-done"].firstMatch)

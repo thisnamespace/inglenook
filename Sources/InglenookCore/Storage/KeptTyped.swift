@@ -9,7 +9,7 @@ public struct KeptTyped: Codable, Sendable, Hashable {
     public enum Kind: String, Codable, Sendable, CaseIterable {
         case aim, dayOut, visit, first, question, story, storyMoment, gift, size, storedClothes, replace, bins, reward, favourite, dishList,
              pantry, eatsElsewhere, chatOption, nextWeek, dinnerShopping, bill, budgets, checkIn, fact, way, collection,
-             storyFriend, homeStory
+             storyFriend, homeStory, setupGuide
 
         /// What Settings, Privacy, What Inglenook knows calls it.
         public var words: String {
@@ -42,6 +42,7 @@ public struct KeptTyped: Codable, Sendable, Hashable {
             case .collection: "A new collection"
             case .storyFriend: "A story friend"
             case .homeStory: "A story you're making"
+            case .setupGuide: "Setting something up"
             }
         }
 

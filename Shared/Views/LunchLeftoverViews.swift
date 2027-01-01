@@ -43,7 +43,7 @@ struct LunchPlaceQuestion: View {
         let answers = LunchPlace.allCases.filter { $0 != .home || !model.meals.eatsLunchOut(person.id) }
         VStack(alignment: .leading, spacing: 2) {
             Text("Can \(Possessive.of(person.name)) lunch be heated there?")
-            Text("So it's only offered what is safe. Change it in Family, Meals, Use what we have.")
+            Text("So it's only offered what is safe. Change it in Everyday, Meals, Use what we have.")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)
         }

@@ -42,11 +42,11 @@ extension Vault {
     }
 
     /// The ticks count from here, and what goes with those newly chosen goes on.
-    public mutating func confirmWhatIUse() {
+    public mutating func confirmWhatIUse(asksWhatMatters: Bool = false) {
         let before = whatIUse.chosen ?? []
         let new = HelpArea.allCases.filter { whatIUse.ticks.contains($0) && !before.contains($0) }
         let buttons = new.flatMap { supports(switchedOnByChoosing: $0) }
-        whatIUse.confirm()
+        whatIUse.confirm(asksWhatMatters: asksWhatMatters)
         switchOn(buttons)
         whatIUse.settleSupports(new)
     }

@@ -1,33 +1,45 @@
 import InglenookCore
 import SwiftUI
 
-// Family (Michael, 30 Dec 2026): the search, a face for each person, and nine places that are always in the same
-// order. A face opens that person's one page (`PersonPage`). The search, which Settings has too, finds people, places and
-// every setting, wherever each one is (`SettingsPlace`).
+// Everyday and Family (agreed 1 Jan 2027): a search, then the features in named parts, always in the same order
+// (`PlaceGroup`). Everyday is what the household runs on and your own health. Family has a face for each person, which
+// opens that person's one page (`PersonPage`), and the chat above them. The search, which Settings has too, finds people,
+// features and every setting, wherever each one is (`SettingsPlace`).
 
-/// What Family opens on, asked for from outside it or by a tap on a face.
-enum FamilyStop: Hashable {
-    case place(FamilyPlace), person(FamilyProfile.ID)
+/// What a tab opens on, asked for from outside it or by a tap on a tile or a face.
+enum PlaceStop: Hashable {
+    case place(FeaturePlace), person(FamilyProfile.ID)
     /// To do with its search open, from the menu bar or Command-F.
     case finding
     /// Someone new.
     case addPerson
-}
 
-struct FamilyTabView: View {
-    let stop: FamilyStop?
-
-    var body: some View {
-        NavigationStack { FamilyFrontView(stop: stop) }
-            .environment(\.pushesLargeTitles, true)
+    /// The tab it is on.
+    var tab: MainPlace {
+        switch self {
+        case .place(let place): place.tab
+        case .finding: FeaturePlace.toDo.tab
+        case .person, .addPerson: .family
+        }
     }
 }
 
-private struct FamilyFrontView: View {
+/// Everyday or Family.
+struct PlacesTabView: View {
+    let tab: MainPlace
+    let stop: PlaceStop?
+
+    var body: some View {
+        NavigationStack { PlacesFrontView(tab: tab, stop: stop) }
+    }
+}
+
+private struct PlacesFrontView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    let stop: FamilyStop?
-    @State private var opened: FamilyStop?
+    let tab: MainPlace
+    let stop: PlaceStop?
+    @State private var opened: PlaceStop?
     /// Once for each visit: coming back here isn't being asked again.
     @State private var hasOpened = false
     @State private var typed = ""
@@ -35,24 +47,18 @@ private struct FamilyFrontView: View {
     var body: some View {
         List {
             if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                FamilyFaces { opened = $0 }
-                if model.familyChatOn { FamilyChatRow() }
-                Section {
-                    ForEach(FamilyPlace.allCases.filter { $0.isOffered(by: model) }) { place in
-                        NavigationLink { place.page } label: {
-                            PlaceRow(place.title, value: value(place), systemImage: place.systemImage)
-                        }
-                        .accessibilityIdentifier("family-\(place.rawValue)")
-                    }
+                if tab == .family {
+                    FamilyFaces { opened = $0 }
+                    if model.familyChatOn { FamilyChatRow() }
                 }
-                .lookRows()
+                ForEach(PlaceGroup.on(tab)) { group in PlaceGroupSection(group: group) { opened = .place($0) } }
             } else {
                 FamilySearchResults(typed: typed)
             }
         }
         // iOS keeps the prompt to one line, so it is one word at the largest text.
         .searchable(text: $typed, placement: .alwaysThere, prompt: typeSize.isAccessibilitySize ? "Find" : "Find anything")
-        .navigationTitle(MainPlace.family.title)
+        .navigationTitle(tab.title)
         #if os(iOS)
         // With a search always in view iOS makes a large title small by itself, but not each time you come back, so the bar
         // was 108 points tall or 160 (31 Dec 2026). Small, it has one height.
@@ -61,6 +67,7 @@ private struct FamilyFrontView: View {
         // The faces went up behind the search and showed through it.
         .solidHeader()
         .settingsWithinReach()
+        .yourFaceInBar()
         .navigationDestination(item: $opened) { stop in
             switch stop {
             case .place(let place): place.page
@@ -75,24 +82,10 @@ private struct FamilyFrontView: View {
             opened = stop
         }
         // Test mode only: "-InglenookOpenSettings gifts" opens that page here, for a screenshot.
-        .opensAskedScreen(in: .family)
+        .opensAskedScreen(in: tab)
         // Asked for something else since the lock, it opens on that alone.
         .reopensKeptPlace(stop == nil)
         .lookPage()
-    }
-
-    /// How three of them stand. Money, gifts and health say nothing here: someone may be looking over your shoulder.
-    private func value(_ place: FamilyPlace) -> String? {
-        let house = model.aroundTheHouseState
-        switch place {
-        case .toDo:
-            guard model.remindersOn, !model.systemRefusesReminders else { return nil }
-            let board = model.toDoBoard(), late = board.items(.overdue).count, today = board.items(.today).count
-            return late > 0 ? "\(late + today) due" : today > 0 ? "\(today) today" : nil
-        case .shopping: return house.shoppingToBuy > 0 ? "\(house.shoppingToBuy)" : nil
-        case .meals: return house.tonight
-        case .house, .daysOut, .money, .health, .stories, .tidyUp: return nil
-        }
     }
 }
 
@@ -119,7 +112,7 @@ private struct FamilyChatRow: View {
 private struct FamilyFaces: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    let open: (FamilyStop) -> Void
+    let open: (PlaceStop) -> Void
 
     private var people: [FamilyProfile] {
         let book = model.vault.profiles
@@ -188,8 +181,8 @@ private struct FamilyFaces: View {
     }
 }
 
-/// People, places, settings and sources with the words typed in them. Each setting says where it is. The same in Family and
-/// in Settings, and what is found opens on the tab it was looked for on.
+/// People, places, settings and sources with the words typed in them. Each setting says where it is. The same in Everyday,
+/// Family and Settings, and what is found opens on the tab it was looked for on.
 struct FamilySearchResults: View {
     @Environment(AppModel.self) private var model
     let typed: String
@@ -199,8 +192,8 @@ struct FamilySearchResults: View {
         let people = model.vault.profiles.people.filter { person in
             ([person.name] + person.alsoCalled).contains { $0.localizedStandardContains(wanted) }
         }
-        let places = FamilyPlace.find(typed).filter { $0.isOffered(by: model) }
-        let settings = SettingsPlace.find(typed).filter { $0.familyPlace == nil && $0.isOffered(by: model) }
+        let places = FeaturePlace.find(typed).filter { $0.isOffered(by: model) }
+        let settings = SettingsPlace.find(typed).filter { $0.feature == nil && $0.isOffered(by: model) }
         let sources = SettingsPlace.sources(for: typed, among: ConnectorID.allCases.filter { ConnectionsView.isListed($0, model: model) })
         if !people.isEmpty || !places.isEmpty {
             Section {
@@ -290,37 +283,83 @@ extension SearchFieldPlacement {
     }
 }
 
-extension FamilyPlace {
+extension FeaturePlace {
     var systemImage: String {
         switch self {
         case .toDo: "checklist"
         case .shopping: "cart"
         case .meals: "fork.knife"
+        case .recipes: "text.book.closed"
         case .house: "house"
-        case .daysOut: "map"
+        case .bills: "doc.text"
         case .money: "sterlingsign.circle"
-        case .health: "heart"
-        case .stories: "book.pages"
         // Sparkles are AI's.
         case .tidyUp: "archivebox"
+        case .workouts: "dumbbell"
+        case .healthPlan: "heart.text.square"
+        case .steps: "shoeprints.fill"
+        case .food: "camera"
+        case .daysOut: "map"
+        case .crafts: "scissors"
+        case .stars: "star"
+        case .aims: "flag"
+        case .stories: "book.pages"
+        case .storyFriends: "teddybear"
+        case .gifts: "gift"
+        case .collections: "square.stack.3d.up"
+        case .firsts: "figure.child"
+        case .books: "books.vertical"
         }
     }
 
-    /// Stories are for the grown-ups, on their own devices.
-    @MainActor func isOffered(by model: AppModel) -> Bool { self != .stories || model.mayKeepStories }
+    /// Whether this device has it. Stories and firsts are for the grown-ups, on their own devices, and your steps and your
+    /// plan come from Apple Health, which a Mac hasn't got.
+    @MainActor func isOffered(by model: AppModel) -> Bool {
+        switch self {
+        case .stories, .storyFriends: return model.mayKeepStories
+        case .firsts: return model.isGrownUpsDevice
+        case .workouts, .healthPlan, .steps:
+            #if os(iOS)
+            return true
+            #else
+            return false
+            #endif
+        default: return true
+        }
+    }
 
-    /// The place itself, on whichever pages it was opened from.
-    @MainActor @ViewBuilder var page: some View {
+    /// The feature itself, on whichever pages it was opened from. The first time, it says what it is.
+    @MainActor var page: some View { bare.explainsItself(self) }
+
+    @MainActor @ViewBuilder private var bare: some View {
         switch self {
         case .toDo: ToDoView()
         case .shopping: GroceryListView()
         case .meals: MealWeekView()
+        case .recipes: RecipesView()
         case .house: HouseView()
-        case .daysOut: DaysOutView()
+        case .bills: BillsView()
         case .money: MoneyView()
-        case .health: HealthHomeView()
-        case .stories: StoriesView()
         case .tidyUp: TidyUpView()
+        case .workouts:
+            #if os(iOS)
+            WorkoutsView()
+            #else
+            EmptyView()
+            #endif
+        case .healthPlan: HealthPlanView()
+        case .steps: MovementView()
+        case .food: FoodTrackingView()
+        case .daysOut: DaysOutView()
+        case .crafts: CraftsView()
+        case .stars: StarsSettingsView()
+        case .aims: AimsView()
+        case .stories: StoriesView()
+        case .storyFriends: StoryFriendsView()
+        case .gifts: GiftsView()
+        case .collections: AllCollectionsView()
+        case .firsts: FirstsView()
+        case .books: BooksView()
         }
     }
 }
@@ -339,6 +378,7 @@ extension SettingsPlace {
         case .spending: SpendingView()
         // Sheets, so their rows open them.
         case .whatIUse, .findTime, .shareDay: EmptyView()
+        case .matters: WhatMattersView()
         case .editHome: EditHomeView()
         case .people: PeopleView()
         case .onlyMe: OnlyMeView()

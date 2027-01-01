@@ -123,8 +123,10 @@ extension EnvironmentValues {
     @Entry var openTab = OpenTabAction(window: nil)
     /// How many times Home's tab was tapped with Home already in front (`WindowTab.homeTaps`).
     @Entry var homeTaps = 0
-    /// Opens You, from your face on Home: what only changes things for you.
+    /// Opens You, from your face: what only changes things for you.
     @Entry var openYou = OpenYouAction(window: nil)
+    /// Starts the tour, over this window's tabs.
+    @Entry var startTour = StartTourAction(window: nil)
 }
 
 /// Switches a window's tab. It holds the window's own `WindowTab`, compared by identity, rather
@@ -137,8 +139,8 @@ struct OpenTabAction {
         window?.show(tab)
     }
 
-    /// One of Family's nine places, with Back to Family.
-    @MainActor func callAsFunction(_ place: FamilyPlace) {
+    /// A feature, on its own tab with the way back to it.
+    @MainActor func callAsFunction(_ place: FeaturePlace) {
         window?.open(.place(place))
     }
 
@@ -158,6 +160,15 @@ struct OpenYouAction {
     }
 }
 
+/// Starts the tour. It holds the window for the reason `OpenTabAction` does.
+struct StartTourAction {
+    fileprivate let window: WindowTab?
+
+    @MainActor func callAsFunction() {
+        window?.tour = .home
+    }
+}
+
 /// The tab one window shows. Each window has its own, so two windows on a Mac or an iPad can
 /// show different tabs.
 @MainActor
@@ -171,18 +182,20 @@ final class WindowTab {
     private(set) var homeTaps = 0
     /// Calendar's day, week or everyone, as last chosen in this window.
     var calendarShows = CalendarShow.week
-    /// What Family was last asked to open from outside it. `familyVisit` goes up each time, which starts
-    /// Family's pages again from there.
-    private(set) var familyStop: FamilyStop?
-    private(set) var familyVisit = 0
+    /// What Everyday and Family were last asked to open from outside. The visit goes up each time, which starts that
+    /// tab's pages again from there.
+    private(set) var stops: [AppTab: PlaceStop] = [:]
+    private(set) var visits: [AppTab: Int] = [:]
     var showsYou = false
+    /// Where the tour is, while it is on.
+    var tour: TourStop?
 
     /// - Parameter start: test mode only, where "-InglenookOpenTab" asked to begin.
     init(_ selected: AppTab, start: StartingPlace? = nil) {
         self.selected = selected
         switch start {
         case .calendar(let shows): calendarShows = shows
-        case .family(let place?): familyStop = .place(place)
+        case .feature(let place): stops[AppTab(place.tab)] = .place(place)
         case .you: showsYou = true
         default: break
         }
@@ -193,10 +206,11 @@ final class WindowTab {
         if selected != tab { selected = tab }
     }
 
-    func open(_ stop: FamilyStop) {
-        familyStop = stop
-        familyVisit += 1
-        show(.family)
+    func open(_ stop: PlaceStop) {
+        let tab = AppTab(stop.tab)
+        stops[tab] = stop
+        visits[tab, default: 0] += 1
+        show(tab)
     }
 }
 
@@ -269,7 +283,7 @@ struct InglenookCommands: Commands {
 extension InglenookCommands {
     private var findInToDo: some View {
         Button("Find in To do") {
-            // The window opens To do in Family with its search open.
+            // The window opens To do in Everyday with its search open.
             findRequest?.wrappedValue += 1
         }
         .keyboardShortcut("f")
@@ -350,14 +364,15 @@ extension RootView where Unlocked == MainTabs {
     init() { self.init(unlocked: { MainTabs() }) }
 }
 
-/// The four tabs (Michael, 30 Dec 2026). Home holds the day and the conversation, and You opens from the face on it.
+/// The five tabs (agreed 1 Jan 2027). Home holds the day and the conversation, and You opens from your face.
 enum AppTab: Hashable, CaseIterable {
-    case today, calendar, family, settings
+    case today, calendar, everyday, family, settings
 
     init(_ place: MainPlace) {
         switch place {
         case .home, .you: self = .today
         case .calendar: self = .calendar
+        case .everyday: self = .everyday
         case .family: self = .family
         case .settings: self = .settings
         }
@@ -367,6 +382,7 @@ enum AppTab: Hashable, CaseIterable {
         switch self {
         case .today: .home
         case .calendar: .calendar
+        case .everyday: .everyday
         case .family: .family
         case .settings: .settings
         }
@@ -429,8 +445,11 @@ private struct WindowTabs: View {
             Tab(AppTab.calendar.title, systemImage: "calendar", value: AppTab.calendar) {
                 CalendarTabView(shows: Bindable(window).calendarShows).asksFromHere().environment(\.ownTab, AppTab.calendar)
             }
+            Tab(AppTab.everyday.title, systemImage: "square.grid.2x2", value: AppTab.everyday) {
+                PlacesTabView(tab: .everyday, stop: window.stops[.everyday]).id(window.visits[.everyday, default: 0]).asksFromHere().environment(\.ownTab, AppTab.everyday)
+            }
             Tab(AppTab.family.title, systemImage: "person.2", value: AppTab.family) {
-                FamilyTabView(stop: window.familyStop).id(window.familyVisit).asksFromHere().environment(\.ownTab, AppTab.family)
+                PlacesTabView(tab: .family, stop: window.stops[.family]).id(window.visits[.family, default: 0]).asksFromHere().environment(\.ownTab, AppTab.family)
             }
             Tab(AppTab.settings.title, systemImage: "gearshape", value: AppTab.settings) {
                 SettingsView().asksFromHere().environment(\.ownTab, AppTab.settings)
@@ -444,6 +463,8 @@ private struct WindowTabs: View {
         .environment(\.openTab, OpenTabAction(window: window))
         .environment(\.homeTaps, window.homeTaps)
         .environment(\.openYou, OpenYouAction(window: window))
+        .environment(\.startTour, StartTourAction(window: window))
+        .overlay(alignment: .bottom) { TourCard(stop: Bindable(window).tour) { window.show(AppTab($0)) } }
     }
 
     var body: some View {
@@ -455,7 +476,7 @@ private struct WindowTabs: View {
             // What was said on one tab doesn't follow you to the next.
             if before != tab { ResultDesk.shared.putAway() }
         }
-        // Find in To do: Family, on To do, with its search open.
+        // Find in To do: Everyday, on To do, with its search open.
         .onChange(of: findRequest) { window.open(.finding) }
         #if DEBUG
         .onAppear {
@@ -493,7 +514,7 @@ private struct WindowTabs: View {
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
             if talk { comeHome() }
         }
-        // Siri handed over a chore: show To do in Family, which opens the form.
+        // Siri handed over a chore: show To do in Everyday, which opens the form.
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
             guard chore != nil else { return }
             model.tookHandedOver = true

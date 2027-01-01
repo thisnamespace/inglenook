@@ -49,6 +49,7 @@ struct HealthPlanView: View {
     @Environment(AppModel.self) private var model
     @State private var supporting: DistressCardRequest?
     @State private var ending = false
+    @State private var guide: SetupGuide?
 
     var body: some View {
         let settings = model.vault.healthPlan
@@ -80,6 +81,7 @@ struct HealthPlanView: View {
         .task(id: [model.activityOn, model.weightOn, model.stepsOn, model.numbersHidden, settings.isOn]) { await model.readHealthPlan() }
         .refreshable { await model.readHealthPlan() }
         .sheet(item: $supporting) { _ in DistressCardView(carryOn: nil, about: .eating) }
+        .setupGuide($guide)
     }
 
     // MARK: Before there is one
@@ -94,8 +96,10 @@ struct HealthPlanView: View {
 
     private var start: some View {
         Section {
-            Text("Choose a goal and a few targets for the week. Inglenook sets what Apple Health holds beside them, in plain words.")
-            NavigationLink("Start a plan") { HealthPlanSetUpView() }
+            Text("Answer a few questions and Inglenook suggests a goal and targets for the week. Then it sets what Apple Health holds beside them, in plain words.")
+            if !model.numbersHidden { HelpMeChooseButton(.healthPlan, opens: $guide) }
+            NavigationLink("Fill it in myself") { HealthPlanSetUpView() }
+                .accessibilityIdentifier("health-plan-form")
         } footer: {
             FooterText("For you, on this device only.")
         }
@@ -242,6 +246,7 @@ struct HealthPlanView: View {
     private func plan(_ settings: HealthPlanSettings) -> some View {
         Section {
             if let goal = settings.goal { ValueRow("Goal", value: goal.label) }
+            if !settings.numbersHidden { HelpMeChooseButton(.healthPlan, opens: $guide) }
             NavigationLink("Change the goal") { HealthPlanSetUpView(goal: settings.goal ?? .maintain, gainRate: settings.gainRate ?? .start) }
             Toggle("Pause my plan", isOn: Binding(get: { settings.paused }, set: { on in Task { await model.setHealthPlan { $0.paused = on } } }))
             DangerButton("End my plan") { ending = true }
@@ -291,7 +296,7 @@ private struct PlanWeekRow: View {
 }
 
 /// One target: a switch, and a stepper while it is on.
-private struct TargetRow: View {
+struct TargetRow: View {
     let title: String
     let value: Int?
     let range: ClosedRange<Int>
@@ -480,7 +485,7 @@ struct HealthPlanSetUpView: View {
             #endif
     }
 
-    private static func number(_ text: String) -> Double? {
+    static func number(_ text: String) -> Double? {
         let typed = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
         guard !typed.isEmpty else { return nil }
         // Something that isn't a number is no height or weight, and `HealthPlanSafety` says so.

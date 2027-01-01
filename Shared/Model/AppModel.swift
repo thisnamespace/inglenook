@@ -473,6 +473,8 @@ final class AppModel {
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
             // The welcome that opens over Today is taken as seen, unless a test asks for it.
             vault.app.welcomeSeen = !ProcessInfo.processInfo.arguments.contains("-InglenookShowWelcome")
+            // So is what each feature says of itself, which would be over the page a test opened.
+            if !ProcessInfo.processInfo.arguments.contains("-InglenookExplain") { vault.app.explained = Set(FeaturePlace.allCases.map(\.rawValue)) }
             vault.whatIUse = WhatIUseSeed.start()
             vault = WhatIUseSeed.beforeSupports(vault)
             // Show tips switched off, to look at the quieter screens.
@@ -3791,7 +3793,7 @@ final class AppModel {
     private func pastedSummary(_ action: ProposedAction) -> Result<String, PastedRefusal> {
         switch action.tool {
         case "photos.delete", "photos.find":
-            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Tidy up in Family"))
+            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Tidy up in Everyday"))
         default:
             return summary(for: action, askedBy: "Claude's answer")
         }

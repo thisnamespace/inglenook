@@ -2,7 +2,7 @@ import Charts
 import InglenookCore
 import SwiftUI
 
-// Home workouts (agreed 1 Jan 2027), in Family, Health: what comes next, the plan, how each exercise is going, the
+// Home workouts (agreed 1 Jan 2027), in Everyday: what comes next, the plan, how each exercise is going, the
 // reminders, and what it is made from. Setting one up is in `WorkoutSetUpViews.swift`, and doing one in
 // `WorkoutSessionView.swift`. For one adult, on this device only.
 
@@ -10,6 +10,7 @@ struct WorkoutsView: View {
     @Environment(AppModel.self) private var model
     @State private var doing = false
     @State private var ending = false
+    @State private var guide: SetupGuide?
 
     private var book: WorkoutBook { model.vault.workouts }
 
@@ -30,9 +31,10 @@ struct WorkoutsView: View {
                 keeping
             } else {
                 Section {
-                    Text("Strength workouts at home, with the kit you have. Inglenook makes a plan, or asks an AI to, and asks for a little more as you get stronger.")
+                    Text("Strength workouts at home, with the kit you have. Answer a few questions and Inglenook makes a plan, then asks for a little more as you get stronger.")
                         .fixedSize(horizontal: false, vertical: true)
-                    NavigationLink("Set up my workouts") { WorkoutSetUpView() }
+                    HelpMeChooseButton(.workouts, opens: $guide)
+                    NavigationLink("Fill it in myself, or plan it with AI") { WorkoutSetUpView() }
                         .accessibilityIdentifier("workouts-set-up")
                 } footer: {
                     FooterText("For you, on this device only. \(HealthPlanSafety.notAdvice)")
@@ -45,6 +47,7 @@ struct WorkoutsView: View {
         .pushedTitle("Home workouts")
         .lookPage()
         .background { Color.clear.sheet(isPresented: $doing) { WorkoutSessionView().talksInFront() } }
+        .setupGuide($guide)
         .confirmationDialog("End your plan?", isPresented: $ending, titleVisibility: .visible) {
             Button("End it", role: .destructive) {
                 model.setWorkouts { $0.end() }
@@ -117,6 +120,7 @@ struct WorkoutsView: View {
             ForEach(book.plan?.workouts ?? []) { workout in
                 NavigationLink { WorkoutChangeView(workout: workout.id) } label: { ValueRow(workout.name, value: PlanWords.count(workout.exercises.count, "exercise")) }
             }
+            HelpMeChooseButton(.workouts, opens: $guide)
             NavigationLink("Change my kit, or make a new plan") { WorkoutSetUpView() }
                 .accessibilityIdentifier("workouts-change")
             ForEach(WorkoutExercise.all.filter { book.out.contains($0.id) }) { one in

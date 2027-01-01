@@ -204,7 +204,7 @@ private struct FittingMealsView: View {
             .lookRows()
 
             Section {
-                if meals.isEmpty { Text("No saved recipe suits everyone eating. Add some in Family, Meals, Recipes.").foregroundStyle(Brand.inkMuted) }
+                if meals.isEmpty { Text("No saved recipe suits everyone eating. Add some in Everyday, Recipes.").foregroundStyle(Brand.inkMuted) }
                 if let added { NoticeRow(added, kind: .done) }
                 ForEach(meals) { meal in
                     VStack(alignment: .leading, spacing: 6) {

@@ -61,7 +61,7 @@ struct SheetTurnsTests {
             #expect(source.components(separatedBy: ".reopensKeptPlace(").count == 2, "\(file)")
         }
         let app = try Self.source("Shared/InglenookApp.swift"), screens = try Self.source("Shared/Views/ReopenKeptPlace.swift")
-        for tab in ["today", "calendar", "family", "settings"] {
+        for tab in ["today", "calendar", "everyday", "family", "settings"] {
             #expect(app.components(separatedBy: ".environment(\\.ownTab, AppTab.\(tab))").count == 2, "\(tab)")
         }
         #expect(screens.contains("isOn && ownTab == model.reopenTab") && screens.contains("isReady && isHere && model.reopenScreen != nil"))

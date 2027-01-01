@@ -134,12 +134,16 @@ struct HomeAnswers<Answers: View>: View {
 
 /// A page opened from a card's words or its menu, over Home with the way back to it.
 enum HomePage: Hashable {
-    case visit(Visit.ID), house, aims, packing, sitter
+    case visit(Visit.ID), house, aims, packing, sitter, matters
+    /// Something that matters most, over Home with the way back to it.
+    case place(FeaturePlace)
     case gifts(GiftPerson.ID), questions(QuestionFor), lookBack(FamilyProfile.ID)
 
     @MainActor @ViewBuilder var destination: some View {
         switch self {
         case .visit(let id): VisitReadyView(visitID: id)
+        case .matters: WhatMattersView()
+        case .place(let place): place.page
         case .house: HouseView()
         case .aims: AimsView()
         case .packing: PackingPage()

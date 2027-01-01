@@ -1,9 +1,9 @@
 import InglenookCore
 import SwiftUI
 
-// Settings, for the household (Michael, 30 Dec 2026: "settings should be global setup for family, home assistant etc
-// and the profile for personal preferences"). Eight rows and no more. A setting for one feature is on that feature's
-// own page, what only changes things for you is in You (`YouView`), and the search here and in Family finds all of them.
+// Settings (agreed 1 Jan 2027): what only changes things for you, which is under your face too (`YouView`), then how the
+// household is set up. A setting for one feature is on that feature's own page, and the search here, in Everyday and in
+// Family finds all of them.
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
@@ -35,10 +35,15 @@ struct SettingsView: View {
             #endif
             .solidHeader()
         }
-        .environment(\.pushesLargeTitles, true)
     }
 
-    private var rows: some View {
+    @ViewBuilder private var rows: some View {
+        Section {
+            JustForYouRows(prefix: "settings-you", isSheet: false) { IntentInbox.shared.pendingAsk = .onlyOpens }
+        } header: {
+            SectionHeader("Just for you")
+        }
+        .lookRows()
         Section {
             row("People and invites", value: "\(model.vault.profiles.people.count)", systemImage: "person.2", id: "people") { PeopleView() }
             row("Connections", value: connectionsSummary, systemImage: "switch.2", id: "connections") { ConnectionsView() }
@@ -58,9 +63,7 @@ struct SettingsView: View {
             #endif
             row("Help", systemImage: "questionmark.circle", id: "help") { HelpSettingsView() }
         } header: {
-            SectionHeader("How your household is set up")
-        } footer: {
-            FooterText("What only changes things for you is under your face on Home.")
+            SectionHeader("For the household")
         }
         .lookRows()
     }
@@ -321,7 +324,7 @@ struct HelpSettingsView: View {
 
     /// What there is to help, and where: nothing here that isn't said more fully on the page it names.
     private static let findingThings = [
-        "Type a word in the search at the top of Family or Settings, such as bills or bedtime. It finds every page and setting, and says where each one is.",
+        "Type a word in the search at the top of Everyday, Family or Settings, such as bills or bedtime. It finds every page and setting, and says where each one is.",
         "Ask in the conversation, such as \u{201C}What's on tomorrow?\u{201D} or \u{201C}Add milk to the shopping list\u{201D}.",
         "How this works, at the foot of many pages, says what that page keeps and what it sends.",
         "What has been sent is in Settings, Privacy, Sent log. What is kept is in What Inglenook knows, beside it."
@@ -329,6 +332,7 @@ struct HelpSettingsView: View {
 
     var body: some View {
         Form {
+            ShowAroundHelpSection()
             Section {
                 HowThisWorksLink("Finding things", paragraphs: Self.findingThings)
                 #if os(iOS)
@@ -337,7 +341,7 @@ struct HelpSettingsView: View {
             }
             .lookRows()
             Section { WhatIUseSettingsRow() } footer: {
-                if !model.vault.whatIUse.putAway.isEmpty { FooterText("The rest is off Home, and still in Family.") }
+                if !model.vault.whatIUse.putAway.isEmpty { FooterText("The rest is off Home, and still in Everyday and Family.") }
             }
             .lookRows()
             Section {

@@ -46,7 +46,7 @@ final class PrivacyFlowTests: FlowTestCase {
     func testPrivacyIsOnePageAndHelpAnother() throws {
         try launch()
         openSettings()
-        XCTAssertTrue(app.buttons["settings-privacy"].firstMatch.isHittable, "Privacy is not on Settings' first screen.")
+        XCTAssertTrue(find(app.buttons["settings-privacy"].firstMatch), "Settings has no Privacy.")
         openSettings("privacy")
         XCTAssertTrue(find(app.staticTexts["The AI runs on this device, and Inglenook may not contact any server right now."].firstMatch), "Privacy doesn't say in one line that nothing is sent.")
         XCTAssertTrue(app.buttons["Sent log"].firstMatch.isHittable, "The Sent log is not on Privacy's first screen.")

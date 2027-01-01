@@ -10,6 +10,8 @@ public struct WhatIUse: Codable, Sendable, Equatable {
 
     public enum Page: Sendable, Equatable {
         case choose
+        /// What matters most, on a first run.
+        case matters
         /// One list of what Inglenook may use, to tick and switch on together (`ConnectionRun`).
         case connect
         case done
@@ -23,6 +25,8 @@ public struct WhatIUse: Codable, Sendable, Equatable {
     private var asked: [String]
     /// The list hasn't been shown yet, so it comes next whatever was chosen.
     private var owesList: Bool
+    /// What matters most hasn't been asked yet, so it comes before the list.
+    private var owesMatters = false
     private var offered: [String]
     /// Those whose buttons have been switched on or offered (`AreaSupports.swift`).
     private var supported: [String]
@@ -51,7 +55,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         settleSupports(Array(areas))
     }
 
-    enum CodingKeys: String, CodingKey { case names = "chosen", ticked, asked, owesList, offered, supported, settled, stage }
+    enum CodingKeys: String, CodingKey { case names = "chosen", ticked, asked, owesList, owesMatters, offered, supported, settled, stage }
 
     /// A piece that can't be read is as it starts, and the rest is kept.
     public init(from decoder: Decoder) throws {
@@ -64,6 +68,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         offered = read(.offered) ?? []
         supported = read(.supported) ?? []
         owesList = (try? c.decodeIfPresent(Bool.self, forKey: .owesList)) ?? false
+        owesMatters = (try? c.decodeIfPresent(Bool.self, forKey: .owesMatters)) ?? false
         settled = (try? c.decodeIfPresent(Bool.self, forKey: .settled)) ?? false
         stage = (try? c.decodeIfPresent(Stage.self, forKey: .stage)) ?? nil
     }
@@ -109,7 +114,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         switch stage {
         case nil: false
         case .choosing: true
-        case .asking: page(policy) == .connect
+        case .asking: page(policy) != .done
         }
     }
 
@@ -119,6 +124,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
     /// nobody has answered about.
     public func page(_ policy: AccessPolicy) -> Page {
         guard stage == .asking else { return .choose }
+        if owesMatters { return .matters }
         return toList(policy).isEmpty ? .done : .connect
     }
 
@@ -161,8 +167,10 @@ public struct WhatIUse: Codable, Sendable, Equatable {
     }
 
     /// Goes on from the choices. They count from here, whatever becomes of the questions after them.
-    public mutating func confirm() {
+    /// - Parameter asksWhatMatters: on a first run, what matters most comes next.
+    public mutating func confirm(asksWhatMatters: Bool = false) {
         guard !ticks.isEmpty else { return }
+        owesMatters = asksWhatMatters
         if names == nil { owesList = true }
         let newer = (names ?? []).filter { HelpArea(rawValue: $0) == nil }
         names = Self.names(ticks) + newer.filter { !ticked.contains($0) }
@@ -170,6 +178,9 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         settled = true
         stage = .asking
     }
+
+    /// What matters most has been picked, or passed by.
+    public mutating func passWhatMatters() { owesMatters = false }
 
     /// Back to the choices from the list. What was answered stays answered.
     public mutating func goBack() {
@@ -192,6 +203,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         stage = nil
         ticked = []
         owesList = false
+        owesMatters = false
         settled = true
     }
 

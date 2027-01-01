@@ -137,11 +137,20 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Finding and tapping
 
-    /// The nine places in Family, by name, with the end of each row's identifier.
-    static let familyPlaces = ["To do": "toDo", "Shopping list": "shopping", "Meals": "meals", "The house": "house", "Days out": "daysOut",
-                               "Money": "money", "Health": "health", "Stories": "stories", "Tidy up": "tidyUp"]
+    /// The features in Everyday and in Family, by name, with the end of each tile's identifier.
+    static let everydayPlaces = ["To do": "toDo", "Shopping list": "shopping", "Meals": "meals", "Recipes": "recipes", "The house": "house",
+                                 "Bills and renewals": "bills", "Money": "money", "Tidy up": "tidyUp", "Home workouts": "workouts",
+                                 "Health plan": "healthPlan", "Steps and standing": "steps", "Food tracking": "food"]
+    static let familyPlaces = ["Days out": "daysOut", "Things to make": "crafts", "Chore stars": "stars", "Family aims": "aims", "Memories": "stories",
+                               "Bedtime stories": "storyFriends", "Gift ideas": "gifts", "Collections": "collections",
+                               "Firsts and questions": "firsts", "My books": "books"]
 
-    /// Goes to a place by name, the way a person does: one of the four tabs, a place in Family, You, the conversation
+    /// The tab a feature is on, and the end of its identifier. Nil for anything else.
+    static func feature(_ name: String) -> (tab: String, id: String)? {
+        everydayPlaces[name].map { ("Everyday", $0) } ?? familyPlaces[name].map { ("Family", $0) }
+    }
+
+    /// Goes to a place by name, the way a person does: one of the five tabs, a feature, You, the conversation
     /// ("Ask"), or one of Calendar's three: the day ("Today"), the week ("Week") and everyone ("Everyone").
     @MainActor
     func open(_ place: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -151,9 +160,9 @@ class FlowTestCase: XCTestCase {
         case "Ask": openConversation(file: file, line: line)
         case "You": openYou(file: file, line: line)
         default:
-            guard let id = Self.familyPlaces[place] else { return openTab(place, file: file, line: line) }
-            openFamily(file: file, line: line)
-            reach(app.buttons["family-\(id)"].firstMatch, file: file, line: line)
+            guard let feature = Self.feature(place) else { return openTab(place, file: file, line: line) }
+            openFront(feature.tab, file: file, line: line)
+            reach(app.buttons["place-\(feature.id)"].firstMatch, file: file, line: line)
         }
     }
 
@@ -199,19 +208,24 @@ class FlowTestCase: XCTestCase {
 
     /// Family at its first screen: back from whatever was pushed on it, with no search open.
     @MainActor
-    func openFamily(file: StaticString = #filePath, line: UInt = #line) {
-        openTab("Family", file: file, line: line)
+    func openFamily(file: StaticString = #filePath, line: UInt = #line) { openFront("Family", file: file, line: line) }
+
+    /// Everyday or Family, the same way.
+    @MainActor
+    func openFront(_ tab: String, file: StaticString = #filePath, line: UInt = #line) {
+        openTab(tab, file: file, line: line)
+        let first = app.buttons[tab == "Family" ? "place-daysOut" : "place-toDo"].firstMatch
         var steps = 0
-        while !app.navigationBars["Family"].waitForExistence(timeout: 2) && steps < 5 {
+        while !app.navigationBars[tab].waitForExistence(timeout: 2) && steps < 5 {
             goBack()
             steps += 1
         }
         // The rows are only there while nothing is typed.
         let search = app.searchFields.firstMatch, cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
-        if !app.buttons["family-toDo"].firstMatch.waitForExistence(timeout: 2) {
+        if !first.waitForExistence(timeout: 2) {
             if cancel.exists { cancel.tap() } else if search.exists { search.buttons.firstMatch.tap() }
         }
-        XCTAssertTrue(findAbove(app.buttons["family-toDo"].firstMatch, swipes: 4), "Family has no To do.", file: file, line: line)
+        XCTAssertTrue(findAbove(first, swipes: 4), "\(tab) doesn't show its first feature.", file: file, line: line)
     }
 
     /// Opens any page or setting by looking for it in Family, which finds every one of them.

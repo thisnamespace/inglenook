@@ -1,0 +1,69 @@
+import XCTest
+
+/// Guided set-up (1 Jan 2027): a few taps, a page to look over, and it is on. Invented, and no AI is asked anything.
+extension FlowTests {
+    @MainActor
+    func testAFewTapsSetUpWorkouts() throws {
+        try launch(arguments: ["-InglenookOwner", "Robin", "-InglenookOpenSettings", "workouts"])
+        reach(app.buttons["guide-workouts"].firstMatch)
+        reach(app.buttons["guide-choice-new"].firstMatch)
+        reach(app.buttons["guide-choice-none"].firstMatch)
+        reach(app.buttons["guide-next"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Which days suit you?")), "It didn't go on.")
+        for _ in 0..<3 { reach(app.buttons["guide-skip"].firstMatch) }
+        // Nothing goes past this one until it is answered.
+        reach(app.buttons["guide-next"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Answer the question above first")), "It went on without an answer.")
+        reach(app.buttons["guide-health-no"].firstMatch)
+        reach(app.buttons["guide-next"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Look it over")), "There was nothing to look over.")
+        snap("A workout plan to look over")
+        reach(app.buttons["guide-use"].firstMatch)
+        XCTAssertTrue(find(text(containing: "That's set up")), "It wasn't set up.")
+        reach(app.buttons["guide-done"].firstMatch)
+        XCTAssertTrue(find(app.buttons["workout-start"].firstMatch), "There is no first workout.")
+    }
+
+    @MainActor
+    func testAFewTapsSetUpAHealthPlan() throws {
+        try launch(arguments: ["-InglenookOwner", "Robin", "-InglenookOpenSettings", "healthPlan"])
+        reach(app.buttons["guide-healthPlan"].firstMatch)
+        reach(app.buttons["guide-choice-move"].firstMatch)
+        reach(app.buttons["guide-choice-little"].firstMatch)
+        reach(app.buttons["guide-health-no"].firstMatch)
+        reach(app.buttons["guide-next"].firstMatch)
+        XCTAssertTrue(find(text(containing: "60 a week")), "The targets weren't filled in.")
+        snap("A health plan to look over")
+        reach(app.buttons["guide-use"].firstMatch)
+        XCTAssertTrue(find(text(containing: "That's set up")), "It wasn't set up.")
+    }
+}
+
+/// Being shown round (1 Jan 2027).
+extension FlowTests {
+    @MainActor
+    func testTheTourGoesRoundTheTabs() throws {
+        try launch(arguments: ["-InglenookOpenSettings", "help"])
+        reach(app.buttons["help-tour"].firstMatch)
+        let next = app.buttons["tour-next"].firstMatch
+        for title in ["Home", "Calendar", "Everyday", "Family", "Settings", "Ask for anything"] {
+            XCTAssertTrue(text(containing: title).waitForExistence(timeout: 5), "The tour has no \(title).")
+            snap("The tour, \(title)")
+            XCTAssertTrue(next.isHittable, "Next is out of reach at \(title).")
+            next.tap()
+        }
+        XCTAssertTrue(next.waitForNonExistence(timeout: 5), "The tour doesn't end.")
+    }
+
+    @MainActor
+    func testAPartSaysWhatItIsOnce() throws {
+        try launch(arguments: ["-InglenookExplain", "-InglenookOpenTab", "Bills and renewals"])
+        XCTAssertTrue(text(containing: "How it works").waitForExistence(timeout: 8), "It doesn't say what it is.")
+        snap("What a part is, the first time")
+        reach(app.buttons["first-look"].firstMatch)
+        openFront("Everyday")
+        reach(app.buttons["place-bills"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 5))
+        XCTAssertFalse(text(containing: "How it works").waitForExistence(timeout: 2), "It says it again.")
+    }
+}

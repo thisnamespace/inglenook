@@ -144,7 +144,7 @@ public struct ChoreBuild: Sendable, Hashable {
         }
         guard collectsStars else { return line }
         let count = earns == 1 ? "1 star" : "\(earns) stars"
-        return line + " It earns \(count). Family, To do, Chore stars changes that."
+        return line + " It earns \(count). Family, Chore stars changes that."
     }
 
     private static func day(_ date: Date, _ calendar: Calendar) -> String {

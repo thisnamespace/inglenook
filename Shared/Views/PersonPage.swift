@@ -101,7 +101,7 @@ struct PersonPage: View {
             .accessibilityIdentifier("person-clothes")
         }
         if model.mayKeepFirsts {
-            NavigationLink { PersonMomentsPage(person: child) } label: { PlaceRow("Firsts and stories", systemImage: "flag") }
+            NavigationLink { PersonMomentsPage(person: child) } label: { PlaceRow("Firsts and memories", systemImage: "flag") }
                 .accessibilityIdentifier("person-firsts")
             let waiting = model.vault.firsts.waiting().filter { $0.childID == nil || $0.childID == child.id }.count
             NavigationLink { QuestionsView(who: nil) } label: {
