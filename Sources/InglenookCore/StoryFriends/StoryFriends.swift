@@ -1,0 +1,192 @@
+import Foundation
+
+// Story friends (Michael's decision, 1 Jan 2027): characters a child invents while a grown-up holds the phone.
+// Plain code and no AI. The words are kept as they were said, and Inglenook never fills one in or suggests one.
+// They are in the vault on this device only, each drawing sealed in a file beside it, and no brain, copy,
+// widget or notification is given any of it. Not to be confused with the family's true stories (`StoryBook`).
+
+/// A character the family made up.
+public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
+    /// The fixed questions. `FriendQuestions` holds their words and order.
+    public enum Question: String, Codable, Sendable, CaseIterable, Identifiable {
+        case name, kind, wears, pocket, scared, bestFriend, says, never
+
+        public var id: String { rawValue }
+    }
+
+    public static let maxAnswerLength = 300
+    public static let mostNeverChanges = 8
+    public static let mostRemembers = 20
+
+    public internal(set) var id: UUID
+    /// What was said to each question, spelling and all. The name and what they are are two of them.
+    public internal(set) var answers: [Question: String]
+    /// Questions answered with "I don't know yet". That is an answer, so it isn't asked again.
+    public internal(set) var notYet: Set<Question>
+    /// Short lines that are true in every story: "one red welly, left foot".
+    public var neverChanges: [String]
+    /// What they remember, written by a grown-up.
+    public var remembers: [String]
+    /// The sealed picture of their drawing (`SealedPicture`), under the same key as collection pictures.
+    public var drawing: ItemPicture.ID?
+    /// The child in People who made them, or nobody. Shown on their card only, never counted.
+    public var madeBy: FamilyProfile.ID?
+    /// Someone has said "Yes, that's them".
+    public var isSettled: Bool
+    /// A brother or sister may put them in a story. Off to start with.
+    public var othersMayUse: Bool
+    public internal(set) var made: Date
+    public internal(set) var changed: Date
+
+    public init(id: UUID = UUID(), now: Date) {
+        self.id = id
+        answers = [:]
+        notYet = []
+        neverChanges = []
+        remembers = []
+        isSettled = false
+        othersMayUse = false
+        made = now
+        changed = now
+    }
+
+    public var name: String? { answers[.name] }
+    public var kind: String? { answers[.kind] }
+
+    /// What to call them on screen. Never a name of Inglenook's making.
+    public var title: String { name ?? "A friend with no name yet" }
+
+    public func isAnswered(_ question: Question) -> Bool { answers[question] != nil || notYet.contains(question) }
+
+    /// Keeps the words as they were said, but for space at either end. Nothing at all leaves it unanswered.
+    public mutating func say(_ words: String, to question: Question) {
+        notYet.remove(question)
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        answers[question] = words.isEmpty ? nil : words
+    }
+
+    public mutating func dontKnowYet(_ question: Question) {
+        answers[question] = nil
+        notYet.insert(question)
+    }
+
+    enum CodingKeys: String, CodingKey { case id, answers, notYet, neverChanges, remembers, drawing, madeBy, isSettled, othersMayUse, made, changed }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        // A question from a newer version is left out, not the friend.
+        let said = try c.decodeIfPresent([String: String].self, forKey: .answers) ?? [:]
+        answers = Dictionary(uniqueKeysWithValues: said.compactMap { key, value in Question(rawValue: key).map { ($0, value) } })
+        notYet = Set((try c.decodeIfPresent([String].self, forKey: .notYet) ?? []).compactMap(Question.init(rawValue:)))
+        neverChanges = try c.decodeIfPresent([String].self, forKey: .neverChanges) ?? []
+        remembers = try c.decodeIfPresent([String].self, forKey: .remembers) ?? []
+        drawing = try c.decodeIfPresent(UUID.self, forKey: .drawing)
+        madeBy = try c.decodeIfPresent(UUID.self, forKey: .madeBy)
+        isSettled = try c.decodeIfPresent(Bool.self, forKey: .isSettled) ?? false
+        othersMayUse = try c.decodeIfPresent(Bool.self, forKey: .othersMayUse) ?? false
+        made = try c.decodeIfPresent(Date.self, forKey: .made) ?? Date(timeIntervalSince1970: 0)
+        changed = try c.decodeIfPresent(Date.self, forKey: .changed) ?? made
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(Dictionary(uniqueKeysWithValues: answers.map { ($0.key.rawValue, $0.value) }), forKey: .answers)
+        // In the questions' own order, so the same friend is always written the same way.
+        try c.encode(Question.allCases.filter(notYet.contains).map(\.rawValue), forKey: .notYet)
+        try c.encode(neverChanges, forKey: .neverChanges)
+        try c.encode(remembers, forKey: .remembers)
+        try c.encodeIfPresent(drawing, forKey: .drawing)
+        try c.encodeIfPresent(madeBy, forKey: .madeBy)
+        try c.encode(isSettled, forKey: .isSettled)
+        try c.encode(othersMayUse, forKey: .othersMayUse)
+        try c.encode(made, forKey: .made)
+        try c.encode(changed, forKey: .changed)
+    }
+}
+
+public enum StoryFriendProblem: LocalizedError, Equatable {
+    case nothingSaid, tooLong, tooMany, tooManyNeverChanges, tooManyRemembers, gone
+
+    public var errorDescription: String? {
+        switch self {
+        case .nothingSaid: "Write or say something about them, or add their drawing."
+        case .tooLong: "That's more than \(StoryFriend.maxAnswerLength) letters. Make it a bit shorter."
+        case .tooMany: "There are \(StoryFriends.most) friends already. Delete one first."
+        case .tooManyNeverChanges: "There's room for \(StoryFriend.mostNeverChanges) things that never change."
+        case .tooManyRemembers: "There's room for \(StoryFriend.mostRemembers) things they remember."
+        case .gone: "They have been deleted."
+        }
+    }
+}
+
+/// Every friend, in the order they were made. No other order: nobody's are counted against anybody's.
+public struct StoryFriends: Codable, Sendable, Hashable {
+    public static let most = 60
+    public static let empty = StoryFriends()
+
+    public internal(set) var friends: [StoryFriend] = []
+
+    public init() {}
+
+    public func friend(_ id: StoryFriend.ID) -> StoryFriend? { friends.first { $0.id == id } }
+
+    public mutating func add(_ friend: StoryFriend) throws {
+        guard friends.count < Self.most else { throw StoryFriendProblem.tooMany }
+        friends.append(try Self.checked(friend))
+    }
+
+    /// Changes one. Nothing changes when what comes of it isn't allowed.
+    public mutating func change(_ id: StoryFriend.ID, now: Date, _ change: (inout StoryFriend) -> Void) throws {
+        guard let index = friends.firstIndex(where: { $0.id == id }) else { throw StoryFriendProblem.gone }
+        var friend = friends[index]
+        change(&friend)
+        friend = try Self.checked(friend)
+        guard friend != friends[index] else { return }
+        friend.changed = now
+        friends[index] = friend
+    }
+
+    public mutating func delete(_ id: StoryFriend.ID) { friends.removeAll { $0.id == id } }
+
+    public mutating func deleteAll() { friends = [] }
+
+    /// Someone deleted from People: their friends stay, and no longer say who made them.
+    public mutating func forget(_ person: FamilyProfile.ID) {
+        for index in friends.indices where friends[index].madeBy == person { friends[index].madeBy = nil }
+    }
+
+    /// Every drawing a friend still has. A sealed file that nothing points at is deleted (`Vault.keptPictureIDs`).
+    public var pictureIDs: Set<ItemPicture.ID> { Set(friends.compactMap(\.drawing)) }
+
+    private static func checked(_ friend: StoryFriend) throws -> StoryFriend {
+        var friend = friend
+        friend.neverChanges = lines(friend.neverChanges)
+        friend.remembers = lines(friend.remembers)
+        let all = Array(friend.answers.values) + friend.neverChanges + friend.remembers
+        guard !all.isEmpty || !friend.notYet.isEmpty || friend.drawing != nil else { throw StoryFriendProblem.nothingSaid }
+        guard all.allSatisfy({ $0.count <= StoryFriend.maxAnswerLength }) else { throw StoryFriendProblem.tooLong }
+        guard friend.neverChanges.count <= StoryFriend.mostNeverChanges else { throw StoryFriendProblem.tooManyNeverChanges }
+        guard friend.remembers.count <= StoryFriend.mostRemembers else { throw StoryFriendProblem.tooManyRemembers }
+        return friend
+    }
+
+    private static func lines(_ lines: [String]) -> [String] {
+        lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    enum CodingKeys: String, CodingKey { case friends }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // One this build can't read is dropped, and no other. The loss is noticed (`VaultLoss`).
+        friends = (try c.decodeIfPresent([Lenient<StoryFriend>].self, forKey: .friends) ?? []).compactMap(\.value)
+    }
+}
+
+extension Vault {
+    /// Every sealed picture something still points at. Each kind of thing with a picture joins here, or its
+    /// pictures are deleted as unused.
+    public var keptPictureIDs: Set<ItemPicture.ID> { collections.pictureIDs.union(storyFriends.pictureIDs) }
+}

@@ -63,6 +63,7 @@ enum VaultLoss {
         "house": "The house",
         "firsts": "Firsts and questions", "stories": "Stories", "nextWeek": "One question a week",
         "deletedEvents": "Recently deleted events",
+        "storyFriends": "Story friends",
         "daysThatMatter": "Days that matter", "books": "My books", "ways": "How we get there",
         "emailWatch": "Emails that matter", "mornings": "Headlines and podcasts",
         "costs": "AI cost limits", "sizing": "Choosing the model", "placeWords": "Words that are places", "whatIUse": "What you use"

@@ -2639,6 +2639,20 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Story friends (1 Jan 2027): the list, the maker, an invented friend's card, the sketchpad and what is known,
+    /// at both sizes.
+    @MainActor
+    func testStoryFriendsPassTheAudit() throws {
+        let open = ["-InglenookSeedBoard", "-InglenookOpenSettings", "storyfriends"], part = "-InglenookStoryFriendsPart"
+        try auditSeeded([
+            ("Story friends, none", open, true),
+            ("Making a story friend", open + [part, "maker"], false),
+            ("A story friend", open + [part, "card"], true),
+            ("The sketchpad", open + [part, "pad"], false),
+            ("Known, with a story friend", ["-InglenookSeedBoard", "-InglenookOpenSettings", "knows"], true)
+        ])
+    }
+
     /// The family's chat (30 Dec 2026): the chats, one with messages, an answer and options, one chosen, a yes to give, an option
     /// to add, a conversation looked over first, what is known, then with no chats and switched off, at both sizes.
     @MainActor
