@@ -1863,6 +1863,38 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// What was found in a picture before it goes (1 Jan 2027): a child's, which stops, and an adult's, at both sizes.
+    @MainActor
+    func testWhatWasFoundInAPicturePassesTheAudit() throws {
+        var findings: [String] = []
+        for (isChild, name) in [(true, "A child's picture that can't go"), (false, "What was found in a picture")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedWebSearch", "-InglenookSeedEveryday", "-InglenookOpenTab", "Ask",
+                                       "-InglenookSeedAskPicture", "both"] + (isChild ? ["child"] : [])
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launchEnvironment["InglenookUITestBrain"] = "scripted"
+                app.launch()
+                if !isChild {
+                    let send = app.buttons["ask-send"].firstMatch
+                    XCTAssertTrue(send.waitForExistence(timeout: 10))
+                    expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: send)
+                    waitForExpectations(timeout: 15)
+                    try auditAtLargeText(app, "The box with a person in its picture" + (large ? ", large text" : ""), into: &findings)
+                    send.tap()
+                    let agree = app.buttons["Agree and send"].firstMatch
+                    if agree.waitForExistence(timeout: 5) { agree.tap() }
+                }
+                let sheet = app.descendants(matching: .any)[isChild ? "picture-stopped" : "picture-check"].firstMatch
+                XCTAssertTrue(sheet.waitForExistence(timeout: 15), "\(name) didn't open.")
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// A private chat (30 Dec 2026): as it starts, with an answer and a change waiting, asking whether to keep something,
     /// and the line when it has ended, at both sizes.
     @MainActor

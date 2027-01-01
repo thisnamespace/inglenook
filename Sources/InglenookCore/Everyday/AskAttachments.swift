@@ -17,20 +17,43 @@ public struct AskAttachment: Sendable, Equatable, Identifiable {
 
     public let id: UUID
     public var content: Content
-    /// A face or a person was found: said once before it goes.
-    public var hasPerson: Bool
-    /// A page of writing, such as a letter, a form or a prescription: asked about before it goes.
-    public var hasPage: Bool
-    /// Why it can't go as it is, or nil when it can.
-    public var stop: AskAttachmentStop?
+    /// What the checks on this device found in it. What may be done about each is `PictureRule`'s.
+    public var found: Set<PictureFound>
 
-    public init(id: UUID = UUID(), content: Content, hasPerson: Bool = false, hasPage: Bool = false, stop: AskAttachmentStop? = nil) {
+    public init(id: UUID = UUID(), content: Content, found: Set<PictureFound>) {
         self.id = id
         self.content = content
-        self.hasPerson = hasPerson
-        self.hasPage = hasPage
-        self.stop = stop
+        self.found = found
     }
+
+    public init(id: UUID = UUID(), content: Content, hasPerson: Bool = false, hasPage: Bool = false, stop: AskAttachmentStop? = nil) {
+        self.init(id: id, content: content, found: Set([hasPerson ? .person : nil, hasPage ? .page : nil, stop?.found].compactMap { $0 }))
+    }
+
+    /// A face or a person was found: said before it goes.
+    public var hasPerson: Bool { found.contains(.person) }
+    /// A page of writing, such as a letter, a form or a prescription: asked about before it goes.
+    public var hasPage: Bool { found.contains(.page) }
+
+    /// Why it can't go as it is, whoever asks, or nil when it can.
+    public var stop: AskAttachmentStop? {
+        get { AskAttachmentStop.allCases.first { found.contains($0.found) } }
+        set {
+            found.subtract(AskAttachmentStop.allCases.map(\.found))
+            if let newValue { found.insert(newValue.found) }
+        }
+    }
+
+    /// A picture, or a scan's pages, which go as pictures. These go on a tap and never on a yes in words.
+    public var holdsPictures: Bool {
+        switch content {
+        case .picture, .scan: true
+        case .words: false
+        }
+    }
+
+    /// What `PictureRule` weighs up: a file is a page of writing, whatever was found in it.
+    var weighed: Set<PictureFound> { isPicture ? found : found.union([.page]) }
 
     public var isPicture: Bool {
         if case .picture = content { return true }
@@ -44,13 +67,22 @@ public struct AskAttachment: Sendable, Equatable, Identifiable {
     }
 }
 
-public enum AskAttachmentStop: Sendable, Equatable {
+/// In the order they are said: a security code or a card beats the rest.
+public enum AskAttachmentStop: CaseIterable, Sendable, Equatable {
     /// A security code or a bank card can be read in it.
     case secret
     /// A QR code or a barcode that isn't a product's is in it. It may sign someone in, and nobody can read it by eye.
     case code
     /// The checks on this device couldn't run, so nothing goes.
     case notChecked
+
+    var found: PictureFound {
+        switch self {
+        case .secret: .secret
+        case .code: .code
+        case .notChecked: .notChecked
+        }
+    }
 
     public var words: String {
         switch self {
@@ -80,7 +112,6 @@ public enum AskAttachments {
     /// Asked when a picture or a file is sent with no words.
     public static let justWhat = "What's this?"
 
-    public static let personLine = "There is a person in this picture. It goes to Anthropic."
     public static let notClaude = "Pictures and files go to Claude. Choose Claude for questions, with your own key or the family's, to send this."
     public static let scanNote = "This is a scan, so its pages go as pictures."
     public static let wordsNote = "Only the words of this go, not its pictures."
@@ -162,18 +193,27 @@ public enum AskAttachments {
     }
 
     /// What the checks on this device found in one picture, as this lane reads it. A face or a page of writing is
-    /// asked about before it goes (`EverydayRisk`). A check that didn't run stops it.
-    public static func looked(at picture: CleanPicture, findings: FoodPhotoFindings) -> (stop: AskAttachmentStop?, hasPerson: Bool, hasPage: Bool) {
+    /// asked about before it goes (`PictureRule`). A check that didn't run stops it.
+    public static func looked(at picture: CleanPicture, findings: FoodPhotoFindings)
+        -> (stop: AskAttachmentStop?, hasPerson: Bool, hasPage: Bool, found: Set<PictureFound>) {
         guard findings.picture == picture.id, let faces = findings.faces, let people = findings.people, let text = findings.text,
               let page = findings.document, let codes = findings.codes else {
-            return (.notChecked, false, false)
+            return (.notChecked, false, false, [.notChecked])
         }
         let letters = text.reduce(0) { $0 + $1.filter(\.isLetter).count }
         let isPage = letters >= FoodPhotoCheck.pageOfLetters || (page >= FoodPhotoCheck.documentSure && letters >= FoodPhotoCheck.someLetters)
             || readsAsMedicine(text)
         // A product's own barcode says nothing about anyone.
         let hasCode = codes.contains { Barcode.clean($0) == nil }
-        return (holdsSecret(text) ? .secret : hasCode ? .code : nil, faces > 0 || people > 0, isPage)
+        let holdsSecret = holdsSecret(text)
+        let stop: AskAttachmentStop? = holdsSecret ? .secret : hasCode ? .code : nil
+        let hasPerson = faces > 0 || people > 0
+        var found: Set<PictureFound> = []
+        if holdsSecret { found.insert(.secret) }
+        if hasCode { found.insert(.code) }
+        if hasPerson { found.insert(.person) }
+        if isPage { found.insert(.page) }
+        return (stop, hasPerson, isPage, found)
     }
 
     // MARK: Words through the shield

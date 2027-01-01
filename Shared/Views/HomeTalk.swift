@@ -103,6 +103,10 @@ private struct HomeTalkSheets: ViewModifier {
             .background {
                 Color.clear.costStopSheet(model: model, when: isInFront)
             }
+            // What was found in a picture, before it goes or instead of it.
+            .background {
+                Color.clear.askPictureSheets(when: isInFront)
+            }
             // A confirmed message, email or invite in the system's own sheet, a family invite tapped in Messages,
             // Mail or Safari, and the family's chat: over whatever is showing, or a sheet would hold them back.
             .background {
