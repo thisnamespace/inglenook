@@ -210,7 +210,7 @@ private struct FridgeFindSection: View {
     @ViewBuilder private var waiting: some View {
         TextField("Food", text: binding(\.name))
             .accessibilityLabel("Food")
-        TextField("How much, if you know", text: binding(\.amount))
+        TextField("How much, if you know", text: binding(\.amount), axis: .vertical)
             .accessibilityLabel("How much \(find.name)")
         Toggle("Needs using up", isOn: binding(\.needsUsing))
         dated("Has a use by", "Use by", binding(\.useBy))
