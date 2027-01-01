@@ -165,7 +165,7 @@ final class BrainFlowTests: FlowTestCase {
     }
 
     /// An answer shows the events it is about from Inglenook's own data, a follow-up keeps the
-    /// thread, and a delete the brain proposes names the event and waits for Confirm. A delete
+    /// thread, and a delete the brain proposes names the event and waits for Confirm or a yes. A delete
     /// can't be set to run without asking.
     @MainActor
     func testAnAnswerShowsItsEventAndADeleteAlwaysWaits() throws {
@@ -188,7 +188,10 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(find(eventRow(title)), "The answer doesn't show the event it mentions.")
         snap("Answer with its event")
 
-        ask("Please cancel it", expecting: "I can delete it.")
+        // Asked for in the person's own words, it is said back in full, in place of the brain's reply (`SpokenYes`).
+        type("Please cancel it", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "I'll delete \(title) on ").waitForExistence(timeout: 10), "The delete wasn't said back.")
         XCTAssertTrue(app.staticTexts["You asked: What's on this week?"].exists, "The follow-up lost the earlier question.")
         XCTAssertTrue(find(text(containing: "Delete event: \(title)")), "The delete doesn't name the event.")
         snap("Delete waiting in Ask")
