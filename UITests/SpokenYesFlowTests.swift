@@ -48,8 +48,9 @@ extension FlowTests {
         open("Ask")
         send("Please cancel the vet")
         let saidBack = text(containing: "I'll delete \(title) on ").waitForExistence(timeout: 10)
-        let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook'")).allElementsBoundByIndex.map(\.label)
-        XCTAssertTrue(saidBack, "It wasn't said back. It said: \(said)")
+        // All the words on the screen, since a failure or a refusal isn't in the answer's own bubble.
+        let said = saidBack ? [] : app.staticTexts.allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(saidBack, "It wasn't said back. The screen said: \(said)")
         snap("A delete said back")
         send("Yes, delete it")
         XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "A yes didn't delete it, or there is no Undo.")
