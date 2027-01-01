@@ -159,7 +159,7 @@ private struct HomeToDoCard: View {
         if context.rows.isEmpty {
             // Asked for on a day with nothing due. One just ticked off leaves nothing behind it.
             if model.vault.homeLayout.asksFor(.toDos) || model.vault.homeLayout.picks.contains(.toDo) {
-                Button { context.show(.toDos) } label: { HomeDoorLabel(title: "To do", line: "Nothing is due today", systemImage: "checklist") }
+                Button { context.show(.toDos) } label: { HomeDoorLabel(title: "To do", line: model.remindersOn && !model.systemRefusesReminders ? "Nothing is due today" : FeaturePlace.toDo.line, systemImage: "checklist") }
                     .buttonStyle(.plain)
                     .homeMenu(card)
             }
