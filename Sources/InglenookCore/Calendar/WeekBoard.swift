@@ -1,6 +1,6 @@
 import Foundation
 
-/// Calendar's week (Michael, 26 Dec 2026): the same seven days as Day's strip (`WeekStrip`), everyone's events by day, with the
+/// Calendar's week (Michael, 26 Dec 2026): everyone's events by day, Monday to Sunday (31 Dec 2026), with the
 /// evening's meal, what is due and what to pack. Worked out each time from what was read live;
 /// nothing is kept (rule 6). Plain code, no brain (rule 12).
 public struct WeekBoard: Sendable, Equatable {
@@ -23,7 +23,7 @@ public struct WeekBoard: Sendable, Equatable {
     /// The week in a few short sentences, for the top.
     public let summary: [String]
 
-    /// - Parameter days: the week's days, each its start (`WeekBoard.week`).
+    /// - Parameter days: the week's days, each its start (`WeekBoard.mondayWeek`).
     public static func build(days: [Date], now: Date, events: [FamilyEvent], clashes: [Clash], meals: MealPlan = MealPlan(),
                              due: [DueItem] = [], facts: [MemoryItem] = [], people: [String] = [], calendar: Calendar) -> WeekBoard {
         let bills = Bills.only(due)
@@ -48,6 +48,28 @@ public struct WeekBoard: Sendable, Equatable {
     /// Where they don't, the week is a day under a day.
     public static func hasColumns(width: Double, least: Double, gap: Double) -> Bool {
         width >= 7 * least + 6 * gap
+    }
+
+    /// From the start of the Monday to the start of the Monday after, around a date, in the calendar's
+    /// time zone. A Sunday ends the week that began six days before. The calendar's first weekday makes
+    /// no difference.
+    public static func mondayToSunday(of date: Date, calendar: Calendar) -> DateInterval {
+        let day = calendar.startOfDay(for: date)
+        // The weekday is 1 for Sunday and 2 for Monday.
+        let sinceMonday = (calendar.component(.weekday, from: day) + 5) % 7
+        // Whole days by the calendar, then the start of each, so a week the clocks change in still
+        // begins and ends at the start of a day.
+        let monday = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -sinceMonday, to: day) ?? day)
+        let after = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 7, to: monday) ?? monday)
+        return DateInterval(start: monday, end: after)
+    }
+
+    /// The start of each day from that Monday to that Sunday: the days Calendar's Week shows.
+    public static func mondayWeek(of date: Date, calendar: Calendar) -> [Date] {
+        let monday = mondayToSunday(of: date, calendar: calendar).start
+        return (0..<7).compactMap { day in
+            calendar.date(byAdding: .day, value: day, to: monday).map { calendar.startOfDay(for: $0) }
+        }
     }
 
     /// The week's seven days, moved on or back by whole weeks, from the calendar's first weekday.
