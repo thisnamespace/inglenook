@@ -241,6 +241,7 @@ struct AimView: View {
 
             if state != .reached, aim.starts < today { earlier(aim, today: today) }
             days(aim)
+            AskAboutSection(subject: .aim(aim))
             if state == .running, model.canWriteCalendar { calendar(aim) }
 
             Section {

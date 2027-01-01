@@ -131,7 +131,7 @@ extension AppModel {
               let files = filesToAskAgain(exchange, of: next.settings) else { return }
         if countsSizes { update { $0.sizing.noteBetter(from.job, from.size) } }
         await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: next.settings, spoken: spoken,
-                  handedOver: exchange.handedOver, picksUp: false, files: files)
+                  handedOver: exchange.handedOver, picksUp: false, files: files, about: exchange.subject)
     }
 
     /// "Think harder about that", after an answer from a model that was chosen. False for anything else, which is a new question.

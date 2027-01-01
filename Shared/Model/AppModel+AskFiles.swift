@@ -159,7 +159,7 @@ extension AppModel {
         let desk = askFiles
         guard !desk.files.isEmpty else { return [] }
         if desk.hasUnsent { return desk.attachments }
-        guard let last = exchanges.last, last.everyday != nil,
+        guard askSubject == nil, let last = exchanges.last, last.everyday != nil,
               EverydayQuestion.lane(words, names: vault.everydayNames, previous: .everyday) == .everyday else { return [] }
         return desk.attachments
     }
@@ -426,7 +426,7 @@ extension AppModel {
     func tryAgain(_ exchange: Exchange) {
         let question = exchange.instruction ?? exchange.question
         guard let files = filesToAskAgain(exchange, of: nil) else { return }
-        answering { [self] in await say(question, from: .reply, handedOver: exchange.handedOver, files: files) }
+        answering { [self] in await say(question, from: .reply, handedOver: exchange.handedOver, files: files, about: exchange.subject) }
     }
 }
 

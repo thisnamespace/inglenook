@@ -281,6 +281,7 @@ struct RecipeEditor: View {
             .lookRows()
 
             if let saved { RecipeFavouriteSection(recipe: saved.id) }
+            if let saved { AskAboutSection(subject: .recipe(saved)) }
 
             if saved != nil {
                 Section {

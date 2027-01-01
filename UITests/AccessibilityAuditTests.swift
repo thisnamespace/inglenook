@@ -1863,6 +1863,26 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Ask about this (1 Jan 2027): the conversation over an event, with the chip and its cross over the box, at both sizes.
+    @MainActor
+    func testAskingAboutAnEventPassesTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedToday", "-InglenookOpenTab", "Today", "-InglenookOpenEvent"]
+                + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
+            app.launchEnvironment["InglenookUITestBrain"] = "scripted"
+            app.launch()
+            XCTAssertTrue(app.navigationBars["Event"].firstMatch.waitForExistence(timeout: 10), "The event didn't open.")
+            tapWhenVisible(app.buttons["ask-about-this"].firstMatch, in: app)
+            XCTAssertTrue(app.buttons["ask-about-off"].firstMatch.waitForExistence(timeout: 5), "There is no chip.")
+            settle(app)
+            try auditAtLargeText(app, "Asking about an event" + (large ? ", largest text" : ""), into: &findings)
+            app.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// A private chat (30 Dec 2026): as it starts, with an answer and a change waiting, asking whether to keep something,
     /// and the line when it has ended, at both sizes.
     @MainActor

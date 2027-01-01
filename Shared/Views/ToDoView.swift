@@ -714,6 +714,8 @@ struct ReminderEditorView: View {
                     .lookRows()
                 }
 
+                if let existing { AskAboutSection(subject: model.thisOne(existing)) }
+
                 if existing != nil, model.canWriteReminders {
                     Section { DangerButton("Delete reminder") { confirmingDelete = true } }
                         .lookRows()

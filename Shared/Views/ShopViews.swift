@@ -349,6 +349,7 @@ struct GroceryItemView: View {
                 }
                 .lookRows()
 
+                AskAboutSection(subject: .shopping(item))
                 MissedItemSection(item: item)
 
                 if let shop = placement.shop, let url = GroceryLink.url(for: item.name, at: shop) {

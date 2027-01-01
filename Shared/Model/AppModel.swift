@@ -327,6 +327,9 @@ final class AppModel {
         var attachedIDs: [UUID] = []
         /// A high-risk question that hasn't gone: the card is under it.
         var waitsForYes = false
+        /// What the chip over the box named, where the question was about it (`AppModel+AskAbout.swift`). In memory only:
+        /// asked again, it is about the same thing.
+        var subject: AskSubject?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -393,6 +396,11 @@ final class AppModel {
     /// A question being typed in Ask, not yet sent. Here rather than in the screen so a lock can
     /// keep it in the vault; in memory only while unlocked, never anywhere else (rule 10).
     var askDraft = ""
+    /// The one thing the chip over the box names (`AppModel+AskAbout.swift`). In memory only, and gone with the cross, the
+    /// sheet, a new conversation, a private chat's start and end, and a lock.
+    var askSubject: AskSubject? { didSet { askSubjectIsNew = askSubject != nil } }
+    /// Nothing has been asked about it yet, so the next question is.
+    @ObservationIgnored var askSubjectIsNew = false
     /// The draft holds words pasted in, so it goes like a capture (`PasteGuess`, answer 109). In memory only.
     var askDraftPasted = false
     /// The screens on show with a place to keep when Inglenook locks.
@@ -2260,9 +2268,10 @@ final class AppModel {
     ///     A Shortcut can pass any text, so every change that turn proposes waits for a tap,
     ///     whatever the approval choices say (rules 4 and 10).
     ///   - keeping: said in a private chat, and the person has said yes to keeping what it asks to be kept.
+    ///   - again: for a question asked again, what it was about the first time, whatever the chip says now.
     func say(_ question: String, from way: ThreadWay = .sameConversation, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true, keeping: Bool = false, pastedHere: Bool = false,
-             files: [AskAttachment] = []) async {
+             files: [AskAttachment] = [], about again: AskSubject? = nil) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         // A question that waited for a yes is passed over by the next thing said.
@@ -2287,10 +2296,13 @@ final class AppModel {
         if !attached.isEmpty, feature == .ask {
             return await askWithFiles(text, files: attached, using: brain, from: way, spoken: spoken, handedOver: handedOver)
         }
+        let chip = askSubject
         startThread(from: way, question: text, feature: feature, handedOver: handedOver)
+        // A new conversation that the question itself started keeps its chip.
+        if !handedOver, askSubject == nil, let chip { askSubject = chip }
         // A question about something talked about before offers to carry on from there. Not one from Siri or a
         // Shortcut, which could be anyone's words.
-        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty, leftBehind == nil, privateChat == nil { pickUpThread(for: asked) }
+        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty, leftBehind == nil, privateChat == nil, askSubject == nil, again == nil { pickUpThread(for: asked) }
         // An instruction Inglenook wrote around a few words shows as those words. The brain gets all of it.
         let shown = ShownAsk.short(text)
         let exchange = Exchange(question: shown, feature: feature, handedOver: handedOver, brain: settings, instruction: shown == text ? nil : text)
@@ -2311,31 +2323,43 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, !keeping, asksBeforeKeeping(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Add milk to the shopping list": straight on Inglenook's own list, with Undo.
         if feature == .ask, brain == nil, !handedOver, answerShopping(asked, exchange: exchange.id, spoken: spoken) { return }
+        // About the one thing the chip names: straight to the family's lane, with no reader below guessing at "it". Never words
+        // from Siri, a Shortcut or the clipboard.
+        let about = feature == .ask && !handedOver ? subject(for: asked, again: again, exchange: exchange.id) : nil
+        var tapped = brain
+        if let about {
+            guard let able = settleSubject(about, for: settings, exchange: exchange.id, spoken: spoken) else { return }
+            if able != settings {
+                settings = able
+                tapped = able
+            }
+        }
+        let readsPlainly = feature == .ask && brain == nil && about == nil
         // "Add to Ella's story", "What did Gran say about the beach?": plain code, before any brain could be shown it.
-        if feature == .ask, brain == nil, answerStories(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, answerStories(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
-        if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // This person's own books: logged and answered by plain code, before any brain could be told what they read.
-        if feature == .ask, brain == nil, answerBooks(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, answerBooks(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // "Add dentist Friday at 9" and "Make it ten": the person's own words, read by plain code, so nothing anyone else
         // wrote has a part in what they add.
         // Pasted words and Siri's are read the same way, and then only a tap adds what they ask for.
-        if feature == .ask, brain == nil, await answerOwnAdd(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, await answerOwnAdd(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // The one question about next week, and what this person says to it.
-        if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // How the family gets somewhere, and "How are the trains?": no brain is ever told a way.
-        if feature == .ask, brain == nil, await answerWay(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, await answerWay(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // What this person has a hand with, said in words: it only changes what shows here.
-        if feature == .ask, brain == nil, !handedOver, answerWhatIUse(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, answerWhatIUse(asked, exchange: exchange.id, spoken: spoken) { return }
         // "What can you do?": from what is switched on here. A brain would only guess.
-        if feature == .ask, brain == nil, answerWhatICanDo(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, answerWhatICanDo(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to make at home, "next" while making it, and "We've run out of glue": plain code, nothing sent.
-        if feature == .ask, brain == nil, !handedOver, answerCraft(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, answerCraft(asked, exchange: exchange.id, spoken: spoken) { return }
         // A whole day out, or something small, and "the next one" said to it: plain code and Apple Maps, no brain.
-        if feature == .ask, brain == nil, !handedOver, await answerDayOut(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, await answerDayOut(asked, exchange: exchange.id, spoken: spoken) { return }
         // Gift ideas and collections, answered by plain code: no brain is ever shown them, and the
         // answer isn't history for one. Words from Siri or a Shortcut could be anyone's, so not those.
-        if feature == .ask, brain == nil, !handedOver,
+        if readsPlainly, !handedOver,
            let words = OwnAnswers.answer(asked, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles,
                                          aloud: spoken || vault.readAnswersAloud) {
             answer(exchange.id, reply: words, web: nil, plainly: true)
@@ -2343,41 +2367,41 @@ final class AppModel {
             return
         }
         // "Good morning" and "Tell me about tomorrow": said aloud by plain code, from what the whole room may hear.
-        if feature == .ask, brain == nil, !handedOver, await answerHeard(asked, exchange: exchange.id) { return }
+        if readsPlainly, !handedOver, await answerHeard(asked, exchange: exchange.id) { return }
         // "What's the news?", "Tell me more" about a headline, and a podcast by its name: no brain is shown one.
-        if feature == .ask, brain == nil, !handedOver, await answerNews(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, await answerNews(asked, exchange: exchange.id, spoken: spoken) { return }
         // Pictures for a collection, or putting one right: a job here, never a web search or a brain's guess.
-        if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Can you fix my calendar?", "Any clashes?": looked for here, over three months, where a brain sees a week.
-        if feature == .ask, brain == nil, !handedOver, await answerCalendarCheck(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, await answerCalendarCheck(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Pin this to the kitchen": the way to the picture, by plain code. No brain is asked.
-        if feature == .ask, brain == nil, !handedOver, answerPin(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, answerPin(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to change at home, read by plain code against the home's own names: no brain is told them. A
         // light goes straight away, and a lock only ever waits on a card.
-        if feature == .ask, brain == nil, await answerHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, await answerHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Steps and standing, read from Apple Health by plain code: no brain, and nothing sent.
-        if feature == .ask, brain == nil, !handedOver, await answerMovement(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, await answerMovement(asked, exchange: exchange.id, spoken: spoken) { return }
         // One plain code can't answer goes to Apple's on-device brain with the figures, and to no other.
-        let aboutHealth = feature == .ask && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
+        let aboutHealth = feature == .ask && about == nil && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
         // One about their books that plain code can't answer goes to the brain asked, if they allowed it to see them.
-        let aboutBooks = feature == .ask && !handedOver && BookBrief.isAbout(asked) && vault.booksMayGo(to: settings.kind)
+        let aboutBooks = feature == .ask && about == nil && !handedOver && BookBrief.isAbout(asked) && vault.booksMayGo(to: settings.kind)
         // Whether someone has emailed, looked up in Gmail by plain code: no brain, on this device or off it.
-        if feature == .ask, brain == nil, !handedOver, await answerMail(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, await answerMail(asked, exchange: exchange.id, spoken: spoken) { return }
         // "We're low on nappies", "When should I do the washing?": the house, by plain code, and shown to no brain.
-        if feature == .ask, brain == nil, !handedOver, answerHouse(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, answerHouse(asked, exchange: exchange.id, spoken: spoken) { return }
         // "What shall we eat?", from the family's own recipes and favourites: no brain.
-        if feature == .ask, brain == nil, !handedOver, answerWhatToEat(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, answerWhatToEat(asked, exchange: exchange.id, spoken: spoken) { return }
         // What's on and what's left to do, read here by plain code: no brain, and no wait.
-        if feature == .ask, brain == nil, answerDiary(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, answerDiary(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // The weather, from Apple Weather: no brain, and no web search.
-        if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
+        if readsPlainly, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something the family's own home can tell or do, such as what to watch or a photo: matched here, and no brain off
         // this phone is asked or told. One about steps or their books isn't for the home.
-        if feature == .ask, brain == nil, !aboutHealth, !aboutBooks, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        if readsPlainly, !aboutHealth, !aboutBooks, await answerFromHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Anything that isn't about the family goes to the everyday lane, which is told nothing of theirs and can propose
         // nothing, whichever AI answers (`AppModel+Everyday.swift`). Claude's own has the web as well.
         // One asked again, such as of another AI after a failure or of a stronger model, is in the lane it was in.
-        let mayBeEveryday = feature == .ask && !aboutHealth && !aboutBooks
+        let mayBeEveryday = feature == .ask && !aboutHealth && !aboutBooks && about == nil
         if mayBeEveryday, answerWhatEverydaySent(asked, exchange: exchange.id, spoken: spoken) { return }
         let inEverydayLane = mayBeEveryday && isEverydayQuestion(asked, exchange: exchange.id, from: way, handedOver: handedOver, pastedHere: pastedHere)
         let isEveryday = inEverydayLane && hasClaudesEveryday(settings)
@@ -2401,7 +2425,7 @@ final class AppModel {
         if inEverydayLane { setEveryday(EverydayTurn(), for: exchange.id) }
         let guess = CostEstimate.question(characters: asked.count + history.reduce(0) { $0 + $1.text.count })
         // Choose the model for me: another model of the same company at most, so who is asked and what it sees are as they were.
-        let sized = await sizedBrain(for: asked, feature: feature, tapped: brain, history: history, guess: guess, handedOver: handedOver)
+        let sized = await sizedBrain(for: asked, feature: feature, tapped: tapped, history: history, guess: guess, handedOver: handedOver)
         guard state == .unlocked, isHere(exchange.id) else { return }
         if let sized {
             settings = sized.settings
@@ -2413,7 +2437,7 @@ final class AppModel {
         // What a change was asked for in is answered by saying it back, so the brain's words aren't read out first.
         let waitsForQuestion = feature == .ask && !handedOver && SpokenYes.asksForChange(asked)
         // It goes on if the person leaves, and its answer is on Home when they are back.
-        let away = feature == .ask ? await beginAway(question: asked, handedOver: handedOver, staysHere: aboutHealth || aboutBooks) : nil
+        let away = feature == .ask ? await beginAway(question: asked, handedOver: handedOver, staysHere: aboutHealth || aboutBooks || about?.hereOnly == true) : nil
         defer { endAway(away, wasSent: mark.host != nil) }
         guard state == .unlocked, isHere(exchange.id) else { return }
         do {
@@ -2447,7 +2471,7 @@ final class AppModel {
                 var answered = try await ask(asked, feature: feature, using: settings,
                               history: told,
                               consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
-                              aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, away: away, turn: exchange.id, handsUp: handsUp,
+                              aboutHealth: aboutHealth, aboutBooks: aboutBooks, about: about, sendMark: mark, away: away, turn: exchange.id, handsUp: handsUp,
                               progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: !waitsForQuestion) })
                 answered.spent.add(spentAlready)
                 return answered
@@ -2488,7 +2512,7 @@ final class AppModel {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             // You stopped it before the answer was here: that is not a failure, and isn't said.
             guard !Task.isCancelled else {
-                keepStopped(exchanges[index].id, question: asked, brain: settings.kind, sawHealth: aboutHealth, staysHere: aboutBooks)
+                keepStopped(exchanges[index].id, question: asked, brain: settings.kind, sawHealth: aboutHealth, staysHere: aboutBooks || about?.hereOnly == true)
                 return
             }
             // The model that was asked last, where one was chosen.
@@ -2501,7 +2525,8 @@ final class AppModel {
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each. The phone's own
             // may be had with a word.
-            let others = alternatives(after: error, tried: tried)
+            // What may only be asked about here is offered to no other.
+            let others = about?.hereOnly == true ? [] : alternatives(after: error, tried: tried)
             exchanges[index].alternatives = others
             let instead = offerPhonesAI(for: exchanges[index], others: others).map { " " + $0 } ?? ""
             if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)\(instead)", voice: vault.voice, plainly: true) }
@@ -2703,7 +2728,7 @@ final class AppModel {
             exchanges[index].offersOwnKey = false
         }
         await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: brain, spoken: spoken, handedOver: exchange.handedOver,
-                  files: files)
+                  files: files, about: exchange.subject)
     }
 
     /// Takes cards off a turn, so that the one after it can show them.
@@ -2837,6 +2862,7 @@ final class AppModel {
         liveOffer = nil
         splitOffer = nil
         threadTouchedAt = nil
+        askSubject = nil
         handedOverLabels = [:]
         costs.conversationAgreed = 0
         askFiles.clear()
@@ -3114,6 +3140,8 @@ final class AppModel {
     ///   brain. It is shown the figures, and its answer is words only: it can propose nothing.
     /// - Parameter aboutBooks: the question is about this person's own books. A brain they allowed for it is shown those
     ///   and nothing else, and its answer is words only (`BookBrief`).
+    /// - Parameter about: the one thing the question is about, from the chip over the box. This brain is told of it at its
+    ///   source's level or not at all: if it may not be, nothing is asked.
     /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
     /// - Parameter everyday: an everyday question, with what was said before it. Nothing of the family's is read or
     ///   shown for it, whichever AI is asked, and its answer is words only: it can propose nothing.
@@ -3129,7 +3157,7 @@ final class AppModel {
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, withMealGoal: Bool = false, everyday: EverydayHistory.Told? = nil, sendMark: SendMark? = nil,
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, about: AskSubject? = nil, withMealGoal: Bool = false, everyday: EverydayHistory.Told? = nil, sendMark: SendMark? = nil,
              away: AwayQuestion? = nil, turn: Exchange.ID? = nil, handsUp: Bool = false, costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
@@ -3168,6 +3196,12 @@ final class AppModel {
         // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
         // brain actually used, never Standard (rule 8).
         var visible = ContextGate.filter(all, policy: vault.policy, brain: kind)
+        // What the chip names goes first, past the same gate. One this brain may not be told of stops here.
+        let about = about?.marked(vault.onlyMe, vault.sharedWithOthers)
+        if let about {
+            guard let shown = about.shown(among: all, policy: vault.policy, brain: kind) else { throw AskSubjectHeldBack() }
+            visible = shown
+        }
         // An item the question names by id goes first, so a small model's window keeps it: Ask for
         // a suggestion names its check-in that way.
         let named = visible.filter { question.contains($0.id) }
@@ -3175,7 +3209,7 @@ final class AppModel {
         // Apple's models take a set number of items: how many depends on the phone (OnDeviceBudget).
         // They are shared fairly between sources, the nearest of each first, every allergy always
         // goes, and long notes are cut (`ContextShare`).
-        let namedIDs = Set(named.map(\.id)).union(visible.filter { MovementBrief.sources.contains($0.source) || $0.source == .myBooks }.map(\.id))
+        let namedIDs = Set(named.map(\.id)).union(visible.filter { MovementBrief.sources.contains($0.source) || $0.source == .myBooks }.map(\.id)).union(about.map { [$0.item.id] } ?? [])
         if kind == .onDevice {
             visible = ContextShare.fit(visible, limit: OnDeviceBrain.contextItemLimit, keeping: namedIDs)
         }
@@ -3201,6 +3235,8 @@ final class AppModel {
         }
         if ownThreadSawOthers == nil, skill == nil { doing(.asking(kind.name)) }
         let words = shielded?.words ?? CloudWords(question: question, items: visible, history: history)
+        // The shield leaves a thing out whole when it holds a security code. Then there is nothing to ask about.
+        if let about, !words.items.contains(where: { $0.id == about.item.id }) { throw AskSubjectHeldBack() }
 
         // Whether the person's own words ask for a change. Not looked at for an instruction Inglenook wrote, or a skill's.
         let isOwnWords = isTurn && feature == .ask && ShownAsk.short(question) == question
@@ -3236,7 +3272,7 @@ final class AppModel {
         var sentHistory = words.history
         let saidJustBefore = isEveryday && !kind.runsOnAppleModels && sentHistory.last?.role == .user ? sentHistory.removeLast().text : nil
         // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
-        let user = [saidJustBefore, mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
+        let user = [saidJustBefore, mask?.masking(asked) ?? asked, about?.note, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
 
         var result = AskResult(reply: "")
         result.removed = shielded?.removed ?? []
@@ -3272,7 +3308,7 @@ final class AppModel {
             reply = ids.restoring(reply)
             // Its last answer again, to a different question: asked once more without the earlier turns it copied from.
             if isOwnWords, stillOpen(mark), isSameChat(), SameAnswer.isRepeat(reply.reply, to: question, after: words.history) {
-                let again = PromptBuilder.user(question: words.question, context: words.items)
+                let again = [PromptBuilder.user(question: words.question, context: words.items), about?.note].compactMap { $0 }.joined(separator: "\n\n")
                 reply = try await OnDeviceBrain.reply(system: system, user: ids.shortening(again), wordsOnly: onlyWords)
                 reply = ids.restoring(reply)
             }
@@ -3385,6 +3421,8 @@ final class AppModel {
             if reply.proposesSomething { result.refused.append(BookBrief.noChanges) }
             reply = reply.wordsOnly
         }
+        // Not kept with the conversation or told to another brain later.
+        if about?.hereOnly == true { result.staysHere = true }
         if goalNote != nil { reply.reply = MealGoalCheck.reply(reply.reply) }
         // A change, a fact or a skill nobody asked for goes no further, and isn't said: they asked a question.
         let isRepeat = isOwnWords && !reply.proposesSomething && SameAnswer.isRepeat(reply.reply, to: question, after: history)
@@ -3404,7 +3442,8 @@ final class AppModel {
         if isRepeat { result.reply += "\n\n" + SameAnswer.note }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
-        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && $0.source != .myBooks && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
+        let ownKind = about?.kind.staysHere == true ? about?.item.id : nil
+        result.mentions = reply.mentioned(in: visible.filter { $0.id != ownKind && $0.source != .profiles && $0.source != .myBooks && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)
