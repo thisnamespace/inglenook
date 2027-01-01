@@ -9,7 +9,7 @@ extension Vault {
     /// Food photos names foods on the device, and only Ask Claude under one needs a key.
     public func lacksKey(for id: ConnectorID) -> Bool {
         switch id {
-        case .newStickers, .fridgePhotos, .placeSorting, .placeLogos: brainKey(for: .claude) == nil
+        case .newStickers, .fridgePhotos, .askPictures, .placeSorting, .placeLogos: brainKey(for: .claude) == nil
         case .webSearch: webSearch.kind.needsAPIKey && brainKey(for: webSearch.kind) == nil
         case .nationalRail: ways.railKey == nil
         default: false
