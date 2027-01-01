@@ -93,7 +93,7 @@ extension AppModel {
             // No network in UI tests: an invented answer, once the same guard has passed it.
             if isUITest { return try FridgeAskSeed.answer(to: request, networkGuard: networkGuard) }
             #endif
-            return try await counted(request, networkGuard: networkGuard, for: .photos).data
+            return try await self.counted(request, networkGuard: networkGuard, for: .photos).data
         }
         return try FridgePhotoAsk.foods(from: answer)
     }
