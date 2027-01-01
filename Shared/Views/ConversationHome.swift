@@ -200,7 +200,8 @@ struct ConversationHomeView: View {
                 day { stageOpen = false }
                     .transition(.move(edge: .top).combined(with: .opacity))
             } else {
-                conversation(isAlone: true, strip: true)
+                // An everyday conversation has nothing of the day's to show, so the strip is folded away.
+                conversation(isAlone: true, strip: model.exchanges.last?.everyday == nil)
             }
         }
         .animation(.snappy, value: stageOpen)
