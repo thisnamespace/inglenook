@@ -56,12 +56,19 @@ final class FoodPhotoSession {
     /// Whether the figure goes to Apple Health, when it may be written to.
     var toHealth = true
     var saved: Saved?
+    /// Opened from Home after the person had left: when the meal was eaten, which is the day it is logged on, and the row
+    /// it came from. The picture has gone.
+    private(set) var eaten: Date?
+    private(set) var awayID: AwayResult.ID?
+    @ObservationIgnored private var opened: PhotoMealDraft?
 
     /// Goes up with each new picture and each `clear`, so work that was waiting can tell its picture has gone.
     @ObservationIgnored private(set) var turn = 0
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    var hasStarted: Bool { whole != nil || typing }
+    var hasStarted: Bool { whole != nil || typing || eaten != nil }
+    /// Something here would be lost by closing it. What was opened from Home stays there as it was.
+    var hasChanges: Bool { opened.map { $0 != draft } ?? !draft.foods.isEmpty }
 
     func clear() {
         work?.cancel()
@@ -80,6 +87,18 @@ final class FoodPhotoSession {
         which = .notSaid
         toHealth = true
         saved = nil
+        eaten = nil
+        awayID = nil
+        opened = nil
+    }
+
+    /// The foods named while the person was away, to check as ever.
+    func reopen(_ foods: [PlateFood], eaten: Date, for id: AwayResult.ID) {
+        clear()
+        draft.setFoods(foods)
+        opened = draft
+        self.eaten = eaten
+        awayID = id
     }
 
     func isCurrent(_ turn: Int) -> Bool { turn == self.turn }

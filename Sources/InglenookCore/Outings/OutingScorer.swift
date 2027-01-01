@@ -144,6 +144,11 @@ public enum OutingScorer {
                           checks: checks(place, plan), beenBefore: !visits.isEmpty)
     }
 
+    private static let wetReason = "Mostly indoors, and rain is likely", dryReason = "A dry day for it,"
+
+    /// A reason that was the forecast, which isn't kept with a day out put by for later.
+    static func isAboutWeather(_ reason: String) -> Bool { reason == wetReason || reason.hasPrefix(dryReason) }
+
     /// What a kind of place is worth to this group, whichever one it is, and why.
     static func base(_ kind: OutingKind, _ plan: OutingPlan, _ book: OutingBook, _ calendar: Calendar) -> (score: Double, reasons: [String]) {
         var score = 0.0
@@ -182,10 +187,10 @@ public enum OutingScorer {
         if let weather = plan.weather {
             if weather.rainChance >= 50 {
                 score += kind.outdoors ? -4 : 2
-                if !kind.outdoors { reasons.append("Mostly indoors, and rain is likely") }
+                if !kind.outdoors { reasons.append(wetReason) }
             } else if kind.outdoors, weather.high >= 12 {
                 score += 1.5
-                reasons.append("A dry day for it, \(weather.high)°")
+                reasons.append("\(dryReason) \(weather.high)°")
             }
         }
         if kind.usuallyFree, plan.budget != .any { score += 1; reasons.append("Usually free") }

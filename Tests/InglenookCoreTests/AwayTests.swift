@@ -143,6 +143,42 @@ import Testing
         }
     }
 
+    /// The foods in a photo of a meal, by the same way. Only for the adult who took it.
+    @Test func aPlateWaitsToBeChecked() throws {
+        var vault = try FridgeAskTests.vault(on: false)
+        vault.policy.set(Grant(access: .read), for: .foodPhotos)
+        let owner = try #require(vault.profiles.owner), food = try #require(PlateFood(named: "Tomato soup", grams: 300, kcal: 150))
+        let job = AwayResult(kind: .food, name: "A food photo", startedAt: Self.now, sources: [.foodPhotos])
+        let found = job.ended(.plate([KeptPlateFood(food)], eaten: Self.now, owner: owner), found: 1, at: Self.now)
+        #expect(found.line == "1 food to check" && found.hasReview && !found.canCarryOn)
+        #expect(job.ended(nil, at: Self.now).line == "No food was found" && !job.ended(nil, at: Self.now).hasReview)
+        #expect(try JSONDecoder().decode(AwayResult.self, from: JSONEncoder().encode(found)) == found)
+        _ = vault.takeInAway([.result(found)], now: Self.now)
+        #expect(vault.away.results == [found] && vault.foodLog == .empty, "Nothing is logged before a tap")
+        vault.settleAway(now: Self.now.addingTimeInterval(3 * 86_400))
+        #expect(vault.away.results.isEmpty)
+    }
+
+    /// A day out says how many places, and never which, when or who.
+    @Test func aDayOutNamesNoPlace() throws {
+        let day = try DayOutTests.day(), id = UUID(), now = DayOutTests.at(9, day: 10)
+        let draft = try #require(DayOutDraft(id: id, plan: DayOutTests.plan(day.going), mode: .driving, days: [day], savedAt: now))
+        let job = AwayResult(id: id, kind: .dayOut, name: "A day out", startedAt: now, sources: [.daysOut], again: .screen)
+        let found = job.ended(.dayOut(draft), found: 1, at: now)
+        #expect(found.name == "A day out" && found.line == "1 place to look at" && found.hasReview)
+        #expect(job.ended(nil, at: now).line == "Nothing was found")
+        #expect(try JSONDecoder().decode(AwayResult.self, from: JSONEncoder().encode(found)) == found)
+        var vault = Vault()
+        vault.profiles.people = day.going
+        vault.policy.set(Grant(access: .read), for: .daysOut)
+        _ = vault.takeInAway([.result(found)], now: now)
+        #expect(vault.away.daysOut().map(\.draft) == [draft] && vault.outings.draft == nil)
+        // Chosen since, it has nothing left to offer.
+        vault.outings.set(Outing(id: id, place: day.place, day: "2027-05-15", who: day.going.map(\.id)))
+        vault.settleAway(now: now)
+        #expect(vault.away.results.isEmpty)
+    }
+
     /// Only names are kept of a photo of the fridge.
     @Test func noPictureIsKeptOfWhatIsInTheFridge() throws {
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FridgeAsk.swift")

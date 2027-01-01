@@ -188,6 +188,9 @@ struct FoodPhotoSheet: View {
                 } else if !session.hasStarted {
                     start
                 } else {
+                    if let eaten = session.eaten {
+                        Section { NoticeRow(FoodPhotos.awayLine(eaten: eaten, calendar: .current)) }.lookRows()
+                    }
                     if let shown = session.shown { picture(shown) }
                     notes
                     foods
@@ -204,7 +207,7 @@ struct FoodPhotoSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             // Saved, there is nothing left to cancel.
-            .wayOut(session.saved == nil ? .cancel(hasChanges: !session.draft.foods.isEmpty) : .close)
+            .wayOut(session.saved == nil ? .cancel(hasChanges: session.hasChanges) : .close)
         }
         .onChange(of: chosen) { _, picked in
             guard let picked else { return }
@@ -220,6 +223,8 @@ struct FoodPhotoSheet: View {
         .onChange(of: session.draft.needsCare) { _, needed in
             guard needed else { return }
             aboutEating = !session.draft.foods.contains { DistressCheck.spots($0.name) }
+            // Nothing about this meal is kept, on Home either.
+            if let waiting = session.awayID { model.putAwayResult(waiting) }
             if aboutEating { HealthNumbers.shared.hide() }
             card = DistressCardRequest()
         }
@@ -387,7 +392,7 @@ struct FoodPhotoSheet: View {
             SectionHeader("The meal")
         } footer: {
             FooterText(planned.isEmpty ? "Marks are only counted."
-                       : "If it's on today's plan, this takes its place, so it counts once.")
+                       : "If it's on \(session.eaten == nil ? "today's" : "that day's") plan, this takes its place, so it counts once.")
         }
         .lookRows()
 
@@ -441,6 +446,13 @@ struct FoodPhotoSheet: View {
         }
         .lookRows()
     }
+}
+
+/// The foods Claude named while the person was away, on the screen they are always checked on. The picture has gone.
+struct AwayPlateView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View { FoodPhotoSheet().onDisappear { model.foodPhoto.clear() } }
 }
 
 /// A food and its amount, each to put right. Side by side, or one over the other at the largest text.

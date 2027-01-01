@@ -1321,6 +1321,7 @@ struct KnowsView: View {
                     NavigationLink { OutingHistoryView() } label: {
                         ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
                     }
+                    DayOutDraftKnownRow()
                     if model.craftBook != CraftBook() { NavigationLink("Things to make") { CraftsView() } }
                 } footer: {
                     FooterText("Where you went, who went and how each person liked it. No AI sees these.")

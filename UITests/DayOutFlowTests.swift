@@ -30,6 +30,21 @@ final class DayOutFlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "Undone").waitForExistence(timeout: 5))
     }
 
+    /// One left half-way waits at the top of Days out, and Carry on opens its places without asking anything.
+    @MainActor
+    func testPicksUpADayOut() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut", "draft", "-InglenookOpenSettings", "daysout"])
+        let carryOn = app.buttons["day-out-carry-on"].firstMatch
+        XCTAssertTrue(find(carryOn, swipes: 3), "Days out doesn't offer the day left half-way.")
+        XCTAssertTrue(text(containing: "2 places to choose from").exists)
+        XCTAssertTrue(app.buttons["day-out-draft-delete"].firstMatch.exists)
+        snap("A day out to pick up")
+        carryOn.tap()
+        XCTAssertTrue(carryOn.waitForNonExistence(timeout: 5), "It is still offered once it is open.")
+        XCTAssertTrue(find(app.buttons["day-out-go"].firstMatch, swipes: 10), "The places didn't come back.")
+        snap("Picked up")
+    }
+
     /// Asked in the conversation: two sentences and a question, "the next one", then a yes that waits for the tap
     /// before it touches the calendar.
     @MainActor

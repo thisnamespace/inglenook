@@ -704,6 +704,7 @@ final class AppModel {
             if isNew || isJoined { persist() }
             dropUnusedPictures()
             tidyDeletedEvents()
+            tidyDayOutDraft()
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
             // Where you were when it locked: put back, then deleted from the vault.
@@ -758,6 +759,8 @@ final class AppModel {
         placeKeeper.saveAll()
         stickerDesk.clear()
         stopSteps()
+        // A day out being looked at is there to pick up.
+        keepDayOutDraft()
         // What goes on without you, and the key for what it finds. Before your place, which leaves out what goes on.
         vault.away = packAway()
         // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).

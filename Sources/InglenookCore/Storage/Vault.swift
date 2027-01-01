@@ -688,6 +688,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.firsts = copy.firsts.forAnotherDevice
         copy.nextWeek = .off
         copy.deletedEvents = .empty
+        copy.outings.draft = nil
         copy.ways = ways.forAnotherDevice
         copy.stepsTogether = .off
         copy.daysThatMatter = daysThatMatter.forAnotherDevice
@@ -761,6 +762,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.stepsTogether = stepsTogether
         next.nextWeek = nextWeek
         next.deletedEvents = deletedEvents
+        next.outings.draft = outings.draft
         next.ways = ways.restoring(copy.ways)
         next.daysThatMatter = next.daysThatMatter.keepingOwn(of: daysThatMatter)
         // A copy never holds conversations, so restoring one leaves this device's alone.

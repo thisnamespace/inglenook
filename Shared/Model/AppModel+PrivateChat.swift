@@ -48,7 +48,7 @@ extension AppModel {
     func forgetPrivateDesks(turns: Set<Exchange.ID>) {
         helpTurn = nil
         if let turn = crafts.turn, turns.contains(turn) { crafts = CraftSession() }
-        if dayOuts.isPrivate { dayOuts = DayOutSession(look: dayOuts.look + 1) }
+        if dayOuts.isPrivate { dayOuts = DayOutSession() }
         homePins.askedFor = nil
         homeAbilitySession.turns = homeAbilitySession.turns.filter { !turns.contains($0.key) }
     }

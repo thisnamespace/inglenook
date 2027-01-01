@@ -106,6 +106,12 @@ public enum DayOutClock {
     /// Home this long before the first child's bedtime, for a bath and a story.
     static let beforeBed = 60
 
+    /// Whether something in the calendar takes the time of anyone going.
+    static func counts(_ event: FamilyEvent, for names: [String]) -> Bool {
+        !event.isAllDay && event.takesTime
+            && (event.people.isEmpty || event.people.contains { person in names.contains { $0.caseInsensitiveCompare(person) == .orderedSame } })
+    }
+
     /// When to leave, eat and be home, or nil when a visit doesn't fit the time there is.
     /// - Parameters:
     ///   - minutes: one way.
@@ -133,10 +139,7 @@ public enum DayOutClock {
 
         // The longest stretch with nothing in it for anyone going.
         let names = plan.going.map(\.name)
-        let busy = events.filter { event in
-            !event.isAllDay && event.takesTime && event.start < latest && event.end > plan.start
-                && (event.people.isEmpty || event.people.contains { person in names.contains { $0.caseInsensitiveCompare(person) == .orderedSame } })
-        }.sorted { $0.start < $1.start }
+        let busy = events.filter { $0.start < latest && $0.end > plan.start && counts($0, for: names) }.sorted { $0.start < $1.start }
         var best: (from: Date, to: Date, after: FamilyEvent?, before: FamilyEvent?)?
         var cursor = plan.start
         var last: FamilyEvent?

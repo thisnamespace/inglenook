@@ -35,6 +35,10 @@ public enum AwayKind: String, Codable, Sendable, CaseIterable, Hashable {
     case sticker
     /// Ask Claude about a photo of the fridge, the cupboard or the freezer. The names it gives, never the picture.
     case fridge
+    /// Ask Claude about a photo of a meal. The foods and amounts it gives, never the picture.
+    case food
+    /// Days out being looked for, or the prices of one. The places, never the weather or the calendar.
+    case dayOut
     /// A web search for a better deal.
     case deal
     /// A question in the conversation. Never a private chat's.

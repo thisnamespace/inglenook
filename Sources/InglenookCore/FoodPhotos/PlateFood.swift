@@ -56,10 +56,13 @@ public struct PlateFood: Sendable, Hashable, Identifiable {
         self.grams = grams.flatMap { $0 < Self.gramsRange.lowerBound ? nil : min($0, Self.gramsRange.upperBound) }
     }
 
+    /// Claude's figure for 100 g, while the food still has the name it was given for.
+    var givenPer100g: Double? { MealText.folded(name) == givenFor ? given : nil }
+
     /// Kilocalories in 100 g: what Claude gave for this very food, or else the UK food tables, or nil. A
     /// gap is said to be one, never filled with a guess.
     func per100g(_ tables: FoodTables) -> Double? {
-        if let given, MealText.folded(name) == givenFor { return given }
+        if let given = givenPer100g { return given }
         return PlateTables.kcal(for: name, tables: tables)
     }
 

@@ -22,8 +22,13 @@ extension AppModel {
     /// Home if it is saved in Home and travel, or the home area in People, found once with Apple Maps
     /// and held in memory.
     func familyPoint(for source: ConnectorID, purpose: String) async throws -> GeoPoint {
-        if let home = vault.travel.home { return home.point }
-        let area = vault.profiles.homeArea.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await familyPoint(for: source, purpose: purpose, home: vault.travel.home?.point, area: vault.profiles.homeArea)
+    }
+
+    /// The same from what was gathered before, for a look that may go on once Inglenook has locked.
+    func familyPoint(for source: ConnectorID, purpose: String, home: GeoPoint?, area words: String) async throws -> GeoPoint {
+        if let home { return home }
+        let area = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !area.isEmpty else { throw PlaceProblem.noArea }
         if let known = weatherAreaFound, known.name == area { return known.point }
         let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: purpose, sources: [source], bytesSent: 0))
@@ -46,17 +51,19 @@ extension AppModel {
     }
 
     /// Ideas for exactly the people going, each with its journey. At most `DayOutPlanner.searches` searches, and
-    /// `journeys` journeys less the ones kept for somewhere dry (`AppModel+DayOut.swift`).
-    func findDaysOut(_ plan: OutingPlan, by mode: TravelMode) async throws -> DaysFound {
-        guard daysOutOn else { return DaysFound() }
-        let mark = openMark
+    /// `journeys` journeys less the ones kept for somewhere dry (`AppModel+DayOut.swift`). It reads nothing from the vault, so
+    /// that it can go on once Inglenook has locked.
+    /// - Parameter goesOn: looked at after each look-up. Once it is false nothing more is asked.
+    func findDaysOut(_ inputs: DayOutInputs, while goesOn: () -> Bool) async throws -> DaysFound {
+        let plan = inputs.plan, mode = inputs.mode
         // To about a kilometre, for the searches and for where each journey starts: never the house.
-        let area = WeatherRules.area(try await familyPoint(for: .daysOut, purpose: "Finding your area for days out"))
-        guard stillOpen(mark) else { return DaysFound() }
+        let area = WeatherRules.area(try await familyPoint(for: .daysOut, purpose: "Finding your area for days out",
+                                                                home: inputs.home, area: inputs.homeArea))
+        guard goesOn() else { return DaysFound() }
         // A kind at a time, the likeliest for this group first.
         var found: [[FoundPlace]] = []
         var failure: Error?
-        for kind in DayOutPlanner.kinds(for: plan, book: vault.outings, calendar: .current) {
+        for kind in DayOutPlanner.kinds(for: plan, book: inputs.book, calendar: .current) {
             let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: "Looking for a day out",
                                               sources: [.daysOut], bytesSent: 0))
             do {
@@ -67,7 +74,7 @@ extension AppModel {
                 finishSend(line, SendOutcome.of(error))
                 failure = error
             }
-            guard stillOpen(mark), daysOutOn else { return DaysFound() }
+            guard goesOn() else { return DaysFound() }
         }
         // The first of each kind, then the second of each, so one kind doesn't take every journey.
         let longest = found.map(\.count).max() ?? 0
@@ -76,9 +83,9 @@ extension AppModel {
         var driven: [(place: OutingPlace, driveMinutes: Int)] = []
         for place in order.map(\.place).prefix(DayOutPlanner.journeys - DayOutPlanner.show) {
             if let minutes = await journeyMinutes(from: area, to: place, by: mode, arriving: plan.start) { driven.append((place, minutes)) }
-            guard stillOpen(mark), daysOutOn else { return DaysFound() }
+            guard goesOn() else { return DaysFound() }
         }
-        return DaysFound(ideas: OutingScorer.ideas(driven, plan: plan, book: vault.outings, calendar: .current), places: order.map(\.place),
+        return DaysFound(ideas: OutingScorer.ideas(driven, plan: plan, book: inputs.book, calendar: .current), places: order.map(\.place),
                          sites: Dictionary(order.compactMap { one in one.site.map { (one.place.id, $0) } }, uniquingKeysWith: { first, _ in first }))
     }
 

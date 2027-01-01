@@ -23,13 +23,22 @@ struct DaysOutView: View {
     @State private var notice: String?
 
     /// For a time already chosen, such as the one asked about in the conversation.
-    init(from: Date, to: Date, who: [UUID] = []) {
-        inSheet = false
+    init(from: Date, to: Date, who: [UUID] = [], inSheet: Bool = false) {
+        self.inSheet = inSheet
         _start = State(initialValue: from)
         _end = State(initialValue: to)
         // Named in the question, so the calendar doesn't pick them.
         _going = State(initialValue: Set(who))
         _chosen = State(initialValue: !who.isEmpty)
+    }
+
+    /// A day out just picked up from Home, in a sheet of its own.
+    init(showing plan: OutingPlan?) {
+        if let plan {
+            self.init(from: plan.start, to: plan.end, who: plan.going.map(\.id), inSheet: true)
+        } else {
+            self.init(inSheet: true)
+        }
     }
 
     /// The next Saturday, or today when it is a Saturday morning.
@@ -76,6 +85,7 @@ struct DaysOutView: View {
                 }
                 .lookRows()
             } else {
+                pickUp
                 // Off, the way to turn it on and what it sends come first, then the form.
                 if !model.daysOutOn { turnOn }
                 when
@@ -117,12 +127,30 @@ struct DaysOutView: View {
             if model.daysOutOn, !going.isEmpty { await look() }
         }
         .onChange(of: start) { old, new in
-            // The end moves with the day, and stays after the start.
+            // The end moves with the day, and stays after the start. A day just picked up has its own.
+            if let plan = model.dayOuts.plan, plan.start == new, plan.end == end { return }
             let length = max(end.timeIntervalSince(old), 60 * 60)
             end = new.addingTimeInterval(length)
             pickWhoIsFree()
         }
         .onChange(of: end) { _, _ in pickWhoIsFree() }
+    }
+
+    /// One left half-way, on this device. Leaving it asks nothing, and it waits here.
+    @ViewBuilder private var pickUp: some View {
+        if let draft = model.dayOutToPickUp {
+            Section {
+                Text(draft.line(calendar: .current))
+                    .accessibilityIdentifier("day-out-draft")
+                Button("Carry on", action: carryOn)
+                    .accessibilityIdentifier("day-out-carry-on")
+                DangerButton("Delete") { model.deleteDayOutDraft() }
+                    .accessibilityIdentifier("day-out-draft-delete")
+            } header: {
+                SectionHeader("Pick up your day out")
+            }
+            .lookRows()
+        }
     }
 
     private var when: some View {
@@ -247,7 +275,11 @@ struct DaysOutView: View {
     @ViewBuilder private var results: some View {
         let found = model.dayOuts
         if size == .big {
-            if found.size == .big, found.plan != nil, !found.isLooking, found.problem == nil, found.days.isEmpty {
+            if let words = found.pickedUp {
+                Section { NoticeRow(words) }
+                .lookRows()
+            }
+            if found.size == .big, found.pickedUp == nil, found.plan != nil, !found.isLooking, found.problem == nil, found.days.isEmpty {
                 Section { NoticeRow("Nothing fits that time and distance. Try a longer day, change how far you'll travel under Where home is, or pick something smaller.") }
                 .lookRows()
             }
@@ -283,11 +315,38 @@ struct DaysOutView: View {
         going = Set(OutingScorer.free(people, events: model.events(from: start, to: end), from: start, to: end))
     }
 
+    /// The form says what the day was looked for with, and the places are under it.
+    private func carryOn() {
+        guard model.carryOnDayOut(), let plan = model.dayOuts.plan else { return }
+        chosen = true
+        size = .big
+        going = Set(plan.going.map(\.id))
+        end = plan.end
+        start = plan.start
+    }
+
     private func look() async {
         let who = people.filter { going.contains($0.id) }
         guard size == .big else { return model.findSomethingSmall(size, going: who, start: start, end: end) }
         await model.planDaysOut(OutingPlan(going: who, start: start, end: end, travel: model.vault.profiles.travel, budget: model.dayOutBudget,
                                            weather: model.weather(on: start)))
+    }
+}
+
+/// In What Inglenook knows, under Days out: one left half-way, to delete (rule 6).
+struct DayOutDraftKnownRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let draft = model.vault.outings.draft {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("A day out you haven't finished")
+                Text(draft.line(calendar: .current)).font(.footnote).foregroundStyle(Brand.inkMuted)
+            }
+            .accessibilityElement(children: .combine)
+            DangerButton("Delete") { model.deleteDayOutDraft() }
+                .accessibilityIdentifier("day-out-draft-known-delete")
+        }
     }
 }
 

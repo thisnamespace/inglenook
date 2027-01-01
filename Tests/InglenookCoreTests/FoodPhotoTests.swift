@@ -661,14 +661,18 @@ struct FoodPhotoTests {
         #expect(using("\"type\": \"image\"") == ["FoodPhotoAsk.swift", "AskAttachments.swift"])
         #expect(using("AskAttachments.blocks(") == ["EverydayRequest.swift"])
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FoodPhotos.swift")
-        let send = try #require(OutsideClearingSourceTests.body(of: "func sendFoodPhoto(", in: app))
+        let tap = try #require(OutsideClearingSourceTests.body(of: "func sendFoodPhoto(", in: app))
+        // The one request is in a function of its own, called once, from the tap, so that its answer may come after a lock.
+        #expect(app.components(separatedBy: "askAboutPlate(").count == 3 && tap.contains("askAboutPlate(shown)"))
+        #expect(!tap.contains("GuardedHTTP.") && !tap.contains("self.counted("))
+        let send = try #require(OutsideClearingSourceTests.body(of: "func askAboutPlate(", in: app))
         #expect(send.components(separatedBy: "self.counted(request, networkGuard: networkGuard, for: .photos)").count == 2 && !send.contains("GuardedHTTP."))
         let line = try #require(send.range(of: "logged(EgressRecord(")), goes = try #require(send.range(of: "self.counted("))
         #expect(line.lowerBound < goes.lowerBound)
         #expect(send.contains("vault.foodPhotoGuard"))
         // The picture sent is the one that was on the screen, checked again at the tap.
-        #expect(send.contains("foodPhoto.checked == shown"))
+        #expect(tap.contains("foodPhoto.checked == shown"))
         // The line says how big it was and nothing of what was in it.
-        for word in ["sentText", "searches:", "base64", "picture.bytes"] { #expect(!send.contains(word)) }
+        for word in ["sentText", "searches:", "base64", "picture.bytes"] { #expect(!send.contains(word) && !tap.contains(word)) }
     }
 }

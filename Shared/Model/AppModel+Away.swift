@@ -98,10 +98,10 @@ extension AppModel {
         // The pieces of what goes on are only in memory. Until they are here, the vault says who may be asked and holds the
         // most it may cost, in case Inglenook is closed first.
         guard going != nil else { return away }
-        let ahead = collectionAhead()
+        let ahead = collectionAhead(), asking = ahead.asking + awayWork.hostsToAsk
         var spending = awayWork.mostToSpend
         if let collection = ahead.spending { spending.append(collection) }
-        if !spending.isEmpty || !ahead.asking.isEmpty { update { away.carried = $0.holdForAway(spending, asking: ahead.asking) } }
+        if !spending.isEmpty || !asking.isEmpty { update { away.carried = $0.holdForAway(spending, asking: asking) } }
         return away
     }
 
@@ -164,6 +164,8 @@ extension AppModel {
         case craft(Craft, children: [FamilyProfile.ID], AwayResult.ID)
         case sticker(StickerDrawing, words: String, AwayResult.ID)
         case foods(AwayResult.ID)
+        case plate(AwayResult.ID)
+        case dayOut
         case deal([WebResult], sent: String, AwayResult.ID)
         case conversation
 
@@ -178,6 +180,8 @@ extension AppModel {
             case .craft(_, _, let id): "craft \(id)"
             case .sticker(_, _, let id): "sticker \(id)"
             case .foods(let id): "foods \(id)"
+            case .plate(let id): "plate \(id)"
+            case .dayOut: "day out"
             case .deal(_, _, let id): "deal \(id)"
             case .conversation: "conversation"
             }
@@ -216,6 +220,12 @@ extension AppModel {
             fridgePhoto.place = place
             fridgePhoto.finds.add(names, from: place, needUsing: needUsing, beside: meals.pantry)
             return .foods(result.id)
+        case .plate(let foods, let eaten, _):
+            foodPhoto.reopen(KeptPlateFood.foods(foods), eaten: eaten, for: result.id)
+            return .plate(result.id)
+        case .dayOut:
+            // It joins the draft, and the day opens as it stands now. Nothing is planned before a tap there.
+            return carryOnDayOut() ? .dayOut : nil
         case .deal(let results, let sent): return .deal(results, sent: sent, result.id)
         case .question:
             await placeAwayAnswers()
@@ -252,7 +262,10 @@ extension AppModel {
         case .letter: return .letter(ReopenedCapture(capture: KeptCapture(drafts: []), form: nil), result.id)
         case .recipes: return .recipes(result.id)
         case .statement: return .statements(result)
-        case .photos, .collection, .book, .prices, .craft, .sticker, .fridge, .deal, .question: return nil
+        case .dayOut:
+            carryOnDayOut()
+            return .dayOut
+        case .photos, .collection, .book, .prices, .craft, .sticker, .fridge, .food, .deal, .question: return nil
         }
     }
 

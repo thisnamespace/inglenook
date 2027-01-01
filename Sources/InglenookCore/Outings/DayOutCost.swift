@@ -7,7 +7,7 @@ import Foundation
 // is done here. A price is kept only when the page's own words say it, and it always says where it came from.
 
 /// A price, or free, and the page that says so.
-public struct FoundPrice: Sendable, Hashable {
+public struct FoundPrice: Codable, Sendable, Hashable {
     /// Nought is free.
     public let pence: Int
     public let page: URL
@@ -19,18 +19,18 @@ public struct FoundPrice: Sendable, Hashable {
 }
 
 /// What the search found about one place.
-public struct DayOutPrices: Sendable, Hashable {
+public struct DayOutPrices: Codable, Sendable, Hashable {
     /// What the Sent log calls it. It starts as `WebSearch.purpose` does, so "What did you send?" finds it.
     public static let purpose = "Web search for a day out"
     public static let tokens = 1_500
 
-    public struct FamilyTicket: Sendable, Hashable {
+    public struct FamilyTicket: Codable, Sendable, Hashable {
         public let price: FoundPrice
         public let adults: Int
         public let children: Int
     }
 
-    public enum Opening: Sendable, Hashable {
+    public enum Opening: Codable, Sendable, Hashable {
         case hours(from: String, to: String, page: URL)
         case closed(page: URL)
 
