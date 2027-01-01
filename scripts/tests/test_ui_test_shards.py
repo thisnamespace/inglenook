@@ -58,6 +58,20 @@ class Shards(unittest.TestCase):
         self.assertEqual(sorted(on["ipad"]), sorted(audits))
         self.assertEqual(sorted(on["iphone"]), sorted(audits - {shards.IPAD_ONLY}))
 
+    def test_only_the_tests_asked_for(self):
+        every = shards.tests()
+        audits = [name for name in sorted(every) if name.startswith(shards.AUDIT + "/")][:20]
+        flow = next(name for name in sorted(every) if name.startswith("FlowTests/"))
+        device = next(name for name in sorted(every) if name.startswith("DeviceFlowTests/"))
+        jobs = shards.these(" ".join([f"ipad:{name}" for name in audits] + [f"iphone:{flow}", f"iphone:{device}"]))
+        self.assertEqual(sorted(name for job in jobs if job["device"] == "ipad" for name in names(job)), audits)
+        self.assertTrue(all(len(names(job)) <= shards.MOST_AUDITS for job in jobs))
+        self.assertEqual([names(job) for job in jobs if job.get("photos")], [[device]])
+        self.assertEqual([names(job) for job in jobs if job["device"] == "iphone" and not job.get("photos")], [[flow]])
+        for asked in ["iphone:FlowTests/testThatIsNotThere", flow, "watch:" + flow]:
+            with self.assertRaises(SystemExit):
+                shards.these(asked)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,6 +28,9 @@ final class AccessibilityAuditTests: XCTestCase {
         let tabs = ["Home", "Week", "Today", "Everyone", "Family", "To do", "Ask", "Settings"], tabCount = 4
         for tab in tabs {
             open(tab, in: app)
+            // Rows still fading in are read half way to their colour.
+            settle(app)
+            Thread.sleep(forTimeInterval: 1)
             let before = findings.count
             defer {
                 if findings.count > before {
@@ -273,7 +276,23 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         clearOfTheFoot(element, in: app)
+        waitUntilStill(element)
         element.tap()
+    }
+
+    /// Waits until a row has stopped moving, for 3 seconds at most. On a slow machine a page can still be sliding in, or a
+    /// list still running on, when XCTest finds the row, and the tap then only stops it: "Recipes", a shop's menu and the
+    /// shopping list's tick all did nothing that way on one iPhone (1 Jan 2027).
+    @MainActor
+    private func waitUntilStill(_ element: XCUIElement) {
+        var last = CGRect.null
+        for _ in 0..<10 {
+            guard element.exists else { return }
+            let frame = element.frame
+            if frame == last { return }
+            last = frame
+            Thread.sleep(forTimeInterval: 0.3)
+        }
     }
 
     @MainActor
@@ -2388,12 +2407,18 @@ final class AccessibilityAuditTests: XCTestCase {
                     if seed.contains("-InglenookMoneyCloses") {
                         XCTAssertTrue(app.buttons["money-cover-unlock"].firstMatch.waitForExistence(timeout: 15), "Nothing covers the statement.")
                         XCTAssertFalse(app.staticTexts["Card statement 1"].exists, "What is under the cover is still there for VoiceOver.")
+                        let amounts = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '£'"))
+                        XCTAssertEqual(amounts.count, 0, "An amount is still there under the cover.")
                     }
                 } else {
                     closeSidebarOverContent(app)
                 }
                 settle(app)
-                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                // The page under the cover is drawn at no opacity, so the audit reads the cover's colours in the place of its
+                // words. Only what the cover itself says is measured.
+                let cover: (String) -> Bool = { $0.hasPrefix("Money is locked") || $0.hasPrefix("Unlock") }
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings,
+                                     only: seed.contains("-InglenookMoneyCloses") ? cover : nil)
                 app.terminate()
             }
         }
@@ -3286,6 +3311,10 @@ final class AccessibilityAuditTests: XCTestCase {
         // Footers, one line and two, 716 points wide with their margins. The words need about 500 and 1,000.
         ("Dates in email, further down", "Nothing is added until you save it.", 28),
         ("Gmail, further down", "Such as Riverside School", 45),
+        // A button that is the whole row, 716 points wide, with its margins. Its two words need about 80.
+        ("Dates in email, further down", "Look again", 50),
+        // A name over its value, a line each, in a row 370 points wide.
+        ("A deleted event, large text", "Calendar, Sam", 94),
         // One line beside a symbol: 558 points wide, 29 of them the symbol's, and the words need the other 529.
         ("Family, no invite", "iCloud needs you to sign in again.", 20),
         // Fields whose label for VoiceOver is longer than the words they show, "Name or code" and "A name or a code".
@@ -3344,7 +3373,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ("What Check prices found", "4535", 16),
         // Each on an iPad, and none of them on an iPhone: ember ink on a card, black on the wash, and muted ink on the page.
         ("A chosen home on a full day, large text", "Clashes with Call the plumber", 40),
-        ("An answer", "You asked: Is there anything to buy", 60),
+        ("An answer", "You asked: Is there anything to buy", 60), ("An answer", "You asked: What's on this week?", 50),
         ("Brain, with a model chosen", "Your key", 40), ("Brain, with AI costs", "Your key", 40),
         ("Brain, on the family's key", "Your key", 40),
         // Two short words in muted ink on a card, in a row 716 points wide.

@@ -243,6 +243,8 @@ private struct DockedBoardScreen: View {
         Button(action: open) {
             Label(isWaiting ? "Open Inglenook, something is waiting" : "Open Inglenook", systemImage: "lock")
                 .font(.title3)
+                // Ink, as the accent on a button's own grey is under 4.5 to 1.
+                .foregroundStyle(Color.primary)
         }
         .buttonStyle(.bordered)
         .controlSize(.large)

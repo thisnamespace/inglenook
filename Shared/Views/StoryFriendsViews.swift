@@ -86,6 +86,8 @@ struct StoryDrawingView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // Nothing to hear until there is a picture to see: VoiceOver stopped on the empty row.
+        .accessibilityHidden(image == nil)
         .task(id: id) {
             let found = await model.storyDrawing(id, longestSide: Int(height * 3))
             guard !Task.isCancelled else { return }

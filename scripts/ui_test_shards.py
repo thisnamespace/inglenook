@@ -4,6 +4,8 @@
   python3 scripts/ui_test_shards.py            each job, how many tests it has, and whether any test is in none
   python3 scripts/ui_test_shards.py matrix audit
                                                the jobs as CI reads them: everything, flows or audit
+  python3 scripts/ui_test_shards.py these "iphone:FlowTests/testA ipad:AccessibilityAuditTests/testB"
+                                               jobs for only these tests, such as the ones that failed
 
 A test added to UITests is in a job from then on, with nothing to change here. The run stops before it starts if a test is in
 no job, or twice in the jobs for one device.
@@ -21,6 +23,8 @@ OWN_JOB = {"BrainFlowTests", "DeviceFlowTests"}
 IPAD_ONLY = f"{AUDIT}/testEveryTabPassesTheAudit"
 # A shard's tests may take this long, in minutes, and its job this long with the simulator's start before them.
 MINUTES, LIMIT = 110, 170
+# The most audits, and the most flows, in a job of chosen ones. On a slow runner 16 audits took all of the 110 minutes (1 Jan 2027).
+MOST_AUDITS, MOST_FLOWS = 14, 40
 
 
 def tests(folder=UI_TESTS):
@@ -77,13 +81,38 @@ def jobs(folder=UI_TESTS):
         "audit": shards({name: cost for name, cost in audits.items() if name != IPAD_ONLY}, 4, "iPhone accessibility audit", "iphone", "iphone-audit")
         + shards(audits, 4, "iPad accessibility audit", "ipad", "ipad"),
         "flows": shards(flows, 3, "iPhone flows", "iphone", "iphone-flows") + [
-            {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45, "tests": only(["BrainFlowTests"])},
+            {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": MINUTES, "limit": LIMIT, "tests": only(["BrainFlowTests"])},
             {"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows", "minutes": 45, "photos": True,
              "tests": only(["DeviceFlowTests"])},
         ],
     }
     check(every, dealt["audit"] + dealt["flows"])
     return dealt
+
+
+def these(asked, folder=UI_TESTS):
+    """Jobs for only the tests asked for, each as "device:Class/test", with few enough in each to finish in its time."""
+    every, wanted = tests(folder), {"iphone": {}, "ipad": {}}
+    for each in asked.split():
+        device, _, name = each.partition(":")
+        if device not in wanted or name not in every:
+            raise SystemExit(f"There is no such test: {each}")
+        wanted[device][name] = every[name]
+    jobs = []
+    for device, costs in wanted.items():
+        photos = {name: cost for name, cost in costs.items() if name.startswith("DeviceFlowTests/")}
+        audits = {name: cost for name, cost in costs.items() if name.startswith(AUDIT + "/")}
+        flows = {name: cost for name, cost in costs.items() if name not in photos and name not in audits}
+        hands = [hand for chosen, most in [(audits, MOST_AUDITS), (flows, MOST_FLOWS)] if chosen
+                 for hand in deal(chosen, -(-len(chosen) // most))]
+        label = {"iphone": "iPhone", "ipad": "iPad"}[device]
+        for n, hand in enumerate(hands, 1):
+            jobs.append({"name": f"{label} chosen tests {n} of {len(hands)}", "device": device, "report": f"{device}-chosen-{n}",
+                         "minutes": MINUTES, "limit": LIMIT, "tests": only(hand)})
+        if photos:
+            jobs.append({"name": f"{label} chosen device flows", "device": device, "report": f"{device}-chosen-device", "minutes": MINUTES,
+                         "limit": LIMIT, "photos": True, "tests": only(sorted(photos))})
+    return jobs
 
 
 def check(every, all_jobs):
@@ -103,6 +132,9 @@ def check(every, all_jobs):
 
 
 def main(arguments):
+    if arguments[:1] == ["these"]:
+        print(json.dumps(these(" ".join(arguments[1:]))))
+        return
     dealt = jobs()
     if arguments[:1] == ["matrix"]:
         choice = arguments[1] if len(arguments) > 1 else "everything"

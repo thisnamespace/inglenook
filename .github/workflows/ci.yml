@@ -21,6 +21,10 @@ on:
         type: choice
         options: [everything, core, build, others, flows, audit]
         default: everything
+      tests:
+        description: Only these UI tests, such as "iphone:FlowTests/testA ipad:AccessibilityAuditTests/testB"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -100,7 +104,14 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           ONLY: ${{ inputs.only }}
+          TESTS: ${{ inputs.tests }}
         run: |
+          # Some tests asked for by name, such as the ones that failed or ran out of time.
+          if [ -n "$TESTS" ]; then
+            jobs="$(python3 scripts/ui_test_shards.py these "$TESTS")"
+            echo "ios_tests=$jobs" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Asked for by hand, and each week, the audit and the flows are dealt out to several jobs, since each takes hours
           # one after another. The script stops here if a test in UITests is in none of them.
           if [ "$EVENT" = workflow_dispatch ] || [ "$EVENT" = schedule ]; then
