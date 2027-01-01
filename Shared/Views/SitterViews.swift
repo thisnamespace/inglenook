@@ -154,7 +154,8 @@ struct SitterOnlyView: View {
             }
             Divider()
             // Ink, as the accent on a button's own grey is under 4.5 to 1.
-            Button { finishing = true } label: { Text("Finished").foregroundStyle(Color.primary) }
+            Button("Finished") { finishing = true }
+                .foregroundStyle(Color.primary)
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .padding(12)
