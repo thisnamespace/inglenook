@@ -37,8 +37,10 @@ public struct ConnectionRun: Sendable, Equatable {
     public static let healthKinds: [ConnectorID] = [.healthSteps, .healthStanding, .healthActivity, .healthWeight, .health]
     /// Those that look near home, or from where this device is.
     public static let placeKinds: [ConnectorID] = [.weather, .travel, .daysOut]
+    /// Public look-ups that need no key and are sent nothing about the family (rule 1).
+    public static let lookUps: [ConnectorID] = [.foodLabels, .bookDetails, .news, .tflStatus]
     /// Every source on the list, in the order it is asked for.
-    public static let offered: [ConnectorID] = [.calendar, .reminders, .photos] + healthKinds + placeKinds + [.capture]
+    public static let offered: [ConnectorID] = [.calendar, .reminders, .photos] + healthKinds + placeKinds + [.capture] + lookUps
     /// The two the one switch is about.
     public static let addsTo: [ConnectorID] = [.calendar, .reminders]
 
@@ -119,6 +121,10 @@ public struct ConnectionRun: Sendable, Equatable {
         case .travel: "When to leave. Apple Maps gets the start and end of each journey."
         case .daysOut: "Apple Maps gets your area to about a kilometre, the places, and the day and time you'd arrive."
         case .capture: "Dates in a letter or photo, read on this device."
+        case .foodLabels: "What is in a product. Open Food Facts gets the barcode you scan."
+        case .bookDetails: "Open Library gets the one book you tap Look up on."
+        case .news: "The BBC's top stories when you ask. Nothing about you is sent."
+        case .tflStatus: "TfL gets the name of a line or bus on your way."
         default: ConnectorManifest.manifest(for: id).reads
         }
     }

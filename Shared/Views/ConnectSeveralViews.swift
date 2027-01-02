@@ -5,18 +5,70 @@ import UIKit
 #endif
 
 // One list of what Inglenook may use, to tick and switch on together (Michael, 30 Dec 2026): the second page of the first
-// run, and "Switch on several" in Connections. Nothing is ticked in advance. iOS's prompts then come one after the other,
+// run, and "Switch on several" in Connections. Nothing is ticked until the person ticks it,
+// one at a time or a group at a time (Pip, 2 Jan 2027). iOS's prompts then come one after the other,
 // and one page says how it went. What is asked and in what order is `ConnectionRun`, in InglenookCore.
 
-/// "Switch on several", from Connections.
+/// One bunch of sources, from Connections: a button for all that can be switched on together, then each by itself.
+struct ConnectionGroupView: View {
+    @Environment(AppModel.self) private var model
+    let group: ConnectionGroup
+
+    var body: some View {
+        let sources = ConnectionsView.listed(by: model).filter { ConnectionGroup($0) == group }
+        let together = model.offeredConnections.filter { ConnectionGroup($0) == group }
+        let count = ConnectionRun.rows(ticked: Set(together))
+        Form {
+            if !together.isEmpty {
+                Section {
+                    NavigationLink { ConnectSeveralView(group: group) } label: {
+                        Text(count == 1 ? "Switch on \(ConnectionRun.named(together).first?.title ?? group.title)" : "Switch on \(count) together")
+                    }
+                    .accessibilityIdentifier("group-together")
+                } footer: {
+                    FooterText("You see what each one is for first, and can leave any out.")
+                }
+                .lookRows()
+            }
+            Section {
+                ForEach(sources, id: \.self) { id in
+                    let manifest = ConnectorManifest.manifest(for: id), kind = ConnectionsView.group(of: manifest)
+                    NavigationLink { ConnectorView(manifest: manifest) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            SettingsRow(manifest.name, value: ConnectionsView.status(for: manifest, model: model),
+                                        systemImage: ConnectionsView.symbol(for: id), tint: kind.tint)
+                            Text(kind.line).font(.footnote).foregroundStyle(Brand.inkMuted)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                    }
+                    .accessibilityIdentifier("connection-\(id.rawValue)")
+                }
+            } header: {
+                SectionHeader("One at a time")
+            } footer: {
+                FooterText("Each has its own page, which says what it reads, where anything goes, and what an AI may see.")
+            }
+            .lookRows()
+        }
+        .pushedTitle(group.title)
+        .lookPage()
+    }
+}
+
+/// "Switch on several", from Connections: every group, or one, whose own button asked for all of it.
 struct ConnectSeveralView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var choice = ConnectionChoice()
     @State private var opened = false
+    /// Nil for all of them.
+    var group: ConnectionGroup?
+
+    private var offered: [ConnectorID] { model.offeredConnections.filter { group == nil || ConnectionGroup($0) == group } }
 
     var body: some View {
-        let offered = model.offeredConnections
+        let offered = offered
         Form {
             if let progress = model.connecting.progress {
                 ConnectProgressSection(progress: progress)
@@ -37,12 +89,14 @@ struct ConnectSeveralView: View {
             }
         }
         .switchOnBar(count: choice.count, identifier: "connect-switch-on") { switchOn() }
-        .pushedTitle("Switch on several")
+        .pushedTitle(group?.title ?? "Switch on several")
         .lookPage()
         .onAppear {
             // How the last one went isn't how this one will.
             guard !opened else { return }
             opened = true
+            // Asked for by its button. Each is still there to take out, and nothing is asked for until Switch on.
+            if group != nil { choice.ticks = Set(offered) }
             #if DEBUG
             if ConnectingSeed.isOn { return }
             #endif
@@ -119,14 +173,30 @@ struct ConnectTickSections: View {
             }
             .lookRows()
         }
-        Section {
-            ForEach(offered.filter { !health.contains($0) || $0 == health.first }, id: \.self) { id in
-                if id == health.first { healthRows(health) } else { row(id) }
+        ForEach(ConnectionGroup.sorted(offered), id: \.group) { group, sources in
+            Section {
+                if ConnectionRun.rows(ticked: Set(sources)) > 1 { wholeGroup(group, sources) }
+                ForEach(sources.filter { !health.contains($0) || $0 == health.first }, id: \.self) { id in
+                    if id == health.first { healthRows(health) } else { row(id) }
+                }
+            } header: {
+                SectionHeader(group.title)
             }
-        } footer: {
-            FooterText("iOS asks about each, one after the other.")
+            .lookRows()
         }
-        .lookRows()
+        Section { FooterText("Where iOS has to ask you too, it does, one after the other.") }
+            .listRowBackground(Color.clear)
+            .lookRows()
+    }
+
+    /// Ticks all of a group, or takes them all out. They are right under it, to see and to change.
+    private func wholeGroup(_ group: ConnectionGroup, _ sources: [ConnectorID]) -> some View {
+        let isAll = choice.ticks.isSuperset(of: sources)
+        return Button(isAll ? "Untick all of these" : "Tick all of these") {
+            if isAll { choice.ticks.subtract(sources) } else { choice.ticks.formUnion(sources) }
+        }
+        .accessibilityLabel("\(isAll ? "Untick" : "Tick") all of \(group.title)")
+        .accessibilityIdentifier("connect-all-\(group.rawValue)")
     }
 
     /// Whether a change waits for a tap is read from what was chosen before, so the line is true (rule 4).

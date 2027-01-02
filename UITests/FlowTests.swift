@@ -829,13 +829,15 @@ final class FlowTests: FlowTestCase {
     func testTheHomeLinkIsHidden() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "connections"])
         XCTAssertTrue(app.navigationBars["Connections"].waitForExistence(timeout: 8), "Connections didn't open.")
+        XCTAssertFalse(text(containing: "Coming later").exists, "Connections lists something that can't be switched on.")
+        reach(app.buttons["connections-homeAndDevices"].firstMatch)
         XCTAssertTrue(find(button(startingWith: "Home Assistant"), swipes: 12))
         XCTAssertFalse(find(button(startingWith: "Your home"), swipes: 12), "The link with the home shows in Connections.")
         // Sharing with the other adult, by its row's own name: Family is a tab as well. It would be at the foot, or on the way back up.
         let sharing = app.buttons["connection-family"].firstMatch
         XCTAssertFalse(sharing.exists || findAbove(sharing, swipes: 12), "A build without families lists Family.")
-        XCTAssertTrue(app.buttons["connection-calendar"].firstMatch.exists, "The rows of Connections have no names to look for.")
-        XCTAssertFalse(text(containing: "Coming later").exists, "Connections lists something that can't be switched on.")
+        XCTAssertTrue(app.buttons["connection-homeAssistant"].firstMatch.exists, "The rows of Connections have no names to look for.")
+        XCTAssertFalse(text(containing: "Coming later").exists, "A group lists something that can't be switched on.")
         openSettings()
         XCTAssertFalse(find(button(startingWith: "Link this phone to your home"), swipes: 12), "The link with the home shows in Settings.")
     }
