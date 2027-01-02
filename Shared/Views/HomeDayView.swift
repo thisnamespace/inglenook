@@ -103,6 +103,7 @@ struct HomeDayView: View {
         .onChange(of: home.deck) { _, deck in last = deck }
         .opensEvents($viewing)
         .navigationDestination(item: $door.page) { $0.destination }
+        .setupGuide($door.guide)
         .stageProblem($problem)
         .saysWhatHappened()
         .saysWhatHomeDid()

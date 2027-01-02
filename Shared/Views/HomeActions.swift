@@ -45,6 +45,8 @@ final class HomeDoor {
     var sheet: HomeSheet?
     /// The page a card opened, over Home with the way back to it.
     var page: HomePage?
+    /// The guide a card opened.
+    var guide: SetupGuide?
     /// What the last tap on Home did, while Undo is offered.
     var done: HomeDone?
     /// The card asked "Why is this here?", and the answer.

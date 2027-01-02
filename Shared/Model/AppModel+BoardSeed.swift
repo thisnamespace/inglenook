@@ -86,6 +86,12 @@ enum BoardSeed {
         if NextWeekSeed.isOn { vault = NextWeekSeed.vault(vault, now: now) }
         if DeletedEventsSeed.isOn { vault = DeletedEventsSeed.vault(vault, now: now) }
         if HomeDaySeed.isOn || HomeDaySeed.hasLearned { vault = HomeDaySeed.vault(vault, now: now) }
+        // "-InglenookSeedNextThing": the house matters most, nothing is set up in it, and Inglenook has been here three days.
+        if ProcessInfo.processInfo.arguments.contains("-InglenookSeedNextThing") {
+            vault.house = .empty
+            vault.homeLayout.togglePick(.house)
+            vault.nextThings.clear(now: now.addingTimeInterval(-3 * 86_400))
+        }
         return vault
     }
 

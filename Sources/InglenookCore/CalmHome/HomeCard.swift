@@ -24,6 +24,8 @@ public enum HomeAside: String, CaseIterable, Sendable, Hashable {
     case dinnerTonight, afterDinner
     case outing, craft, gifts, questions, lookBack, nextWeek, statement
     case hiddenCalendars, extraSupport
+    /// One new thing, when it would be of use (`NextThing`).
+    case nextThing
 
     /// What it is, for What Home shows and for what Inglenook says it learned.
     public var title: String {
@@ -51,6 +53,7 @@ public enum HomeAside: String, CaseIterable, Sendable, Hashable {
         case .statement: "Time to share a statement"
         case .hiddenCalendars: "Hidden calendars"
         case .extraSupport: "Extra support"
+        case .nextThing: "New things to try"
         }
     }
 }

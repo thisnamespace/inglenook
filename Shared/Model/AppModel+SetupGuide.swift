@@ -100,4 +100,33 @@ extension AppModel {
         let made = try sources.addDraftedReminder(ReminderDraft(title: title, due: Calendar.current.startOfDay(for: Date()), repeats: repeats), listID: listID)
         if vault.stars.collects(person) { setStars { $0.setValue(stars, for: made.id) } }
     }
+
+    // MARK: One new thing at a time
+
+    /// Nil where nothing may be offered: on a child's own device, with tips off, or with the card switched off.
+    private func nextThingFacts(now: Date) -> NextThingFacts? {
+        guard state == .unlocked, isGrownUpsDevice, vault.app.showTips, vault.homeLayout.choice(for: .aside(.nextThing)) != .never else { return nil }
+        let places = Set(FeaturePlace.allCases.filter { $0.isOffered(by: self) })
+        return NextThingFacts(vault: vault, places: places, reminders: remindersOn ? reminders : [], bills: dueItems.count,
+                              hasBudget: moneyMonths.map { !$0.budgeted.isEmpty }, events: homeReadsCalendar ? events : nil, now: now, calendar: .current)
+    }
+
+    /// Never at night, while someone is being sat with, or on a day with more in it than can be done.
+    private func isTimeForSomethingNew(now: Date) -> Bool {
+        homeMoment(now: now) != .quiet && SitWithMeSession.shared.phase == .idle && !(extraSupport.has(.roughDay) && !roughDayProposal(now: now).isEmpty)
+    }
+
+    /// What Home offers now, if anything.
+    func nextThing(now: Date) -> NextThing? {
+        guard isTimeForSomethingNew(now: now) else { return nil }
+        return nextThingFacts(now: now).flatMap(vault.nextThings.showing)
+    }
+
+    /// Home has opened: what was left a week goes, and something new may take its place.
+    func settleNextThing(now: Date) {
+        guard isTimeForSomethingNew(now: now), let facts = nextThingFacts(now: now) else { return }
+        var book = vault.nextThings
+        book.settle(facts)
+        if book != vault.nextThings { update { $0.nextThings = book } }
+    }
 }

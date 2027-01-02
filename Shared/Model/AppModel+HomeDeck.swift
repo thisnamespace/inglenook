@@ -224,6 +224,8 @@ extension AppModel {
         if !extraSupport.asked, vault.supportsToOffer.isEmpty {
             cards.append(HomeCard(.aside(.extraSupport), .canWait, reason: "There is one question about extra help."))
         }
+        // Last of all, and never as Home goes quiet or on a day that is hard already.
+        if nextThing(now: now) != nil { cards.append(HomeCard(.aside(.nextThing), .worthKnowing, reason: "It may be of use, from what you have done here.")) }
         return cards
     }
 
@@ -248,6 +250,7 @@ extension AppModel {
     /// Home has just come on screen: what was learned since is taken in now, and never while someone looks at it.
     func homeOpened(now: Date) {
         dropSettledLeftover()
+        settleNextThing(now: now)
         changeHomeHabits { $0.settle(homeLearning, choices: vault.homeLayout, now: now, calendar: .current) }
     }
 

@@ -75,6 +75,7 @@ enum VaultSync {
         .workouts: "Kept on this device",
         .foodLog: "Kept on this device",
         .homeHabits: "What is opened on this device",
+        .nextThings: "What was offered on this device",
         .stepsTogether: "Kept on this device",
         .firsts: "A child's firsts aren't setup, and don't travel this way",
         .stories: "Stories aren't setup, and don't travel this way",

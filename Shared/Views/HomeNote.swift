@@ -137,12 +137,15 @@ enum HomePage: Hashable {
     case visit(Visit.ID), house, aims, packing, sitter, matters
     /// Something that matters most, over Home with the way back to it.
     case place(FeaturePlace)
+    case pastConversations, outside
     case gifts(GiftPerson.ID), questions(QuestionFor), lookBack(FamilyProfile.ID)
 
     @MainActor @ViewBuilder var destination: some View {
         switch self {
         case .visit(let id): VisitReadyView(visitID: id)
         case .matters: WhatMattersView()
+        case .pastConversations: PastConversationsView()
+        case .outside: OutsidePlacesView()
         case .place(let place): place.page
         case .house: HouseView()
         case .aims: AimsView()

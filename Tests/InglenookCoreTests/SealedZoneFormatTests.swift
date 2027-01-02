@@ -132,7 +132,7 @@ import Testing
                                   // Money kept by the month, and what guards it.
                                   "moneyMonths", "statementReminder", "moneyLock", "companyLogos",
                                   // What this person chose for Home and opens on it, and what they have a hand with.
-                                  "homeLayout", "homeHabits", "whatIUse",
+                                  "homeLayout", "homeHabits", "whatIUse", "nextThings",
                                   // Google's sign-in, and which emails were dealt with here.
                                   "mail", "handledMailIDs",
                                   // Who this device's own Email automation is for, and when one last came.

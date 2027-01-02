@@ -1299,6 +1299,7 @@ struct KnowsView: View {
             MovementKnownSection()
             HomeLayoutKnownSection()
             WhatIUseKnownSection()
+            NextThingsKnownSection()
             SetupKnownSection()
             FoodPhotosKnownSection()
             MailKnownSection()
