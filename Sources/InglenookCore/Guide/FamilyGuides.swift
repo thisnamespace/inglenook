@@ -122,13 +122,13 @@ enum MorningGuide {
         var all = [GuideQuestion(.shows, "How much may Inglenook say before you unlock it?", "In notifications, in widgets and through Siri. Anything private stays inside, whatever you pick.", [
             GuideChoice(BriefingLevel.details.rawValue, "What's on, and who it's for", "Such as \u{201C}Sam, swimming, 16:00\u{201D}."),
             GuideChoice(BriefingLevel.summary.rawValue, "Only how many", "Such as \u{201C}3 events and a clash\u{201D}."),
-            GuideChoice(BriefingLevel.off.rawValue, "Nothing", "No briefing and no nudges."),
+            GuideChoice(BriefingLevel.off.rawValue, "Nothing", "No morning message either."),
             .unsure
         ])]
         if level(answers, in: world) != .off {
             all += [
                 GuideQuestion(.up, "When would you like to hear about the day?", "One notification, each morning.", clock([6 * 60, 6 * 60 + 30, 7 * 60, 7 * 60 + 30, 8 * 60, 9 * 60])),
-                GuideQuestion(.nudges, "What else is worth a nudge?", "Tick any. Each comes only when there is something to say.", kind: .many,
+                GuideQuestion(.nudges, "What else would you like to hear about?", "Tick any. They go in that one message, and only time to leave comes by itself.", kind: .many,
                               kinds(in: world).map { GuideChoice($0.rawValue, $0.label) } + [GuideChoice("none", "None of these", isAlone: true)]),
                 GuideQuestion(.tomorrow, "Would a line about tomorrow help, in the evening?", kind: .one, [
                     GuideChoice("yes", "Yes, once each evening"), GuideChoice("no", "No")
@@ -163,12 +163,12 @@ enum MorningGuide {
         var items: [GuideItem] = []
         if level != .off {
             items.append(GuideItem("morning", in: "Mornings", "The day, each morning", value: level.label, time: answers.one(.up).flatMap(Int.init) ?? now.hour * 60 + now.minute, .morning(level)))
-            items += kinds(in: world).filter { answers.has($0.rawValue, for: .nudges) && !world.vault.nudges.isOn($0) }.map { GuideItem("nudge-\($0.rawValue)", in: "Nudges", $0.label, .nudge($0)) }
+            items += kinds(in: world).filter { answers.has($0.rawValue, for: .nudges) && !world.vault.nudges.isOn($0) }.map { GuideItem("nudge-\($0.rawValue)", in: "Mornings", $0.label, .nudge($0)) }
             if answers.has("yes", for: .tomorrow) {
                 items.append(GuideItem("tomorrow", in: "Evenings", "A line about tomorrow", time: world.vault.daysThatMatter.evening.tomorrowAt ?? EveningSettings.usualTomorrow, .tomorrow))
             }
         } else if now.level != .off {
-            items.append(GuideItem("morning", in: "Mornings", "Nothing outside Inglenook", value: "No briefing and no nudges", .morning(.off)))
+            items.append(GuideItem("morning", in: "Mornings", "Nothing outside Inglenook", value: "No morning message", .morning(.off)))
         }
         if let quiet = answers.one(.quiet).flatMap(Int.init) {
             items.append(GuideItem("quiet", in: "Evenings", "Go quiet at", why: "Until 07:00, on this device only.", time: quiet, .quiet))
