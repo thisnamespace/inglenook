@@ -215,7 +215,9 @@ final class AccessibilityAuditTests: XCTestCase {
         let button = app.buttons["home-conversation"].firstMatch
         let bar: XCUIElement
         let box = app.otherElements["ask-box"].firstMatch
-        if button.exists { bar = button } else if box.exists, element.frame.minY < box.frame.minY { bar = box } else if let field { bar = field } else { return false }
+        // A row under the box is let off, however far under it is. What is in the box itself never is.
+        let isInBox = box.exists && box.descendants(matching: .any).matching(NSPredicate(format: "label == %@", element.label)).firstMatch.exists
+        if button.exists { bar = button } else if box.exists, !isInBox { bar = box } else if let field { bar = field } else { return false }
         let area = CGRect(x: window.minX, y: bar.frame.minY - 10, width: window.width, height: window.maxY - bar.frame.minY + 10)
         return area.intersects(element.frame) && element.frame != bar.frame
     }
@@ -3425,6 +3427,8 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Words the audit reads too low a contrast for, whose colours pass. `LookTests` holds each ink to 4.5 to 1 on the page,
     /// the card and the wash it is drawn on, in light and dark.
     private static let inkPasses: [(screen: String, startsWith: String, height: CGFloat)] = [
+        // Black, and tile ink, on the box's own glass: read by eye in the audit's picture on an iPad mini (2 Jan 2027).
+        ("The box with a person in its picture", "There's a person and a page of writing", 50), ("The box with a person in its picture", "Crop", 14),
         // Black on the page, under a disc in the person's pale colour. The 64 points are the disc, a gap and the name, so
         // the audit measures the disc against the page. A name measured by itself still counts.
         ("Family, with some of it in use", "Sam", 60), ("Family, with some of it in use", "Ella", 60), ("Family, with some of it in use", "Percy", 60),
@@ -3571,6 +3575,11 @@ final class AccessibilityAuditTests: XCTestCase {
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
             // testCheckInScreensPassTheAudit.
             // Any bar, since a sheet that covers half the screen has its own and the page behind keeps the first.
+            // The three places an iPad's keyboard has for words it would suggest, with nothing in them. They are iOS's own.
+            if let snapshot, snapshot.elementType == .button, snapshot.label.isEmpty, app.keyboards.firstMatch.exists,
+               snapshot.frame.minY >= app.keyboards.firstMatch.frame.minY - 60 {
+                return true
+            }
             if let element = issue.element, element.elementType == .button,
                app.navigationBars.allElementsBoundByIndex.contains(where: { $0.exists && $0.frame.contains(element.frame) }) {
                 return true

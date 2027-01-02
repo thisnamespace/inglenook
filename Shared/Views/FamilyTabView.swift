@@ -132,34 +132,33 @@ private struct FamilyFaces: View {
                     .accessibilityIdentifier("face-add")
             } else {
                 // Buttons, not links: several links in one row of a list open one another's pages.
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: 18) {
-                        ForEach(people) { person in
-                            Button { open(.person(person.id)) } label: {
-                                face(name(person)) {
-                                    PersonAvatar(person: person.name, slot: EventRowStyle.colourSlot(for: person.name, among: model.vault.people))
-                                }
-                            }
-                            .accessibilityLabel(name(person))
-                            .accessibilityHint("Opens \(person.id == model.vault.profiles.owner ? "your" : "their") page")
-                            .accessibilityIdentifier("face-\(person.name)")
-                        }
-                        Button { open(.addPerson) } label: {
-                            face("Add") {
-                                Image(systemName: "plus")
-                                    .font(.title3)
-                                    .foregroundStyle(Brand.tileInk)
-                                    .frame(width: 44, height: 44)
-                                    .background(Surface.card, in: .circle)
+                // In rows, not a strip that scrolls sideways: once the page had been down and back, a tap on a face in one did
+                // nothing on an iPhone (2 Jan 2027). Nobody is out of sight to the right this way either.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 56, maximum: 72), spacing: 10, alignment: .top)], alignment: .leading, spacing: 14) {
+                    ForEach(people) { person in
+                        Button { open(.person(person.id)) } label: {
+                            face(name(person)) {
+                                PersonAvatar(person: person.name, slot: EventRowStyle.colourSlot(for: person.name, among: model.vault.people))
                             }
                         }
-                        .accessibilityLabel("Add someone")
-                        .accessibilityIdentifier("face-add")
+                        .accessibilityLabel(name(person))
+                        .accessibilityHint("Opens \(person.id == model.vault.profiles.owner ? "your" : "their") page")
+                        .accessibilityIdentifier("face-\(person.name)")
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 4)
+                    Button { open(.addPerson) } label: {
+                        face("Add") {
+                            Image(systemName: "plus")
+                                .font(.title3)
+                                .foregroundStyle(Brand.tileInk)
+                                .frame(width: 44, height: 44)
+                                .background(Surface.card, in: .circle)
+                        }
+                    }
+                    .accessibilityLabel("Add someone")
+                    .accessibilityIdentifier("face-add")
                 }
-                .scrollIndicators(.hidden)
+                .buttonStyle(.plain)
+                .padding(.horizontal, 4)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }

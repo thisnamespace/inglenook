@@ -206,24 +206,28 @@ struct AskFilesTray: View {
                 if model.picturesAreAChilds {
                     // The only thing to do with one that can't go.
                     if let file = desk.files.first(where: { PictureRule.stopWords($0.attachment, isChild: true) != nil }) {
-                        Button(PictureRule.takeItOut) { desk.remove(file.id) }
+                        // The room to tap is in the label: round the button, only the words took a tap.
+                        Button { desk.remove(file.id) } label: {
+                            Text(PictureRule.takeItOut).frame(minHeight: 44).contentShape(Rectangle())
+                        }
                             .font(.footnote)
                             .buttonStyle(.borderless)
-                            .frame(minHeight: 44)
                             .accessibilityIdentifier("ask-take-out")
                     }
                 } else if let file = desk.files.first(where: { !$0.isSent && !$0.attachment.found.isEmpty }), let whole = file.whole {
                     // Crop beside what it is for: one that can't go, or one with a person or a page in it.
-                    Button("Crop", systemImage: "crop") { cropping = Cropping(id: file.id, whole: whole) }
+                    Button { cropping = Cropping(id: file.id, whole: whole) } label: {
+                        Label("Crop", systemImage: "crop").frame(minHeight: 44).contentShape(Rectangle())
+                    }
                         .font(.footnote)
                         .buttonStyle(.borderless)
-                        .frame(minHeight: 44)
                         .accessibilityIdentifier("ask-crop")
                 }
                 if !model.picturesGoToClaude, !model.picturesAreAChilds, !desk.files.isEmpty {
-                    NavigationLink("Choose Claude or add a key") { BrainSettingsView() }
-                        .font(.footnote)
-                        .frame(minHeight: 44)
+                    NavigationLink { BrainSettingsView() } label: {
+                        Text("Choose Claude or add a key").frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .font(.footnote)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
