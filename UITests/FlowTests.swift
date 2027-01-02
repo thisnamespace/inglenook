@@ -344,18 +344,18 @@ final class FlowTests: FlowTestCase {
                            ("Family", ["daysOut", "crafts", "stars", "aims", "storyFriends", "stories", "gifts", "collections", "firsts", "books"])] {
             openFront(tab)
             snap(tab)
-            var before: CGRect?
+            var before: XCUIElement?
             for id in ids {
                 let tile = app.buttons["place-\(id)"].firstMatch
                 let wasThere = tile.exists && tile.isHittable
                 XCTAssertTrue(find(tile), "\(tab) has no \(id).")
-                // Scrolling moves them all, so the order is only read between two that are on screen together.
-                if wasThere, let before {
-                    XCTAssertTrue(tile.frame.minY > before.minY + 1 || tile.frame.minX > before.minX, "\(id) is out of its order.")
-                } else if before != nil {
-                    snap("\(tab), further down")
+                if !wasThere, before != nil { snap("\(tab), further down") }
+                // Finding one can scroll the page, which moves them all, so both are read once it has stopped.
+                if let before, before.exists {
+                    let last = before.frame, this = tile.frame
+                    XCTAssertTrue(this.minY > last.minY + 1 || this.minX > last.minX, "\(id) is out of its order: \(last), then \(this).")
                 }
-                before = tile.frame
+                before = tile
                 // Two across on an iPhone and four on an iPad, never one stretched over the screen.
                 XCTAssertLessThan(tile.frame.width, app.windows.firstMatch.frame.width * 0.55, "\(id) stretches across the screen.")
             }
@@ -424,9 +424,10 @@ final class FlowTests: FlowTestCase {
     func testWhatMattersMostComesFirstOnHome() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookOwner", "Sam", "-InglenookOpenTab", "You"])
         reach(app.buttons["you-matters"].firstMatch)
-        for id in ["recipes", "gifts", "bills"] { reach(app.buttons["matters-\(id)"].firstMatch) }
-        let fourth = app.buttons["matters-money"].firstMatch
-        XCTAssertTrue(find(fourth) || findAbove(fourth))
+        // Down the list: looking back up it can pull the sheet closed.
+        for id in ["recipes", "bills", "gifts"] { reach(app.buttons["matters-\(id)"].firstMatch) }
+        let fourth = app.buttons["matters-collections"].firstMatch
+        XCTAssertTrue(find(fourth), "Collections isn't there to pick.")
         XCTAssertFalse(fourth.isEnabled, "A fourth can be picked.")
         snap("What matters most")
         goBack()

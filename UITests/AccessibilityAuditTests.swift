@@ -2068,49 +2068,73 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// The four places (30 Dec 2026): Calendar's three ways, Family's front and its search, a person's page, a grown-up's
-    /// and yours, Settings and each of its new pages, and You, with something in them and with nothing, at both sizes.
+    // The five tabs and the pages behind them, at both sizes, in four tests so that each is short enough to finish.
+
+    private func opening(page name: String) -> [String] { ["-InglenookOpenSettings", name] }
+    private func opening(tab name: String) -> [String] { ["-InglenookOpenTab", name] }
+    private var largeText: [String] { ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] }
+
+    /// Calendar's three ways, Everyday, Family, Settings and You, with something in them.
     @MainActor
-    func testTheFourPlacesPassTheAudit() throws {
-        func page(_ name: String) -> [String] { ["-InglenookOpenSettings", name] }
-        func tab(_ name: String) -> [String] { ["-InglenookOpenTab", name] }
+    func testTheTabsPassTheAudit() throws {
         let extras = ["-InglenookSeedExtras", "-InglenookSeedFirsts", "-InglenookSeedHouse"], linked = ["-InglenookHomeLink", "YES", "-InglenookSeedHomeLink"]
         try auditSeeded([
-            ("Calendar, a week", tab("Calendar"), true),
-            ("Calendar, a day", tab("Day"), true),
-            ("Calendar, everyone", tab("Everyone"), true),
-            ("Everyday", extras + tab("Everyday"), true),
-            ("Family", extras + tab("Family"), true),
-            ("Food tracking", page("foodtracking"), true),
-            ("What matters most", page("matters"), true),
-            ("Tidy up", page("tidyup"), true),
-            ("A child's page", extras + page("person"), true),
-            ("Settings", tab("Settings"), true),
-            ("Settings, with a home linked", linked + tab("Settings"), true),
-            ("Screens", page("screens"), true),
-            ("Privacy", page("privacy"), true),
-            ("Help", page("help"), true),
-            ("You", tab("You"), false),
-            ("Your health", page("yourhealth"), true),
-            ("Lock", page("device"), true)
+            ("Calendar, a week", opening(tab: "Calendar"), true),
+            ("Calendar, a day", opening(tab: "Day"), true),
+            ("Calendar, everyone", opening(tab: "Everyone"), true),
+            ("Everyday", extras + opening(tab: "Everyday"), true),
+            ("Family", extras + opening(tab: "Family"), true),
+            ("Settings", opening(tab: "Settings"), true),
+            ("Settings, with a home linked", linked + opening(tab: "Settings"), true),
+            ("You", opening(tab: "You"), false)
         ])
-        // With nobody and nothing in them yet, and the search with words that find something and words that don't.
+    }
+
+    /// The pages the tabs lead to: a feature's, a person's, yours and the household's.
+    @MainActor
+    func testThePagesBehindTheTabsPassTheAudit() throws {
+        let extras = ["-InglenookSeedExtras", "-InglenookSeedFirsts", "-InglenookSeedHouse"]
+        try auditSeeded([
+            ("Food tracking", opening(page: "foodtracking"), true),
+            ("What matters most", opening(page: "matters"), true),
+            ("Tidy up", opening(page: "tidyup"), true),
+            ("A child's page", extras + opening(page: "person"), true),
+            ("Screens", opening(page: "screens"), true),
+            ("Privacy", opening(page: "privacy"), true),
+            ("Help", opening(page: "help"), true),
+            ("Your health", opening(page: "yourhealth"), true),
+            ("Lock", opening(page: "device"), true)
+        ])
+    }
+
+    /// The tabs with nobody and nothing in them yet.
+    @MainActor
+    func testTheTabsWithNothingYetPassTheAudit() throws {
         var findings: [String] = []
         for large in [false, true] {
-            let suffix = large ? ", large text" : "", size = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [String]()
-            for (name, arguments) in [("Calendar", tab("Calendar")), ("Everyone", tab("Everyone")), ("Everyday", tab("Everyday")), ("Family", tab("Family")), ("Food tracking", page("foodtracking")),
-                                      ("Tidy up", page("tidyup")), ("You", tab("You"))] {
-                let empty = XCUIApplication()
-                empty.launchArguments = ["-InglenookUITestMode"] + arguments + size
-                empty.launch()
-                settle(empty)
-                closeSidebarOverContent(empty)
-                try auditAtLargeText(empty, name + ", nothing yet" + suffix, into: &findings)
-                empty.terminate()
+            for (name, arguments) in [("Calendar", opening(tab: "Calendar")), ("Everyone", opening(tab: "Everyone")), ("Everyday", opening(tab: "Everyday")),
+                                      ("Family", opening(tab: "Family")), ("Food tracking", opening(page: "foodtracking")),
+                                      ("Tidy up", opening(page: "tidyup")), ("You", opening(tab: "You"))] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode"] + arguments + (large ? largeText : [])
+                app.launch()
+                settle(app)
+                closeSidebarOverContent(app)
+                try auditAtLargeText(app, name + ", nothing yet" + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
             }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The search in Family and in Settings, with words that find something and words that don't.
+    @MainActor
+    func testTheSearchesPassTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
             for (words, found, place) in [("quiet", "Notifications", "Family"), ("xylophone", "Nothing by that name", "Family"), ("quiet", "Notifications", "Settings")] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + tab(place) + size
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + opening(tab: place) + (large ? largeText : [])
                 app.launch()
                 settle(app)
                 closeSidebarOverContent(app)
@@ -2121,7 +2145,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", found)).firstMatch
                 XCTAssertTrue(row.waitForExistence(timeout: 5), "Looking for \(words) doesn't say \(found).")
                 settle(app)
-                try auditAtLargeText(app, "Looking for \(words) in \(place)" + suffix, into: &findings)
+                try auditAtLargeText(app, "Looking for \(words) in \(place)" + (large ? ", large text" : ""), into: &findings)
                 app.terminate()
             }
         }

@@ -159,26 +159,26 @@ extension FlowTests {
         goBack()
         XCTAssertTrue(app.buttons["place-toDo"].firstMatch.waitForExistence(timeout: 5), "Back doesn't lead to Everyday.")
         XCTAssertFalse(bar.exists, "The shopping list opened twice.")
-        let family = app.navigationBars["Everyday"].firstMatch
+        let everyday = app.navigationBars["Everyday"].firstMatch
         Thread.sleep(forTimeInterval: 1)
-        let familyHeight = family.frame.height
+        let everydayHeight = everyday.frame.height
         open("Shopping list")
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(bar.frame.height, height, accuracy: 1, "Its title isn't the size it is when opened by hand.")
-        // A small title's bar is about 54 points.
-        XCTAssertGreaterThan(height, 80, "Its title is small.")
-        // Family's own bar is one height, whatever it was left for.
+        // A pushed page's title sits in the bar, about 54 points high, with no gap under it.
+        XCTAssertLessThan(height, 80, "Its title leaves a gap at the top.")
+        // Everyday's own bar is one height, whatever it was left for.
         goBack()
         for place in ["money", "meals"] {
-            let row = app.buttons["family-\(place)"].firstMatch
-            XCTAssertTrue(find(row), "Family has no \(place).")
+            let row = app.buttons["place-\(place)"].firstMatch
+            XCTAssertTrue(find(row), "Everyday has no \(place).")
             row.tap()
-            XCTAssertTrue(family.waitForNonExistence(timeout: 5), "\(place) didn't open.")
+            XCTAssertTrue(everyday.waitForNonExistence(timeout: 5), "\(place) didn't open.")
             goBack()
-            XCTAssertTrue(family.waitForExistence(timeout: 5), "Back from \(place) doesn't lead to Family.")
+            XCTAssertTrue(everyday.waitForExistence(timeout: 5), "Back from \(place) doesn't lead to Everyday.")
             Thread.sleep(forTimeInterval: 1)
-            XCTAssertEqual(family.frame.height, familyHeight, accuracy: 1, "Family's bar changed height after \(place).")
+            XCTAssertEqual(everyday.frame.height, everydayHeight, accuracy: 1, "Everyday's bar changed height after \(place).")
         }
         openTab("Home")
         XCTAssertTrue(homeHeadline.waitForExistence(timeout: 5), "Home isn't on the day.")
