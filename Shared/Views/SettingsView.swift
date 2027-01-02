@@ -12,24 +12,16 @@ import UIKit
 struct ConnectionsView: View {
     @Environment(AppModel.self) private var model
 
-    private enum Kind: CaseIterable {
+    /// Where a source is, which its row says under its name.
+    enum Kind {
         case apple, own, beyond, later
 
-        var title: String {
+        var line: String {
             switch self {
-            case .apple: "Apple apps on this device"
-            case .own: "Inglenook's own"
+            case .apple: "On this device"
+            case .own: "Kept in Inglenook"
             case .beyond: "Beyond this device"
             case .later: "Coming later"
-            }
-        }
-
-        var footer: String {
-            switch self {
-            case .apple: "Read on this device, through iOS."
-            case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches only the places its screen names, and sends only what it says."
-            case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
 
@@ -53,36 +45,30 @@ struct ConnectionsView: View {
                     }
                     .accessibilityIdentifier("connect-several")
                 } footer: {
-                    FooterText("iOS asks about each, one after the other.")
+                    FooterText("Everything that can be, on one list. Tick a whole group, or only what you want.")
                 }
                 .lookRows()
             }
-            ForEach(Kind.allCases, id: \.self) { group in
-                // The links with the home and the other adult aren't named at all while this build hides them.
-                // Nor is Company logos where the app came with them, unless it was switched on before.
-                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && Self.isListed($0.id, model: model) }
-                if !sources.isEmpty {
-                    Section {
-                        ForEach(sources) { manifest in
-                            NavigationLink {
-                                ConnectorView(manifest: manifest)
-                            } label: {
-                                SettingsRow(manifest.name, value: status(for: manifest),
-                                            systemImage: Self.symbol(for: manifest.id), tint: group.tint)
-                            }
-                            .accessibilityIdentifier("connection-\(manifest.id.rawValue)")
+            Section {
+                ForEach(ConnectionGroup.sorted(Self.listed(by: model)), id: \.group) { group, sources in
+                    NavigationLink { ConnectionGroupView(group: group) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ValueRow(group.title, value: ConnectionGroup.standing(on: sources.filter { Self.isOn($0, model: model) }.count, of: sources.count))
+                            Text(group.line).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
-                    } header: {
-                        SectionHeader(group.title)
-                    } footer: {
-                        FooterText(group.footer)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
                     }
-                    .lookRows()
+                    .accessibilityIdentifier("connections-\(group.rawValue)")
                 }
+            } footer: {
+                FooterText("Open one to switch several on together, or to choose each by itself.")
             }
+            .lookRows()
             Section { HowThisWorksLink(paragraphs: Self.facts) }.lookRows()
         }
         .pushedTitle("Connections")
+        .environment(\.isOnSettingsPage, true)
         .lookPage()
     }
 
@@ -94,7 +80,7 @@ struct ConnectionsView: View {
     ]
 
     /// Off, Read, or Read and write. A planned source says nothing: its section does.
-    private func status(for manifest: ConnectorManifest) -> String? {
+    static func status(for manifest: ConnectorManifest, model: AppModel) -> String? {
         if !manifest.isSwitchable { return nil }
         // Without the key it needs it is off, however its switch was left.
         if [.webSearch, .newStickers].contains(manifest.id) { return model.vault.isOn(manifest.id) ? "On" : "Off" }
@@ -108,6 +94,14 @@ struct ConnectionsView: View {
         // Not set up in this build, or signed out by Google.
         if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
+    }
+
+    /// Every source with a row, in the order of the manifest.
+    static func listed(by model: AppModel) -> [ConnectorID] { ConnectorManifest.all.map(\.id).filter { isListed($0, model: model) } }
+
+    /// On, by the same word its row has.
+    static func isOn(_ id: ConnectorID, model: AppModel) -> Bool {
+        status(for: ConnectorManifest.manifest(for: id), model: model).map { $0 != "Off" } ?? false && model.vault.isOn(id)
     }
 
     /// Whether a source has a row here, and in Family's search. One this build doesn't have isn't named at all.
@@ -133,7 +127,7 @@ struct ConnectionsView: View {
         }
     }
 
-    private static func group(of manifest: ConnectorManifest) -> Kind {
+    static func group(of manifest: ConnectorManifest) -> Kind {
         // Listed only where it can be linked, so never as coming later.
         if [.homeLink, .homeControl, .homeAbilities].contains(manifest.id) { return .beyond }
         if manifest.id == .family { return .beyond }
@@ -152,7 +146,7 @@ struct ConnectionsView: View {
         }
     }
 
-    private static func symbol(for id: ConnectorID) -> String {
+    static func symbol(for id: ConnectorID) -> String {
         switch id {
         case .calendar: "calendar"
         case .reminders: "checklist"
@@ -374,6 +368,7 @@ struct BrainSettingsView: View {
             AIMoreSections()
         }
         .pushedTitle("AI")
+        .environment(\.isOnSettingsPage, true)
         .onChange(of: brain.kind) { _, _ in
             checkResult = nil
             offered = []
@@ -936,6 +931,7 @@ struct ConnectorView: View {
 
         }
         .pushedTitle(title ?? manifest.name)
+        .environment(\.isOnSettingsPage, true)
         .lookPage()
     }
 

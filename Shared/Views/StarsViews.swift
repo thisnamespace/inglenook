@@ -286,7 +286,7 @@ struct ChildChoresView: View {
             ChildStickersSection(person: person)
             Section {
                 if !model.remindersOn {
-                    NoticeRow("Turn on Reminders in Settings, Connections to see chores here.")
+                    NoticeRow("Turn on Reminders in Settings, Connections to see chores here.", showsWay: false)
                     SourceSettingsLink(id: .reminders) { Text("Open Reminders") }
                 } else if model.systemRefusesReminders {
                     SystemRefusedRows(id: .reminders, chooseAgain: false)

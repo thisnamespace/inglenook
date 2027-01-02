@@ -236,7 +236,7 @@ struct WishView: View {
                 .accessibilityIdentifier("wish-words")
                 .disabled(looking)
             if let problem = model.webSearchProblem, !looking {
-                NoticeRow(problem, kind: .warning)
+                NoticeRow(problem, kind: .warning, showsWay: WayThere.named(in: problem) != .source(.webSearch))
                 SourceSettingsLink(id: .webSearch) { Text("Open Web search") }
             } else {
                 Button(model.dealSearcher.map { "Look with \($0)" } ?? "Look", systemImage: "magnifyingglass") { Task { await start() } }

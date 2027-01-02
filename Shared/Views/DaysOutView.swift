@@ -43,8 +43,13 @@ struct DaysOutView: View {
 
     /// The next Saturday, or today when it is a Saturday morning.
     static func nextDay(now: Date = Date()) -> Date {
-        let calendar = Calendar.current, today = calendar.startOfDay(for: now)
-        for offset in 0..<7 {
+        let calendar = Calendar.current
+        #if DEBUG
+        // Today is full of the seed's own events.
+        let now = DayOutSeed.isOn ? calendar.date(byAdding: .day, value: 1, to: now) ?? now : now
+        #endif
+        let today = calendar.startOfDay(for: now)
+        for offset in 0...7 {
             guard let next = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
             if calendar.component(.weekday, from: next) == 7, offset > 0 || calendar.component(.hour, from: now) < 10 { return next }
         }

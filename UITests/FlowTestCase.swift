@@ -543,10 +543,13 @@ class FlowTestCase: XCTestCase {
         reach(button(startingWith: row), file: file, line: line)
     }
 
-    /// Opens a source's screen in Settings, Connections.
+    /// Opens a source's screen in Settings, Connections, from the group it is in.
     @MainActor
     func openConnection(_ source: String) {
         openSettings("connections")
+        let groups = ["Calendars": "days", "Reminders": "days", "Photos": "photosAndPost", "Shortcuts": "handingOver", "Memory": "questions"]
+        guard let group = groups[source] else { return XCTFail("Say which group \(source) is in.") }
+        reach(app.buttons["connections-\(group)"].firstMatch)
         reach(button(startingWith: source))
     }
 

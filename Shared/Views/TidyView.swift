@@ -35,7 +35,7 @@ struct TidyView: View {
         Form {
             if !model.sources.calendarAllowed && !model.sources.remindersAllowed {
                 EmptyState(title: "Nothing to look through", systemImage: "calendar",
-                           message: "Turn on Calendars or Reminders in Settings, Connections, and allow full access when iOS asks.")
+                           message: "Turn on Calendars or Reminders in Settings, Connections, and allow full access when iOS asks.", showsWay: false)
                 SourceSettingsLink(id: .calendar) { Text("Open Calendars") }
                 SourceSettingsLink(id: .reminders) { Text("Open Reminders") }
             } else if let findings, let library {
