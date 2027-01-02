@@ -105,6 +105,19 @@ public struct NameMask: Sendable, Equatable {
         turns.map { ConversationTurn(role: $0.role, text: masking($0.text), typed: $0.typed) }
     }
 
+    /// Each name that is swapped in some text, as it is written there, with its label.
+    public func written(in text: String) -> [(name: String, label: String)] {
+        var found: [(name: String, label: String)] = [], left = text
+        for one in (pairs + aliases).sorted(by: { $0.name.count > $1.name.count }) {
+            guard let range = left.range(of: one.name, options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
+            let without = replace(in: left, from: [one.name], to: [" "], capitalOnly: true)
+            guard without != left else { continue }
+            found.append((String(left[range]), one.label))
+            left = without
+        }
+        return found
+    }
+
     /// The labels this puts in some words, because the names they stand for are there.
     public func labels(putIn texts: [String]) -> Set<String> {
         Set((pairs + aliases).filter { one in

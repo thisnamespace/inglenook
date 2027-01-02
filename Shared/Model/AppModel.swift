@@ -134,6 +134,8 @@ final class AppModel {
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
         var removed: [ShieldDetail] = []
+        /// What was taken out of the question that an adult may send after all, one at a time. In memory only.
+        var held: [HeldDetail] = []
         /// What it cost on the user's own key, for its badge and the conversation's limit (`CostBook`).
         var spent = CostSum()
         /// What the answer used and the model that wrote it, on the user's own key. In memory only.
@@ -344,6 +346,8 @@ final class AppModel {
     private(set) var consentRequest: ConsentRequest?
     private(set) var standInRequest: StandInRequest?
     /// The last words the person read and sent that way, and to whom, so the same ones aren't asked about twice. Gone on a lock.
+    /// The one detail an adult tapped to send with a question, while that question is asked. Never kept.
+    @ObservationIgnored private var letGo: (turn: Exchange.ID, detail: HeldDetail)?
     @ObservationIgnored private var standInSent: (words: String, to: BrainKind)?
     /// The sheet for these has come up.
     @ObservationIgnored var standInSeen: UUID?
@@ -1690,19 +1694,28 @@ final class AppModel {
         guard try captureShare(for: text, brain: settings).get() == shown else { throw CaptureBrain.Refusal.changed }
         awayWork.maySpend(away, AwaySpending(settings, for: .capture, guess: guess))
         let now = Date()
-        let reply: String
+        // A reply that can't be read isn't a letter with nothing in it: it is asked for once more, with what was wrong.
+        for again in [nil, CaptureBrain.slip] {
+            let reply = share.restored(try await captureReply(share, settings: settings, now: now, again: again))
+            guard let found = CaptureBrain.found(in: reply) else { continue }
+            return CaptureBrain.drafts(from: found, people: people, now: now, calendar: .current, readBy: settings.kind.name)
+        }
+        throw BrainError.unreadableResponse("what came back couldn't be read, twice. Try again, or ask another AI.")
+    }
+
+    private func captureReply(_ share: CaptureBrain.Share, settings: BrainSettings, now: Date, again: String?) async throws -> String {
         if settings.kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             let system = CaptureBrain.system(people: share.people, now: now, timeZone: .current)
-            let user = CaptureBrain.user(share.text)
+            let user = AskAgain.words(CaptureBrain.user(share.text), again)
             try checkConsentStillCovers(settings)
-            reply = try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: BrainFeature.capture.purpose,
+            return try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: BrainFeature.capture.purpose,
                                                   sources: share.sources, bytesSent: (system + user).utf8.count, removed: share.removed)) {
                 try await PrivateCloudBrain.respond(system: system, user: user)
             }
         } else {
             let request = try CaptureBrain.request(share, settings: settings, apiKey: vault.brainKey(for: settings.kind),
-                                                   now: now, timeZone: .current)
+                                                   now: now, timeZone: .current, again: again)
             try checkConsentStillCovers(settings)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: BrainFeature.capture.purpose,
@@ -1710,9 +1723,8 @@ final class AppModel {
                                                      removed: share.removed)) {
                 try await counted(request, networkGuard: networkGuard, for: .capture)
             }
-            reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
+            return try BrainRequest.text(from: sent.data, kind: settings.kind)
         }
-        return CaptureBrain.parse(share.restored(reply), people: people, now: now, calendar: .current, readBy: settings.kind.name)
     }
 
     // MARK: Reminders and chores by hand, with no brain
@@ -2360,7 +2372,7 @@ final class AppModel {
     ///   - again: for a question asked again, what it was about the first time, whatever the chip says now.
     func say(_ question: String, from way: ThreadWay = .sameConversation, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true, keeping: Bool = false, pastedHere: Bool = false,
-             files: [AskAttachment] = [], about again: AskSubject? = nil) async {
+             files: [AskAttachment] = [], about again: AskSubject? = nil, sending detail: HeldDetail? = nil) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         // A question that waited for a yes is passed over by the next thing said.
@@ -2383,7 +2395,7 @@ final class AppModel {
         // Something attached: it goes to Claude's everyday lane, and no reader below takes the words (`AppModel+AskFiles.swift`).
         // Those above do, as what they take was said to Inglenook: "yes, carry on", or "end the private chat".
         if !attached.isEmpty, feature == .ask {
-            return await askWithFiles(text, files: attached, using: brain, from: way, spoken: spoken, handedOver: handedOver)
+            return await askWithFiles(text, files: attached, using: brain, from: way, spoken: spoken, handedOver: handedOver, sending: detail)
         }
         let chip = askSubject
         startThread(from: way, question: text, feature: feature, handedOver: handedOver)
@@ -2396,6 +2408,8 @@ final class AppModel {
         let shown = ShownAsk.short(text)
         let exchange = Exchange(question: shown, feature: feature, handedOver: handedOver, brain: settings, instruction: shown == text ? nil : text)
         exchanges.append(exchange)
+        startLetting(detail, with: exchange.id)
+        defer { stopLetting(exchange.id) }
         if exchanges.count == 1 { offerToGoBack(after: exchange.id, spoken: spoken) }
         doing(.thinking)
         let slow = spoken ? sayIfSlow(exchange.id) : nil
@@ -2611,6 +2625,12 @@ final class AppModel {
                 keepStopped(exchanges[index].id, question: asked, brain: settings.kind, sawHealth: aboutHealth, staysHere: aboutBooks || about?.hereOnly == true)
                 return
             }
+            // On a child's phone a check that can't finish sends nothing, and the phone's own AI answers.
+            if isAChildsPhone, feature == .ask, brain == nil, about == nil, let stop = error as? CloudShieldStop, stop != .securityCode,
+               let here = alternatives(after: error, tried: settings).first(where: { $0.kind == .onDevice }) {
+                exchanges.remove(at: index)
+                return await say(text, feature: feature, using: here, spoken: spoken, handedOver: handedOver)
+            }
             // The model that was asked last, where one was chosen.
             let tried = exchanges[index].brain ?? settings
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: tried)
@@ -2748,6 +2768,10 @@ final class AppModel {
         conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy, sawHealth: sawHealth,
                             typed: turn.map { !$0.handedOver && $0.instruction == nil } ?? false)
     }
+
+    /// A detail let go belongs to the one question.
+    func startLetting(_ detail: HeldDetail?, with turn: Exchange.ID) { if let detail { letGo = (turn, detail) } }
+    func stopLetting(_ turn: Exchange.ID) { if letGo?.turn == turn { letGo = nil } }
 
     /// Changes one turn of the conversation, for a file that isn't this one.
     func editExchange(_ id: Exchange.ID, _ change: (inout Exchange) -> Void) {
@@ -3330,7 +3354,7 @@ final class AppModel {
         if let shield = vault.cloudShield(for: kind) {
             if ownThreadSawOthers == nil, skill == nil { doing(.checkingWords) }
             // Only where there is a screen to read the cleaned words on.
-            let shield = origin == nil ? shield : shield.withStandIn
+            let shield = origin == nil ? shield : askShield(shield, for: turn)
             let toClean = CloudWords(question: question, items: visible, history: history, questionTyped: typed && skill == nil)
             if isEveryday {
                 // An ordinary one passes plain code and goes, for every AI as for Claude (`EverydayRisk`).
@@ -3383,10 +3407,12 @@ final class AppModel {
         var sentHistory = words.history
         let saidJustBefore = isEveryday && !kind.runsOnAppleModels && sentHistory.last?.role == .user ? sentHistory.removeLast().text : nil
         // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
-        let user = [saidJustBefore, mask?.masking(asked) ?? asked, about?.note, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
+        // The shield has put the labels in already. A second look would take out again the one name an adult let go.
+        let user = [saidJustBefore, lets(turn) ? asked : mask?.masking(asked) ?? asked, about?.note, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
 
         var result = AskResult(reply: "")
         result.removed = shielded?.removed ?? []
+        if typed, isTurn, turn != nil { result.held = heldBack(shielded) }
         var reply: BrainReply
         // The provider stopped the answer for want of room: it says so (`CutOffReply`).
         var cutOff = false
@@ -3713,7 +3739,8 @@ final class AppModel {
     /// Where Apple's model couldn't finish its check, the person reads the cleaned words and taps Send, each time. Throws
     /// if they don't, and nothing goes. Nothing happens for words Apple's model did check.
     func showStandIn(_ clean: CloudShielded, from origin: ConsentOrigin, to settings: BrainSettings) async throws {
-        guard clean.usedStandIn else { return }
+        // Their own words go, and what was taken out is said under the answer. Anyone else's are read first (rule 8).
+        guard clean.needsReading || (clean.usedStandIn && !vault.isAnAdultsPhone) else { return }
         let words = clean.words.toRead, mark = openMark
         if let standInSent, standInSent.words == words, standInSent.to == settings.kind { return }
         answerStandIn(false)
@@ -3737,6 +3764,31 @@ final class AppModel {
         standInSent = (words, settings.kind)
         try await Task.sleep(for: .milliseconds(450))
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+    }
+
+    /// A known child's phone. Inglenook's own check never takes the place of Apple's there: nothing goes, and Apple's
+    /// on-device AI answers (rule 8).
+    var isAChildsPhone: Bool { vault.profiles.ownerProfile?.mayBeChild == true }
+
+    /// The shield for a question in Ask: Inglenook's own check where Apple's can't finish, and the one detail an adult
+    /// let go with this question.
+    func askShield(_ shield: CloudShield, for turn: Exchange.ID?) -> CloudShield {
+        guard !isAChildsPhone else { return shield }
+        var shield = shield.withStandIn
+        if lets(turn) { shield.letting = letGo?.detail }
+        return shield
+    }
+
+    /// Whether an adult let a detail go with this question.
+    func lets(_ turn: Exchange.ID?) -> Bool { turn != nil && letGo?.turn == turn && vault.isAnAdultsPhone }
+
+    /// What an adult may send after all. A child is offered nothing.
+    func heldBack(_ clean: CloudShielded?) -> [HeldDetail] { vault.isAnAdultsPhone ? clean?.held ?? [] : [] }
+
+    /// The same question to the same AI, with the one detail the person tapped. For that question only.
+    func askAgain(_ exchange: Exchange, sending detail: HeldDetail) async {
+        guard vault.isAnAdultsPhone, let brain = exchange.brain, let files = filesToAskAgain(exchange, of: brain) else { return }
+        await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: brain, files: files, about: exchange.subject, sending: detail)
     }
 
     /// The answer on that sheet. Closing it any other way is No.

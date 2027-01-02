@@ -196,7 +196,7 @@ struct BrainDumpSheet: View {
         guard let prompt = DayShaping.brainDump(words) else { return }
         let send: () -> Void = {
             tasks = []
-            ask.start(prompt, for: .breakDown, model: model)
+            ask.start(prompt, for: .breakDown, typed: true, model: model)
         }
         if let card = DistressCardRequest.holding(words, send: send) { talk.distressCard = card } else { send() }
     }

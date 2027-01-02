@@ -266,6 +266,8 @@ extension BrainRouting {
             return "Ollama has no address. Add it in Settings, AI."
         case BrainError.onDeviceHasNoRequest, BrainError.privateCloudHasNoRequest:
             return "\(name) couldn't be asked."
+        case BrainError.declined:
+            return "\(name) chose not to answer that one. Put it another way, or ask another AI."
         case BrainError.unreadableResponse(let detail):
             return "\(name) couldn't answer: \(detail)"
         case BrainError.provider(let status, _):

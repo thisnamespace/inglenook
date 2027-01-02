@@ -80,7 +80,7 @@ import Testing
     }
 
     @Test(arguments: [("What's the weather at 14 Larch Grove today?", ShieldDetail.address), ("opening times for Hillside Primary", .school),
-                      ("how much is it for Isla", .name), ("Calpol for Isla", .name)])
+                      ("how much is it for Isla", .name)])
     func heldBackWithTheReason(query: String, detail: ShieldDetail) async {
         guard case .blocked(let block) = await Self.clean(query), case .subjectHeldBack(let found) = block.reason else {
             Issue.record("sent: \(query)")
@@ -90,6 +90,15 @@ import Testing
         // No way to send it anyway, and it says what to do.
         #expect(block.fallback == nil)
         #expect(block.spoken.contains("I don't send") && block.spoken.hasSuffix("Say it another way and I'll look. Nothing was sent."))
+    }
+
+    /// The medicine is the subject, and it goes without who it is for.
+    @Test func aMedicineGoesWithoutTheName() async {
+        guard case .ready(let search) = await Self.clean("Calpol for Isla") else {
+            Issue.record("held back")
+            return
+        }
+        #expect(search.text.contains("Calpol") && !search.text.contains("Isla"))
     }
 
     /// The on-device model can take a town for a name. The rest isn't sent, and neither is the town.

@@ -114,6 +114,8 @@ public enum BrainError: Error, Equatable, Sendable {
     case privateCloudHasNoRequest
     case unreadableResponse(String)
     case provider(status: Int, message: String)
+    /// The AI read it and chose not to answer. Not a fault, and asking the same again won't help.
+    case declined
 }
 
 /// Builds the HTTP request for a cloud brain. Pure, so tests can check exactly what would be sent.
@@ -191,14 +193,16 @@ public enum BrainRequest {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
-        request.timeoutInterval = 60
+        // How long to wait with nothing coming. An answer that isn't streamed says nothing until it is whole, and the newer
+        // models think first.
+        request.timeoutInterval = streaming ? 90 : 180
         return request
     }
 
     /// The most Claude may write in one answer. 2,048 cut long answers off part-way, losing the
-    /// changes at the end of them; this leaves room for a week's worth, and a cut-off answer still
-    /// says so (`wasCutOff`).
-    public static let claudeMaxTokens = 8192
+    /// changes at the end of them. The newer models' thinking counts towards it too and can't be switched off, so this leaves
+    /// room for both, and a cut-off answer still says so (`wasCutOff`). Only what is written is paid for.
+    public static let claudeMaxTokens = 16_000
 
     /// True when the provider stopped the answer because it ran out of room, not because it had
     /// finished: Claude's `max_tokens`, ChatGPT's and Ollama's `length`, Gemini's `MAX_TOKENS`.
@@ -221,11 +225,38 @@ public enum BrainRequest {
         }
     }
 
+    public static func wasDeclined(_ data: Data, kind: BrainKind) -> Bool {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any]).map { declined($0, kind: kind) } ?? false
+    }
+
+    /// True when the company's AI said no: an answer with no words in it, or only the start of some, which used to be
+    /// called unreadable.
+    static func declined(_ json: [String: Any], kind: BrainKind) -> Bool {
+        switch kind {
+        case .onDevice, .privateCloud, .ollama:
+            return false
+        case .claude:
+            return json["stop_reason"] as? String == "refusal"
+        case .openAI:
+            let choice = (json["choices"] as? [[String: Any]])?.first
+            let refusal = (choice?["message"] as? [String: Any])?["refusal"] as? String
+            if choice?["finish_reason"] as? String == "content_filter" || refusal?.isEmpty == false { return true }
+            // The other way ChatGPT answers, for a web search: a message that is only a refusal.
+            let parts = (json["output"] as? [[String: Any]] ?? []).flatMap { $0["content"] as? [[String: Any]] ?? [] }
+            return parts.contains { $0["type"] as? String == "refusal" } && !parts.contains { $0["type"] as? String == "output_text" }
+        case .gemini:
+            if (json["promptFeedback"] as? [String: Any])?["blockReason"] != nil { return true }
+            let reason = (json["candidates"] as? [[String: Any]])?.first?["finishReason"] as? String
+            return ["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"].contains(reason ?? "")
+        }
+    }
+
     /// Pulls the reply text out of each provider's response.
     public static func text(from data: Data, kind: BrainKind) throws -> String {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw BrainError.unreadableResponse("not JSON")
         }
+        if declined(json, kind: kind) { throw BrainError.declined }
         let text: String?
         switch kind {
         case .onDevice, .privateCloud:

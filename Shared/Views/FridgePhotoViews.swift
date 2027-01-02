@@ -80,7 +80,7 @@ private struct FridgePhotoSheet: View {
                 pictures
                 if model.fridgePhotosOn {
                     ForEach(session.pictures) { picture in
-                        FridgeAskSection(picture: picture, number: number(of: picture), ask: { sending = FridgePictureRef(id: picture.id) },
+                        FridgeAskSection(picture: picture, number: number(of: picture), needUsing: needUsing, ask: { sending = FridgePictureRef(id: picture.id) },
                                          crop: { cropping = FridgePictureRef(id: picture.id) })
                     }
                 }

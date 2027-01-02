@@ -123,8 +123,10 @@ extension AppModel {
                 risk = risks()
                 if !risk.isEmpty { doing(.checkingWords) }
                 do {
-                    // The last one, with the least in it, may be checked by Inglenook itself and read before it goes.
-                    let shield = index == tries.count - 1 ? shield.withStandIn : shield
+                    // Their own question may be checked by Inglenook itself. With someone else's words in it, only the last
+                    // try, with the least in it, which is read before it goes.
+                    let isOwn = !handedOver && files.isEmpty && vault.isAnAdultsPhone
+                    let shield = isOwn || index == tries.count - 1 ? askShield(shield, for: id) : shield
                     shielded = try await shield.cleanEveryday(words, risk: risk, model: shieldStep)
                     told = attempt
                     break
@@ -254,6 +256,7 @@ extension AppModel {
 
         var result = AskResult(reply: "")
         result.removed = shielded?.removed ?? []
+        if !handedOver { result.held = heldBack(shielded) }
         result.spent = spent
         result.usage = usage
         result.sentTo = host

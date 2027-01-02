@@ -407,7 +407,7 @@ extension AppModel {
         var shielded: CloudShielded?
         if var shield = vault.cloudShield(for: kind) {
             shield.names = names
-            let clean = try await shield.withStandIn.clean(told.words, model: shieldStep)
+            let clean = try await askShield(shield, for: nil).clean(told.words, model: shieldStep)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
             try await showStandIn(clean, from: .ask, to: settings)
             shielded = clean

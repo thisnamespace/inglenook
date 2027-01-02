@@ -28,7 +28,7 @@ public struct WhatWasSent: Sendable, Equatable {
     /// An answer from a brain: `AskFooterWords` says what went and where.
     /// - Parameter removed: what the shield swapped for labels first.
     public static func brain(_ words: AskFooterWords.Words, removed: [ShieldDetail] = []) -> WhatWasSent {
-        let swapped = ShieldDetail.sentence(removed).map { ["Swapped for labels before it went: \($0)."] } ?? []
+        let swapped = ShieldDetail.sentence(removed).map { ["Taken out before it went: \($0)."] } ?? []
         return WhatWasSent(lines: [words.text] + swapped, listedInSentLog: words.listedInSentLog)
     }
 

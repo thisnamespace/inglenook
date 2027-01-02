@@ -119,7 +119,7 @@ struct NextWeekSheet: View {
         .lookRows()
         if model.brainAvailable(for: .ask) {
             Section {
-                Button("Ask for ideas", systemImage: "sparkles") { ask.start(Self.prompt(kept), for: .ask, model: model) }
+                Button("Ask for ideas", systemImage: "sparkles") { ask.start(Self.prompt(kept), for: .ask, typed: true, model: model) }
                     .disabled(ask.isWorking)
                     .hosts(ask, model: model)
                     .accessibilityIdentifier("next-week-ideas")

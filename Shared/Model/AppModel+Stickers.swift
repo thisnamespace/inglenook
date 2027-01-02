@@ -181,7 +181,7 @@ extension AppModel {
         // No network in UI tests: an invented drawing.
         if isUITest { return StickerSeed.drawing.map(StickerReply.drawing) ?? .problem("No drawing.") }
         #endif
-        let settings = BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil)
+        let settings = BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil, again: again)
         let guess = CostEstimate.short(characters: words.count)
         let job = AwayResult(kind: .sticker, name: "A new sticker", sources: [.newStickers])
         do {
@@ -189,7 +189,10 @@ extension AppModel {
             let answer = try await keepGoing(job, asking: .claude, for: screen, { [weak self] _ -> StickerArtist.Answer in
                 guard let self, self.state == .unlocked else { throw LockedMeanwhile() }
                 self.awayWork.maySpend(job.id, AwaySpending(settings, for: .stickers, guess: guess))
-                return try await self.askForSticker(words)
+                // A drawing that can't be used is asked for once more, with what was wrong (rule 13).
+                do { return try await self.askForSticker(words) } catch let refusal as StickerDrawing.Refusal {
+                    return try await self.askForSticker(words, again: refusal.again)
+                }
             }, found: { answer in
                 guard case .drawing(let drawing) = answer else { return job.ended(nil) }
                 return job.ended(.sticker(drawing, words: words), found: 1)
@@ -206,7 +209,9 @@ extension AppModel {
         } catch let refusal as StickerArtist.Refusal {
             return .problem(refusal.message)
         } catch is StickerDrawing.Refusal {
-            return .problem("What came back wasn't a drawing Inglenook will show, so it was thrown away. Try again.")
+            return .problem("What came back wasn't a drawing Inglenook will show, even when it was asked again. Try other words.")
+        } catch BrainError.declined {
+            return .problem("Claude chose not to draw that one. Try other words.")
         } catch let stopped as FamilyKeyStopped {
             return .problem(stopped.localizedDescription)
         } catch BrainError.provider(let status, _) {
@@ -220,7 +225,7 @@ extension AppModel {
     }
 
     /// The one request, built from the settings as they are now, so switching New stickers off stops it.
-    private func askForSticker(_ words: String) async throws -> StickerArtist.Answer {
+    private func askForSticker(_ words: String, again: String? = nil) async throws -> StickerArtist.Answer {
         let request = try StickerArtist.request(words: words, on: vault.newStickersOn, apiKey: vault.brainKey(for: .claude),
                                                 model: vault.brain.kind == .claude ? vault.brain.model : nil)
         let networkGuard = vault.newStickersGuard

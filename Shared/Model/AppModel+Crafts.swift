@@ -226,8 +226,14 @@ extension AppModel {
             let answer = try await keepGoing(job, asking: settings.kind, { [weak self] _ -> CraftAsk.Answer in
                 guard let self, self.state == .unlocked else { throw LockedMeanwhile() }
                 if settings.kind.usesYourKey { self.awayWork.maySpend(job.id, AwaySpending(settings, for: .questions, guess: guess)) }
-                let reply = try await self.askForACraft(shown, settings: settings)
-                return CraftAsk.read(reply, from: settings.kind.name, materials: materials, children: children, now: Date(), calendar: .current)
+                func read(_ reply: String) -> (answer: CraftAsk.Answer, again: String?) {
+                    CraftAsk.reading(reply, from: settings.kind.name, materials: materials, children: children, now: Date(), calendar: .current)
+                }
+                let first = read(try await self.askForACraft(shown, settings: settings))
+                // One that can't be used is asked for once more, with what to put right (rule 13). If that can't go, the first stands.
+                guard let why = first.again else { return first.answer }
+                guard let second = try? await self.askForACraft(AskAgain.words(shown, why), settings: settings) else { return first.answer }
+                return read(second).answer
             }, found: { answer in
                 guard case .craft(let craft) = answer else { return job.ended(nil, stop: .failed) }
                 return job.ended(.craft(craft, children: children.map(\.id)), found: 1)

@@ -129,4 +129,35 @@ struct ProtectWithoutBlockingTests {
         #expect(EverydayApproval().needed(all, fresh: all, isChild: true) == all)
         #expect(EverydayApproval().needed([.health]) == [.health])
     }
+
+    // MARK: One detail, with a tap
+
+    @Test func aDetailTakenOutMayGoOnceAndNothingElseDoes() throws {
+        let question = "Write a note to Percy at 14 Larch Grove, or ring 07700 900123. Card 4929 1234 5678 9012."
+        let shield = CloudShieldTests.shield(), words = CloudWords(question: question, questionTyped: true)
+        let clean = try shield.plainClean(words)
+        #expect(Set(clean.held.map(\.kind)) == [.name, .address, .phone])
+        for detail in clean.held {
+            var open = shield
+            open.letting = detail
+            let again = try open.plainClean(words)
+            #expect(again.words.question.contains(detail.text))
+            #expect(!again.held.contains(detail) && again.held.count == clean.held.count - 1)
+            #expect(!again.words.question.contains("4929"))
+            for other in clean.held where other != detail { #expect(!again.words.question.contains(other.text)) }
+        }
+        // Nothing is remembered.
+        #expect(try shield.plainClean(words).words.question == clean.words.question)
+    }
+
+    @Test func aDetailLetGoStaysLabelledInTheCalendar() throws {
+        var shield = CloudShieldTests.shield()
+        shield.letting = HeldDetail(.name, "Percy")
+        let item = ContextItem(id: "1", source: .calendar, title: "Percy swimming")
+        let clean = try shield.plainClean(CloudWords(question: "A poem for Percy", items: [item], questionTyped: true))
+        #expect(clean.words.question == "A poem for Percy" && !clean.words.items[0].title.contains("Percy"))
+    }
+
+    @Test(arguments: [ShieldDetail.secret, .accountNumber, .birthDate, .health, .amount])
+    func someThingsNeverGo(_ kind: ShieldDetail) { #expect(HeldDetail(kind, "x") == nil) }
 }

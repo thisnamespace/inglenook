@@ -10,7 +10,10 @@ extension AppModel {
     var fridgePhotosOn: Bool { vault.fridgePhotosOn }
 
     func setFridgePhotos(on: Bool) async {
-        if !on { fridgePhoto.clear() }
+        if !on {
+            fridgePhoto.clear()
+            update { $0.foodLog.forgetSent(.fridge) }
+        }
         guard !on || vault.fridgePhotosProblem == nil else { return }
         await setGrant(Grant(access: on ? .read : .off), for: .fridgePhotos)
     }
@@ -33,12 +36,16 @@ extension AppModel {
             return
         }
         #if DEBUG
-        let findings = isUITest ? FridgeAskSeed.findings(made.clean, cropped: crop != .whole) : await FoodPhotoOnDevice.check(made.clean)
-        #else
-        let findings = await FoodPhotoOnDevice.check(made.clean)
+        if isUITest {
+            let findings = FridgeAskSeed.findings(made.clean, cropped: crop != .whole)
+            session.found(findings, checked: CheckedPicture(made.clean, findings: findings), shown: made.shown, in: id)
+            return
+        }
         #endif
+        let findings = await FoodPhotoOnDevice.check(made.clean)
+        let ready = await FoodPhotoOnDevice.covering(made.clean, shown: made.shown, findings: findings, for: .food)
         guard state == .unlocked, session.isCurrent(turn) else { return }
-        session.found(findings, checked: CheckedPicture(made.clean, findings: findings), shown: made.shown, in: id)
+        session.found(ready.findings, checked: CheckedPicture(ready.clean, findings: ready.findings), shown: ready.shown, in: id)
     }
 
     /// Send, on the screen that showed the picture. `shown` is what was on it: if that isn't the checked picture any
@@ -47,6 +54,8 @@ extension AppModel {
         let session = fridgePhoto
         guard state == .unlocked, let picture = session.picture(id), picture.checked == shown, !session.isLooking else { return }
         let place = picture.place
+        // The exact picture has been on the screen, so the next one goes on the tap on Ask Claude (rule 8).
+        update { $0.foodLog.sent(.fridge) }
         session.look("Asking Claude") { [weak self] turn in
             guard let self else { return }
             let model = self.vault.foodPhotoModel, settings = BrainSettings(kind: .claude, model: model)

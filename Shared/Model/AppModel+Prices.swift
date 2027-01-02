@@ -109,6 +109,8 @@ extension AppModel {
             // The request reached the provider: its line in the Sent log says Refused.
             return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI."
                                                   : "\(name) answered with an error (\(status)). No prices were changed."
+        } catch BrainError.declined {
+            return BrainRouting.reason(BrainError.declined, brain: brain) + " No prices were changed."
         } catch is NetworkGuardError {
             return "\(name) is switched off, so nothing was sent."
         } catch is LockedMeanwhile {
@@ -151,7 +153,8 @@ extension AppModel {
             finishSend(line, .answered, searches: try? read.get().searches)
             guard state == .unlocked || awayWork.carries(away) else { throw LockedMeanwhile() }
             let reply = try read.get()
-            text = reply.text
+            // A search that paused carries on from where it was, so what came before is kept.
+            text += (text.isEmpty ? "" : "\n") + reply.text
             paused = reply.paused
             if paused == nil || state != .unlocked { break }
         }

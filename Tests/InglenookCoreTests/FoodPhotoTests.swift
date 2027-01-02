@@ -348,14 +348,17 @@ struct FoodPhotoTests {
         #expect(estimate.low == 380 && estimate.high == 830 && estimate.uncounted.isEmpty)
     }
 
-    @Test func aReplyInAnyOtherShapeIsRefusedWhole() throws {
+    @Test func aReplyInAnyOtherShapeIsRefused() throws {
         let row = #"{"name":"Rice","grams":100,"kcal":130}"#
-        let bad = ["Here you go: rice", "[]", "{}", #"{"foods":"rice"}"#, #"{"foods":[{"name":"Rice"}]}"#, #"{"foods":[{"name":"Rice","grams":"lots","kcal":1}]}"#,
-                   #"{"foods":["# + Array(repeating: row, count: PlateFood.maxFoods + 1).joined(separator: ",") + "]}"]
+        let bad = ["Here you go: rice", "{}", #"{"foods":"rice"}"#, #"{"foods":[{"name":"Rice","grams":"lots","kcal":1}]}"#]
         for text in bad { #expect(throws: FoodPhotoAsk.Problem.unreadable) { try FoodPhotoAsk.foods(from: Self.reply(text)) } }
         #expect(throws: FoodPhotoAsk.Problem.unreadable) { try FoodPhotoAsk.foods(from: Data("<html>".utf8)) }
         let good = "{\"foods\":[\(row)]}"
-        #expect(throws: FoodPhotoAsk.Problem.unreadable) { try FoodPhotoAsk.foods(from: Self.reply(good, stop: "max_tokens")) }
+        // What can be read is kept (rule 13): a food with no figures, the first of too many, and a list cut off part-way.
+        #expect(try FoodPhotoAsk.foods(from: Self.reply(#"{"foods":[{"name":"Rice"},{"grams":1}]}"#)).map(\.grams) == [nil])
+        let many = #"{"foods":["# + Array(repeating: row, count: PlateFood.maxFoods + 1).joined(separator: ",") + "]}"
+        #expect(try FoodPhotoAsk.foods(from: Self.reply(many)).count == PlateFood.maxFoods)
+        #expect(try FoodPhotoAsk.foods(from: Self.reply("{\"foods\":[\(row),{\"name\":\"Pe", stop: "max_tokens")).map(\.name) == ["Rice"])
         #expect(throws: FoodPhotoAsk.Problem.declined) { try FoodPhotoAsk.foods(from: Self.reply(good, stop: "refusal")) }
         #expect(throws: FoodPhotoAsk.Problem.noFood) { try FoodPhotoAsk.foods(from: Self.reply(#"{"foods":[]}"#)) }
     }
@@ -569,7 +572,7 @@ struct FoodPhotoTests {
         vault.foodLog.keep(PhotoMeal(id: UUID(), person: vault.profiles.owner!, day: Self.today, title: "Gran's trifle", mark: .snack, inHealth: true))
         vault.record(EgressRecord(host: FoodPhotoAsk.host, purpose: FoodPhotoAsk.purpose, sources: [.foodPhotos], bytesSent: 90_000))
         let fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(vault.foodLog)) as? [String: Any])
-        #expect(Set(fields.keys) == ["meals", "months", "forgottenMonths"])
+        #expect(Set(fields.keys) == ["meals", "months", "forgottenMonths", "sentKinds"])
         let meal = try #require((fields["meals"] as? [[String: Any]])?.first)
         #expect(Set(meal.keys) == ["id", "person", "day", "title", "mark", "inHealth"])
         // On this device only, and never outside the lock or in what travels.
@@ -656,7 +659,7 @@ struct FoodPhotoTests {
         }
         #expect(using("foodPhotoRequest(") == ["FoodPhotoBook.swift", "AppModel+FoodPhotos.swift"])
         #expect(using("FoodPhotoAsk.request(") == ["FoodPhotoBook.swift"])
-        #expect(using("sendFoodPhoto(") == ["AppModel+FoodPhotos.swift", "FoodPhotoSendView.swift"])
+        #expect(using("sendFoodPhoto(") == ["AppModel+FoodPhotos.swift", "FoodPhotoSendView.swift", "FoodPhotoViews.swift"])
         // The other is a picture the person attaches to a question, in Claude's everyday lane only (Michael, 31 Dec 2026).
         #expect(using("\"type\": \"image\"") == ["FoodPhotoAsk.swift", "AskAttachments.swift"])
         #expect(using("AskAttachments.blocks(") == ["EverydayRequest.swift"])

@@ -41,7 +41,7 @@ struct FoodPhotosView: View {
                     "The photo is drawn again as a small picture, with nothing of where or when it was taken, or on what. That copy is held in memory while you use it, and it goes when you save, cancel, or Inglenook locks. Your photo library isn't added to or changed.",
                     "Apple's on-device model names the foods, or you type them in. You put them and the amounts right, and the range is worked out here from the UK food tables.",
                     "Ask Claude is there if you'd like another opinion. The picture is checked on this device first. One with a face, a person, a document, a screen or a code in it can't be sent, and neither can one that couldn't be checked. Crop it and it is checked again.",
-                    "You see the exact picture before it goes, and nothing goes until you tap Send. It is one picture and one question, with your own Claude key. Each send is in the Sent log, without the picture.",
+                    "The first time, you see the exact picture before it goes. Faces, pages and codes are covered first. It is one picture and one question, with your own Claude key. Each send is in the Sent log, without the picture.",
                     "What is kept: each meal's name and day, and whether you marked it as a takeaway or a snack, for 35 days, on this device only. Then only each month's counts stay, until you delete them: how many meals, takeaways and snacks. Never a figure.",
                     PlateEstimate.about
                 ])
@@ -326,8 +326,12 @@ struct FoodPhotoSheet: View {
             if model.vault.brainKey(for: .claude) == nil {
                 Text("Asking Claude needs your own Claude key.")
                 NavigationLink("Add your Claude key") { BrainKeyView(kind: .claude) }
-            } else if session.checked != nil {
-                Button("Ask Claude") { sending = true }
+            } else if let checked = session.checked {
+                if let covered = PictureCovered.words(session.findings?.covered ?? []) { NoticeRow(covered) }
+                Button("Ask Claude") {
+                    // The exact picture first, the first time. It is on this page too.
+                    if model.vault.foodLog.hasSent(.food) { model.sendFoodPhoto(checked) } else { sending = true }
+                }
                     .disabled(session.busy != nil)
                     .accessibilityIdentifier("food-photo-ask")
             } else if let findings = session.findings {
@@ -341,7 +345,9 @@ struct FoodPhotoSheet: View {
         } header: {
             SectionHeader("Another opinion")
         } footer: {
-            FooterText("You see the exact picture first, and nothing goes until you tap Send.")
+            FooterText(model.vault.foodLog.hasSent(.food)
+                ? "The picture above goes to Claude, made by Anthropic, when you tap Ask Claude. Nothing else goes with it."
+                : "You see the exact picture first, and nothing goes until you tap Send.")
         }
         .lookRows()
     }

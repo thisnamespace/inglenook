@@ -25,6 +25,7 @@ final class InlineAsk {
     @ObservationIgnored private var prompt = ""
     @ObservationIgnored private var feature = BrainFeature.ask
     @ObservationIgnored private var withMealGoal = false
+    @ObservationIgnored private var typed = false
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Which run is the latest, so a stopped one that ends late changes nothing.
     @ObservationIgnored private var run = 0
@@ -33,12 +34,14 @@ final class InlineAsk {
 
     /// - Parameter brain: one the user tapped after the feature's own couldn't answer, for this time only.
     /// - Parameter withMealGoal: Ask for meal ideas, which a health plan's goal may go with (`MealGoalNote`).
-    func start(_ prompt: String, for feature: BrainFeature, using brain: BrainSettings? = nil, withMealGoal: Bool = false, model: AppModel) {
+    /// - Parameter typed: it holds words the person typed just now, whose amounts and dates go as written (rule 13).
+    func start(_ prompt: String, for feature: BrainFeature, using brain: BrainSettings? = nil, withMealGoal: Bool = false, typed: Bool = false, model: AppModel) {
         guard model.state == .unlocked else { return }
         task?.cancel()
         self.prompt = prompt
         self.feature = feature
         self.withMealGoal = withMealGoal
+        self.typed = typed
         outcomes = [:]
         let settings = brain ?? model.brain(for: feature)
         self.brain = settings
@@ -53,7 +56,7 @@ final class InlineAsk {
                 // Apple's own model was chosen in its place, and is named under the answer.
                 if let self, self.run == run { self.brain = asked }
                 var result = try await model.ask(prompt, feature: feature, using: asked, consentFrom: .inPlace,
-                                                 mustConfirm: true, ownThreadSawOthers: false, withMealGoal: withMealGoal)
+                                                 mustConfirm: true, ownThreadSawOthers: false, typed: typed, withMealGoal: withMealGoal)
                 result.reply = RefusedChangeWords.reply(
                     result.reply, refused: result.refused.count,
                     madeOrWaiting: result.done.count + result.doneForYou.count + result.proposed.count + result.proposedSkills)
@@ -72,7 +75,7 @@ final class InlineAsk {
     /// The same again, to the same brain or to another the user tapped.
     func again(using brain: BrainSettings? = nil, model: AppModel) {
         guard !prompt.isEmpty else { return }
-        start(prompt, for: feature, using: brain ?? self.brain, withMealGoal: withMealGoal, model: model)
+        start(prompt, for: feature, using: brain ?? self.brain, withMealGoal: withMealGoal, typed: typed, model: model)
     }
 
     /// Stops waiting. What was sent stays in the Sent log.

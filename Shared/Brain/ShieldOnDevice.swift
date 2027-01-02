@@ -90,8 +90,8 @@ enum ShieldOnDevice {
         throw BrainError.unreadableResponse(OnDeviceStatus.deviceNotEligible.message)
     }
 
-    /// True when Apple's on-device model can run now. Without it a search doesn't go unless you say
-    /// "search anyway".
+    /// True when Apple's on-device model can run now. Without it Inglenook's own check
+    /// takes its place for the person's own words (`ShieldStandIn`).
     static var isAvailable: Bool {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {

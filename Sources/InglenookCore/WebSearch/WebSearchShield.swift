@@ -187,10 +187,10 @@ public enum WebSearchShield {
     ///   check for names and no other.
     public static func clean(_ query: String, people: [ShieldPerson], places: [String] = [],
                              now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false, placeWords: PlaceWords = .none,
-                             isAdult: Bool = false, model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
+                             isAdult: Bool = false, standsIn: Bool = false, model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
         func once(keepingSchools: Bool) async -> ShieldOutcome {
             await checked(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
-                          keepingSchools: keepingSchools, model: model)
+                          keepingSchools: keepingSchools, standsIn: standsIn || ownWords, model: model)
         }
         let plain = await once(keepingSchools: false)
         guard ownWords, isAdult else { return plain }
@@ -207,7 +207,7 @@ public enum WebSearchShield {
     }
 
     private static func checked(_ query: String, people: [ShieldPerson], places: [String], now: Date, calendar: Calendar, ownWords: Bool,
-                                placeWords: PlaceWords, keepingSchools: Bool,
+                                placeWords: PlaceWords, keepingSchools: Bool, standsIn: Bool,
                                 model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
         // Step 1.
         let first = SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
@@ -232,7 +232,7 @@ public enum WebSearchShield {
 
         // Step 2. The model sees family members only as "my child" and the like, so it points only
         // at what's left.
-        guard model != nil || ownWords else { return .blocked(ShieldBlock(reason: .modelUnavailable, fallback: fallback)) }
+        guard model != nil || standsIn else { return .blocked(ShieldBlock(reason: .modelUnavailable, fallback: fallback)) }
         let masked = SearchShield.scrub(query, people: people.map { ShieldPerson(names: $0.names, description: $0.mask) },
                                         places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
                                         keepingSchools: keepingSchools)
@@ -241,8 +241,9 @@ public enum WebSearchShield {
             guard let model else { throw CloudShieldStop.modelUnavailable }
             second = try await model(masked.text)
         } catch {
-            // The person's own search goes with Inglenook's own look for names in place of Apple's (rule 8). Any other waits.
-            guard ownWords else { return .blocked(ShieldBlock(reason: .modelFailed, fallback: fallback)) }
+            // The person's own search, or one for a place they tapped, goes with Inglenook's own look for names in place of
+            // Apple's (rule 8). Any other waits.
+            guard standsIn else { return .blocked(ShieldBlock(reason: .modelFailed, fallback: fallback)) }
             second = ShieldStandIn.readSearch(masked.text)
         }
         if keepingSchools { second.found.removeAll { $0.detail == .school } }

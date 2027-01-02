@@ -108,6 +108,20 @@ public struct StickerDrawing: Codable, Sendable, Hashable {
         case colour
         case number
         case path
+
+        /// What to tell the brain when it is asked once more (`AskAgain`).
+        public var again: String {
+            switch self {
+            case .unreadable: "It wasn't one JSON object in the form asked for."
+            case .tooBig: "It was too big. Use fewer, larger shapes and fewer points."
+            case .empty: "It had no shapes in it."
+            case .tooManyShapes: "It had too many shapes. Use 30 at most."
+            case .shape, .part: "It used something that isn't on the list of shapes and their parts. Use only those."
+            case .colour: "Every shape needs a fill or a stroke, and every colour must be #RRGGBB."
+            case .number: "A number was out of range. Keep every point between 0 and 100, and a stroke-width to \(Int(StickerDrawing.maxLineWidth)) at most."
+            case .path: "A path or a polygon couldn't be read. Use capital M, L, H, V, C, Q and Z only, starting with M, and three points or more in a polygon."
+            }
+        }
     }
 
     /// Reads a drawing, or refuses all of it.
@@ -123,6 +137,29 @@ public struct StickerDrawing: Codable, Sendable, Hashable {
             guard let fields = item as? [String: Any] else { throw Refusal.unreadable }
             return try reader.shape(fields)
         }
+    }
+
+    /// Reads a brain's drawing a shape at a time (rule 13): one that isn't a plain shape in a plain colour, or that goes past
+    /// the limits, is left out, and the rest is drawn. With more than a third gone it is no longer the drawing, so it is
+    /// refused, with the reason the first shape was.
+    public init(keepingPlainShapesIn data: Data) throws {
+        guard data.count <= Self.maxBytes else { throw Refusal.tooBig }
+        guard let whole = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let list = whole["shapes"] as? [Any] else { throw Refusal.unreadable }
+        guard !list.isEmpty else { throw Refusal.empty }
+        var reader = Reader(), kept: [StickerShape] = [], first: Error?
+        for item in list.prefix(Self.maxShapes) {
+            let before = reader.points
+            do {
+                guard let fields = item as? [String: Any] else { throw Refusal.unreadable }
+                kept.append(try reader.shape(fields))
+            } catch {
+                reader.points = before
+                first = first ?? error
+            }
+        }
+        guard !kept.isEmpty, kept.count * 3 >= list.count * 2 else { throw first ?? Refusal.tooManyShapes }
+        shapes = kept
+        try check()
     }
 
     /// Checked again whenever it is opened, from the vault or another phone, so nothing that breaks a

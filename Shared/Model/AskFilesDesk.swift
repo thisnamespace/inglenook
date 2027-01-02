@@ -15,6 +15,10 @@ final class AskFilesDesk {
         var shown: FoodPhotoOnDevice.Drawn?
         /// What it was called, for the screen only. Never sent or kept.
         var name: String
+        /// The part kept, to look at afresh when a face is uncovered.
+        var crop = CropBox.whole
+        /// An adult tapped to leave a face showing, for this picture only.
+        var showsFaces = false
         /// Sent at least once, so it goes only with a follow-up.
         var isSent = false
         var id: UUID { attachment.id }

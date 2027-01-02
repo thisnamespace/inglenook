@@ -54,7 +54,10 @@ private struct ShowsWhatWasSent: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(item: exchange) { exchange in
             if let result = exchange.result {
-                WhatWasSentSheet(sent: WhatWasSent(exchange, result, asker: model.vault.costAsker, isPrivate: model.privateChat != nil)).talksInFront()
+                WhatWasSentSheet(sent: WhatWasSent(exchange, result, asker: model.vault.costAsker, isPrivate: model.privateChat != nil), held: result.held) { detail in
+                    turn = nil
+                    model.answering { await model.askAgain(exchange, sending: detail) }
+                }.talksInFront()
             }
         }
     }
@@ -97,6 +100,9 @@ extension WhatWasSent {
 struct WhatWasSentSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let sent: WhatWasSent
+    /// What was taken out that an adult may send after all, one at a time.
+    var held: [HeldDetail] = []
+    var sendAgain: (HeldDetail) -> Void = { _ in }
 
     var body: some View {
         NavigationStack {
@@ -117,6 +123,20 @@ struct WhatWasSentSheet: View {
                     if sent.listedInSentLog { NavigationLink("Sent log") { LedgerView() } }
                 }
                 .lookRows()
+                if !held.isEmpty {
+                    Section {
+                        ForEach(held) { detail in
+                            Button("Ask again with \u{201C}\(detail.text)\u{201D}") { sendAgain(detail) }
+                                .accessibilityHint("Sends it with this question only")
+                                .accessibilityIdentifier("send-held-detail")
+                        }
+                    } header: {
+                        SectionHeader("Taken out of your question")
+                    } footer: {
+                        FooterText("If the answer needs one of these, tap it. It goes with this question only, and isn't remembered. Passwords, cards and account numbers never go.")
+                    }
+                    .lookRows()
+                }
                 if let cost = sent.cost {
                     Section {
                         Text(cost).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("answer-cost")

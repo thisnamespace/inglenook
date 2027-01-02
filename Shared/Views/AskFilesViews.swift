@@ -223,6 +223,15 @@ struct AskFilesTray: View {
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("ask-crop")
                 }
+                if !model.picturesAreAChilds, let file = desk.files.first(where: { !$0.isSent && $0.attachment.covered.contains(.face) && $0.whole != nil }) {
+                    // An adult's tap, for this picture only. They are told and asked again before it goes.
+                    Button { Task { await model.cropAskPicture(file.id, to: file.crop, showingFaces: true) } } label: {
+                        Label("Leave the face showing", systemImage: "face.smiling").frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                        .font(.footnote)
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("ask-show-face")
+                }
                 if !model.picturesGoToClaude, !model.picturesAreAChilds, !desk.files.isEmpty {
                     NavigationLink { BrainSettingsView() } label: {
                         Text("Choose Claude or add a key").frame(minHeight: 44).contentShape(Rectangle())
@@ -252,6 +261,7 @@ struct AskFilesTray: View {
         let isChild = model.picturesAreAChilds
         if let stop = desk.files.lazy.compactMap({ PictureRule.stopWords($0.attachment, isChild: isChild) }).first { lines.append(stop) }
         for file in desk.files where !file.isSent {
+            if let covered = PictureCovered.words(file.attachment.covered), !lines.contains(covered) { lines.append(covered) }
             guard case .asks(let found) = PictureRule.standing(file.attachment.found, isChild: isChild) else { continue }
             let note = PictureRule.note(found, isPicture: file.attachment.isPicture)
             if !lines.contains(note) { lines.append(note) }

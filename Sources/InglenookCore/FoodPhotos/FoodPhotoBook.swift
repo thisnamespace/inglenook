@@ -68,20 +68,30 @@ public struct FoodPhotoBook: Codable, Sendable, Equatable {
     public private(set) var meals: [PhotoMeal] = []
     /// The Claude model chosen in Settings, AI. Nil for the starting one.
     public private(set) var model: String?
+    /// The kinds of photo that have been sent once, with the exact picture on the screen first. Later ones go on one tap.
+    public private(set) var sentKinds: Set<SentKind> = []
     /// Each month's counts, from the meals that have gone (`FoodMonths.swift`). Read them with `months`.
     var kept: [FoodMonth] = []
     /// Months deleted while some of their meals were still here, so those aren't counted as they go.
     var forgotten: Set<FoodMonth.ID> = []
 
+    public enum SentKind: String, Codable, Sendable { case food, fridge }
+
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case meals, model, kept = "months", forgotten = "forgottenMonths" }
+    public func hasSent(_ kind: SentKind) -> Bool { sentKinds.contains(kind) }
+    public mutating func sent(_ kind: SentKind) { sentKinds.insert(kind) }
+    /// Its switch has gone off, so the next one is shown first again.
+    public mutating func forgetSent(_ kind: SentKind) { sentKinds.remove(kind) }
+
+    enum CodingKeys: String, CodingKey { case meals, model, sentKinds, kept = "months", forgotten = "forgottenMonths" }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         meals = (try? c.decodeIfPresent([Lenient<PhotoMeal>].self, forKey: .meals))?.compactMap(\.value) ?? []
         kept = (try? c.decodeIfPresent([Lenient<FoodMonth>].self, forKey: .kept))?.compactMap(\.value) ?? []
         forgotten = (try? c.decodeIfPresent(Set<FoodMonth.ID>.self, forKey: .forgotten)) ?? []
+        sentKinds = (try? c.decodeIfPresent(Set<SentKind>.self, forKey: .sentKinds)) ?? []
         setModel(try? c.decodeIfPresent(String.self, forKey: .model))
     }
 

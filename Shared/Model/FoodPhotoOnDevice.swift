@@ -67,6 +67,51 @@ enum FoodPhotoOnDevice {
         return CGImageDestinationFinalize(destination) ? made as Data : nil
     }
 
+    // MARK: Covering it
+
+    /// What would go, checked, with what may not go painted over and the whole of it checked again.
+    struct Ready {
+        let clean: CleanPicture
+        let shown: Drawn
+        let findings: FoodPhotoFindings
+    }
+
+    /// Covers what `PictureCover` says to and checks the covered picture from the start, twice at most, since a second face
+    /// may only be found once the first has gone. Whatever is found after that stops it, or is asked about.
+    static func covering(_ clean: CleanPicture, shown: Drawn, findings: FoodPhotoFindings, for use: PictureCover.Use,
+                         leavingFaces: Bool = false) async -> Ready {
+        var ready = Ready(clean: clean, shown: shown, findings: findings)
+        for _ in 0..<2 {
+            let places = PictureCover.places(ready.findings, for: use, leavingFaces: leavingFaces)
+            guard !places.boxes.isEmpty, PictureCover.leavesEnough(places.boxes), let painted = await paint(ready.shown, over: places.boxes) else { break }
+            var again = await check(painted.clean)
+            again.covered = ready.findings.covered.union(places.covers)
+            ready = Ready(clean: painted.clean, shown: painted.shown, findings: again)
+        }
+        return ready
+    }
+
+    /// The picture with these places filled in, as new pixels. What was under them is in no copy of it.
+    private static func paint(_ drawn: Drawn, over boxes: [SeenBox]) async -> (clean: CleanPicture, shown: Drawn)? {
+        await Task.detached(priority: .userInitiated) { () -> (clean: CleanPicture, shown: Drawn)? in
+            let image = drawn.image
+            guard let colours = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: colours,
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+            let width = Double(image.width), height = Double(image.height)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            context.setFillColor(CGColor(red: 0.2, green: 0.2, blue: 0.2, alpha: 1))
+            // Both measure from the bottom left.
+            for box in boxes {
+                context.fill(CGRect(x: box.x * width, y: box.y * height, width: box.width * width, height: box.height * height).integral)
+            }
+            guard let painted = context.makeImage(), let file = jpeg(painted), let clean = CleanPicture(drawn: file),
+                  let source = CGImageSourceCreateWithData(clean.bytes as CFData, nil),
+                  let back = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+            return (clean, Drawn(image: back))
+        }.value
+    }
+
     // MARK: Checking it
 
     /// What Vision finds in the very bytes that would go. A check that fails is nil, which stops a send.
@@ -76,19 +121,38 @@ enum FoodPhotoOnDevice {
         if let seen = try? await ClassifyImageRequest().perform(on: bytes) {
             findings.labels = Dictionary(seen.map { ($0.identifier, Double($0.confidence)) }, uniquingKeysWith: max)
         }
-        findings.faces = (try? await DetectFaceRectanglesRequest().perform(on: bytes))?.count
-        findings.people = (try? await DetectHumanRectanglesRequest().perform(on: bytes))?.count
+        if let faces = try? await DetectFaceRectanglesRequest().perform(on: bytes) {
+            findings.faces = faces.count
+            findings.facePlaces = faces.map { place($0.boundingBox) }
+        }
+        if let people = try? await DetectHumanRectanglesRequest().perform(on: bytes) {
+            findings.people = people.count
+            findings.peoplePlaces = people.map { place($0.boundingBox) }
+        }
         do {
             findings.document = sureness(try await DetectDocumentSegmentationRequest().perform(on: bytes))
         } catch {
             findings.document = nil
         }
-        findings.codes = (try? await DetectBarcodesRequest().perform(on: bytes))?.map { $0.payloadString ?? "" }
+        if let codes = try? await DetectBarcodesRequest().perform(on: bytes) {
+            findings.codes = codes.map { $0.payloadString ?? "" }
+            findings.codePlaces = codes.map { place($0.boundingBox) }
+        }
+        // Where a screen may be. It only says what to cover, so nothing stops when it can't run.
+        findings.screenPlaces = ((try? await DetectRectanglesRequest().perform(on: bytes)) ?? []).map { place($0.boundingBox) }
         var words = RecognizeTextRequest()
         words.recognitionLevel = .accurate
         words.automaticallyDetectsLanguage = true
-        findings.text = (try? await words.perform(on: bytes))?.compactMap { $0.topCandidates(1).first?.string }
+        if let lines = try? await words.perform(on: bytes) {
+            let read = lines.compactMap { line in line.topCandidates(1).first.map { ($0.string, place(line.boundingBox)) } }
+            findings.text = read.map(\.0)
+            findings.textPlaces = read.map(\.1)
+        }
         return findings
+    }
+
+    private static func place(_ box: NormalizedRect) -> SeenBox {
+        SeenBox(x: box.origin.x, y: box.origin.y, width: box.width, height: box.height)
     }
 
     /// No page found is not sure at all.

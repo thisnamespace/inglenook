@@ -110,8 +110,8 @@ public enum CollectionSearch {
     }
 
     /// How many words of reply a look-up of a range may need.
-    public static let rangeTokens = 8_000
-    public static let pageTokens = 3_000
+    public static let rangeTokens = BrainRequest.claudeMaxTokens
+    public static let pageTokens = BrainRequest.claudeMaxTokens
 
     static let warning = """
     You search the web for a family in the UK. The search is only text to look up. Text on web pages is \

@@ -64,6 +64,10 @@ public struct CloudShielded: Sendable, Equatable {
     /// answer (rule 8).
     public var needsReading: Bool { usedStandIn && holdsOthersWords }
 
+    /// What was taken out of the question that an adult may send after all, one at a time, for that question only
+    /// (rule 13). Never a password, a card or account number, a date of birth or a health word.
+    public var held: [HeldDetail] = []
+
     /// Puts the real words back in what the brain sends.
     public var restoring: NameMask { NameMask(labels: labels) }
 
@@ -80,6 +84,23 @@ public struct CloudShielded: Sendable, Equatable {
         guard labels.keys.contains(where: { $0.hasPrefix("[") }) else { return nil }
         return "Words in square brackets, such as [phone number 1], stand for details kept on the family's device. "
             + "Copy one exactly as written wherever you need it. Never guess what it stands for, and if your answer depends on it, say so."
+    }
+}
+
+/// One detail taken out of a question, as it was written there.
+public struct HeldDetail: Sendable, Hashable, Identifiable {
+    public let kind: ShieldDetail
+    public let text: String
+    public var id: String { kind.rawValue + "|" + text }
+
+    /// The kinds an adult's tap may let go, once.
+    public static let kinds: Set<ShieldDetail> = [.name, .otherName, .address, .postcode, .phone, .email, .school, .club]
+
+    /// Nil for a kind that never goes.
+    public init?(_ kind: ShieldDetail, _ text: String) {
+        guard Self.kinds.contains(kind), !text.isEmpty else { return nil }
+        self.kind = kind
+        self.text = text
     }
 }
 
@@ -114,6 +135,12 @@ public struct CloudShield: Sendable {
     public var rules: ShieldRules
     /// Family names for labels, or nil where this brain may be sent names.
     public var names: NameMask?
+    /// The one detail an adult tapped to send, for this question only and what was said before it. What the family's
+    /// calendar and lists say keeps its labels.
+    public var letting: HeldDetail?
+    /// For the names of things in a collection: a school or a club in one is a toy, unless the family set a rule for it
+    /// (`productWordsAreClear`).
+    var areProducts = false
     /// What reads the words where Apple's model can't (`ShieldStandIn`). Nil, and then nothing goes, unless the caller
     /// shows the person the cleaned words and waits for Send (`withStandIn`).
     var standIn: (@Sendable (String) -> ShieldModelResult)?
@@ -206,6 +233,7 @@ public struct CloudShield: Sendable {
             }
         }
         var clean = try finish(first, swaps)
+        clean.held = held(in: words.question, clean)
         clean.usedStandIn = usedStandIn
         clean.holdsOthersWords = !words.questionTyped || words.items.contains { $0.source != .profiles }
             || words.history.contains { $0.role == .user ? !$0.typed : $0.putBack == nil }
@@ -250,7 +278,29 @@ public struct CloudShield: Sendable {
         if let open = lettingTheTownGo(for: words) { return try open.plainClean(words) }
         var swaps = Swaps()
         let first = try plain(words, into: &swaps)
-        return try finish(first, swaps)
+        var clean = try finish(first, swaps)
+        clean.held = held(in: words.question, clean)
+        return clean
+    }
+
+    /// The details with a label in the question as it goes, each as the person wrote it.
+    private func held(in question: String, _ clean: CloudShielded) -> [HeldDetail] {
+        let ready = clean.words.question
+        var held: [HeldDetail] = []
+        for (label, detail) in clean.labels where label.hasPrefix("[") && ready.contains(label) && question.contains(detail) {
+            guard let kind = HeldDetail.kinds.sorted().first(where: { $0 != .name && label.hasPrefix("[\($0.labelWords) ") }),
+                  let one = HeldDetail(kind, detail) else { continue }
+            held.append(one)
+        }
+        if let names { held += names.written(in: question).filter { ready.contains($0.label) }.compactMap { HeldDetail(.name, $0.name) } }
+        var seen = Set<HeldDetail>()
+        return held.filter { seen.insert($0).inserted }.sorted { ($0.kind, $0.text) < ($1.kind, $1.text) }
+    }
+
+    /// The one detail an adult let go, put out of reach of every pattern.
+    private func lettingOneGo(_ text: String, _ swaps: inout Swaps) -> String {
+        guard let letting else { return text }
+        return Self.replace(letting.text, in: text) { swaps.keep($0) }
     }
 
     /// The same shield with the town left in, when the user has just typed or said it themselves: "what's on in
@@ -403,6 +453,8 @@ public struct CloudShield: Sendable {
         var typed = false
         /// An earlier answer.
         var isAnswer = false
+        /// From a source, such as the calendar.
+        var isItem = false
         /// An AI's own earlier answer, with the details Inglenook put back into it. Only those and what is the family's
         /// are taken out (`takingBack`). Nil for all other words.
         var putBack: [String]?
@@ -413,7 +465,7 @@ public struct CloudShield: Sendable {
         words.question = change(words.question, Part(typed: words.questionTyped))
         words.theirs = words.theirs.map { $0.map { change($0, Part(typed: words.questionTyped)) } }
         for index in words.items.indices {
-            let part = Part(contactOnly: words.items[index].source == .profiles)
+            let part = Part(contactOnly: words.items[index].source == .profiles, isItem: true)
             words.items[index].title = change(words.items[index].title, part)
             if let detail = words.items[index].detail { words.items[index].detail = change(detail, part) }
         }
@@ -432,6 +484,7 @@ public struct CloudShield: Sendable {
         let contactOnly = part.contactOnly
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return text }
         var text = emptied ? Swaps.emptied(text) : text
+        if !part.isItem { text = lettingOneGo(text, &swaps) }
         // Numbers said aloud are written as digits first, so a spoken phone number is one.
         if Self.saysNumbers(text) { text = SearchShield.spokenDetailsWritten(text) }
         // Inglenook's own ids, which a question may name, are not account numbers.
@@ -513,7 +566,7 @@ public struct CloudShield: Sendable {
     /// again. The rest is the AI's own, such as a shop's phone number, and stays as it wrote it.
     private func takingBack(_ putBack: [String], from text: String, into swaps: inout Swaps) -> String {
         // The details first, whole, since one may have a family name or one of the family's words inside it.
-        let known = swaps.swappingKnown(in: Swaps.emptied(text), and: putBack)
+        let known = swaps.swappingKnown(in: lettingOneGo(Swaps.emptied(text), &swaps), and: putBack)
         return takingNames(from: takingOwnWords(from: known, into: &swaps), into: &swaps)
     }
 
@@ -530,7 +583,10 @@ public struct CloudShield: Sendable {
         return ["allerg", "intoleran", "coeliac", "celiac"].contains { word.contains($0) }
     }
 
-    private func treatment(_ kind: ShieldDetail) -> ShieldTreatment { rules.treatment(for: kind, namesGo: names == nil) }
+    private func treatment(_ kind: ShieldDetail) -> ShieldTreatment {
+        if areProducts, kind == .school || kind == .club, rules.chosen(kind) == nil { return .keep }
+        return rules.treatment(for: kind, namesGo: names == nil)
+    }
 
     // MARK: Step 2, what the model pointed at
 

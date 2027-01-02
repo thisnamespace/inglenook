@@ -258,7 +258,7 @@ public enum WebSearch {
     ///   (`CollectionSearch`), with room for a longer reply.
     public static func request(_ settings: WebSearchSettings, brain: BrainSettings, on: Bool, apiKey: String?, search: CleanSearch,
                                searches: Int, paused: [[String: Any]]? = nil, instructions system: String = WebSearch.system,
-                               maxTokens: Int = 4000) throws -> URLRequest {
+                               maxTokens: Int = BrainRequest.claudeMaxTokens) throws -> URLRequest {
         guard on else { throw Refusal.off }
         guard supports(brain.kind), let host = host(brain.kind) else { throw Refusal.noWebSearch }
         // Agreed to for this company, not another.
@@ -351,7 +351,8 @@ public enum WebSearch {
 
     /// Reads the reply from `kind`'s provider.
     public static func reply(from data: Data, kind: BrainKind) throws -> Reply {
-        switch kind {
+        if BrainRequest.wasDeclined(data, kind: kind) { throw BrainError.declined }
+        return switch kind {
         case .openAI: try openAIReply(from: data)
         case .gemini: try geminiReply(from: data)
         default: try claudeReply(from: data)

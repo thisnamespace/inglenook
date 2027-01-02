@@ -40,23 +40,13 @@ public enum FridgePhotoAsk {
         ]
     }
 
-    private struct Shape: Decodable { var foods: [String] }
-
-    /// The names in a reply. Anything that isn't exactly the shape asked for is refused whole, and what doesn't read
-    /// as a food's name is left out. Nothing else in the reply is read.
+    /// The names in a reply. What doesn't read as a food's name is left out and the rest are kept, the first ones when
+    /// there are more than asked for. Nothing else in the reply is read.
     public static func foods(from data: Data) throws -> [String] {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw FoodPhotoAsk.Problem.unreadable }
-        switch json["stop_reason"] as? String {
-        case "end_turn": break
-        case "refusal": throw FoodPhotoAsk.Problem.declined
-        default: throw FoodPhotoAsk.Problem.unreadable
-        }
-        guard let text = try? BrainRequest.text(from: data, kind: .claude),
-              let shape = try? JSONDecoder().decode(Shape.self, from: Data(text.utf8)),
-              shape.foods.count <= mostFoods else { throw FoodPhotoAsk.Problem.unreadable }
-        let foods = shape.foods.compactMap(PlateFood.name(from:))
+        guard let names = ListedReply.items(String.self, in: "foods", of: try FoodPhotoAsk.answered(data)) else { throw FoodPhotoAsk.Problem.unreadable }
+        let foods = names.compactMap(PlateFood.name(from:))
         guard !foods.isEmpty else { throw FoodPhotoAsk.Problem.noFood }
-        return foods
+        return Array(foods.prefix(mostFoods))
     }
 
     /// Why a send didn't work, in words that name no detail of the picture.

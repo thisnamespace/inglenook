@@ -82,16 +82,18 @@ struct FridgeAskTests {
         #expect(added == 1 && finds.waiting == 2 && taken.isEmpty && pantry.items.isEmpty)
     }
 
-    @Test func aReplyInAnyOtherShapeIsRefusedWhole() throws {
+    @Test func aReplyInAnyOtherShapeIsRefused() throws {
         let many = Array(repeating: "\"Milk\"", count: FridgePhotoAsk.mostFoods + 1).joined(separator: ",")
-        for text in ["Milk and eggs", "[]", "{}", #"{"foods":"milk"}"#, #"{"foods":[{"name":"Milk"}]}"#, "{\"foods\":[\(many)]}"] {
+        for text in ["Milk and eggs", "{}", #"{"foods":"milk"}"#, #"{"foods":[{"name":"Milk"}]}"#] {
             let reply = try FoodPhotoTests.reply(text)
             #expect(throws: FoodPhotoAsk.Problem.unreadable) { try FridgePhotoAsk.foods(from: reply) }
         }
         let good = #"{"foods":["Milk"]}"#
         let cut = try FoodPhotoTests.reply(good, stop: "max_tokens"), declined = try FoodPhotoTests.reply(good, stop: "refusal")
         let empty = try FoodPhotoTests.reply(#"{"foods":[]}"#)
-        #expect(throws: FoodPhotoAsk.Problem.unreadable) { try FridgePhotoAsk.foods(from: cut) }
+        // What had come is kept, and the first of too many (rule 13).
+        #expect(try FridgePhotoAsk.foods(from: cut) == ["Milk"])
+        #expect(try FridgePhotoAsk.foods(from: FoodPhotoTests.reply("{\"foods\":[\(many)]}")).count == FridgePhotoAsk.mostFoods)
         #expect(throws: FoodPhotoAsk.Problem.declined) { try FridgePhotoAsk.foods(from: declined) }
         #expect(throws: FoodPhotoAsk.Problem.noFood) { try FridgePhotoAsk.foods(from: empty) }
         #expect(FridgePhotoAsk.reason(FridgePhotoAsk.Refusal.off, model: "claude-sonnet-5-6").contains("nothing was sent"))
@@ -109,7 +111,7 @@ struct FridgeAskTests {
         #expect(using("fridgePhotoRequest(") == ["FridgePhotoAsk.swift", "AppModel+FridgeAsk.swift"])
         #expect(using("FridgePhotoAsk.request(") == ["FridgePhotoAsk.swift"])
         #expect(using("FoodPhotoAsk.message(") == ["FridgePhotoAsk.swift"])
-        #expect(using("sendFridgePhoto(") == ["AppModel+FridgeAsk.swift", "FoodPhotoSendView.swift"])
+        #expect(using("sendFridgePhoto(") == ["AppModel+FridgeAsk.swift", "FoodPhotoSendView.swift", "FridgeAskViews.swift"])
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+FridgeAsk.swift")
         for word in [".write(to", "FileManager", "UserDefaults", "PHPhotoLibrary", "print(", "Logger(", "keptPlace"] { #expect(!app.contains(word), "\(word)") }
         let send = try #require(OutsideClearingSourceTests.body(of: "func sendFridgePhoto(", in: app))

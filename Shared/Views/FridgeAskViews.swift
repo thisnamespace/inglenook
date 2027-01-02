@@ -47,7 +47,7 @@ struct FridgePhotosView: View {
                 HowThisWorksLink(paragraphs: [
                     "Your photo is drawn again as a small picture, with nothing of where or when it was taken, or on what. It is held in memory, never kept, and goes when you tap Done or Cancel, or Inglenook locks.",
                     "The picture is checked on this device first. One with a face, a person, a document, a screen or a code in it can't be sent, and neither can one that couldn't be checked. Crop it and it is checked again. Words on packets are pointed out to you.",
-                    "You see the exact picture each time, and nothing goes until you tap Send. It is one picture and one question that is always the same, with your own Claude key. Each send is in the Sent log, without the picture.",
+                    "The first time, you see the exact picture before it goes. Faces, pages and codes are covered first. It is one picture and one question that is always the same, with your own Claude key. Each send is in the Sent log, without the picture.",
                     "Only names of foods come back, and each counts once you tap It's in."
                 ])
             }
@@ -69,6 +69,8 @@ struct FridgeAskSection: View {
     let picture: FridgePhotoSession.Picture
     /// Which picture, when there are several.
     let number: Int?
+    /// What is found is marked to use soon.
+    let needUsing: Bool
     /// Opens the screen before a send, and the one that crops: both are the sheet's own (`FridgePhotoSheet`).
     let ask: () -> Void
     let crop: () -> Void
@@ -79,8 +81,12 @@ struct FridgeAskSection: View {
             if model.vault.brainKey(for: .claude) == nil {
                 Text("Asking Claude needs your own Claude key. Add it in Settings, AI.")
                     .fixedSize(horizontal: false, vertical: true)
-            } else if picture.checked != nil {
-                Button(number.map { "Ask Claude about picture \($0)" } ?? "Ask Claude", action: ask)
+            } else if let checked = picture.checked {
+                if let covered = PictureCovered.words(picture.findings?.covered ?? []) { NoticeRow(covered) }
+                Button(number.map { "Ask Claude about picture \($0)" } ?? "Ask Claude") {
+                    // The exact picture first, the first time. It is on this page too.
+                    if model.vault.foodLog.hasSent(.fridge) { model.sendFridgePhoto(checked, of: picture.id, needUsing: needUsing) } else { ask() }
+                }
                     .disabled(session.isLooking)
                     .accessibilityIdentifier("fridge-ask-\(number ?? 1)")
                 cropButton
@@ -94,7 +100,9 @@ struct FridgeAskSection: View {
         } header: {
             SectionHeader(number.map { "Another opinion on picture \($0)" } ?? "Another opinion")
         } footer: {
-            FooterText("You see the exact picture first, and nothing goes until you tap Send.")
+            FooterText(model.vault.foodLog.hasSent(.fridge)
+                ? "The picture goes to Claude, made by Anthropic, when you tap Ask Claude. Nothing else goes with it."
+                : "You see the exact picture first, and nothing goes until you tap Send.")
         }
         .lookRows()
     }

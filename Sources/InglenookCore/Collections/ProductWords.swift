@@ -11,6 +11,7 @@ extension Vault {
     /// Whether a thing's name may be looked up. As it is or not at all: nothing is swapped for a label (rule 8).
     public func productWordsAreClear(now: Date = Date(), calendar: Calendar = .current) -> @Sendable (String) -> Bool {
         var shield = appShield(now: now, calendar: calendar)
+        shield.areProducts = true
         // One the family set a rule for in What is taken out keeps it.
         for kind in ShieldRules.changeable where kind != .health && shield.rules.chosen(kind) == nil { shield.rules.set(.keep, for: kind) }
         let people = webSearchPeople(query: "", now: now, calendar: calendar), places = webSearchPlaces, mentioned = placesMentioned, ready = shield
@@ -20,7 +21,8 @@ extension Vault {
             var own = PlaceWords()
             for word in SearchShield.words(in: SearchShield.normalised(words)) { own.add(word) }
             let found = SearchShield.check(words, people: people, places: places, now: now, calendar: calendar, placeWords: own)
-            guard found.allSatisfy({ $0 != .health && ($0 == .other || ShieldRules.changeable.contains($0)) }) else { return false }
+            let may = Set(ShieldRules.changeable + [.other, .school, .club]).subtracting([.health])
+            guard found.allSatisfy(may.contains) else { return false }
             let folded = " " + SearchShield.words(in: SearchShield.normalised(words)).map(SearchShield.folded).joined(separator: " ") + " "
             return !mentioned.contains { folded.contains(" \($0) ") }
         }

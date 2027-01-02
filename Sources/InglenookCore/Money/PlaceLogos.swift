@@ -79,7 +79,7 @@ public enum PlaceLogos {
         let agreed = WebSearchSettings(kind: .claude, agreedAt: Date(timeIntervalSince1970: 0))
         let words = CleanSearch(text: PlaceSorter.prompt(Array(names.prefix(together))), removed: [], byModel: false)
         return try WebSearch.request(agreed, brain: BrainSettings(kind: .claude, model: model), on: true, apiKey: apiKey, search: words,
-                                     searches: min(searches, together), paused: paused, instructions: system, maxTokens: 1_500)
+                                     searches: min(searches, together), paused: paused, instructions: system, maxTokens: BrainRequest.claudeMaxTokens)
     }
 
     // MARK: What comes back

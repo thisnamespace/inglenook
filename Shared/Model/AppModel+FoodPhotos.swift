@@ -16,7 +16,10 @@ extension AppModel {
     var foodPhotosReachHealth: Bool { healthAccess == .readWrite }
 
     func setFoodPhotos(on: Bool) async {
-        if !on { foodPhoto.clear() }
+        if !on {
+            foodPhoto.clear()
+            update { $0.foodLog.forgetSent(.food) }
+        }
         guard !on || foodPhotoPerson != nil else { return }
         await setGrant(Grant(access: on ? .read : .off), for: .foodPhotos)
     }
@@ -54,9 +57,16 @@ extension AppModel {
                 return
             }
             session.look(at: made.clean, shown: made.shown)
-            let findings = isUITest ? FoodPhotoSeed.findings(made.clean, cropped: crop != .whole) : await FoodPhotoOnDevice.check(made.clean)
-            guard session.isCurrent(turn) else { return }
-            session.found(findings)
+            if isUITest {
+                session.found(FoodPhotoSeed.findings(made.clean, cropped: crop != .whole))
+            } else {
+                let findings = await FoodPhotoOnDevice.check(made.clean)
+                let ready = await FoodPhotoOnDevice.covering(made.clean, shown: made.shown, findings: findings, for: .food)
+                guard session.isCurrent(turn) else { return }
+                // What is on the screen is what would go, covered places and all.
+                session.look(at: ready.clean, shown: ready.shown)
+                session.found(ready.findings)
+            }
             guard session.draft.named.isEmpty else { return }
             let foods = isUITest ? FoodPhotoSeed.foods : await FoodPhotoOnDevice.foods(in: made.shown)
             guard session.isCurrent(turn) else { return }
@@ -76,6 +86,8 @@ extension AppModel {
     func sendFoodPhoto(_ shown: CheckedPicture) {
         guard state == .unlocked, foodPhoto.checked == shown, foodPhoto.busy == nil, !foodPhoto.draft.needsCare, !numbersHidden else { return }
         let session = foodPhoto
+        // The exact picture has been on the screen, so the next one goes on the tap on Ask Claude (rule 8).
+        update { $0.foodLog.sent(.food) }
         session.run(.asking) { [weak self] turn in
             guard let self, let owner = self.foodPhotoPerson?.id else { return }
             let model = self.vault.foodPhotoModel, settings = BrainSettings(kind: .claude, model: model)

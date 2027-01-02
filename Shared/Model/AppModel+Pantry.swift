@@ -105,35 +105,47 @@ extension AppModel {
         let mark = openMark, system = OddBits.system, user = OddBits.prompt(foods), purpose = BrainFeature.mealIdeas.purpose
         do {
             try checkReady(settings)
-            let reply: String
-            switch kind {
-            case .onDevice:
-                reply = try await OnDeviceBrain.respond(system: system, user: user)
-            case .privateCloud, .claude, .openAI, .gemini, .ollama:
-                try await requireConsent(from: .inPlace, settings: settings)
-                try await agreeCost(settings, CostEstimate.short(characters: user.count))
-                // The grant may have been lowered while the sheet was open.
-                if let problem = OddBits.problem(kind: kind, policy: vault.policy) { return .problem(problem) }
-                try checkConsentStillCovers(settings)
-                if kind == .privateCloud {
-                    reply = try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose, sources: [.meals],
-                                                          bytesSent: (system + user).utf8.count)) {
-                        try await PrivateCloudBrain.respond(system: system, user: user)
+            func ask(_ user: String) async throws -> String {
+                switch kind {
+                case .onDevice:
+                    return try await OnDeviceBrain.respond(system: system, user: user)
+                case .privateCloud, .claude, .openAI, .gemini, .ollama:
+                    try await requireConsent(from: .inPlace, settings: settings)
+                    try await agreeCost(settings, CostEstimate.short(characters: user.count))
+                    // The grant may have been lowered while the sheet was open.
+                    if let problem = OddBits.problem(kind: kind, policy: vault.policy) { throw DishStopped(words: problem) }
+                    try checkConsentStillCovers(settings)
+                    if kind == .privateCloud {
+                        return try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose, sources: [.meals],
+                                                              bytesSent: (system + user).utf8.count)) {
+                            try await PrivateCloudBrain.respond(system: system, user: user)
+                        }
+                    } else {
+                        let request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user)
+                        let networkGuard = vault.networkGuard(sendingTo: settings)
+                        let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: [.meals],
+                                                                 bytesSent: request.httpBody?.count ?? 0)) {
+                            try await counted(request, networkGuard: networkGuard, for: .meals)
+                        }
+                        return try BrainRequest.text(from: sent.data, kind: kind)
                     }
-                } else {
-                    let request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user)
-                    let networkGuard = vault.networkGuard(sendingTo: settings)
-                    let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: [.meals],
-                                                             bytesSent: request.httpBody?.count ?? 0)) {
-                        try await counted(request, networkGuard: networkGuard, for: .meals)
-                    }
-                    reply = try BrainRequest.text(from: sent.data, kind: kind)
                 }
             }
+            let first = OddBits.reading(try await ask(user), from: kind.name, book: meals, people: mealPeople)
             guard stillOpen(mark) else { return .problem("Inglenook locked before the answer came.") }
-            return OddBits.read(reply, from: kind.name, book: meals, people: mealPeople)
+            // One that can't be used is asked for once more, with what to put right (rule 13). If that can't go, the first stands.
+            guard let why = first.again, let second = try? await ask(AskAgain.words(user, why)) else { return first.answer }
+            guard stillOpen(mark) else { return .problem("Inglenook locked before the answer came.") }
+            return OddBits.read(second, from: kind.name, book: meals, people: mealPeople)
+        } catch let stopped as DishStopped {
+            return .problem(stopped.words)
         } catch {
             return .problem(error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings))
         }
     }
+}
+
+/// Meals was lowered while a question waited for a yes, so it isn't asked.
+private struct DishStopped: Error {
+    let words: String
 }

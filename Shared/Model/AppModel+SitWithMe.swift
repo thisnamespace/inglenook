@@ -54,7 +54,7 @@ extension AppModel {
             // Earlier turns go only to the brain they were said to.
             let result = try await ask(question, feature: .sitWithMe, using: settings,
                                        history: session.conversation.history(brain: settings.kind, policy: policy),
-                                       consentFrom: .sitWithMe, ownThreadSawOthers: session.sawOthers)
+                                       consentFrom: .sitWithMe, ownThreadSawOthers: session.sawOthers, typed: said != nil)
             // Locked, or the session ended, while waiting: the answer is dropped.
             guard state == .unlocked,
                   session.answer(id, question: question, with: result, brain: settings.kind, policy: policy) else { return }

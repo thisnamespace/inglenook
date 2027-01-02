@@ -34,9 +34,10 @@ public enum CaptureBrain {
             kind = try c.decode(String.self, forKey: .kind)
             title = try c.decode(String.self, forKey: .title)
             start = try c.decodeIfPresent(String.self, forKey: .start) ?? ""
-            end = try c.decodeIfPresent(String.self, forKey: .end)
-            person = try c.decodeIfPresent(String.self, forKey: .person)
-            line = try c.decodeIfPresent(String.self, forKey: .line)
+            // An extra in the wrong shape loses itself and not the draft.
+            end = (try? c.decodeIfPresent(String.self, forKey: .end)) ?? nil
+            person = (try? c.decodeIfPresent(String.self, forKey: .person)) ?? nil
+            line = (try? c.decodeIfPresent(String.self, forKey: .line)) ?? nil
         }
     }
 
@@ -223,13 +224,16 @@ public enum CaptureBrain {
 
     /// The request to the chosen cloud brain, through `BrainRequest` like any question.
     public static func request(_ share: Share, settings: BrainSettings, apiKey: String?,
-                               now: Date, timeZone: TimeZone) throws -> URLRequest {
+                               now: Date, timeZone: TimeZone, again: String? = nil) throws -> URLRequest {
         try BrainRequest.make(settings: settings, apiKey: apiKey,
                               system: system(people: share.people, now: now, timeZone: timeZone),
-                              user: user(share.text))
+                              user: AskAgain.words(user(share.text), again))
     }
 
     // MARK: The answer
+
+    /// What to tell a brain whose reply couldn't be read, when it is asked once more (`AskAgain`).
+    public static let slip = "It wasn't one JSON object with a list called drafts."
 
     /// Reads a cloud brain's reply. Anything that isn't a draft, such as an action, is ignored.
     public static func parse(_ reply: String, people: [String], now: Date, calendar: Calendar,
@@ -239,10 +243,8 @@ public enum CaptureBrain {
 
     /// What a reply in plain text holds, not checked yet. Nil when it can't be read.
     public static func found(in reply: String) -> [Found]? {
-        struct Reply: Decodable { var drafts: [Found]? }
-        guard let start = reply.firstIndex(of: "{"), let end = reply.lastIndex(of: "}"), start < end,
-              let data = String(reply[start...end]).data(using: .utf8) else { return nil }
-        return (try? JSONDecoder().decode(Reply.self, from: data)).map { $0.drafts ?? [] }
+        // One that can't be read is left out and the rest are kept (rule 13).
+        ListedReply.items(Found.self, in: "drafts", of: reply)
     }
 
     /// Checks each draft a brain wrote. Only events and reminders with a title and a real date are

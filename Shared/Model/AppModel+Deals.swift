@@ -23,9 +23,9 @@ extension AppModel {
         if let problem = DealSearch.problem(words) ?? webSearchProblem { return .stopped(problem) }
         let ask = brain(for: .ask), kind = ask.kind
         let name = WebSearch.searcher(kind) ?? kind.name
-        // `ownWords` false: any amount comes out too, whoever typed it.
+        // The person's own words, on the screen with the button that sends them. `DealSearch.problem` has refused an amount.
         let search: CleanSearch
-        switch await WebSearchShield.clean(words, people: vault.webSearchPeople(query: words), places: vault.webSearchPlaces, ownWords: false,
+        switch await WebSearchShield.clean(words, people: vault.webSearchPeople(query: words), places: vault.webSearchPlaces, ownWords: true,
                                            placeWords: vault.webSearchPlaceWords, model: isUITest ? nil : ShieldOnDevice.step) {
         case .ready(let ready): search = ready
         case .blocked: return .stopped("Nothing was sent: those words may hold something private. Say only what kind of thing to look for.")
@@ -63,6 +63,8 @@ extension AppModel {
             return .stopped(stopped.localizedDescription)
         } catch BrainError.provider(let status, _) {
             return .stopped(status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI." : "\(name) answered with an error (\(status)).")
+        } catch BrainError.declined {
+            return .stopped(BrainRouting.reason(BrainError.declined, brain: ask))
         } catch is NetworkGuardError {
             return .stopped("Web search isn't switched on for \(name), so nothing was sent.")
         } catch {
@@ -89,7 +91,7 @@ extension AppModel {
             searches += read.searches
             guard state == .unlocked || awayWork.carries(away) else { throw LockedMeanwhile() }
             paused = read.paused
-            reply = read
+            reply = reply.map { $0.carriedOn(by: read) } ?? read
             if paused == nil || state != .unlocked { break }
         }
         return reply.map { WebSearch.results(from: $0, seenAt: now) } ?? []

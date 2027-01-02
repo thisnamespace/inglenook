@@ -133,8 +133,8 @@ public struct PastedAnswer: Sendable, Equatable {
     public static func parse(_ text: String) -> PastedAnswer {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let start = trimmed.firstIndex(of: "{"), let end = trimmed.lastIndex(of: "}"), start < end,
-              let data = String(trimmed[start...end]).data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(BrainReply.self, from: data) else {
+              let decoded = [String(trimmed[start...end]), JSONScan.removingTrailingCommas(String(trimmed[start...end]))].lazy
+                  .compactMap({ try? JSONDecoder().decode(BrainReply.self, from: Data($0.utf8)) }).first else {
             return PastedAnswer(reply: RawTags.removed(from: trimmed), actions: [])
         }
         var prose = trimmed[..<start] + trimmed[trimmed.index(after: end)...]

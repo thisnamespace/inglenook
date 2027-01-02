@@ -8,7 +8,7 @@ struct TakenOutLine: View {
 
     var body: some View {
         if let words = ShieldDetail.sentence(details) {
-            Label("Swapped for labels before it's sent: \(words).", systemImage: "checkmark.shield")
+            Label("Taken out before it's sent: \(words).", systemImage: "checkmark.shield")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)
         }
@@ -26,8 +26,8 @@ struct ShieldRulesView: View {
         Form {
             // How everyday questions are checked (Michael's decision, 31 Dec 2026).
             Section {
-                Text("An ordinary everyday question goes to Claude at once, with contact details, addresses, card numbers, family names and your own words swapped out by fixed rules.")
-                Text("One that looks personal, such as about health, money or someone you know, is also checked by Apple's on-device model and waits for your yes.")
+                Text("An ordinary everyday question goes to Claude at once, with contact details, addresses, card numbers, family names, schools and the words on your own list taken out first. Amounts, dates, ages and what it is about go as you wrote them.")
+                Text("One that looks personal, such as about health, money or someone you know, is also checked by Apple's on-device model. Under any answer, What was sent lets an adult send one detail that was taken out, for that question only.")
             } header: {
                 SectionHeader("Everyday questions")
             }
@@ -45,7 +45,7 @@ struct ShieldRulesView: View {
             } header: {
                 SectionHeader("Always taken out")
             } footer: {
-                FooterText("With a label, an AI sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back. Security codes are never sent.")
+                FooterText("With a label, an AI sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back. Passwords, card numbers and security codes are never sent. Amounts here are those in your calendar and lists: one you type goes as you wrote it.")
             }
             .lookRows()
 
@@ -100,7 +100,7 @@ struct ShieldRulesView: View {
                     get: { rules.checksWithModel },
                     set: { on in model.update { $0.shield.checksWithModel = on } }))
             } footer: {
-                FooterText("It looks for names and places your list can't know, on this device, before each question goes. If it can't finish, Inglenook checks the words itself and shows you what would go, and nothing is sent until you tap Send. With this off, only the lists above are used, so someone else's name in a question may go.")
+                FooterText("It looks for names and places your list can't know, on this device, before each question goes. If it can't finish, Inglenook checks the words itself. Your own question then goes. Where your calendar or someone else's words go with it, you see it first and tap Send. With this off, only the lists above are used, so someone else's name in a question may go.")
             }
             .lookRows()
         }

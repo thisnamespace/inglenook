@@ -82,8 +82,9 @@ public enum StickerArtist {
     rect: x, y, width, height, and rx for rounded corners
     polygon: points, as "10,20 30,40 50,20"
     path: d, with the capital letters M, L, H, V, C, Q and Z only
-    Each may also have fill, stroke and stroke-width. A colour is always "#RRGGBB". Use at most 30 shapes \
-    and 200 points. Use no text, gradients, links, pictures, transforms or groups.
+    Each must have a fill or a stroke, and may have a stroke-width of up to 12. A colour is always "#RRGGBB". \
+    Keep every point between 0 and 100. Use at most 30 shapes and 200 points, and keep the whole reply under \
+    20,000 characters. Use no text, gradients, links, pictures, transforms or groups.
 
     Never draw a character from a film, a book, TV or a game, a brand or a real person. For one of those, \
     or for anything not right for a small child, reply instead with an original idea of your own in a few \
@@ -92,13 +93,14 @@ public enum StickerArtist {
     """
 
     /// Everything that goes: the fixed instructions and the description.
-    public static func request(words: String, on: Bool, apiKey: String?, model: String? = nil) throws -> URLRequest {
+    /// - Parameter again: a fixed sentence on what to put right, the second time (`StickerDrawing.Refusal.again`).
+    public static func request(words: String, on: Bool, apiKey: String?, model: String? = nil, again: String? = nil) throws -> URLRequest {
         guard on else { throw Refusal.off }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !key.isEmpty else { throw Refusal.noKey }
-        var request = try BrainRequest.make(settings: BrainSettings(kind: .claude, model: model), apiKey: key, system: system, user: words)
+        var request = try BrainRequest.make(settings: BrainSettings(kind: .claude, model: model), apiKey: key, system: system, user: AskAgain.words(words, again))
         // A drawing takes longer to write than an answer.
-        request.timeoutInterval = 120
+        request.timeoutInterval = 180
         return request
     }
 
@@ -114,7 +116,9 @@ public enum StickerArtist {
         if text.hasPrefix("```"), text.hasSuffix("```"), let start = text.firstIndex(of: "\n") {
             text = String(text[start...].dropLast(3)).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let json = Data(text.utf8)
+        // Words before or after the drawing are no part of it.
+        if !text.hasPrefix("{"), let object = JSONScan.objects(in: text).max(by: { $0.count < $1.count }) { text = object }
+        let json = Data(JSONScan.removingTrailingCommas(text).utf8)
         guard json.count <= StickerDrawing.maxBytes else { throw StickerDrawing.Refusal.tooBig }
         if let whole = try? JSONSerialization.jsonObject(with: json) as? [String: Any], whole.count == 1, let idea = whole["instead"] as? String {
             let plain = idea.split(whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
@@ -122,7 +126,7 @@ public enum StickerArtist {
                   plain.allSatisfy({ $0.isLetter || $0 == " " || $0 == "-" || $0 == "'" || $0 == "," }) else { throw StickerDrawing.Refusal.unreadable }
             return .instead(plain)
         }
-        return .drawing(try StickerDrawing(json: json))
+        return .drawing(try StickerDrawing(keepingPlainShapesIn: json))
     }
 }
 

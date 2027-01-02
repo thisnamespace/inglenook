@@ -19,11 +19,14 @@ public struct AskAttachment: Sendable, Equatable, Identifiable {
     public var content: Content
     /// What the checks on this device found in it. What may be done about each is `PictureRule`'s.
     public var found: Set<PictureFound>
+    /// What was painted over in it on this device, said before it goes.
+    public var covered: Set<PictureCovered>
 
-    public init(id: UUID = UUID(), content: Content, found: Set<PictureFound>) {
+    public init(id: UUID = UUID(), content: Content, found: Set<PictureFound>, covered: Set<PictureCovered> = []) {
         self.id = id
         self.content = content
         self.found = found
+        self.covered = covered
     }
 
     public init(id: UUID = UUID(), content: Content, hasPerson: Bool = false, hasPage: Bool = false, stop: AskAttachmentStop? = nil) {
@@ -207,7 +210,8 @@ public enum AskAttachments {
         let hasCode = codes.contains { Barcode.clean($0) == nil }
         let holdsSecret = holdsSecret(text)
         let stop: AskAttachmentStop? = holdsSecret ? .secret : hasCode ? .code : nil
-        let hasPerson = faces > 0 || people > 0
+        // Someone whose head has been covered can't be told from the picture.
+        let hasPerson = faces > 0 || (people > 0 && !findings.covered.contains(.face))
         var found: Set<PictureFound> = []
         if holdsSecret { found.insert(.secret) }
         if hasCode { found.insert(.code) }

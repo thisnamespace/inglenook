@@ -74,7 +74,15 @@ public enum CraftAsk {
 
     /// Reads the reply, and refuses one that isn't safe for these children or needs shopping for.
     public static func read(_ reply: String, from brain: String, materials: [CraftMaterial], children: [FamilyProfile], now: Date, calendar: Calendar) -> Answer {
-        let unreadable = Answer.problem("The answer couldn't be read. Try again.")
+        reading(reply, from: brain, materials: materials, children: children, now: now, calendar: calendar).answer
+    }
+
+    /// The same, with what to tell the brain when it is asked once more (`AskAgain`). An allergy is never told to it, nor
+    /// that a child is the reason: it is only asked for something different.
+    public static func reading(_ reply: String, from brain: String, materials: [CraftMaterial], children: [FamilyProfile], now: Date,
+                               calendar: Calendar) -> (answer: Answer, again: String?) {
+        let different = "Suggest something different, made from other materials on the list."
+        let unreadable = (Answer.problem("The answer couldn't be read. Try again."), "It wasn't in the form asked for. Use every heading, in that order.")
         let lines = reply.split(whereSeparator: \.isNewline).map { ProfileText.oneLine(String($0).replacingOccurrences(of: "*", with: "")) }.filter { !$0.isEmpty }
         func value(_ name: String) -> String? {
             lines.first { $0.uppercased().hasPrefix(name + ":") }.map { $0.dropFirst(name.count + 1).trimmingCharacters(in: .whitespaces) }
@@ -88,11 +96,15 @@ public enum CraftAsk {
             return bare.dropFirst(digits.count + 1).trimmingCharacters(in: .whitespaces)
         }
         guard let name = value("NAME"), !name.isEmpty, let needsAt = heading("NEEDS"), let stepsAt = heading("STEPS"), needsAt < stepsAt,
-              let minutes = numbers(value("MINUTES")).first, (5...180).contains(minutes) else { return unreadable }
+              let said = numbers(value("MINUTES")).first else { return unreadable }
+        let minutes = min(max(said, 5), 180)
         let end = lines.firstIndex { $0.uppercased().hasPrefix("GROWNUP:") } ?? lines.endIndex
         guard stepsAt < end else { return unreadable }
         let steps = lines[(stepsAt + 1)..<end].map(item).filter { !$0.isEmpty }.map { String($0.prefix(160)) }
-        guard (2...Craft.mostSteps).contains(steps.count) else { return unreadable }
+        guard steps.count >= 2 else { return unreadable }
+        guard steps.count <= Craft.mostSteps else {
+            return (.problem("What came back had too many steps. Try again."), "It had \(steps.count) steps. Use \(Craft.mostSteps) at most.")
+        }
 
         var needs: [CraftMaterial] = [], others: [String] = []
         for text in lines[(needsAt + 1)..<stepsAt].map(item) where !text.isEmpty {
@@ -103,7 +115,10 @@ public enum CraftAsk {
             }
         }
         let missing = needs.filter { !materials.contains($0) }.map(\.name) + others
-        guard missing.count <= CraftPicker.mostMissing else { return .problem("What came back needs too much that isn't in. Try again.") }
+        guard missing.count <= CraftPicker.mostMissing else {
+            return (.problem("What came back needs too much that isn't in. Try again."),
+                    "It needed things that aren't on the list: \(missing.prefix(6).joined(separator: ", ")). Use only materials on the list, with the names given there.")
+        }
 
         let ages = numbers(value("AGES")), grownUp = value("GROWNUP").flatMap { ProfileText.folded($0).hasPrefix("none") ? nil : String($0.prefix(160)) }
         let youngest = min(max(ages.first ?? 5, 1), 16), oldest = max(youngest, min(ages.count > 1 ? ages[1] : 16, 17))
@@ -116,11 +131,11 @@ public enum CraftAsk {
                           alsoNeeds: others, steps: steps, grownUp: grownUp, by: brain)
         // Never taken for food, whatever it says: only Inglenook's own are.
         craft.isFood = false
-        if let refusal = CraftSafety.refusal(craft) { return .problem("What came back was left out. \(refusal) Try again.") }
-        if let allergen = CraftSafety.allergy(in: craft, for: children) { return .problem("What came back was left out: it has \(allergen.label) in it. Try again.") }
+        if let refusal = CraftSafety.refusal(craft) { return (.problem("What came back was left out. \(refusal) Try again."), refusal + " " + different) }
+        if let allergen = CraftSafety.allergy(in: craft, for: children) { return (.problem("What came back was left out: it has \(allergen.label) in it. Try again."), different) }
         guard CraftSafety.suits(craft, children: children, on: now, calendar: calendar) else {
-            return .problem("What came back isn't safe for the youngest here, so it was left out. Try again.")
+            return (.problem("What came back isn't safe for the youngest here, so it was left out. Try again."), different)
         }
-        return .craft(craft)
+        return (.craft(craft), nil)
     }
 }

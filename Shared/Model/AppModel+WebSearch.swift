@@ -337,7 +337,7 @@ extension AppModel {
                 let read = try WebSearch.reply(from: sent.data, kind: kind)
                 searches += read.searches
                 paused = read.paused
-                reply = read
+                reply = reply.map { $0.carriedOn(by: read) } ?? read
                 if paused == nil { break }
             }
             let results = reply.map { WebSearch.results(from: $0, seenAt: now) } ?? []
@@ -357,6 +357,10 @@ extension AppModel {
             let words = status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI."
                                                        : "\(name) couldn't search just now (error \(status)). Try again in a minute."
             tell(words, to: id, web: WebTurn(query: query, stage: .settled, sent: search, searcher: kind), spoken: spoken, sentTo: host)
+        } catch BrainError.declined {
+            countSearches(searches)
+            tell(BrainRouting.reason(BrainError.declined, brain: brain(for: .ask)), to: id,
+                 web: WebTurn(query: query, stage: .settled, sent: search, searcher: kind), spoken: spoken, sentTo: host)
         } catch is NetworkGuardError {
             tell("Web search isn't switched on for \(name), so nothing was sent.", to: id,
                 web: WebTurn(query: query, stage: .settled), spoken: spoken)

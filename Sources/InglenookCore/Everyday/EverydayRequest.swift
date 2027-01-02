@@ -163,7 +163,7 @@ extension WhatWasSent {
                                 attached: String? = nil) -> WhatWasSent {
         var lines = ["Your question and the everyday talk before it went to Anthropic, at \(EverydayRequest.host). Nothing went from your calendar, reminders, lists or family."]
         if let attached { lines.append("\(attached) went with it. Inglenook doesn't keep it.") }
-        if let removed = ShieldDetail.sentence(removed) { lines.append("Swapped for labels before it went: \(removed).") }
+        if let removed = ShieldDetail.sentence(removed) { lines.append("Taken out before it went: \(removed).") }
         if !searched.isEmpty {
             lines.append(isPrivate ? "Claude searched the web for the words above. The Sent log doesn't keep them, as this is a private chat."
                                    : "Claude searched the web for the words above. The Sent log keeps them for 30 days.")

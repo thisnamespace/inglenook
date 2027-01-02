@@ -385,10 +385,11 @@ extension AppModel {
         // A day planned in a private chat: the Sent log lists the search without its words, and it stops at a lock.
         let isPrivate = dayOuts.isPrivate, draftID = dayOuts.draftID
         let words = DayOutPrices.words(for: day.place.name, on: day.times.arrive, calendar: .current)
-        // `ownWords` false: the name is Apple's words, so any amount in it comes out.
+        // `ownWords` false: the name is Apple's words, so any amount in it comes out. It is a place the person tapped, so
+        // where Apple's check can't finish, Inglenook's own takes its place (rule 8).
         let search: CleanSearch
         switch await WebSearchShield.clean(words, people: vault.webSearchPeople(query: words), places: vault.webSearchPlaces, ownWords: false,
-                                           placeWords: vault.webSearchPlaceWords, model: isUITest ? nil : ShieldOnDevice.step) {
+                                           placeWords: vault.webSearchPlaceWords, standsIn: true, model: isUITest ? nil : ShieldOnDevice.step) {
         case .ready(let ready): search = ready
         case .blocked(let block):
             // No on-device model in a UI test, and no network either: the invented answer below.
@@ -438,6 +439,8 @@ extension AppModel {
             return stopped(refused.localizedDescription)
         } catch BrainError.provider(let status, _) {
             return stopped(status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI." : "\(name) answered with an error (\(status)).")
+        } catch BrainError.declined {
+            return stopped(BrainRouting.reason(BrainError.declined, brain: ask))
         } catch is NetworkGuardError {
             return stopped("Web search isn't switched on for \(name), so nothing was sent.")
         } catch {

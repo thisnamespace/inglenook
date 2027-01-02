@@ -22,7 +22,7 @@ public struct FoundPrice: Codable, Sendable, Hashable {
 public struct DayOutPrices: Codable, Sendable, Hashable {
     /// What the Sent log calls it. It starts as `WebSearch.purpose` does, so "What did you send?" finds it.
     public static let purpose = "Web search for a day out"
-    public static let tokens = 1_500
+    public static let tokens = BrainRequest.claudeMaxTokens
 
     public struct FamilyTicket: Codable, Sendable, Hashable {
         public let price: FoundPrice

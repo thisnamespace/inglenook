@@ -184,7 +184,7 @@ struct BillsView: View {
                 if let unread {
                     NoticeRow("Inglenook found no price or date in that. Name each one with either, such as council tax £180 on the 1st.", kind: .warning)
                     if model.brainAvailable(for: .ask), let prompt = AskToBuild.bills.prompt(unread) {
-                        Button("Ask AI instead", systemImage: "sparkles") { drafting.start(prompt, for: .ask, model: model) }
+                        Button("Ask AI instead", systemImage: "sparkles") { drafting.start(prompt, for: .ask, typed: true, model: model) }
                             .disabled(drafting.isWorking)
                     }
                 }

@@ -55,6 +55,13 @@ public enum OddBits {
 
     /// Reads the reply as a recipe, and refuses one that anyone mustn't have.
     public static func read(_ reply: String, from brain: String, book: MealBook, people: [FamilyProfile]) -> Answer {
+        reading(reply, from: brain, book: book, people: people).answer
+    }
+
+    /// The same, with what to tell the brain when it is asked once more (`AskAgain`). Who can't have what is never told to
+    /// it: it is only asked for a different dish.
+    public static func reading(_ reply: String, from brain: String, book: MealBook, people: [FamilyProfile]) -> (answer: Answer, again: String?) {
+        let unreadable = (Answer.problem("The answer couldn't be read as a recipe. Try again."), "It wasn't in the form asked for. Use every heading, in that order.")
         let lines = reply.split(whereSeparator: \.isNewline).map { MealText.oneLine(String($0).replacingOccurrences(of: "*", with: "")) }
         func value(_ name: String) -> String? {
             lines.first { $0.uppercased().hasPrefix(name + ":") }.map { $0.dropFirst(name.count + 1).trimmingCharacters(in: .whitespaces) }
@@ -62,22 +69,25 @@ public enum OddBits {
         func number(_ name: String) -> Int? { value(name).flatMap { Int($0.prefix { $0.isNumber }) } }
         func isHeading(_ line: String, _ name: String) -> Bool { line.uppercased().trimmingCharacters(in: CharacterSet(charactersIn: ":# ")) == name }
         guard let title = value("TITLE"), let from = lines.firstIndex(where: { isHeading($0, "INGREDIENTS") }) else {
-            return .problem("The answer couldn't be read as a recipe. Try again.")
+            return unreadable
         }
         let method = lines.firstIndex { isHeading($0, "METHOD") } ?? lines.endIndex
-        guard from < method else { return .problem("The answer couldn't be read as a recipe. Try again.") }
+        guard from < method else { return unreadable }
         let steps = method < lines.endIndex ? lines[(method + 1)...].map(withoutNumber) : []
         let draft = Recipe(title: title, serves: number("SERVES") ?? 4,
                            ingredients: IngredientParser.ingredients(from: lines[(from + 1)..<method].joined(separator: "\n")),
                            steps: Array(steps.prefix(Recipe.maxSteps)), minutes: number("MINUTES"), source: .brain, sourceNote: "Suggested by \(brain)")
-        guard let recipe = try? draft.cleaned() else { return .problem("The answer couldn't be read as a recipe. Try again.") }
+        guard let recipe = try? draft.cleaned() else { return unreadable }
 
         var with = book
         with.recipes.append(recipe)
         let everyone = Dish(recipeID: recipe.id, title: recipe.title, eaters: people.map(\.id))
         let found = MealCheck.warnings(for: everyone, in: with, people: people).filter { $0.isSerious || $0.kind == .diet }
-        if let first = found.first { return .problem("What came back isn't right for everyone. \(first.text) Try again, or leave a food out.") }
-        return .dish(recipe)
+        if let first = found.first {
+            return (.problem("What came back isn't right for everyone. \(first.text) Try again, or leave a food out."),
+                    "Suggest a quite different dish, and leave out any of the foods that don't go with it.")
+        }
+        return (.dish(recipe), nil)
     }
 
     /// "1. Fry the onion" is "Fry the onion".

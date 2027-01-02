@@ -62,12 +62,14 @@ extension AppModel {
     }
 
     /// Cuts a picture down to the part kept, and checks what is left.
-    func cropAskPicture(_ id: UUID, to crop: CropBox) async {
+    /// - Parameter showingFaces: an adult's tap on Leave the face showing. They are still asked before it goes.
+    func cropAskPicture(_ id: UUID, to crop: CropBox, showingFaces: Bool = false) async {
         let desk = askFiles, turn = desk.turn
         guard let whole = desk.files.first(where: { $0.id == id })?.whole else { return }
         desk.busy += 1
         defer { if turn == desk.turn { desk.busy -= 1 } }
-        let made = await lookedAt(whole, crop: crop, id: id)
+        let showsFaces = showingFaces && !picturesAreAChilds
+        let made = await lookedAt(whole, crop: crop, id: id, showingFaces: showsFaces)
         guard state == .unlocked, turn == desk.turn, let index = desk.files.firstIndex(where: { $0.id == id }) else { return }
         guard let made else {
             desk.note = AskAttachments.unreadable
@@ -75,6 +77,8 @@ extension AppModel {
         }
         desk.files[index].attachment = made.attachment
         desk.files[index].shown = made.shown
+        desk.files[index].crop = crop
+        desk.files[index].showsFaces = showsFaces
         desk.files[index].isSent = false
         desk.approval.forget(id)
         desk.waiting = nil
@@ -87,11 +91,19 @@ extension AppModel {
     }
 
     private func lookedAt(_ whole: FoodPhotoOnDevice.Drawn, crop: CropBox,
-                          id: UUID = UUID()) async -> (attachment: AskAttachment, shown: FoodPhotoOnDevice.Drawn)? {
+                          id: UUID = UUID(), showingFaces: Bool = false) async -> (attachment: AskAttachment, shown: FoodPhotoOnDevice.Drawn)? {
         guard let made = await FoodPhotoOnDevice.picture(from: whole, crop: crop) else { return nil }
-        let findings = await findings(of: made.clean, cropped: crop != .whole)
-        let attachment = AskAttachment(id: id, content: .picture(made.clean), found: AskAttachments.looked(at: made.clean, findings: findings).found)
-        return (attachment, made.shown)
+        let ready = await covered(made.clean, shown: made.shown, findings: await findings(of: made.clean, cropped: crop != .whole), showingFaces: showingFaces)
+        let attachment = AskAttachment(id: id, content: .picture(ready.clean), found: AskAttachments.looked(at: ready.clean, findings: ready.findings).found,
+                                       covered: ready.findings.covered)
+        return (attachment, ready.shown)
+    }
+
+    /// A face, a QR code, a bank card or a security code painted over on an adult's device (rule 8). A child's picture with
+    /// one of those in it doesn't go at all, so there it is left as it is.
+    private func covered(_ clean: CleanPicture, shown: FoodPhotoOnDevice.Drawn, findings: FoodPhotoFindings, showingFaces: Bool) async -> FoodPhotoOnDevice.Ready {
+        guard !isUITest, !picturesAreAChilds else { return FoodPhotoOnDevice.Ready(clean: clean, shown: shown, findings: findings) }
+        return await FoodPhotoOnDevice.covering(clean, shown: shown, findings: findings, for: .question, leavingFaces: showingFaces)
     }
 
     private func findings(of picture: CleanPicture, cropped: Bool = false) async -> FoodPhotoFindings {
@@ -163,16 +175,18 @@ extension AppModel {
         // A scan: each page is drawn again and checked as a photo is. One that can't be stops the whole file.
         let turn = askFiles.turn
         var clean: [CleanPicture] = []
-        var found: Set<PictureFound> = []
+        var found: Set<PictureFound> = [], hidden: Set<PictureCovered> = []
         for page in 0..<count {
             guard turn == askFiles.turn, let drawn = await document.drawn(page), let whole = await FoodPhotoOnDevice.redraw(drawn),
                   let made = await FoodPhotoOnDevice.picture(from: whole, crop: .whole) else {
                 return .failure(FileProblem(words: AskAttachments.unreadable))
             }
-            found.formUnion(AskAttachments.looked(at: made.clean, findings: await findings(of: made.clean)).found)
-            clean.append(made.clean)
+            let ready = await covered(made.clean, shown: made.shown, findings: await findings(of: made.clean), showingFaces: false)
+            found.formUnion(AskAttachments.looked(at: ready.clean, findings: ready.findings).found)
+            hidden.formUnion(ready.findings.covered)
+            clean.append(ready.clean)
         }
-        return .success(AskAttachment(content: .scan(clean), found: found))
+        return .success(AskAttachment(content: .scan(clean), found: found, covered: hidden))
     }
 
     // MARK: Sending
@@ -318,7 +332,7 @@ extension AppModel {
     /// A question with something attached: Claude's everyday lane, with the consent sheet, the shield, a spending limit
     /// and the Sent log as any question to it has.
     /// - Parameter brain: Claude with a model the person tapped, such as a stronger one. Nil asks Ask's own.
-    func askWithFiles(_ question: String, files: [AskAttachment], using brain: BrainSettings? = nil, from way: ThreadWay, spoken: Bool, handedOver: Bool) async {
+    func askWithFiles(_ question: String, files: [AskAttachment], using brain: BrainSettings? = nil, from way: ThreadWay, spoken: Bool, handedOver: Bool, sending detail: HeldDetail? = nil) async {
         let desk = askFiles
         let going = desk.files.filter { file in files.contains { $0.id == file.id } }
         startThread(from: way, question: question, feature: .ask, handedOver: handedOver)
@@ -330,6 +344,8 @@ extension AppModel {
         exchange.attachedIDs = files.map(\.id)
         exchange.everyday = EverydayTurn()
         appendExchange(exchange)
+        startLetting(detail, with: exchange.id)
+        defer { stopLetting(exchange.id) }
         guard picturesMayGo(to: settings), vault.isOn(.askPictures), !desk.isStopped else {
             let why = picturesMayGo(to: settings) ? desk.stopWords ?? (vault.asksBeforeFamilyKey(.claude) ? AskAttachments.agreeFirst : AskAttachmentStop.notChecked.words)
                 : noClaudeWords

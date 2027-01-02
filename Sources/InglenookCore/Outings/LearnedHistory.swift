@@ -136,8 +136,8 @@ public struct LearnedHistory: Sendable, Hashable {
         var found: [String] = []
         for line in reply.split(whereSeparator: \.isNewline) {
             let text = line.trimmingCharacters(in: .whitespaces)
-            guard text.hasPrefix("- ") || text.hasPrefix("\u{2022} ") else { continue }
-            let words = ProfileText.oneLine(String(text.dropFirst(2)))
+            guard let start = text.range(of: #"^(?:[-*\u2022\u2013]|[0-9]{1,2}[.)])\s+"#, options: .regularExpression) else { continue }
+            let words = ProfileText.oneLine(String(text[start.upperBound...]))
             guard words.count >= 10, words.count <= 200, !words.lowercased().contains("http"), !words.contains("www."),
                   let named = withNames(words), !found.contains(named) else { continue }
             found.append(named)

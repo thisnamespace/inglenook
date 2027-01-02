@@ -39,7 +39,7 @@ struct AskToBuildSection: View {
                         Button("Build it", systemImage: "sparkles") {
                             guard let prompt = build.prompt(words) else { return }
                             typing = false
-                            ask.start(prompt, for: feature, model: model)
+                            ask.start(prompt, for: feature, typed: true, model: model)
                         }
                         .accessibilityIdentifier("ask-to-build")
                     }

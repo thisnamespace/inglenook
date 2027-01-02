@@ -206,9 +206,16 @@ enum PrivateCloudBrain {
     static func reply(system: String, user: String) async throws -> BrainReply {
         #if canImport(FoundationModels)
         if #available(iOS 27.0, macOS 27.0, *) {
-            return try await withSession(system: system) { session in
-                try await session.respond(to: user, generating: GuidedReply.self, options: GuidedReply.options)
-                    .content.brainReply
+            do {
+                return try await withSession(system: system) { session in
+                    try await session.respond(to: user, generating: GuidedReply.self, options: GuidedReply.options)
+                        .content.brainReply
+                }
+            } catch {
+                try Task.checkCancellation()
+                // Apple stops its form for some ordinary questions. Those are asked again for plain words, as on the device.
+                guard !(error is BrainError), OnDeviceStop(error) == .declined else { throw error }
+                return BrainReply.parse(try await respond(system: system, user: user))
             }
         }
         #endif

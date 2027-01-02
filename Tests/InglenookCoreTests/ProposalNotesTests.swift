@@ -87,7 +87,7 @@ struct CutOffReplyTests {
         let request = try BrainRequest.make(settings: BrainSettings(kind: .claude), apiKey: "k", system: "s", user: "u")
         let body = try #require(request.httpBody)
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-        #expect(json["max_tokens"] as? Int == 8192)
+        #expect(json["max_tokens"] as? Int == 16_000)
     }
 
     @Test func spotsEachProvidersCutOff() {

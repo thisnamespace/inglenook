@@ -241,7 +241,7 @@ public enum PriceCheck {
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             body = [
                 "model": settings.model,
-                "max_tokens": 8000,
+                "max_tokens": BrainRequest.claudeMaxTokens,
                 "system": system,
                 "messages": messages,
                 "tools": [["type": "web_search_20260209", "name": "web_search", "max_uses": searches]]
@@ -271,6 +271,7 @@ public enum PriceCheck {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw BrainError.unreadableResponse("not JSON")
         }
+        if BrainRequest.wasDeclined(data, kind: kind) { throw BrainError.declined }
         switch kind {
         case .openAI:
             // `output` holds web_search_call items and message items; only output_text is read.

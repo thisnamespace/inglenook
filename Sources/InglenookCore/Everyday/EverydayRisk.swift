@@ -3,8 +3,8 @@ import Foundation
 // How an everyday question is checked before it goes (Michael, 31 Dec 2026: "standard web questions and chats should just
 // be allowed"). Plain code, with no model. An ordinary question has contact details, addresses, cards, accounts and
 // family names taken out by plain code and is sent. One about someone's health, a dispute, their own money and the like
-// also goes through Apple's on-device step first, and if that can't run, nothing goes. In Claude's lane it then waits for
-// "Send to Claude", with what will go on the screen (`EverydaySendCheck`). Telling a public figure from
+// also goes through Apple's on-device step first, or Inglenook's own check where that can't finish (rule 8), and then goes.
+// Only what `EverydayApproval` names waits for "Send to Claude", with what will go on the screen (`EverydaySendCheck`). Telling a public figure from
 // someone they know rests on the personal words: "my", "our", "his teacher". Only the person's own words are judged,
 // and only they are read by Apple's step. An AI's own answer goes back to it as it wrote it, but for the family's names
 // and words and the details Inglenook put back into it, which plain code takes out again.
