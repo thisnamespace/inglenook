@@ -181,7 +181,7 @@ extension AppModel {
         // No network in UI tests: an invented drawing.
         if isUITest { return StickerSeed.drawing.map(StickerReply.drawing) ?? .problem("No drawing.") }
         #endif
-        let settings = BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil, again: again)
+        let settings = BrainSettings(kind: .claude, model: vault.brain.kind == .claude ? vault.brain.model : nil)
         let guess = CostEstimate.short(characters: words.count)
         let job = AwayResult(kind: .sticker, name: "A new sticker", sources: [.newStickers])
         do {
@@ -227,7 +227,7 @@ extension AppModel {
     /// The one request, built from the settings as they are now, so switching New stickers off stops it.
     private func askForSticker(_ words: String, again: String? = nil) async throws -> StickerArtist.Answer {
         let request = try StickerArtist.request(words: words, on: vault.newStickersOn, apiKey: vault.brainKey(for: .claude),
-                                                model: vault.brain.kind == .claude ? vault.brain.model : nil)
+                                                model: vault.brain.kind == .claude ? vault.brain.model : nil, again: again)
         let networkGuard = vault.newStickersGuard
         let sent = try await logged(EgressRecord(host: StickerArtist.host, purpose: StickerArtist.purpose, sources: [.newStickers],
                                                  bytesSent: request.httpBody?.count ?? 0)) {
