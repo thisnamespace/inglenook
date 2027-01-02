@@ -125,7 +125,7 @@ public struct SitterPage: Sendable, Equatable {
             } else {
                 lines.append(Line(label: "Allergies", text: "None written down. Ask us before giving anything new.", isWarning: true))
             }
-            for (label, text) in [("Meals and snacks", ProfileText.oneLine(notes.meals)), ("Food", tags(child.food)), ("Bedtime", ProfileText.oneLine(notes.bedtime)),
+            for (label, text) in [("Meals and snacks", ProfileText.oneLine(notes.meals)), ("Food", tags(child.food)), ("Bedtime", ProfileText.oneLine(notes.bedtime).isEmpty ? Self.bedtime(of: child) ?? "" : ProfileText.oneLine(notes.bedtime)),
                                   ("Likes", tags(child.likes)), ("Doesn't like", tags(child.dislikes)), ("Good to know", tags(child.access))] where !text.isEmpty {
                 lines.append(Line(label: label, text: text))
             }
@@ -136,6 +136,11 @@ public struct SitterPage: Sendable, Equatable {
         if !note.isEmpty { parts.append(Part(title: "Anything else", lines: [Line(label: "", text: note)])) }
         parts.insert(Part(title: "Who to call", lines: sheet.calls.map { Line(label: $0.name, text: $0.number) } + [Line(label: "", text: Self.emergency)]), at: 0)
         self.parts = parts
+    }
+
+    /// The one on their own page, so it needn't be typed again here. What is typed for the sitter says it instead.
+    public static func bedtime(of child: FamilyProfile) -> String? {
+        child.bedtime.map { String(format: "%d:%02d", $0 / 60, $0 % 60) }
     }
 
     /// For printing, or for the app you pick to share it.

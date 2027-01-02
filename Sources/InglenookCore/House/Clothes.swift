@@ -418,3 +418,14 @@ extension Vault {
         return true
     }
 }
+
+extension Vault {
+    /// The size a child wears now, for something to wear as a present, so nobody types it twice. Nil for anything else,
+    /// and for anyone with no size noted. The size and nothing more: it is offered, and never filled in by itself.
+    public func giftSize(for name: String, what: String) -> String? {
+        let wanted = ProfileText.oneLine(name).lowercased()
+        guard !wanted.isEmpty, ClothesKind.of(what) != nil,
+              let child = profiles.people.first(where: { $0.stage == .child && $0.name.lowercased() == wanted }) else { return nil }
+        return house.clothes.child(child.id).size(for: what)?.size
+    }
+}

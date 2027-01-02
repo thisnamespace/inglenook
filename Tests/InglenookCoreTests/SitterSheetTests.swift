@@ -21,6 +21,16 @@ struct SitterSheetTests {
         return sheet
     }
 
+    /// A bedtime on the child's own page isn't asked for again, and what is typed for the sitter says more.
+    @Test func aBedtimeAlreadySaidIsUsed() throws {
+        var juno = Self.juno
+        juno.bedtime = 19 * 60 + 5
+        let bare = SitterPage(sheet: .empty, profiles: [juno], now: Self.now, calendar: Self.calendar)
+        #expect(bare.text.contains("Bedtime: 19:05"))
+        let typed = SitterPage(sheet: try Self.sheet(), profiles: [juno], now: Self.now, calendar: Self.calendar)
+        #expect(typed.text.contains("Bedtime: 19:30, bath and two stories") && !typed.text.contains("19:05"))
+    }
+
     @Test func itIsMadeFromTheProfilesAndAFewLines() throws {
         let page = SitterPage(sheet: try Self.sheet(), profiles: [Self.robin, Self.juno], now: Self.now, calendar: Self.calendar)
         #expect(page.text == """

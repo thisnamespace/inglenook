@@ -150,6 +150,10 @@ struct GiftDraftView: View {
                     }
                     TextField("What they'd like", text: $what, axis: .vertical)
                     TextField("Size, if it matters", text: optional(\.size))
+                    if (draft.size ?? "").isEmpty, let worn = model.vault.giftSize(for: who, what: what) {
+                        Button("Use \(worn), what they wear now") { draft.size = worn }
+                            .accessibilityIdentifier("gift-worn-size")
+                    }
                     TextField("Price, if you know it", text: $price)
                         #if os(iOS)
                         .keyboardType(.decimalPad)

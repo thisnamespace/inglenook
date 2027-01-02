@@ -125,3 +125,19 @@ enum StoryText {
         return phrases.contains { text.contains(" " + $0 + " ") }
     }
 }
+
+extension Vault {
+    /// A new story, with what is known already filled in: an only child is whose it is, with their age group and what to
+    /// leave out. Calmer to start with. Each can be changed, and none of it is asked twice.
+    public func newStory(now: Date, calendar: Calendar) -> StoryWish {
+        var wish = StoryWish()
+        wish.isBedtime = true
+        let children = profiles.people.filter { $0.stage == .child }
+        let groups = Set(children.compactMap { $0.age(on: now, calendar: calendar).map(StoryAge.init(years:)) })
+        if groups.count == 1, let group = groups.first { wish.age = group }
+        guard children.count == 1, let child = children.first else { return wish }
+        wish.madeBy = child.id
+        wish.leaveOut = StoryWish.lines(storyFriends.leaveOut[child.id] ?? [])
+        return wish
+    }
+}
