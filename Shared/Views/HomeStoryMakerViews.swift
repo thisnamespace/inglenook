@@ -482,7 +482,9 @@ struct HomeStoriesShot: View {
     }
 
     var body: some View {
-        Group {
+        // Never empty, even before the story is there: an empty group never appears, and so never fills itself in.
+        ZStack {
+            Color.clear
             switch part {
             case "maker": StoryFriendsView().sheet(isPresented: $showing) { HomeStoryMaker(wish: StoryWish()).talksInFront() }
             case "first", "marked": if let story = model.vault.storyFriends.toRead.first { HomeStoryReadFirst(storyID: story.id) }
