@@ -362,6 +362,8 @@ final class FlowTests: FlowTestCase {
         }
         let percy = app.buttons["face-Percy"].firstMatch
         XCTAssertTrue(findAbove(percy), "Percy has no face in Family.")
+        // A tap while the page is still coming to rest only stops it, as anywhere in iOS.
+        Thread.sleep(forTimeInterval: 1.5)
         percy.tap()
         XCTAssertTrue(app.buttons["person-food"].firstMatch.waitForExistence(timeout: 5), "A face doesn't open their page.")
         snap("Percy's page")

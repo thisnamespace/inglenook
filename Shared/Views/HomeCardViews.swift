@@ -334,18 +334,20 @@ private struct HomeHardDayButtons: View {
                 }
                 if rough {
                     Button { door.sheet = .roughDay(model.roughDayProposal()) } label: {
-                        Text("Rough day?").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
+                        Text("Rough day?").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .accessibilityHint("Moves what can wait to tomorrow")
                 }
                 if shows {
                     Button { door.sheet = .now } label: {
-                        Text("Now").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
+                        Text("Now").foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .accessibilityHint("Shows only what is on now and what is next")
                     .accessibilityIdentifier("home-now")
                 }
             }
+            // All as tall as the tallest, when one's words take two lines.
+            .fixedSize(horizontal: false, vertical: true)
             // Their words in the app's colour: in plain ink on iOS's grey they looked turned off.
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)

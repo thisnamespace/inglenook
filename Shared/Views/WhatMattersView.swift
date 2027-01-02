@@ -63,12 +63,13 @@ struct WhatMattersSections<Between: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(isFull)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(number.map { "\(place.title), number \($0)" } ?? place.title)
         .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(isOn ? "Takes it out" : "Puts it first on Home")
         .accessibilityIdentifier("matters-\(place.rawValue)")
+        // Last, so VoiceOver says it can't be picked too: put before the words above, only the row looked it.
+        .disabled(isFull)
     }
 }
 

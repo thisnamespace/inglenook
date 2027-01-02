@@ -6,10 +6,12 @@ import SwiftUI
 /// for only here, the first time something is to be archived.
 struct MailCleanUpView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirming = false
     @State private var leaving: NewsletterGroup?
 
     private var mail: MailDesk { model.mail }
+    private var hasBar: Bool { model.mailState == .on && (mail.groups?.isEmpty == false || mail.archived != nil) }
 
     var body: some View {
         Form {
@@ -17,6 +19,13 @@ struct MailCleanUpView: View {
                 MailNotReadySections()
             } else if let groups = mail.groups {
                 found(groups)
+                // At the largest text it took half the screen from the list, so there it is the end of the page.
+                if hasBar, typeSize.isAccessibilitySize {
+                    Section { bar }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .lookRows()
+                }
             } else {
                 Section { scanning }
                 .lookRows()
@@ -25,7 +34,7 @@ struct MailCleanUpView: View {
         .pushedTitle("Clean up email")
         .lookPage()
         .safeAreaInset(edge: .bottom) {
-            if model.mailState == .on, mail.groups?.isEmpty == false || mail.archived != nil { bar }
+            if hasBar, !(typeSize.isAccessibilitySize && mail.groups != nil) { bar }
         }
         .task(id: model.mailState) {
             if mail.groups == nil { await model.scanForNewsletters() }

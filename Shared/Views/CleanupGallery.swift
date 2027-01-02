@@ -112,7 +112,9 @@ struct SelectionActionBar<Actions: View>: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        // The page's own colour: through glass its words sat on whatever had scrolled under them.
+        .background(Brand.page)
+        .overlay(alignment: .top) { Divider() }
     }
 }
 
