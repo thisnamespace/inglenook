@@ -18,12 +18,12 @@ public enum CraftAsk {
     Reply in exactly this form and with nothing else:
     NAME: what it is called, in a few words
     AGES: the youngest age, then a dash, then the oldest
-    MINUTES: a number
+    MINUTES: a number from 5 to 180
     MESS: none, some or lots
     NEEDS
     one material on each line
     STEPS
-    two to six short steps, one on each line
+    two to six short steps, one on each line, each under 150 letters
     GROWNUP: what a grown-up must do, or none
     """
 
