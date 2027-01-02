@@ -17,18 +17,33 @@ final class StoryPaintDesk {
 
     /// The exact words and pictures about to go, for the sheet that shows them.
     struct Going: Identifiable {
+        /// One request's own words and pictures. A whole book has one for its cover and each page.
+        struct Part: Identifiable {
+            let id: Int
+            /// "Page 3". Nil for one picture by itself.
+            let title: String?
+            let words: String
+            let pictures: [Picture]
+        }
+
         let id = UUID()
-        let words: String
+        let parts: [Part]
         let keptBack: Int
         /// Apple's model couldn't finish, so Inglenook checked them itself.
         let isOurCheck: Bool
-        let pictures: [Picture]
+        /// Roughly what a whole book costs. Nil for one picture.
+        let cost: String?
         fileprivate var answer: CheckedContinuation<Bool, Never>?
     }
 
     /// What is being painted, or nil.
     fileprivate(set) var subject: StoryPaintAsk.Subject?
     fileprivate(set) var going: Going?
+    /// A whole book being painted: which, and how many of its pictures have been asked for.
+    fileprivate(set) var book: (story: HomeStory.ID, done: Int, all: Int)?
+    /// How the last book went, for its page. Nil while one is under way.
+    fileprivate(set) var bookNote: (story: HomeStory.ID, words: String, worked: Bool)?
+    var isBusy: Bool { subject != nil || book != nil }
     fileprivate(set) var problem: (subject: StoryPaintAsk.Subject, words: String)?
     @ObservationIgnored fileprivate var work: Task<Void, Never>?
     @ObservationIgnored fileprivate var turn = 0
@@ -47,11 +62,13 @@ final class StoryPaintDesk {
         answer(false)
         subject = nil
         problem = nil
+        book = nil
+        bookNote = nil
     }
 
-    fileprivate func show(_ words: String, keptBack: Int, isOurCheck: Bool, pictures: [StoryPaintDesk.Picture]) async -> Bool {
+    fileprivate func show(_ parts: [Going.Part], keptBack: Int, isOurCheck: Bool, cost: String? = nil) async -> Bool {
         answer(false)
-        return await withCheckedContinuation { going = Going(words: words, keptBack: keptBack, isOurCheck: isOurCheck, pictures: pictures, answer: $0) }
+        return await withCheckedContinuation { going = Going(parts: parts, keptBack: keptBack, isOurCheck: isOurCheck, cost: cost, answer: $0) }
     }
 }
 
@@ -63,7 +80,7 @@ extension AppModel {
     /// - Parameter withDrawing: the child's drawing may go too, if the checks on this device find nothing in it.
     func paint(_ subject: StoryPaintAsk.Subject, withDrawing: Bool = false) {
         let desk = storyMaking.painting
-        guard offersStoryPictures, desk.subject == nil else { return }
+        guard offersStoryPictures, !desk.isBusy else { return }
         desk.turn += 1
         let turn = desk.turn
         desk.subject = subject
@@ -78,6 +95,36 @@ extension AppModel {
             desk.subject = nil
             desk.work = nil
         }
+    }
+
+    /// Asks for the cover and every page with no picture, one after another, on one Send (agreed 2 Jan 2027). Each that
+    /// passes its checks is kept as it comes, for the grown-up to look at, so stopping loses none of those.
+    func paintBook(_ id: HomeStory.ID) {
+        let desk = storyMaking.painting
+        guard offersStoryPictures, !desk.isBusy, let story = vault.storyFriends.story(id), !story.unpainted.isEmpty else { return }
+        desk.turn += 1
+        let turn = desk.turn
+        desk.book = (id, 0, story.unpainted.count)
+        desk.bookNote = nil
+        desk.problem = nil
+        desk.work = Task {
+            var note: (words: String, worked: Bool)?
+            do { note = try await self.paintBookNow(id, places: story.unpainted, turn: turn) } catch is CancellationError {} catch {
+                note = (error is NetworkGuardError ? StoryPaintProblem.off.localizedDescription : self.paintProblem(error), false)
+            }
+            guard desk.turn == turn else { return }
+            desk.bookNote = note.map { (id, $0.words, $0.worked) }
+            desk.book = nil
+            desk.work = nil
+        }
+    }
+
+    /// Roughly what so many pictures cost on the person's own key, or nil where the price isn't known.
+    func paintingCost(_ count: Int) -> String? {
+        let company = StoryPainting.company
+        guard let price = vault.costs.price(company.paintModel, kind: company.kind, on: CostDay(Date(), calendar: .current)) else { return nil }
+        let cost = CostEstimate.paintings(count).cost(price)
+        return CostWords.dollars(from: cost.lowerBound, to: cost.upperBound)
     }
 
     /// The grown-up's answer to a picture waiting for them. A no deletes it.
@@ -115,20 +162,74 @@ extension AppModel {
 
     private func paintNow(_ subject: StoryPaintAsk.Subject, withDrawing: Bool) async throws {
         let mark = openMark
-        guard state == .unlocked else { throw LockedMeanwhile() }
+        let ready = try await readyToPaint(subject, withDrawing: withDrawing, mark: mark)
+        // The sheet names the company and what it keeps, and shows all that goes, so it stands in for the consent sheet.
+        guard await storyMaking.painting.show([.init(id: 0, title: nil, words: ready.words, pictures: ready.pictures)], keptBack: ready.ask.linesKeptBack,
+                                              isOurCheck: ready.isOurCheck) else { throw CancellationError() }
+        try await agreeCost(paintSettings, CostEstimate.painting)
+        try await paintAgreed(ready, mark: mark)
+    }
+
+    private func paintBookNow(_ id: HomeStory.ID, places: [Int], turn: Int) async throws -> (words: String, worked: Bool) {
+        let mark = openMark, desk = storyMaking.painting
+        var ready: [ReadyToPaint] = []
+        for place in places { ready.append(try await readyToPaint(.page(id, place), withDrawing: false, mark: mark)) }
+        let parts = zip(places, ready).map { place, one in
+            StoryPaintDesk.Going.Part(id: place, title: place == HomeStory.cover ? "The cover" : "Page \(place + 1)", words: one.words, pictures: one.pictures)
+        }
+        guard await desk.show(parts, keptBack: ready.map(\.ask.linesKeptBack).reduce(0, +), isOurCheck: ready.contains(where: \.isOurCheck),
+                              cost: paintingCost(ready.count) ?? "Not known") else { throw CancellationError() }
+        try await agreeCost(paintSettings, CostEstimate.paintings(ready.count))
+        var painted = 0, lost = 0
+        for one in ready {
+            do {
+                try await paintAgreed(one, mark: mark)
+                painted += 1
+            } catch let problem as StoryPaintProblem where [.declined, .hasWriting, .notChecked, .unreadable].contains(problem) {
+                // This one only. The rest may still be right.
+                lost += 1
+            } catch is StoryRefusal {
+                lost += 1
+            } catch is CancellationError { throw CancellationError() } catch {
+                // Anything else, such as no network, would stop each of the rest too.
+                guard painted > 0 else { throw error }
+                return ("\(painted) of \(ready.count) pictures were painted, then it stopped. \(paintProblem(error))", false)
+            }
+            guard desk.turn == turn else { throw CancellationError() }
+            desk.book?.done += 1
+        }
+        let done = painted == 1 ? "1 picture is ready for you to look at." : "\(painted) pictures are ready for you to look at."
+        return lost == 0 ? (done, true) : ("\(done) \(lost) didn't pass the checks or \(StoryPainting.company.maker) said no, so nothing was kept of \(lost == 1 ? "it" : "those"). You can try again.", painted > 0)
+    }
+
+    /// One picture's words and pictures, cleaned and checked, just as they would go.
+    private struct ReadyToPaint {
+        let subject: StoryPaintAsk.Subject
+        let ask: StoryPaintAsk
+        let words: String
+        let pictures: [StoryPaintDesk.Picture]
+        let removed: [ShieldDetail]
+        let isOurCheck: Bool
+    }
+
+    private func readyToPaint(_ subject: StoryPaintAsk.Subject, withDrawing: Bool, mark: LockWatch.Mark) async throws -> ReadyToPaint {
+        try Task.checkCancellation()
+        guard stillOpen(mark), state == .unlocked else { throw LockedMeanwhile() }
         guard vault.storyPicturesOn else { throw vault.ownBrainKey(for: StoryPainting.company.kind) == nil ? StoryPaintProblem.noKey : .off }
         let ask = try vault.paintAsk(subject)
         let pictures = try await paintReferences(ask, subject: subject, withDrawing: withDrawing)
         let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: ask.words, theirs: ask.typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        let words = ask.namingFavourites(clean.words.question)
-        // The sheet names the company and what it keeps, and shows all that goes, so it stands in for the consent sheet.
-        guard await storyMaking.painting.show(words, keptBack: ask.linesKeptBack, isOurCheck: clean.usedStandIn, pictures: pictures) else { throw CancellationError() }
-        try await agreeCost(paintSettings, CostEstimate.painting)
+        return ReadyToPaint(subject: subject, ask: ask, words: ask.namingFavourites(clean.words.question), pictures: pictures, removed: clean.removed, isOurCheck: clean.usedStandIn)
+    }
+
+    /// Paints one the person has seen and sent, checks it and keeps it for them to look at.
+    private func paintAgreed(_ ready: ReadyToPaint, mark: LockWatch.Mark) async throws {
+        let (subject, ask, words, pictures, removed) = (ready.subject, ready.ask, ready.words, ready.pictures, ready.removed)
+        try Task.checkCancellation()
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // Something may have been changed or switched off while the sheets were up.
         guard try vault.paintAsk(subject) == ask else { throw StoryPaintProblem.changed }
-        let removed = clean.removed
         let painter = StoryPainter(ask, send: { [weak self] request, purpose in
             guard let self else { throw CancellationError() }
             return try await self.sendPaint(request, purpose: purpose, removed: removed, mark: mark)

@@ -56,4 +56,26 @@ extension FlowTests {
         XCTAssertTrue(app.buttons["story-next-page"].firstMatch.waitForExistence(timeout: 10), "It can't be read.")
         snap("A story being read")
     }
+
+    /// A long book (2 Jan 2027): a full page with its picture, and the next page starts at its top.
+    @MainActor
+    func testALongBookReadsWell() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "storybooks", "-InglenookStoryBooksPart", "longreader"])
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let next = app.buttons["story-next-page"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 15), "It can't be read.")
+        snap("A long book, the cover")
+        next.tap()
+        XCTAssertTrue(text(containing: "Page 1 of 16").waitForExistence(timeout: 10), "It didn't turn to the first page.")
+        snap("A long book, a page with its picture")
+        app.swipeUp()
+        snap("A long book, the end of that page")
+        next.tap()
+        XCTAssertTrue(text(containing: "Page 2 of 16").waitForExistence(timeout: 10), "It didn't turn.")
+        snap("A long book, the next page from its top")
+        app.buttons["Back"].firstMatch.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(text(containing: "Page 1 of 16").waitForExistence(timeout: 10), "It didn't go back.")
+        snap("A long book, on its side")
+    }
 }

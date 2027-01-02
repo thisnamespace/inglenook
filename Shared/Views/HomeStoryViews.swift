@@ -9,8 +9,12 @@ struct HomeStoriesSection: View {
     @Environment(AppModel.self) private var model
     /// Make a story, before there is anyone for it to be about.
     let makeFriend: () -> Void
+    /// A cover that was tapped. The page it is on opens it, since a list can't.
+    @Binding var opened: HomeStory.ID?
     @State private var making: Making?
     @State private var reading: Reading?
+    /// The rest are in the library, so that the friends are never far down.
+    private static let mostCovers = 6
 
     private struct Making: Identifiable {
         let id = UUID()
@@ -51,13 +55,12 @@ struct HomeStoriesSection: View {
         .lookRows()
         if !book.shelf.isEmpty {
             Section {
-                ForEach(book.shelf) { story in
-                    NavigationLink { HomeStoryPage(storyID: story.id) } label: {
-                        Label(story.title, systemImage: "book.closed").fixedSize(horizontal: false, vertical: true)
-                    }
+                StoryCoverGrid(stories: Array(book.shelf.prefix(Self.mostCovers))) { opened = $0 }
+                if book.shelf.count > Self.mostCovers {
+                    NavigationLink("See all \(book.shelf.count)") { HomeStoryLibrary() }.accessibilityIdentifier("story-library")
                 }
             } header: {
-                SectionHeader("Your stories")
+                SectionHeader("Your library")
             }
             .lookRows()
         }
@@ -73,6 +76,89 @@ struct HomeStoriesSection: View {
     private func startAgain() {
         guard let wish = HomeStoryAgain.shared.take() else { return }
         making = Making(wish: wish)
+    }
+}
+
+/// Books by their covers, as many across as fit.
+struct StoryCoverGrid: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let stories: [HomeStory]
+    let open: (HomeStory.ID) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 140, maximum: 320), spacing: 16, alignment: .top)], alignment: .leading, spacing: 20) {
+            ForEach(stories) { story in
+                Button { open(story.id) } label: { StoryCover(story: story) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens it")
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// One book: its painted cover, or a friend in it until there is one, and its title.
+private struct StoryCover: View {
+    @Environment(AppModel.self) private var model
+    let story: HomeStory
+
+    var body: some View {
+        // The child's name is in it on the shelf too, as it is when it is read.
+        let title = model.vault.reading(story).title
+        let friend = story.friends.lazy.compactMap { model.vault.storyFriends.friend($0) }.compactMap { $0.painted ?? $0.drawing }.first
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10).fill(Brand.page)
+                Image(systemName: story.isPictureBook ? "photo.on.rectangle" : "book.closed").font(.largeTitle).foregroundStyle(Brand.inkMuted)
+                if let picture = story.pictures[HomeStory.cover] ?? friend { StoryDrawingView(id: picture, height: 240) }
+            }
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline).foregroundStyle(Color.primary)
+                Text(story.isPictureBook ? "Picture book" : "Story").font(.subheadline).foregroundStyle(Brand.inkMuted)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(story.isPictureBook ? "Picture book" : "Story")
+    }
+}
+
+/// Every book a grown-up has said yes to, by its cover.
+struct HomeStoryLibrary: View {
+    @Environment(AppModel.self) private var model
+    @State private var form: StoryForm?
+    @State private var opened: HomeStory.ID?
+
+    var body: some View {
+        let all = model.mayKeepStoryFriends ? model.vault.storyFriends.shelf : []
+        let hasBoth = all.contains(where: \.isPictureBook) && all.contains { !$0.isPictureBook }
+        let shown = all.filter { !hasBoth || form == nil || $0.isPictureBook == (form == .pictureBook) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if all.isEmpty { EmptyState(title: "No books yet", systemImage: "books.vertical", message: "Make a story, and its cover goes here once you've said yes to it.") }
+                if hasBoth {
+                    Picker("Show", selection: $form) {
+                        Text("Everything").tag(StoryForm?.none)
+                        Text("Picture books").tag(StoryForm?.some(.pictureBook))
+                        Text("Stories").tag(StoryForm?.some(.story))
+                    }
+                    .accessibilityIdentifier("story-library-show")
+                }
+                StoryCoverGrid(stories: shown) { opened = $0 }
+            }
+            .padding(20)
+            .frame(maxWidth: 1_200)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Brand.page.ignoresSafeArea())
+        .navigationDestination(item: $opened) { HomeStoryPage(storyID: $0) }
+        .pushedTitle("Your library")
     }
 }
 
@@ -301,6 +387,7 @@ struct HomeStoryPage: View {
         let reading = model.vault.reading(story)
         Section {
             VStack(alignment: .leading, spacing: 8) {
+                if let cover = story.pictures[HomeStory.cover] { StoryDrawingView(id: cover, height: 320, label: "The cover") }
                 Text(reading.title).font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                 if let owner = reading.belongsTo { Text("This book belongs to \(owner)").font(.title3) }
                 if let name = name(story) { Text("Made by \(name)").font(.title3) }
@@ -334,7 +421,7 @@ struct HomeStoryPage: View {
         .lookRows()
         if model.offersStoryPictures || !story.pictureIDs.isEmpty {
             Section {
-                NavigationLink { StoryPagesPaintView(storyID: story.id) } label: { Label("Pictures for its pages", systemImage: "paintpalette") }
+                NavigationLink { StoryPagesPaintView(storyID: story.id) } label: { Label("Cover and pictures", systemImage: "paintpalette") }
                     .accessibilityIdentifier("story-pictures")
                 if !story.picturesToSee.isEmpty { NoticeRow("There's a picture for you to look at first.", kind: .note) }
             }
@@ -384,6 +471,8 @@ struct HomeStoryReader: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let storyID: HomeStory.ID
     @State private var player = StoryPlayer()
+    @State private var width: CGFloat = 0
+    @State private var place = ScrollPosition(edge: .top)
 
     var body: some View {
         let story = model.mayKeepStoryFriends ? model.vault.storyFriends.shelf.first { $0.id == storyID } : nil
@@ -391,17 +480,24 @@ struct HomeStoryReader: View {
         let pages = reading.map { [$0.title] + $0.pages } ?? []
         ScrollView {
             if pages.indices.contains(player.index) {
-                VStack(alignment: .leading, spacing: 20) {
-                    if let picture = story?.pictures[player.index - 1] { StoryDrawingView(id: picture, height: 420, label: "The picture for this page") }
-                    Text(pages[player.index])
-                        .font(player.index == 0 ? .largeTitle.weight(.bold) : .title)
-                        .foregroundStyle(Color.primary)
-                    if player.index == 0, let owner = reading?.belongsTo { Text("This book belongs to \(owner)").font(.title2).foregroundStyle(Color.primary) }
-                    Text(player.index == 0 ? "The cover" : "Page \(player.index) of \(pages.count - 1)").foregroundStyle(Brand.inkMuted)
+                let picture = story?.pictures[player.index - 1]
+                // Like an open book where there is room, as on an iPad on its side: the picture on the left, the words on the right.
+                let isOpen = picture != nil && width >= 900 && !typeSize.isAccessibilitySize
+                let layout = isOpen ? AnyLayout(HStackLayout(alignment: .top, spacing: 32)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+                layout {
+                    if let picture { StoryDrawingView(id: picture, height: 520, label: player.index == 0 ? "The cover" : "The picture for this page") }
+                    VStack(alignment: .leading, spacing: 20) {
+                        Text(pages[player.index])
+                            .font(player.index == 0 ? .largeTitle.weight(.bold) : .title)
+                            .foregroundStyle(Color.primary)
+                        if player.index == 0, let owner = reading?.belongsTo { Text("This book belongs to \(owner)").font(.title2).foregroundStyle(Color.primary) }
+                        Text(player.index == 0 ? "The cover" : "Page \(player.index) of \(pages.count - 1)").foregroundStyle(Brand.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 640, alignment: .leading)
+                .frame(maxWidth: isOpen ? 1_200 : 680, alignment: .leading)
                 .padding(24)
                 .frame(maxWidth: .infinity)
                 .id(player.index)
@@ -411,6 +507,10 @@ struct HomeStoryReader: View {
                     .padding(20)
             }
         }
+        .scrollPosition($place)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // A new page starts at its top, however far down the last one was.
+        .onChange(of: player.index) { place.scrollTo(edge: .top) }
         .safeAreaInset(edge: .bottom) { if !pages.isEmpty { controls(count: pages.count) } }
         .background(Brand.page.ignoresSafeArea())
         .pushedTitle(reading?.title ?? "Story")

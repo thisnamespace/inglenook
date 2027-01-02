@@ -42,7 +42,7 @@ struct StoryPaintRows: View {
                             .accessibilityHint("You see the exact picture before it goes")
                     }
                     Button(agreed == nil && toSee == nil ? "Paint it" : "Paint another", systemImage: "paintpalette") { model.paint(subject, withDrawing: withDrawing) }
-                        .disabled(desk.subject != nil)
+                        .disabled(desk.isBusy)
                         .accessibilityIdentifier("paint")
                 }
             }
@@ -79,7 +79,9 @@ struct StoryPagesPaintView: View {
         let story = model.mayKeepStoryFriends ? model.vault.storyFriends.shelf.first { $0.id == storyID } : nil
         List {
             if let story {
+                if model.offersStoryPictures { whole(story) }
                 if !story.visitors.isEmpty, model.offersStoryPictures { StoryFavouritesSection(names: story.visitors) }
+                StoryPaintRows(subject: .page(storyID, HomeStory.cover), agreed: story.pictures[HomeStory.cover], toSee: story.picturesToSee[HomeStory.cover], label: "The cover")
                 ForEach(story.pages.indices, id: \.self) { page in
                     Section { Text(story.pages[page]).fixedSize(horizontal: false, vertical: true) }.lookRows()
                     StoryPaintRows(subject: .page(storyID, page), agreed: story.pictures[page], toSee: story.picturesToSee[page], label: "The picture for page \(page + 1)")
@@ -90,6 +92,39 @@ struct StoryPagesPaintView: View {
         }
         .pushedTitle("Pictures")
         .lookPage()
+    }
+
+    /// The whole book at once, what that would cost, and how it is going.
+    @ViewBuilder private func whole(_ story: HomeStory) -> some View {
+        let desk = model.storyMaking.painting, left = story.unpainted.count, isMine = desk.book?.story == story.id
+        Section {
+            Text(cost(left)).fixedSize(horizontal: false, vertical: true)
+            if isMine, let book = desk.book {
+                NoticeRow(book.done == 0 ? "Getting the pictures ready" : "\(book.done) of \(book.all) done. Painting the next, then checking it")
+                Button("Stop") { desk.clear() }.accessibilityIdentifier("paint-book-stop")
+            } else if model.vault.storyPicturesOn, left > 1 {
+                Button("Paint all \(left)", systemImage: "paintpalette") { model.paintBook(story.id) }
+                    .disabled(desk.isBusy)
+                    .accessibilityIdentifier("paint-book")
+            }
+            if let note = desk.bookNote, note.story == story.id { NoticeRow(note.words, kind: note.worked ? .done : .problem) }
+        } footer: {
+            if isMine { FooterText("Keep Inglenook open. What has been painted already stays if you stop.") }
+        }
+        .lookRows()
+        .background {
+            Color.clear.sheet(item: Binding(get: { isMine ? desk.going : nil }, set: { if $0 == nil { desk.answer(false) } })) { StoryPaintGoingSheet(going: $0).talksInFront() }
+        }
+        #if os(iOS)
+        .onChange(of: isMine) { _, working in if working { ScreenAwake.hold(.story) } else { ScreenAwake.release(.story) } }
+        #endif
+    }
+
+    private func cost(_ left: Int) -> String {
+        guard left > 0 else { return "The cover and every page have a picture." }
+        guard let one = model.paintingCost(1), let all = model.paintingCost(left) else { return "Each picture is charged to your own key. Inglenook doesn't know the price." }
+        return (left == 1 ? "1 picture is still to paint. It costs \(one) on your own key." : "\(left) pictures are still to paint, counting the cover. Each costs \(one) on your own key, so all of them would be \(all).")
+            + " Paint as many or as few as you like."
     }
 }
 
@@ -120,41 +155,41 @@ private struct StoryPaintGoingSheet: View {
         let company = StoryPainting.company, desk = model.storyMaking.painting
         NavigationStack {
             Form {
+                if going.parts.count > 1 {
+                    Section {
+                        NoticeRow("\(going.parts.count) pictures, one after another. Everything that goes for each is here. Send is at the end.", kind: .note)
+                        if let cost = going.cost { ValueRow("Roughly", value: cost) }
+                    }
+                    .lookRows()
+                }
+                ForEach(going.parts) { part in
+                    Section {
+                        Text(part.words)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                        ForEach(part.pictures, id: \.reference.label) { one in
+                            FoodPhotoPicture(drawn: one.shown, label: one.reference.what == .drawing ? "Their drawing, which will be sent" : "\(one.reference.label), which will be sent")
+                                .frame(maxHeight: part.title == nil ? 420 : 160)
+                        }
+                    } header: {
+                        SectionHeader(part.title ?? "What goes")
+                    }
+                    .lookRows()
+                }
                 Section {
-                    Text(going.words)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
                     if going.isOurCheck { OurCheckNotice() }
                     if going.keptBack > 0 {
                         NoticeRow(going.keptBack == 1 ? "1 line stays here. It names someone, or isn't right for a picture."
                                                       : "\(going.keptBack) lines stay here. They name someone, or aren't right for a picture.", kind: .note)
                     }
-                } header: {
-                    SectionHeader("The words that go")
-                } footer: {
-                    FooterText("Inglenook's rules for pictures go with them, the same every time.")
-                }
-                .lookRows()
-                if !going.pictures.isEmpty {
-                    Section {
-                        ForEach(going.pictures, id: \.reference.label) { one in
-                            FoodPhotoPicture(drawn: one.shown, label: one.reference.what == .drawing ? "Their drawing, which will be sent" : "\(one.reference.label), which will be sent")
-                        }
-                    } header: {
-                        SectionHeader(going.pictures.count == 1 ? "The picture that goes" : "The pictures that go")
-                    } footer: {
-                        FooterText("Each was checked on this device first. Nothing about where or when one was made goes with it.")
-                    }
-                    .lookRows()
-                }
-                Section {
                     ValueRow("To", value: "\(company.maker), on your own key")
                     AddressRow("At", address: company.host)
                     if let keeps = ConsentBook.keepsInBrief(company.kind) { Text(keeps).fixedSize(horizontal: false, vertical: true) }
                 } header: {
                     SectionHeader("Where it goes")
                 } footer: {
-                    FooterText("The painted picture goes back to \(company.maker) once, to be checked. You see it before anyone else. Each send is in the Sent log, without the words or the picture.")
+                    FooterText("Inglenook's rules for pictures go too, the same every time. Any picture here was checked on this device first, and nothing about where or when it was made goes with it. "
+                               + "Each painted picture goes back to \(company.maker) once, to be checked. You see it before anyone else. Each send is in the Sent log, without the words or the picture.")
                 }
                 .lookRows()
                 Section {

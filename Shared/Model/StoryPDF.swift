@@ -12,6 +12,7 @@ enum StoryPDF {
         var page = CGRect(x: 0, y: 0, width: 595, height: 842)
         guard let consumer = CGDataConsumer(data: made as CFMutableData), let context = CGContext(consumer: consumer, mediaBox: &page, nil) else { return nil }
         let pen = StoryPaper.Pen(context, page: page)
+        if story.pictures[HomeStoryPaper.cover] != nil, let cover = pictures[HomeStoryPaper.cover] { pen.draw(cover.image) }
         pen.write(story.title, size: 36, isBold: true, after: 20)
         if let name = story.madeBy { pen.write("Made by \(name)", size: 18, after: 0) }
         for (index, words) in story.pages.enumerated() {

@@ -144,6 +144,101 @@ struct StorySafetyTests {
         #expect(try safety().check(HomeStoryDraft(title: " ", pages: Made.pages)) == .unreadable)
     }
 
+    @Test("The longest book for every age fits, and the length goes with what is asked")
+    func aLongBookIsNotCutShort() throws {
+        let vault = try Made.vault()
+        for age in StoryAge.allCases {
+            for length in StoryLength.allCases {
+                var wish = Made.wish(vault)
+                (wish.age, wish.length) = (age, length)
+                let ask = try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish))
+                #expect(ask.storySystem.contains("Write \(length.pages.lowerBound) to \(length.pages.upperBound) pages"))
+                let full = "Juno " + Array(repeating: "pushed", count: age.mostWordsOnAPage - 2).joined(separator: " ") + " on."
+                let pages = Array(repeating: full, count: length.pages.upperBound - 1) + ["Juno was home, safe and happy."]
+                let draft = try StoryReply.story(Made.reply(pages: pages), for: ask)
+                #expect(draft.pages == pages && vault.storySafety(for: wish).check(draft) == nil)
+                // About a token and a half to a word, twice over for thinking.
+                #expect(ask.mostWords * 3 <= StoryAsk.mostTokens)
+            }
+            // Apple's model on the device still writes a short one.
+            var wish = Made.wish(vault)
+            (wish.age, wish.length) = (age, .long)
+            #expect(try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish), isShort: true).storySystem.contains("Write 4 or 5 pages"))
+        }
+    }
+
+    @Test func aPictureBookHasFewerWordsAndAStyleIsAsked() throws {
+        let vault = try Made.vault()
+        func ask(_ change: (inout StoryWish) -> Void) throws -> StoryAsk {
+            var wish = Made.wish(vault)
+            change(&wish)
+            return try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish))
+        }
+        let story = try ask { _ in }, book = try ask { $0.form = .pictureBook }
+        #expect(book.mostWords < story.mostWords && book.storySystem.contains("You write a picture book") && book.storySystem.contains("at most 45 words"))
+        #expect(story.storySystem.contains("You write a story") && story.storySystem.contains("at most 90 words"))
+        for style in StoryStyle.allCases where style != .asItComes { #expect(try ask { $0.style = style }.storySystem.contains(style.asked)) }
+    }
+
+    @Test("An author is for the feel, and their name never comes back in the story")
+    func anAuthorIsOnlyForTheFeel() async throws {
+        let vault = try Made.vault()
+        var wish = Made.wish(vault)
+        wish.author = "Ottoline Quillfeather"
+        let ask = try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish)), safety = vault.storySafety(for: wish)
+        #expect(ask.ideas.contains("In the feel of this author's writing: Ottoline Quillfeather") && !ask.storySystem.contains("Quillfeather"))
+        #expect(ask.storySystem.contains("none of their words, titles, characters, places or plots") && !ask.secondLookUser(["a"]).contains("Quillfeather"))
+        let named = try Made.reply(title: "A Quillfeather Tale"), script = Script([named, named])
+        await #expect(throws: StoryRefusal.realPerson) { try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.story(way: nil) }
+        // Nobody in the family, and nothing a story may not have.
+        for bad in ["Percy", "the man hurts me"] {
+            wish.author = bad
+            #expect(throws: StoryRefusal.self) { try StoryAsk(wish, friends: vault.storyFriends, safety: safety) }
+        }
+    }
+
+    @Test("A favourite's whole world is only there when it is asked for, and never leaves home")
+    func anotherWorldNeedsAsking() throws {
+        var vault = try Made.vault()
+        var wish = Made.wish(vault)
+        wish.visitors = ["Peppa Pig"]
+        let visiting = vault.storySafety(for: wish)
+        #expect(!wish.isTheirWorld && visiting.refuses("Gruffalo waved") == .brands)
+        #expect(try !StoryAsk(wish, friends: vault.storyFriends, safety: visiting).storySystem.contains("world named in the ideas"))
+        wish.isTheirWorld = true
+        wish.friends = []
+        let safety = vault.storySafety(for: wish), ask = try StoryAsk(wish, friends: vault.storyFriends, safety: safety)
+        #expect(ask.storySystem.contains("world named in the ideas") && ask.ideas.contains("Set in the world of: Peppa Pig") && !ask.storySystem.contains("Peppa"))
+        // Every other rule stays: no companies, no real people, nothing unsafe.
+        #expect(safety.refuses("Gruffalo waved") == nil && safety.refuses("They went to McDonald's") == .brands && safety.refuses("Taylor Swift sang") == .brands)
+        #expect(safety.refuses("He pulled out a gun") == .weapons)
+        let id = try vault.storyFriends.keep(Made.draft, wish: wish, brain: "Claude", now: Made.now)
+        let back = try JSONDecoder().decode(StoryFriends.self, from: JSONEncoder().encode(vault.storyFriends)).story(id)
+        #expect(back?.isTheirWorld == true && back?.isJustForHome == true)
+        // Nothing without a favourite, and never a real person's.
+        wish.visitors = []
+        #expect(throws: StoryWishProblem.nobodyInIt) { try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish)) }
+        wish.visitors = ["Taylor Swift"]
+        #expect(throws: StoryRefusal.realPerson) { try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish)) }
+    }
+
+    @Test func aWishKeptBeforeThereWasALengthStillOpens() throws {
+        var wish = StoryWish()
+        wish.length = .long
+        let kept = String(decoding: try JSONEncoder().encode(wish), as: UTF8.self)
+        #expect(try JSONDecoder().decode(StoryWish.self, from: Data(kept.utf8)) == wish)
+        let old = kept.replacingOccurrences(of: #""length":"long",?"#, with: "", options: .regularExpression).replacingOccurrences(of: ",}", with: "}")
+        #expect(!old.contains("length"))
+        #expect(try JSONDecoder().decode(StoryWish.self, from: Data(old.utf8)) == StoryWish())
+        #expect(StoryWish().howLong == "About 12 pages, and 7 minutes to read aloud.")
+    }
+
+    @Test func aLongerBookIsExpectedToCostMore() throws {
+        let price = try #require(Vault.fresh.costs.price(StoryPainting.company.paintModel, kind: .gemini, on: CostDay(Made.now, calendar: .current)))
+        #expect(CostEstimate.story(characters: 500, words: 3_000).most.output > CostEstimate.story(characters: 500).most.output)
+        #expect(CostEstimate.paintings(12).cost(price).upperBound == CostEstimate.painting.cost(price).upperBound * 12)
+    }
+
     @Test func everyReasonHasWords() {
         for refusal in StoryRefusal.allCases { #expect(!refusal.rule.isEmpty && refusal.errorDescription?.isEmpty == false) }
     }
@@ -302,7 +397,7 @@ struct StoryRequestTests {
 
     @Test func tooManyPagesAreThrownAway() throws {
         let vault = try Made.vault(), ask = try ask(), safety = vault.storySafety(for: ask.wish)
-        let many = try StoryReply.story(Made.reply(pages: Array(repeating: Made.pages[3], count: 13)), for: ask)
+        let many = try StoryReply.story(Made.reply(pages: Array(repeating: Made.pages[3], count: 41)), for: ask)
         #expect(safety.check(many) == .unreadable)
         for bad in ["{\"title\": \"A\"}", "{\"title\": \"A\", \"pages\": [1]}", "Once upon a time", try Made.reply(title: "Friend B and the bus")] {
             #expect(throws: StoryRefusal.unreadable) { try StoryReply.story(bad, for: ask) }

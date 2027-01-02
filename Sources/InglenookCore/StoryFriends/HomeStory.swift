@@ -29,7 +29,10 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         }
     }
 
-    public static let pageCount = 4...12
+    /// Where the cover's picture is kept among the pages' (`pictures`).
+    public static let cover = -1
+    /// More than is ever asked for, since a long page is read as two.
+    public static let pageCount = 4...40
     public static let mostTitleLetters = 80
     /// How long one waits to be read by a grown-up before it goes.
     public static let unreadDays = 7
@@ -46,13 +49,16 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     public let visitors: [String]
     /// For good, once anyone else's character is in it: it has no way out of Inglenook.
     public let isJustForHome: Bool
+    /// Set in a favourite's own world, as a grown-up asked for this one.
+    public let isTheirWorld: Bool
+    public let isPictureBook: Bool
     /// Only `StoryFriends.approve` makes one ready.
     public internal(set) var state: State
     /// Waiting for the grown-up's tick. Empty once it is ready.
     public internal(set) var toRemember: [Remembered]
     /// What was to be left out, to check changed words against. Empty once it is ready.
     public internal(set) var leftOut: [String]
-    /// A painted picture for some of its pages, by the page, each one agreed by a grown-up.
+    /// A painted picture for its cover and some of its pages, by the page, each one agreed by a grown-up.
     public internal(set) var pictures: [Int: ItemPicture.ID] = [:]
     /// Those painted and checked, and waiting for that.
     public internal(set) var picturesToSee: [Int: ItemPicture.ID] = [:]
@@ -70,6 +76,8 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         isBedtime = wish.isBedtime
         visitors = wish.visitors
         isJustForHome = !wish.visitors.isEmpty
+        isTheirWorld = wish.isTheirWorld && !wish.visitors.isEmpty
+        isPictureBook = wish.form == .pictureBook
         state = .toRead
         toRemember = draft.toRemember
         leftOut = wish.leaveOut
@@ -78,7 +86,7 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, pages, friends, madeBy, named, age, isBedtime, visitors, isJustForHome, state, toRemember, leftOut, pictures, picturesToSee, made, brain
+        case id, title, pages, friends, madeBy, named, age, isBedtime, visitors, isJustForHome, isTheirWorld, isPictureBook, state, toRemember, leftOut, pictures, picturesToSee, made, brain
     }
 
     public init(from decoder: Decoder) throws {
@@ -94,6 +102,8 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         visitors = try c.decodeIfPresent([String].self, forKey: .visitors) ?? []
         // One that doesn't say is kept at home, and one with a visitor always is.
         isJustForHome = (try c.decodeIfPresent(Bool.self, forKey: .isJustForHome) ?? true) || !visitors.isEmpty
+        isTheirWorld = (try c.decodeIfPresent(Bool.self, forKey: .isTheirWorld) ?? false) && !visitors.isEmpty
+        isPictureBook = try c.decodeIfPresent(Bool.self, forKey: .isPictureBook) ?? false
         // Anything that doesn't say a grown-up said yes waits for one.
         state = (try? c.decode(State.self, forKey: .state)) ?? .toRead
         toRemember = try c.decodeIfPresent([Remembered].self, forKey: .toRemember) ?? []
@@ -105,6 +115,11 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     }
 
     public var pictureIDs: [ItemPicture.ID] { Array(pictures.values) + Array(picturesToSee.values) }
+
+    /// The cover first, then each page.
+    public var places: [Int] { [Self.cover] + pages.indices }
+    /// Those with no picture, agreed or waiting to be looked at.
+    public var unpainted: [Int] { places.filter { pictures[$0] == nil && picturesToSee[$0] == nil } }
 
     public func isStale(now: Date) -> Bool {
         state == .toRead && now.timeIntervalSince(made) >= Double(Self.unreadDays) * 24 * 60 * 60
@@ -154,6 +169,8 @@ public struct HomeStoryPaper: Sendable, Hashable {
     public let pages: [String]
     /// Only those a grown-up said yes to.
     public let pictures: [Int: ItemPicture.ID]
+    /// Where the cover's is among them.
+    public static let cover = HomeStory.cover
 
     /// Whether a child's name is anywhere Inglenook put one.
     public var hasAName: Bool { madeBy != nil || belongsTo != nil }

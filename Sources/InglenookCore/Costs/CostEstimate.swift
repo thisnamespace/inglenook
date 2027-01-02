@@ -75,12 +75,16 @@ public enum CostEstimate {
     public static let photo = Guess(read: 1_000...2_600, written: 60...900)
 
     /// The ways a story could go or the story itself, each with its second look, and once more if it is written again.
-    public static func story(characters: Int) -> Guess {
-        Guess(read: (characters / 2 + 2_000)...(characters + 12_000), written: 600...9_000)
+    /// - Parameter words: how long the story may be. None for the ways it could go.
+    public static func story(characters: Int, words: Int = 0) -> Guess {
+        Guess(read: (characters / 2 + 2_000 + words)...(characters + 12_000 + words * 3), written: (600 + words)...(9_000 + words * 3))
     }
 
     /// One painted picture, with the pictures it is made from.
-    public static let painting = Guess(read: 900...5_500, written: 1_120...2_600)
+    public static let painting = paintings(1)
+
+    /// Several, as for the pages of a book.
+    public static func paintings(_ count: Int) -> Guess { Guess(read: 900...5_500, written: 1_120...2_600, times: count) }
 
     /// Something short: a few names sorted, a sticker drawn.
     public static func short(characters: Int) -> Guess {

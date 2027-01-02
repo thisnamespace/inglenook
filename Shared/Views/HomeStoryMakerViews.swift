@@ -14,9 +14,11 @@ struct HomeStoryMaker: View {
         /// One line for each thing to leave out.
         var leaveOut: [String] = []
         var visitor = ""
+        /// Not there in one kept by an older build.
+        var author: String?
         var own = ""
 
-        enum CodingKeys: String, CodingKey { case wish, place, trouble, leaveOut, visitor, own }
+        enum CodingKeys: String, CodingKey { case wish, place, trouble, leaveOut, visitor, author, own }
 
         init(_ wish: StoryWish) {
             self.wish = wish
@@ -24,6 +26,7 @@ struct HomeStoryMaker: View {
             trouble = wish.trouble ?? ""
             leaveOut = wish.leaveOut
             visitor = wish.visitors.first ?? ""
+            author = wish.author
         }
 
         func encode(to encoder: Encoder) throws {
@@ -31,12 +34,13 @@ struct HomeStoryMaker: View {
             var c = encoder.container(keyedBy: CodingKeys.self)
             // The words below say these, and hold what was last typed.
             var bare = wish
-            (bare.place, bare.trouble, bare.leaveOut, bare.visitors) = (nil, nil, [], [])
+            (bare.place, bare.trouble, bare.leaveOut, bare.visitors, bare.author) = (nil, nil, [], [], nil)
             try c.encode(bare, forKey: .wish)
             try c.encode(kept(place), forKey: .place)
             try c.encode(kept(trouble), forKey: .trouble)
             try c.encode(leaveOut.filter { !StoryWorry.found(in: $0) }, forKey: .leaveOut)
             try c.encode(kept(visitor), forKey: .visitor)
+            try c.encodeIfPresent(author.map(kept), forKey: .author)
             try c.encode(kept(own), forKey: .own)
         }
 
@@ -51,6 +55,8 @@ struct HomeStoryMaker: View {
             wish.trouble = said(trouble)
             wish.leaveOut = StoryWish.lines(leaveOut)
             wish.visitors = StoryVisitors.areOffered ? [visitor].compactMap(said) : []
+            wish.author = author.flatMap(said)
+            wish.isTheirWorld = wish.isTheirWorld && !wish.visitors.isEmpty
             return wish
         }
     }
@@ -72,6 +78,7 @@ struct HomeStoryMaker: View {
                 who
                 whereAndWhat
                 kind
+                style
                 leftOut
                 if StoryVisitors.areOffered { visitors }
                 asking
@@ -164,16 +171,36 @@ struct HomeStoryMaker: View {
 
     private var kind: some View {
         Section {
+            Picker("Make", selection: $typed.wish.form) { ForEach(StoryForm.allCases) { Text($0.words).tag($0) } }
+                .accessibilityIdentifier("story-form")
             Picker("For", selection: $typed.wish.age) { ForEach(StoryAge.allCases) { Text($0.words).tag($0) } }
             Picker("About", selection: $typed.wish.theme) { ForEach(StoryLesson.allCases) { Text($0.words).tag($0) } }
+            Picker("Length", selection: $typed.wish.length) { ForEach(StoryLength.allCases) { Text($0.words).tag($0) } }
+                .accessibilityIdentifier("story-length")
             Toggle("A bedtime story", isOn: $typed.wish.isBedtime)
         } header: {
             SectionHeader("What kind of story?")
         } footer: {
-            FooterText("A child's age in People picks the group for you, and you can change it. An AI is told the group, and never their age. A bedtime story is calmer, and ends with everyone asleep.")
+            FooterText((model.storyBrain.kind == .onDevice ? "Apple's AI on this device can only write 4 or 5 pages. " : typed.chosen.howLong + " ") + "A child's age in People picks the group for you, and you can change it. An AI is told the group, and never their age. A bedtime story is calmer, and ends with everyone asleep.")
         }
         .lookRows()
     }
+
+    private var style: some View {
+        Section {
+            Picker("Style", selection: $typed.wish.style) { ForEach(StoryStyle.allCases) { Text($0.words).tag($0) } }
+                .accessibilityIdentifier("story-style")
+            TextField("An author you like", text: Binding(get: { typed.author ?? "" }, set: { typed.author = $0 }))
+                .accessibilityIdentifier("story-author")
+        } header: {
+            SectionHeader("How is it written?")
+        } footer: {
+            FooterText("An author is for the feel: the rhythm, the humour and the pace. The story is new, with none of their words or characters, and their name isn't in it.")
+        }
+        .lookRows()
+    }
+
+    private var hasVisitor: Bool { !typed.visitor.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private var leftOut: some View {
         Section {
@@ -190,10 +217,15 @@ struct HomeStoryMaker: View {
     private var visitors: some View {
         Section {
             TextField("Their name", text: $typed.visitor).accessibilityLabel("A favourite from a book, film or programme")
+            if hasVisitor {
+                Toggle("Set the story in their world", isOn: $typed.wish.isTheirWorld)
+                    .accessibilityIdentifier("story-their-world")
+            }
         } header: {
             SectionHeader("A favourite from a book, film or programme")
         } footer: {
-            FooterText("Or use one of your own friends instead. With a favourite in it the story is just for home, for good: it can't be saved or shared. They are painted only if you switch that on, with its pictures.")
+            FooterText((typed.wish.isTheirWorld && hasVisitor ? "Everyone from that world may be in it, in a new story of its own, and your own friends only if you pick them. "
+                                                               : "They visit for a page or two. Or use one of your own friends instead. ") + "With a favourite in it the story is just for home, for good: it can't be saved or shared. They are painted only if you switch that on, with its pictures.")
         }
         .lookRows()
     }
@@ -212,7 +244,7 @@ struct HomeStoryMaker: View {
                 }
             }
             Button(making.ways.isEmpty || hasChanged ? "Think of ways it could go" : "Think of three more", systemImage: "lightbulb") { think() }
-                .disabled(typed.wish.friends.isEmpty)
+                .disabled(typed.wish.friends.isEmpty && !(typed.wish.isTheirWorld && hasVisitor))
                 .accessibilityIdentifier("story-ways")
             HowThisWorksLink("How stories are kept safe", paragraphs: StorySafety.told)
             SourceSettingsLink(id: .storyBooks) { Text("Which AI, and what it is told") }
@@ -437,7 +469,9 @@ struct HomeStoriesShot: View {
             case "maker": StoryFriendsView().sheet(isPresented: $showing) { HomeStoryMaker(wish: StoryWish()).talksInFront() }
             case "first": if let story = model.vault.storyFriends.toRead.first { HomeStoryReadFirst(storyID: story.id) }
             case "page": if let story = model.vault.storyFriends.shelf.first { HomeStoryPage(storyID: story.id) }
-            case "reader": if let story = model.vault.storyFriends.shelf.first { HomeStoryReader(storyID: story.id) }
+            case "reader", "longreader": if let story = model.vault.storyFriends.shelf.first { HomeStoryReader(storyID: story.id) }
+            case "library": NavigationStack { HomeStoryLibrary() }
+            case "pictures": if let story = model.vault.storyFriends.shelf.first { NavigationStack { StoryPagesPaintView(storyID: story.id) } }
             #if DEBUG
             case "words": StoryGoingSheet(going: .shot)
             #endif
@@ -463,7 +497,10 @@ struct HomeStoriesShot: View {
         guard part != nil, part != "maker", part != "words", let juno = model.vault.storyFriends.friends.first else { return }
         var wish = StoryWish()
         wish.friends = [juno.id]
-        let draft = HomeStoryDraft(title: "The Bus and the Wind", pages: HomeStorySeed.pages.map { $0.replacingOccurrences(of: "Friend A", with: "Juno") },
+        // A long one has as much on each page as one for 5 to 7 is asked for.
+        let isLong = ["longreader", "pictures", "library"].contains(part)
+        let pages = isLong ? Array(repeating: HomeStorySeed.pages.dropLast().joined(separator: " ") + " " + HomeStorySeed.longer, count: 15) + HomeStorySeed.pages.suffix(1) : HomeStorySeed.pages
+        let draft = HomeStoryDraft(title: "The Bus and the Wind", pages: pages.map { $0.replacingOccurrences(of: "Friend A", with: "Juno") },
                                    toRemember: [HomeStory.Remembered(friend: juno.id, words: "The wind is a friend")])
         var ready: HomeStory.ID?
         model.changeStoryFriends { friends in
@@ -471,6 +508,23 @@ struct HomeStoriesShot: View {
             try friends.keep(draft, wish: wish, brain: "Claude", now: Date())
         }
         if let ready { _ = model.approveStory(ready, title: draft.title, pages: draft.pages, remembering: []) }
+        if isLong, let ready, let image = HomeStorySeed.picture {
+            for page in [HomeStory.cover, 0] {
+                guard let id = try? model.sealStoryDrawing(image) else { continue }
+                model.changeStoryFriends {
+                    try $0.keepPainting(id, of: .page(ready, page))
+                    _ = try $0.answerPainting(true, picture: id, of: .page(ready, page))
+                }
+            }
+        }
+        if part == "library" {
+            // One with no cover painted, beside the one that has.
+            var short = wish
+            short.form = .pictureBook
+            var plain: HomeStory.ID?
+            model.changeStoryFriends { plain = try $0.keep(HomeStoryDraft(title: "Juno and the Very Long Way Round", pages: draft.pages.suffix(4)), wish: short, brain: "Claude", now: Date()) }
+            if let plain { _ = model.approveStory(plain, title: "Juno and the Very Long Way Round", pages: Array(draft.pages.suffix(4)), remembering: []) }
+        }
         #endif
     }
 }

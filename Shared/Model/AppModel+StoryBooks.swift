@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import InglenookCore
 import Observation
@@ -136,7 +137,7 @@ extension AppModel {
             // One the AI thought of is its own words.
             let typed = ask.typed(way: own ? way : nil)
             let isNew = own || self.storyMaking.shownTo != settings.kind
-            try await self.agreeToStory(isNew ? ask.user(way: way) : nil, typed: typed, ask: ask, settings: settings)
+            try await self.agreeToStory(isNew ? ask.user(way: way) : nil, typed: typed, ask: ask, settings: settings, mostWords: ask.mostWords)
             let draft = try await StoryWriter(ask, safety: safety, send: self.storySend(settings, typed: typed)).story(way: way)
             try Task.checkCancellation()
             guard self.state == .unlocked else { throw LockedMeanwhile() }
@@ -219,7 +220,8 @@ extension AppModel {
 
     /// What has to be agreed first, one sheet after another: this AI, the words, and what it may cost.
     /// - Parameter words: shown as they will go. Nil when there is nothing new in them to show.
-    private func agreeToStory(_ words: String?, typed: [String], ask: StoryAsk, settings: BrainSettings) async throws {
+    /// - Parameter mostWords: how long the story may be, for its cost. None for the ways.
+    private func agreeToStory(_ words: String?, typed: [String], ask: StoryAsk, settings: BrainSettings, mostWords: Int = 0) async throws {
         if let why = vault.storyProblem(with: settings.kind) { throw StoryNotSent(why: why) }
         guard !isUITest else { return }
         try checkReady(settings)
@@ -237,7 +239,7 @@ extension AppModel {
             guard send else { throw CancellationError() }
             if clean.usedStandIn { storyMaking.readByPerson = typed }
         }
-        try await agreeCost(settings, CostEstimate.story(characters: ask.ideas.count))
+        try await agreeCost(settings, CostEstimate.story(characters: ask.ideas.count, words: mostWords))
         guard stillOpen(mark) else { throw LockedMeanwhile() }
     }
 
@@ -277,9 +279,10 @@ extension AppModel {
         if let why = vault.storyProblem(with: settings.kind) { throw StoryNotSent(why: why) }
         try checkConsentStillCovers(settings)
         var request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: settings.kind),
-                                            system: [system, clean.note].compactMap { $0 }.joined(separator: "\n\n"), user: clean.words.question)
-        // A whole story takes longer to write than an answer.
-        request.timeoutInterval = 120
+                                            system: [system, clean.note].compactMap { $0 }.joined(separator: "\n\n"), user: clean.words.question,
+                                            claudeMaxTokens: StoryAsk.mostTokens)
+        // Nothing comes until all of it is written, and a long book takes some minutes.
+        request.timeoutInterval = 300
         let sending = request, networkGuard = vault.networkGuard(sendingTo: settings)
         let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: StoryAsk.purpose, sources: [.storyBooks],
                                                  bytesSent: request.httpBody?.count ?? 0, removed: clean.removed)) {
@@ -296,6 +299,21 @@ extension AppModel {
 enum HomeStorySeed {
     static let pages = ["Friend A parked the bus on top of a windy hill.", "The bus gave one small cough, and would not start.",
                         "So Friend A asked the wind for help, very politely.", "Whoosh! The bus rolled all the way home, and everyone was safe, happy and fast asleep."]
+
+    /// More for a page, so that one is as full as a real one.
+    static let longer = "The wind was round and kind, and smelled of toast. It pushed from behind while the sheep walked alongside, humming a tune about wheels. "
+        + "Every so often the bus gave a little hop, and the one red welly on the front seat hopped too."
+
+    /// A plain hill under a plain sky, in the shape a painted picture comes in.
+    static var picture: CGImage? {
+        guard let context = CGContext(data: nil, width: 1_024, height: 768, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.setFillColor(red: 0.74, green: 0.86, blue: 0.92, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 1_024, height: 768))
+        context.setFillColor(red: 0.45, green: 0.65, blue: 0.42, alpha: 1)
+        context.fillEllipse(in: CGRect(x: -200, y: -500, width: 1_424, height: 900))
+        return context.makeImage()
+    }
 
     static func answer(to system: String) -> String {
         if system.contains("{\"ok\": true}") { return "{\"ok\": true}" }

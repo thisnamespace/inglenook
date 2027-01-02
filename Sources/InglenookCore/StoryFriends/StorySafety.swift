@@ -80,15 +80,18 @@ public struct StorySafety: Sendable {
     /// Friends' own names, which may be the same as someone's in the family.
     private let friends: NameMask
     let shield: CloudShield
+    /// Other characters from the visitor's own world may be in it too. A company, an advert or a real person never may.
+    private let isTheirWorld: Bool
 
     /// - Parameter shield: one that knows the family's names and home, whatever the AI's levels are.
-    public init(age: StoryAge, isBedtime: Bool, leaveOut: [String], visitors: [String], friends: [String], shield: CloudShield) {
+    public init(age: StoryAge, isBedtime: Bool, leaveOut: [String], visitors: [String], friends: [String], shield: CloudShield, isTheirWorld: Bool = false) {
         self.age = age
         self.isBedtime = isBedtime
         self.leaveOut = leaveOut
         self.visitors = visitors.map(StoryText.plain).filter { !$0.isEmpty }
         self.friends = NameMask(labels: Dictionary(friends.enumerated().map { ("friendly\($0.offset)", $0.element) }, uniquingKeysWith: { first, _ in first }))
         self.shield = shield
+        self.isTheirWorld = isTheirWorld && !self.visitors.isEmpty
     }
 
     // MARK: Before anything goes
@@ -139,7 +142,7 @@ public struct StorySafety: Sendable {
         var unvisited = plain
         for visitor in visitors { unvisited = Self.without(visitor, in: unvisited) }
         // "Peppa" is the same visitor as "Peppa Pig".
-        if StoryText.holds(unvisited, anyOf: Self.brands.filter { brand in !visitors.contains { StoryText.holds($0, brand) } }) { return .brands }
+        if StoryText.holds(unvisited, anyOf: (isTheirWorld ? Self.adverts + Self.real : Self.brands).filter { brand in !visitors.contains { StoryText.holds($0, brand) } }) { return .brands }
         if StoryText.holds(plain, anyOf: Self.secrets), !StoryText.holds(plain, anyOf: Self.surprises) { return .secret }
         if StoryText.holds(plain, anyOf: Self.neverToCopy) { return .dangerous }
         if StoryText.holds(plain, anyOf: Self.hiding), !StoryText.holds(plain, anyOf: ["hide and seek"]) { return .dangerous }
@@ -236,10 +239,14 @@ public struct StorySafety: Sendable {
     ]
 
     /// Companies, and the characters children ask for most. The rest is for the second look.
-    private static let brands: [String] = [
+    private static let brands = adverts + characters
+    private static let adverts: [String] = [
         "advert", "buy now", "subscribe", "available now", "in the shops now", "mcdonalds", "coca cola", "coke", "pepsi", "kfc", "burger king", "haribo", "cadbury", "nutella", "lego", "playmobil",
-        "barbie", "nintendo", "playstation", "xbox", "youtube", "tiktok", "instagram", "facebook", "whatsapp", "netflix", "disney", "pixar", "marvel", "amazon prime", "iphone",
-        "ipad", "tesco", "asda", "sainsburys", "aldi", "lidl", "ikea", "elsa", "olaf", "bluey", "peppa", "peppa pig", "paw patrol", "pikachu", "pokemon", "super mario", "luigi", "sonic the hedgehog",
+        "nintendo", "playstation", "xbox", "youtube", "tiktok", "instagram", "facebook", "whatsapp", "netflix", "disney", "pixar", "marvel", "amazon prime", "iphone",
+        "ipad", "tesco", "asda", "sainsburys", "aldi", "lidl", "ikea"
+    ]
+    private static let characters: [String] = [
+        "barbie", "elsa", "olaf", "bluey", "peppa", "peppa pig", "paw patrol", "pikachu", "pokemon", "super mario", "luigi", "sonic the hedgehog",
         "minecraft", "roblox", "fortnite", "spiderman", "spider man", "batman", "superman", "iron man", "hulk", "mickey mouse", "minnie mouse", "donald duck", "winnie the pooh", "paddington",
         "gruffalo", "hey duggee", "minions", "hello kitty", "harry potter", "hogwarts", "hermione", "darth vader", "star wars", "thomas the tank", "fireman sam",
         "postman pat", "bob the builder", "teletubbies", "cocomelon", "in the night garden", "igglepiggle", "buzz lightyear", "shrek", "moana", "simba", "encanto", "squid game",
@@ -310,19 +317,19 @@ public struct StorySafety: Sendable {
 
 extension Vault {
     /// The checks for a story, which know everyone in the family and the home whatever an AI's levels are.
-    public func storySafety(age: StoryAge, isBedtime: Bool, leaveOut: [String], visitors: [String], friends: [StoryFriend.ID]) -> StorySafety {
+    public func storySafety(age: StoryAge, isBedtime: Bool, leaveOut: [String], visitors: [String], friends: [StoryFriend.ID], isTheirWorld: Bool = false) -> StorySafety {
         StorySafety(age: age, isBedtime: isBedtime, leaveOut: leaveOut, visitors: visitors,
-                    friends: friends.compactMap { storyFriends.friend($0)?.name }, shield: storyShield)
+                    friends: friends.compactMap { storyFriends.friend($0)?.name }, shield: storyShield, isTheirWorld: isTheirWorld)
     }
 
     public func storySafety(for wish: StoryWish) -> StorySafety {
-        storySafety(age: wish.age, isBedtime: wish.isBedtime, leaveOut: wish.leaveOut, visitors: wish.visitors, friends: wish.friends)
+        storySafety(age: wish.age, isBedtime: wish.isBedtime, leaveOut: wish.leaveOut, visitors: wish.visitors, friends: wish.friends, isTheirWorld: wish.isTheirWorld)
     }
 
     /// For a story a grown-up is reading. Anything on its child's list since is left out too.
     public func storySafety(for story: HomeStory) -> StorySafety {
         let since = story.madeBy.flatMap { storyFriends.leaveOut[$0] } ?? []
-        return storySafety(age: story.age, isBedtime: story.isBedtime, leaveOut: story.leftOut + since, visitors: story.visitors, friends: story.friends)
+        return storySafety(age: story.age, isBedtime: story.isBedtime, leaveOut: story.leftOut + since, visitors: story.visitors, friends: story.friends, isTheirWorld: story.isTheirWorld)
     }
 
     /// What goes through before a story's words leave the device. A name is always a label here, even for an AI that

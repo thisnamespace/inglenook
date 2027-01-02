@@ -82,6 +82,33 @@ struct StoryPaintingTests {
         #expect(asks[1].words.contains("The wind blew"))
     }
 
+    @Test func aCoverIsPaintedAsAPageIs() throws {
+        var vault = try vault()
+        let cover = try ask(vault, page: HomeStory.cover), id = vault.storyFriends.stories[0].id
+        #expect(cover.words.contains("This is the cover") && cover.words.contains("The wind blew") && cover.paintSystem.contains("the front cover") && cover.paintSystem.contains("No writing"))
+        #expect(vault.storyFriends.stories[0].unpainted == [-1, 0, 1, 2, 3])
+        let picture = UUID()
+        #expect(try vault.storyFriends.keepPainting(picture, of: .page(id, HomeStory.cover)) == nil)
+        #expect(vault.storyFriends.stories[0].unpainted == [0, 1, 2, 3] && vault.storyFriends.stories[0].pictures.isEmpty)
+        #expect(try vault.storyFriends.answerPainting(true, picture: picture, of: .page(id, HomeStory.cover)) == nil)
+        let back = try JSONDecoder().decode(StoryFriends.self, from: JSONEncoder().encode(vault.storyFriends))
+        #expect(back.stories[0].pictures == [HomeStory.cover: picture] && back.stories[0].pictureIDs == [picture])
+        #expect(throws: StoryPaintProblem.gone) { try ask(vault, page: -2) }
+    }
+
+    @Test func aStoryInAnotherWorldIsPaintedOnlyWithFavouritesOn() throws {
+        var vault = try vault()
+        var wish = StoryWish()
+        (wish.visitors, wish.isTheirWorld) = (["Captain Thimble Row"], true)
+        let draft = HomeStoryDraft(title: "The Row", pages: ["Thimble waved to Pip Squeak.", "They sang.", "They ran.", "All were home and safe."])
+        let id = try vault.storyFriends.keep(draft, wish: wish, brain: "Claude", now: now)
+        vault.storyFriends.stories[1].state = .ready
+        #expect(throws: StoryPaintProblem.favouritesOff) { try vault.paintAsk(.page(id, 0)) }
+        vault.storyFriends.paintsFavourites = true
+        let ask = try vault.paintAsk(.page(id, 1))
+        #expect(ask.who.isEmpty && ask.paintSystem.contains("characters from the world the ideas name") && ask.words.contains("Set in the world of: Visitor A"))
+    }
+
     @Test func aFavouriteIsNeverNamedToWhoeverPaints() throws {
         let pages = ["Juno waved. Captain Thimble Row waved back. Thimble laughed.", "Captain Thimble Row sang.", "Juno pushed.", "Juno was home and safe and happy."]
         let vault = try vault(visitors: ["Captain Thimble Row"], pages: pages)

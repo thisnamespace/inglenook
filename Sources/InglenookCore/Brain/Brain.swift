@@ -122,8 +122,9 @@ public enum BrainRequest {
     ///   question carries the context block, read fresh.
     /// - Parameter streaming: asks for the answer as it is written, read by `BrainStream`. The same
     ///   words go to the same host either way.
+    /// - Parameter claudeMaxTokens: more for something long, such as a whole story.
     public static func make(settings: BrainSettings, apiKey: String?, system: String, user: String,
-                            history: [ConversationTurn] = [], streaming: Bool = false) throws -> URLRequest {
+                            history: [ConversationTurn] = [], streaming: Bool = false, claudeMaxTokens: Int = Self.claudeMaxTokens) throws -> URLRequest {
         let earlier: [[String: String]] = history.map { ["role": $0.role.rawValue, "content": $0.promptText] }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if settings.kind.needsAPIKey && key.isEmpty { throw BrainError.missingAPIKey }

@@ -85,11 +85,12 @@ public enum StoryPaintCompany: Sendable, CaseIterable {
 }
 
 public enum StoryPaintProblem: Error, Equatable, Sendable, LocalizedError {
-    case off, noKey, gone, needsSettling, nothingToPaint, unreadable, declined, notChecked, hasWriting, changed
+    case favouritesOff, off, noKey, gone, needsSettling, nothingToPaint, unreadable, declined, notChecked, hasWriting, changed
     case paintFirst(String)
 
     public var errorDescription: String? {
         switch self {
+        case .favouritesOff: "This story is set in a favourite's world. Switch on Paint their favourites too first. Nothing was sent."
         case .off: "Painted pictures is off, so nothing was sent."
         case .noKey: "It needs your own Gemini key, with billing set up. Add it in Settings, AI. Nothing was sent."
         case .gone: "That isn't here any more."
@@ -156,6 +157,7 @@ public enum StoryPictureCheck {
 public struct StoryPaintAsk: Sendable, Equatable {
     public enum Subject: Sendable, Hashable {
         case friend(StoryFriend.ID)
+        /// A page, or `HomeStory.cover`.
         case page(HomeStory.ID, Int)
     }
 
@@ -175,6 +177,7 @@ public struct StoryPaintAsk: Sendable, Equatable {
     public let linesKeptBack: Int
     /// Favourites from a book or a programme who are on this page, by their label. Empty unless a grown-up switched painting them on.
     let favourites: [Favourite]
+    let isTheirWorld: Bool
 
     struct Favourite: Sendable, Equatable { let label: String, name: String }
 
@@ -194,18 +197,21 @@ public struct StoryPaintAsk: Sendable, Equatable {
         who = [Who(label: "Friend A", friend: friend.id, painted: nil)]
         linesKeptBack = told.kept
         favourites = []
+        isTheirWorld = false
         words = Self.marked(told.lines)
         typed = told.said
     }
 
-    /// One page of a story a grown-up has said yes to. Only the family's own friends are in it, each already painted.
+    /// The cover or one page of a story a grown-up has said yes to. The cover is painted from the words of the first page. Only the family's own friends are in it, each already painted.
     public init(story: HomeStory, page: Int, friends: StoryFriends, safety: StorySafety) throws {
-        guard story.state == .ready, story.pages.indices.contains(page) else { throw StoryPaintProblem.gone }
+        guard story.state == .ready, story.places.contains(page), !story.pages.isEmpty else { throw StoryPaintProblem.gone }
+        // Its words may name anyone from that world, so none go unless favourites may be painted.
+        guard !story.isTheirWorld || friends.paintsFavourites else { throw StoryPaintProblem.favouritesOff }
         let everyone = story.friends.compactMap { friends.friend($0) }
-        let text = StoryText.oneLine(story.pages[page])
+        let text = StoryText.oneLine(story.pages[max(page, 0)])
         let named = everyone.filter { friend in friend.name.map { StoryText.holds(StoryText.plain(text), StoryText.plain($0)) } ?? false }
         let there = Array((named.isEmpty ? everyone : named).prefix(StoryWish.mostFriends))
-        guard !there.isEmpty else { throw StoryPaintProblem.gone }
+        guard !there.isEmpty || story.isTheirWorld else { throw StoryPaintProblem.gone }
         if let first = there.first(where: { $0.painted == nil }) { throw StoryPaintProblem.paintFirst(first.title) }
         let labels = zip("ABCDEFGH", there).map { StoryAsk.Label(label: "Friend \($0)", friend: $1.id, name: StoryText.oneLine($1.name ?? "")) }
         let told = StoryAsk.telling(there, labels: labels, safety: safety, only: Self.looks)
@@ -227,16 +233,18 @@ public struct StoryPaintAsk: Sendable, Equatable {
             }
             scene.append(line)
         }
-        favourites = painted.filter { here.contains($0.label) }
+        favourites = painted.filter { story.isTheirWorld || here.contains($0.label) }
         var lines = told.lines
-        if !favourites.isEmpty { lines.append("Visiting, from a book or a programme: " + favourites.map(\.label).joined(separator: ", ")) }
+        if !favourites.isEmpty { lines.append((story.isTheirWorld ? "Set in the world of: " : "Visiting, from a book or a programme: ") + favourites.map(\.label).joined(separator: ", ")) }
         lines.append("Made for the age group \(story.age.words): \(Self.detail(for: story.age))")
+        if page == HomeStory.cover { lines.append("This is the cover: everyone together, looking out at whoever is about to read it") }
         lines.append("What is happening: " + (scene.isEmpty ? "the friends are together, happy and safe" : scene.joined(separator: " ")))
         if !safety.leaveOut.isEmpty { lines.append("Leave out: " + safety.leaveOut.map { "no \(StoryAsk.mask(labels).masking($0))" }.joined(separator: ", ")) }
         if story.isBedtime { lines.append("It is bedtime: soft, quiet light.") }
         subject = .page(story.id, page)
         who = zip(labels, there).map { Who(label: $0.label, friend: $1.id, painted: $1.painted) }
         linesKeptBack = kept
+        isTheirWorld = story.isTheirWorld
         words = Self.marked(lines)
         typed = told.said + scene + safety.leaveOut.map(StoryAsk.mask(labels).masking)
     }
@@ -292,7 +300,7 @@ public struct StoryPaintAsk: Sendable, Equatable {
     /// The one way past the rule on other people's characters. It goes after the rules, and only with a name on the page.
     private var visiting: String {
         guard !favourites.isEmpty else { return "" }
-        return "\n- One exception to the rule on characters from books, films, programmes or games: whoever the ideas say is visiting may be in the picture, "
+        return "\n- One exception to the rule on characters from books, films, programmes or games: \(isTheirWorld ? "characters from the world the ideas name" : "whoever the ideas say is visiting") may be in the picture, "
             + "painted in the same hand as the rest. Nobody else is, and no title or logo of theirs. If that name is a real person's, leave them out."
     }
 
@@ -300,8 +308,8 @@ public struct StoryPaintAsk: Sendable, Equatable {
         let what = switch subject {
         case .friend:
             "Paint one character by themselves on a plain cream background, as a guide for later pictures: the whole of them from the front, the side and the back, in a row, and under those their face three times, happy, worried and surprised."
-        case .page:
-            "Paint one page of a picture book, showing what is happening. Each character looks exactly as in their own picture, and above all keeps what never changes: the same clothes on the same side, the same number of buttons, and the same pattern and number of stripes, from whichever side they are seen."
+        case .page(_, let page):
+            "Paint \(page == HomeStory.cover ? "the front cover" : "one page") of a picture book, showing what is happening. Each character looks exactly as in their own picture, and above all keeps what never changes: the same clothes on the same side, the same number of buttons, and the same pattern and number of stripes, from whichever side they are seen."
         }
         return """
         You paint the pictures for a family's own children's story, by hand in soft watercolour and pencil, warm, gentle and full of small things to find.
@@ -385,7 +393,7 @@ extension StoryFriends {
             defer { friends[index].paintedToSee = picture }
             return friends[index].paintedToSee
         case .page(let id, let page):
-            guard let index = stories.firstIndex(where: { $0.id == id }), stories[index].state == .ready, stories[index].pages.indices.contains(page) else { throw StoryPaintProblem.gone }
+            guard let index = stories.firstIndex(where: { $0.id == id }), stories[index].state == .ready, stories[index].places.contains(page) else { throw StoryPaintProblem.gone }
             return stories[index].picturesToSee.updateValue(picture, forKey: page)
         }
     }

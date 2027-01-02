@@ -10,6 +10,7 @@ import SwiftUI
 struct StoryFriendsView: View {
     @Environment(AppModel.self) private var model
     @State private var making: StoryFriendForm.Subject?
+    @State private var opened: HomeStory.ID?
 
     var body: some View {
         List {
@@ -17,7 +18,7 @@ struct StoryFriendsView: View {
                 Section { NoticeRow("This is for the grown-ups, on their own devices.") }.lookRows()
             } else {
                 let friends = model.vault.storyFriends.friends
-                HomeStoriesSection { making = StoryFriendForm.Subject(start: .telling) }
+                HomeStoriesSection(makeFriend: { making = StoryFriendForm.Subject(start: .telling) }, opened: $opened)
                 Section {
                     if friends.isEmpty {
                         EmptyState(title: "No friends yet", systemImage: "face.smiling",
@@ -50,6 +51,7 @@ struct StoryFriendsView: View {
                 .lookRows()
             }
         }
+        .navigationDestination(item: $opened) { HomeStoryPage(storyID: $0) }
         .sheet(item: $making) { StoryFriendForm(subject: $0).talksInFront() }
         .pushedTitle("Bedtime stories")
         .lookPage()
