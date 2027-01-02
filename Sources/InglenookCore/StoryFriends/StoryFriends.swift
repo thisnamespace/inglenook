@@ -117,7 +117,7 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
 }
 
 public enum StoryFriendProblem: LocalizedError, Equatable {
-    case nothingSaid, tooLong, tooMany, tooManyNeverChanges, tooManyRemembers, gone, tooManyStories, storyGone
+    case nothingSaid, tooLong, tooMany, tooManyNeverChanges, tooManyRemembers, gone, tooManyStories, storyGone, storyEmpty, storyTooLong
 
     public var errorDescription: String? {
         switch self {
@@ -129,6 +129,8 @@ public enum StoryFriendProblem: LocalizedError, Equatable {
         case .gone: "They have been deleted."
         case .tooManyStories: "There are \(StoryFriends.mostStories) stories already. Delete one first."
         case .storyGone: "That story has been deleted."
+        case .storyEmpty: "A story needs a title and at least one page."
+        case .storyTooLong: "That's too long. Use up to \(HomeStory.mostTitleLetters) letters for the title and \(HomeStory.mostPageLetters) for a page."
         }
     }
 }
@@ -145,8 +147,13 @@ public struct StoryFriends: Codable, Sendable, Hashable {
     public internal(set) var leaveOut: [FamilyProfile.ID: [String]] = [:]
     /// Whether a favourite from a book or a programme may be painted, in a story that is just for home. A grown-up switches it on.
     public var paintsFavourites = false
+    /// The AI companies whose first story words a grown-up has read and sent. After that they go without asking, and can
+    /// be read afterwards (agreed 2 Jan 2027).
+    public internal(set) var wordsRead: Set<BrainKind> = []
 
     public init() {}
+
+    public mutating func hasRead(wordsFor kind: BrainKind) { wordsRead.insert(kind) }
 
     public func friend(_ id: StoryFriend.ID) -> StoryFriend? { friends.first { $0.id == id } }
 
@@ -208,7 +215,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
-    enum CodingKeys: String, CodingKey { case friends, stories, leaveOut, paintsFavourites }
+    enum CodingKeys: String, CodingKey { case friends, stories, leaveOut, paintsFavourites, wordsRead }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -218,6 +225,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         let left = try c.decodeIfPresent([String: [String]].self, forKey: .leaveOut) ?? [:]
         leaveOut = Dictionary(uniqueKeysWithValues: left.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
         paintsFavourites = try c.decodeIfPresent(Bool.self, forKey: .paintsFavourites) ?? false
+        wordsRead = Set((try c.decodeIfPresent([String].self, forKey: .wordsRead) ?? []).compactMap(BrainKind.init(rawValue:)))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -226,6 +234,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
         try c.encode(stories, forKey: .stories)
         try c.encode(Dictionary(uniqueKeysWithValues: leaveOut.map { ($0.key.uuidString, $0.value) }), forKey: .leaveOut)
         if paintsFavourites { try c.encode(true, forKey: .paintsFavourites) }
+        if !wordsRead.isEmpty { try c.encode(wordsRead.map(\.rawValue).sorted(), forKey: .wordsRead) }
     }
 }
 

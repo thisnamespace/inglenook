@@ -132,7 +132,7 @@ private struct StoryCover: View {
 /// Every book a grown-up has said yes to, by its cover.
 struct HomeStoryLibrary: View {
     @Environment(AppModel.self) private var model
-    @State private var form: StoryForm?
+    @State private var form: StoryBookForm?
     @State private var opened: HomeStory.ID?
 
     var body: some View {
@@ -144,9 +144,9 @@ struct HomeStoryLibrary: View {
                 if all.isEmpty { EmptyState(title: "No books yet", systemImage: "books.vertical", message: "Make a story, and its cover goes here once you've said yes to it.") }
                 if hasBoth {
                     Picker("Show", selection: $form) {
-                        Text("Everything").tag(StoryForm?.none)
-                        Text("Picture books").tag(StoryForm?.some(.pictureBook))
-                        Text("Stories").tag(StoryForm?.some(.story))
+                        Text("Everything").tag(StoryBookForm?.none)
+                        Text("Picture books").tag(StoryBookForm?.some(.pictureBook))
+                        Text("Stories").tag(StoryBookForm?.some(.story))
                     }
                     .accessibilityIdentifier("story-library-show")
                 }
@@ -176,7 +176,7 @@ final class HomeStoryAgain {
     }
 }
 
-/// A story that has passed its checks, for the grown-up to read, change and say yes or no to.
+/// A story that has been checked, with anything doubtful marked, for the grown-up to read, change and say yes or no to.
 struct HomeStoryReadFirst: View {
     private struct Typed: Codable, Equatable {
         var title = ""
@@ -223,7 +223,14 @@ struct HomeStoryReadFirst: View {
 
     @ViewBuilder private func words(_ story: HomeStory) -> some View {
         Section {
-            NoticeRow("Nobody else has seen it. It passed Inglenook's checks, and yours is the one that counts.", kind: .note)
+            if let places = story.markedPlaces {
+                NoticeRow("Nobody else has seen it. Look at what is marked: \(places). A mark is a doubt and not a no. You decide.", kind: .warning)
+            } else if story.doubts.isEmpty {
+                NoticeRow("Nobody else has seen it. It passed Inglenook's checks, and yours is the one that counts.", kind: .note)
+            } else {
+                NoticeRow("Nobody else has seen it. Yours is the check that counts.", kind: .note)
+            }
+            marks(story, at: nil)
             if story.isJustForHome { NoticeRow("Just for home. It can't be saved or shared.", kind: .note) }
         }
         .lookRows()
@@ -231,6 +238,7 @@ struct HomeStoryReadFirst: View {
             TextField("Title", text: $typed.title, axis: .vertical)
                 .font(.title3.weight(.semibold))
                 .accessibilityIdentifier("story-read-title")
+            marks(story, at: HomeStory.cover)
         } header: {
             SectionHeader("Title")
         }
@@ -241,6 +249,7 @@ struct HomeStoryReadFirst: View {
                                                              set: { if typed.pages.indices.contains(index) { typed.pages[index] = $0 } }), axis: .vertical)
                     .accessibilityLabel("Page \(index + 1)")
                     .accessibilityIdentifier("story-read-page")
+                marks(story, at: index)
             } header: {
                 SectionHeader("Page \(index + 1)")
             }
@@ -262,14 +271,15 @@ struct HomeStoryReadFirst: View {
             .lookRows()
         }
         Section {
-            if let problem { NoticeRow(problem, kind: .problem) }
+            if let problem { NoticeRow(problem, kind: .warning) }
             Button("Yes, it's right for them", systemImage: "checkmark") { approve() }
                 .accessibilityIdentifier("story-yes")
             Button("Try again", systemImage: "arrow.clockwise") { asking = .again }
                 .accessibilityIdentifier("story-again")
             DangerButton("Delete") { asking = .delete }
+            if let went = model.storyMaking.went, model.storyMaking.made == story.id { StoryWentButton(went: went) }
         } footer: {
-            FooterText("Written by \(story.brain). Change any words you like: they are checked again.")
+            FooterText("Written by \(story.brain). Change any words you like: they are checked again. A page with nothing on it is left out.")
         }
         .lookRows()
         .confirmationDialog(asking == .again ? "Throw this one away and make another?" : "Delete this story?",
@@ -278,6 +288,11 @@ struct HomeStoryReadFirst: View {
         } message: { _ in
             Text("It can't be put back.")
         }
+    }
+
+    /// What a check wasn't sure of, beside the words it is about.
+    private func marks(_ story: HomeStory, at place: Int?) -> some View {
+        ForEach(story.doubts.filter { $0.place == place }, id: \.self) { NoticeRow($0.words, kind: .warning).accessibilityIdentifier("story-mark") }
     }
 
     private func approve() {

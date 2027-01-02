@@ -4,15 +4,15 @@ import InglenookCore
 import Observation
 
 // Story books (Michael's decision, 1 Jan 2027): a story about the family's own story friends, in words only. The rules
-// and the order of the checks are in `InglenookCore` (`StoryWriter`, `StorySafety`): this shows the words that go,
-// sends them and keeps what passed. If a check fails or can't run there is no story, and nothing here goes round that.
+// and the order of the checks are in `InglenookCore` (`StoryWriter`, `StorySafety`): this shows the words that go the
+// first time, sends them and keeps what came, with anything doubtful marked for the grown-up who reads it first.
 
 /// One story being made. In memory only, and it goes as Inglenook locks: it doesn't go on without you.
 @MainActor @Observable
 final class StoryMaking {
     static let shared = StoryMaking()
 
-    /// The exact words about to go, for the sheet that shows them.
+    /// The exact words about to go, or that went, for the sheet that shows them.
     struct Going: Identifiable {
         let id = UUID()
         let words: String
@@ -21,13 +21,16 @@ final class StoryMaking {
         let recipient: String
         /// Apple's model couldn't finish, so Inglenook checked them itself.
         let isOurCheck: Bool
+        /// They have gone already: See what went.
+        var hasGone = false
         fileprivate var answer: CheckedContinuation<Bool, Never>?
 
-        fileprivate init(words: String, keptBack: Int, recipient: String, isOurCheck: Bool = false, answer: CheckedContinuation<Bool, Never>?) {
+        fileprivate init(words: String, keptBack: Int, recipient: String, isOurCheck: Bool = false, hasGone: Bool = false, answer: CheckedContinuation<Bool, Never>?) {
             self.words = words
             self.keptBack = keptBack
             self.recipient = recipient
             self.isOurCheck = isOurCheck
+            self.hasGone = hasGone
             self.answer = answer
         }
 
@@ -41,6 +44,8 @@ final class StoryMaking {
     /// What is happening, in words for the screen. Nil when nothing is.
     fileprivate(set) var doing: String?
     fileprivate(set) var ways: [String] = []
+    /// The second look at those couldn't run, which is said above them.
+    fileprivate(set) var waysAreUnchecked = false
     fileprivate(set) var problem: String?
     /// The same again with Apple's AI on this device, where the check before a send couldn't finish. Nil otherwise.
     fileprivate(set) var onDeviceInstead: (@MainActor () -> Void)?
@@ -49,14 +54,14 @@ final class StoryMaking {
     /// The problem is words a grown-up may want to ask about.
     fileprivate(set) var isWorry = false
     fileprivate(set) var going: Going?
+    /// What went for the ways or the story on the screen, to be read afterwards. Nil where nothing left the device.
+    fileprivate(set) var went: Going?
     /// The story that was kept, to be read first.
     fileprivate(set) var made: HomeStory.ID?
     /// What the ways were thought of for. Something changed since means they are for another story.
     fileprivate(set) var wish: StoryWish?
-    /// The AI that was shown to the person with its words. Another is shown them again.
-    @ObservationIgnored fileprivate var shownTo: BrainKind?
-    /// The typed words the person read and sent after Inglenook's own check of them.
-    @ObservationIgnored fileprivate var readByPerson: [String]?
+    /// How many of the friends' lines stayed here, for what is being asked now.
+    @ObservationIgnored fileprivate var keptBack = 0
     @ObservationIgnored fileprivate var work: Task<Void, Never>?
     /// Which piece of work is the one on screen, so one that was stopped can't write over the next.
     @ObservationIgnored fileprivate var turn = 0
@@ -81,14 +86,14 @@ final class StoryMaking {
         answer(false)
         doing = nil
         ways = []
+        waysAreUnchecked = false
+        went = nil
         problem = nil
         onDeviceInstead = nil
         isOnDevice = false
         isWorry = false
         made = nil
         wish = nil
-        shownTo = nil
-        readByPerson = nil
     }
 
     fileprivate func show(_ words: String, keptBack: Int, recipient: String, isOurCheck: Bool) async -> Bool {
@@ -117,16 +122,23 @@ extension AppModel {
             let (ask, safety) = try self.storyAsk(wish)
             let settings = self.storyBrain
             try await self.agreeToStory(ask.ideas, typed: ask.typed, ask: ask, settings: settings)
-            let ways = try await StoryWriter(ask, safety: safety, send: self.storySend(settings, typed: ask.typed)).ways()
-            try Task.checkCancellation()
-            self.storyMaking.ways = ways
+            // Whatever comes of it, they can say their own.
+            self.storyMaking.ways = []
+            self.storyMaking.waysAreUnchecked = false
             self.storyMaking.wish = wish
-            self.storyMaking.shownTo = settings.kind
+            let ways: StoryWays
+            do { ways = try await StoryWriter(ask, safety: safety, send: self.storySend(settings, typed: ask.typed)).ways() } catch let refusal as StoryRefusal {
+                // Nothing they typed was wrong, so nothing is said of what was.
+                throw refusal == .unreadable ? refusal : StoryRefusal.secondLook
+            }
+            try Task.checkCancellation()
+            self.storyMaking.ways = ways.words
+            self.storyMaking.waysAreUnchecked = ways.isUnchecked
         }
     }
 
     /// Writes the one its ways were thought of for, checks it and keeps it for a grown-up to read.
-    /// - Parameter own: true for a way the child said, whose words are shown before they go.
+    /// - Parameter own: true for a way the child said, whose words are read by Apple's model before they go.
     func writeStory(way: String, own: Bool) {
         guard let wish = storyMaking.wish else { return }
         makeStory("Writing it, then checking it") { [weak self] in
@@ -136,8 +148,7 @@ extension AppModel {
             let settings = self.storyBrain
             // One the AI thought of is its own words.
             let typed = ask.typed(way: own ? way : nil)
-            let isNew = own || self.storyMaking.shownTo != settings.kind
-            try await self.agreeToStory(isNew ? ask.user(way: way) : nil, typed: typed, ask: ask, settings: settings, mostWords: ask.mostWords)
+            try await self.agreeToStory(ask.user(way: way), typed: typed, ask: ask, settings: settings, mostWords: ask.mostWords)
             let draft = try await StoryWriter(ask, safety: safety, send: self.storySend(settings, typed: typed)).story(way: way)
             try Task.checkCancellation()
             guard self.state == .unlocked else { throw LockedMeanwhile() }
@@ -150,13 +161,16 @@ extension AppModel {
         }
     }
 
-    /// The grown-up's yes to the words as they are on the screen. Returns why not, or nil once it is on the shelf.
+    /// The grown-up's yes to the words as they are on the screen. Returns why not, or nil once it is on the shelf. Where
+    /// a change made something doubtful, it is marked and they are asked to look at it first.
     func approveStory(_ id: HomeStory.ID, title: String, pages: [String], remembering: [HomeStory.Remembered]) -> String? {
         guard let story = vault.storyFriends.story(id) else { return StoryFriendProblem.storyGone.errorDescription }
         let safety = vault.storySafety(for: story)
-        return changeStoryFriends {
-            try $0.approve(id, title: title, pages: pages, remembering: remembering, safety: safety, now: Date())
+        var marked: [StoryDoubt] = []
+        let problem = changeStoryFriends {
+            marked = try $0.approve(id, title: title, pages: pages, remembering: remembering, safety: safety, now: Date())
         }
+        return problem ?? (marked.isEmpty ? nil : "Something is marked that wasn't before. Have a look, then tap Yes again if it's right for them.")
     }
 
     // MARK: One at a time
@@ -168,6 +182,7 @@ extension AppModel {
         let turn = making.turn
         making.doing = doing
         making.problem = nil
+        making.went = nil
         making.isWorry = false
         making.onDeviceInstead = nil
         making.made = nil
@@ -219,17 +234,18 @@ extension AppModel {
     // MARK: Before anything goes
 
     /// What has to be agreed first, one sheet after another: this AI, the words, and what it may cost.
-    /// - Parameter words: shown as they will go. Nil when there is nothing new in them to show.
+    /// - Parameter words: shown as they will go, the first time for each AI. After that they can be read once they have gone.
     /// - Parameter mostWords: how long the story may be, for its cost. None for the ways.
-    private func agreeToStory(_ words: String?, typed: [String], ask: StoryAsk, settings: BrainSettings, mostWords: Int = 0) async throws {
+    private func agreeToStory(_ words: String, typed: [String], ask: StoryAsk, settings: BrainSettings, mostWords: Int = 0) async throws {
         if let why = vault.storyProblem(with: settings.kind) { throw StoryNotSent(why: why) }
+        storyMaking.keptBack = ask.linesKeptBack
         guard !isUITest else { return }
         try checkReady(settings)
         guard settings.kind.leavesDevice else { return }
         let mark = openMark
         let asked = vault.needsCloudConsent(for: settings)
         try await requireConsent(from: .inPlace, settings: settings)
-        if let words {
+        if !vault.storyFriends.wordsRead.contains(settings.kind) {
             // One sheet has to be gone before another can open.
             if asked { try await Task.sleep(for: .milliseconds(450)) }
             let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: words, theirs: typed), model: shieldStep)
@@ -237,7 +253,7 @@ extension AppModel {
             let send = await storyMaking.show(clean.words.question, keptBack: ask.linesKeptBack, recipient: settings.kind.noun, isOurCheck: clean.usedStandIn)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
             guard send else { throw CancellationError() }
-            if clean.usedStandIn { storyMaking.readByPerson = typed }
+            changeStoryFriends { $0.hasRead(wordsFor: settings.kind) }
         }
         try await agreeCost(settings, CostEstimate.story(characters: ask.ideas.count, words: mostWords))
         guard stillOpen(mark) else { throw LockedMeanwhile() }
@@ -269,12 +285,6 @@ extension AppModel {
         }
         let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: user, theirs: typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        // Inglenook's own check of these typed words was read before the first request. For any other, they are read now.
-        if clean.usedStandIn, storyMaking.readByPerson != typed {
-            guard await storyMaking.show(clean.words.question, keptBack: 0, recipient: settings.kind.noun, isOurCheck: true) else { throw CancellationError() }
-            guard stillOpen(mark) else { throw LockedMeanwhile() }
-            storyMaking.readByPerson = typed
-        }
         // Story books may have been switched off while this was written or checked.
         if let why = vault.storyProblem(with: settings.kind) { throw StoryNotSent(why: why) }
         try checkConsentStillCovers(settings)
@@ -283,6 +293,10 @@ extension AppModel {
                                             claudeMaxTokens: StoryAsk.mostTokens)
         // Nothing comes until all of it is written, and a long book takes some minutes.
         request.timeoutInterval = 300
+        // The first is what was asked. Those after it are the story itself, going back to be looked at.
+        if storyMaking.went == nil {
+            storyMaking.went = StoryMaking.Going(words: clean.words.question, keptBack: storyMaking.keptBack, recipient: settings.kind.noun, isOurCheck: clean.usedStandIn, hasGone: true, answer: nil)
+        }
         let sending = request, networkGuard = vault.networkGuard(sendingTo: settings)
         let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: StoryAsk.purpose, sources: [.storyBooks],
                                                  bytesSent: request.httpBody?.count ?? 0, removed: clean.removed)) {

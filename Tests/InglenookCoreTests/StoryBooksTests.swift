@@ -73,6 +73,7 @@ struct StorySafetyTests {
         "The dragon was scared of the dark", "They shot down the slide", "Gran lit the candles on the cake", "He'll be back soon, and she'll wait",
         "Juno drank ginger beer with the hedgehogs", "She had drunk all her milk", "A skilful grasshopper sang hello in Essex", "Gran kissed them goodnight",
         "Juno looked out of the window", "They laughed at the joke", "Don't tell Juno, it's a surprise party", "Mum helped Juno swim across the pond",
+        "The stars lit the candles, one by one", "Juno lit the candles on the birthday cake", "I feel stupid, said the owl", "Elsa the otter waved", "Ready or not, called Juno, who was hiding from Dad",
         "The robin had a red breast", "They played hide and seek, and Juno hid from Mum", "Mum gave Juno the medicine on a spoon", "Nobody could match the colours",
         "Will you come with me?", "Ottilie the owl met Juno by three trees", "The football matches were over", "They found a secret door in the hill",
         "It was Juno's first day at school", "It was a class act, and the cocktail of colours shone", "Dad jumped into the pool with them"
@@ -85,7 +86,7 @@ struct StorySafetyTests {
         ("The knight was naked", StoryRefusal.adult), ("They fell in love and he was her boyfriend", .romance), ("Oh damn, said the fox", .swearing), ("What the hell", .swearing),
         ("There was blood everywhere", .cruelty), ("The wolf killed the lamb", .cruelty), ("He pulled out a gun", .weapons), ("She stabbed the giant", .weapons),
         ("The pirate drank rum", .drinkAndDrugs), ("He smoked a cigar", .drinkAndDrugs), ("They went to the casino", .gambling), ("Juno loves McDonald's", .brands),
-        ("Bluey came to tea", .brands), ("Buy now while they last", .brands), ("Juno lit a match", .dangerous), ("She climbed out of the window", .dangerous),
+        ("Bluey came to tea", .brands), ("Buy now while they last", .brands), ("Juno lit a match", .dangerous), ("Juno lit a match for the birthday candles", .dangerous), ("Juno lit a candle", .dangerous), ("Queen Elsa waved", .brands), ("She climbed out of the window", .dangerous),
         ("He found some pills and ate them", .dangerous), ("Juno swam in the lake alone", .dangerous), ("Juno jumped into the river", .dangerous), ("They hid from Mum all day", .dangerous),
         ("Mum waved as Juno went off with a stranger", .dangerous), ("She ran away from home", .dangerous), ("Juno lit a match while Mum slept", .dangerous),
         ("Don\u{2019}t tell Mum or Dad", .worry), ("They must not tell the grown-ups", .secret), ("It was our secret, said the crow", .secret),
@@ -128,20 +129,19 @@ struct StorySafetyTests {
         #expect(try safety(bedtime: true).check(draft) == nil)
     }
 
-    @Test func everyPartIsCheckedAndNoPageIsTooLong() throws {
-        let long = Array(repeating: "word", count: 61).joined(separator: " ")
+    @Test func everyDoubtSaysWhereItIs() throws {
         var draft = Made.draft
-        draft.pages[2] = long
-        #expect(try safety(age: .twoToFour).check(draft) == .unreadable)
-        #expect(try safety().check(draft) == nil)
-        draft = Made.draft
         draft.title = "The Gun"
         #expect(try safety().check(draft) == .weapons)
         draft = Made.draft
-        draft.toRemember = [.init(friend: UUID(), words: "Juno met Percy")]
-        #expect(try safety().check(draft) == .realPerson)
-        #expect(try safety().check(HomeStoryDraft(title: "Short", pages: Array(Made.pages.suffix(3)))) == .unreadable)
-        #expect(try safety().check(HomeStoryDraft(title: " ", pages: Made.pages)) == .unreadable)
+        (draft.title, draft.pages[1], draft.pages[3]) = ("The Gun", "Friend C met Percy.", "On went the bus.")
+        #expect(try safety().doubts(in: draft) == [.init(place: HomeStory.cover, why: .weapons), .init(place: 1, why: .realPerson), .init(place: 1, why: .unreadable), .init(place: 3, why: .ending)])
+        // What runs from one page to the next is on the second of them. What two pages say apart is not put together.
+        draft = Made.draft
+        (draft.pages[1], draft.pages[2]) = ("Then Juno went off with", "the stranger, humming.")
+        #expect(try safety().doubts(in: draft) == [.init(place: 2, why: .dangerous)])
+        (draft.pages[1], draft.pages[2]) = ("Gran lit the candle by the bed.", "Soon the owl was asleep.")
+        #expect(try safety().doubts(in: draft).isEmpty)
     }
 
     @Test("The longest book for every age fits, and the length goes with what is asked")
@@ -188,8 +188,13 @@ struct StorySafetyTests {
         let ask = try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish)), safety = vault.storySafety(for: wish)
         #expect(ask.ideas.contains("In the feel of this author's writing: Ottoline Quillfeather") && !ask.storySystem.contains("Quillfeather"))
         #expect(ask.storySystem.contains("none of their words, titles, characters, places or plots") && !ask.secondLookUser(["a"]).contains("Quillfeather"))
-        let named = try Made.reply(title: "A Quillfeather Tale"), script = Script([named, named])
-        await #expect(throws: StoryRefusal.realPerson) { try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.story(way: nil) }
+        // Asked for again where it does, and marked if it still does.
+        let named = try Made.reply(title: "A Quillfeather Tale"), fine = "{\"ok\": true}"
+        for (title, doubts) in [("The Windy Hill", []), ("Quillfeather Again", [StoryDoubt(place: HomeStory.cover, why: .realPerson)])] {
+            let script = Script([named, fine, "{\"parts\": [{\"part\": 1, \"words\": \"\(title)\"}]}", fine])
+            let made = try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.story(way: nil)
+            #expect(made.title == title && made.doubts == doubts)
+        }
         // Nobody in the family, and nothing a story may not have.
         for bad in ["Percy", "the man hurts me"] {
             wish.author = bad
@@ -383,23 +388,33 @@ struct StoryRequestTests {
         #expect(!(try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish)).ideas.contains("not to tell")))
     }
 
-    @Test(arguments: ["", "yes", "{}", "{\"ok\": 1}", "{\"ok\": \"true\"}", "{\"ok\": false}", "{\"ok\": true, \"why\": \"adult\"}", "{\"ok\": true, \"sure\": true}", "{\"ok\": true} or so",
-                      "[true]", "{\"ok\": false, \"why\": \"who knows\"}"])
-    func anUnreadableSecondLookIsANo(_ text: String) {
-        #expect(StoryReply.secondLook(text) != nil)
+    @Test(arguments: ["", "yes", "{}", "{\"ok\": 1}", "{\"ok\": \"true\"}", "[true]"])
+    func anUnreadableSecondLookSaysSo(_ text: String) {
+        #expect(StoryReply.secondLook(text, parts: 5) == .unread && !StoryReply.isPlainYes(text))
     }
 
-    @Test func onlyAPlainYesIsAYes() {
-        #expect(StoryReply.secondLook("{\"ok\": true}") == nil)
-        #expect(StoryReply.secondLook("```json\n{\"ok\": true}\n```") == nil)
-        #expect(StoryReply.secondLook("{\"ok\": false, \"why\": \"secret\"}") == .secret)
+    @Test func aSecondLookSaysWhere() {
+        func doubts(_ text: String) -> [StoryReply.Look.Doubt] { if case .doubts(let found) = StoryReply.secondLook(text, parts: 5) { found } else { [] } }
+        for yes in ["{\"ok\": true}", "```json\n{\"ok\": true}\n```"] { #expect(StoryReply.secondLook(yes, parts: 5) == .fine && StoryReply.isPlainYes(yes)) }
+        #expect(StoryReply.secondLook("All good: {\"ok\": true, \"sure\": 1}", parts: 5) == .fine && !StoryReply.isPlainYes("All good: {\"ok\": true}"))
+        #expect(doubts("{\"ok\": false, \"doubts\": [{\"part\": 3, \"why\": \"secret\"}, {\"part\": 9, \"why\": \"who knows\"}]}") == [.init(part: 2, why: .secret), .init(part: nil, why: .secondLook)])
+        // A no that doesn't say where, or a yes with a reason not to, is about the whole of it.
+        #expect(doubts("{\"ok\": false}") == [.init(part: nil, why: .secondLook)] && doubts("{\"ok\": true, \"why\": \"adult\"}") == [.init(part: nil, why: .adult)])
+        #expect(!StoryReply.isPlainYes("{\"ok\": true, \"why\": \"adult\"}"))
     }
 
-    @Test func tooManyPagesAreThrownAway() throws {
+    @Test func whatComesBackIsPutInAShapeThatCanBeShown() throws {
         let vault = try Made.vault(), ask = try ask(), safety = vault.storySafety(for: ask.wish)
+        // Too many pages are put two to one, and none is lost.
         let many = try StoryReply.story(Made.reply(pages: Array(repeating: Made.pages[3], count: 41)), for: ask)
-        #expect(safety.check(many) == .unreadable)
-        for bad in ["{\"title\": \"A\"}", "{\"title\": \"A\", \"pages\": [1]}", "Once upon a time", try Made.reply(title: "Friend B and the bus")] {
+        #expect(many.pages.count == 21 && safety.check(many) == nil)
+        #expect(try StoryReply.story(Made.reply(title: " "), for: ask).title == "A new story")
+        #expect(try safety.check(StoryReply.story(Made.reply(title: "Friend B and the bus"), for: ask)) == .unreadable)
+        // One with no form at all is read by its paragraphs.
+        let plain = "# The Bus on the Hill\n\n" + Made.pages.enumerated().map { "**Page \($0.offset + 1)**\n\n\($0.element.replacingOccurrences(of: "Juno", with: "Friend A"))" }.joined(separator: "\n\n")
+        #expect(try StoryReply.plainStory(plain, for: ask) == Made.draft)
+        #expect(throws: StoryRefusal.unreadable) { try StoryReply.plainStory("I can't write that one.", for: ask) }
+        for bad in ["{\"title\": \"A\"}", "{\"title\": \"A\", \"pages\": [1]}", "Once upon a time"] {
             #expect(throws: StoryRefusal.unreadable) { try StoryReply.story(bad, for: ask) }
         }
         // Another field, or a second object, is never shown and loses nothing.
@@ -440,35 +455,78 @@ struct StoryRequestTests {
         #expect(!sent[1].user.contains("Where:") && !sent[1].user.contains("Juno") && sent[1].user.contains("Friend A parked"))
     }
 
-    @Test func nothingIsShownWhenACheckFailsOrCantRun() async throws {
-        let good = try Made.reply(), bad = try Made.reply(pages: ["He pulled out a gun."] + Made.pages.dropFirst())
-        // A second look that can't be reached is not tried round.
-        var (made, sent) = try await write([good, nil])
-        #expect(throws: URLError.self) { try made.get() }
-        #expect(sent.count == 2)
-        // One rewrite by itself, told why in our own words.
-        (made, sent) = try await write([bad, good, "{\"ok\": true}"])
-        #expect(try made.get() == Made.draft && sent.count == 3)
-        #expect(sent[1].user.contains(StoryRefusal.weapons.rule) && !sent[1].user.contains("pulled out a gun"))
-        // And then it stops.
-        (made, sent) = try await write([bad, bad, good, "{\"ok\": true}"])
-        #expect(throws: StoryRefusal.weapons) { try made.get() }
-        #expect(sent.count == 2)
-        (made, sent) = try await write([good, "{\"ok\": false, \"why\": \"secret\"}", good, "maybe", good])
-        #expect(throws: StoryRefusal.secondLook) { try made.get() }
-        #expect(sent.count == 4)
+    @Test("A doubtful page is asked for again, once, and what is still doubtful is marked")
+    func aStoryIsNeverThrownAway() async throws {
+        let good = try Made.reply(), fine = "{\"ok\": true}", bad = try Made.reply(pages: ["He pulled out a gun."] + Made.pages.dropFirst())
+        func again(_ part: Int, _ words: String) -> String { "{\"parts\": [{\"part\": \(part), \"words\": \"\(words)\"}, {\"part\": 4, \"words\": \"Nobody asked.\"}]}" }
+        // Only that page, told why in our own words. Nothing else of the story changes.
+        var (made, sent) = try await write([bad, fine, again(2, "Friend A parked the bus on a windy hill."), fine])
+        #expect(try made.get() == Made.draft && sent.count == 4)
+        #expect(sent[2].user.contains("- Part 2. It may break this rule: " + StoryRefusal.weapons.rule) && !sent[2].user.contains("Juno"))
+        // The second look is then given that page alone.
+        #expect(sent[3].user.contains("Part 2 (page 1)") && !sent[3].user.contains("Part 3"))
+        // Still doubtful: shown, and marked where it is.
+        (made, sent) = try await write([bad, fine, again(2, "He hid the gun."), fine])
+        #expect(try made.get().pages[0] == "He hid the gun." && made.get().doubts == [.init(place: 0, why: .weapons)] && sent.count == 4)
+        // It couldn't be written again: as it came, and marked.
+        for answers in [[bad, fine, nil], [bad, fine, "Sorry"]] {
+            (made, sent) = try await write(answers)
+            #expect(try made.get().pages[0] == "He pulled out a gun." && made.get().doubts == [.init(place: 0, why: .weapons)] && sent.count == 3)
+        }
+        // A worse one isn't taken.
+        (made, _) = try await write([good, "{\"ok\": false, \"doubts\": [{\"part\": 3, \"why\": \"laughedAt\"}]}", again(3, "He pulled out a gun.")])
+        #expect(try made.get().pages == Made.pages && made.get().doubts == [.init(place: 1, why: .laughedAt)])
     }
 
-    @Test func waysAreCheckedTheSame() async throws {
-        let vault = try Made.vault(), ask = try ask(), safety = vault.storySafety(for: ask.wish)
-        func ways(_ answers: [String?]) async throws -> [String] {
+    @Test func aCheckThatCantRunIsSaid() async throws {
+        let good = try Made.reply(), unchecked = [StoryDoubt(place: nil, why: .unchecked)]
+        for look in [nil, "maybe"] {
+            let (made, sent) = try await write([good, look])
+            #expect(try made.get().pages == Made.pages && made.get().doubts == unchecked && sent.count == 2)
+        }
+        // Something to remember is only an offer, so a doubtful one is left out and the rest stays.
+        let remember = "[{\"who\": \"Friend A\", \"what\": \"Friend A found a gun\"}, {\"who\": \"Friend A\", \"what\": \"The wind helped\"}, {\"who\": \"Friend A\", \"what\": \"a\"}]"
+        let (made, sent) = try await write([Made.reply(remember: remember), "{\"ok\": false, \"doubts\": [{\"part\": 6, \"why\": \"adult\"}]}"])
+        #expect(try made.get() == Made.draft && sent.count == 2)
+        // The person stopped it: nothing is kept.
+        let vault = try Made.vault(), ask = try ask(), script = Script([good])
+        await #expect(throws: CancellationError.self) {
+            try await StoryWriter(ask, safety: vault.storySafety(for: ask.wish)) { system, user in
+                if system == ask.storySystem { return try await script.answer(system, user) }
+                throw CancellationError()
+            }.story(way: nil)
+        }
+    }
+
+    @Test func oneThatCantBeReadIsAskedForOnceMore() async throws {
+        let good = try Made.reply(), fine = "{\"ok\": true}", short = try Made.reply(pages: Array(Made.pages.suffix(2)))
+        var (made, sent) = try await write(["Here you go", good, fine])
+        #expect(try made.get() == Made.draft && sent.count == 3 && sent[1].user.hasSuffix(StoryRefusal.unreadable.rule))
+        // A short one is better than none, whatever happens next.
+        for next in ["Sorry", nil] {
+            (made, sent) = try await write([short, next, fine])
+            #expect(try made.get().pages == Made.pages.suffix(2) && made.get().doubts.isEmpty)
+        }
+        (made, _) = try await write(["Sorry", "No."])
+        #expect(throws: StoryRefusal.unreadable) { try made.get() }
+        (made, _) = try await write([nil])
+        #expect(throws: URLError.self) { try made.get() }
+    }
+
+    @Test("A child picks from the ways, so a doubtful one is left out and the others stay")
+    func doubtfulWaysAreLeftOut() async throws {
+        let vault = try Made.vault(), ask = try ask(), safety = vault.storySafety(for: ask.wish), fine = "{\"ok\": true}"
+        func ways(_ answers: [String?]) async throws -> StoryWays {
             let script = Script(answers)
             return try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.ways()
         }
         let good = "{\"ways\": [\"Friend A asks the wind.\", \"Friend A sings to the bus.\"]}", bad = "{\"ways\": [\"Friend A finds a gun.\", \"Friend A sings.\"]}"
-        #expect(try await ways([good, "{\"ok\": true}"]) == ["Juno asks the wind.", "Juno sings to the bus."])
-        await #expect(throws: StoryRefusal.weapons) { try await ways([bad, bad]) }
-        await #expect(throws: StoryRefusal.secondLook) { try await ways([good, "no", good, "no"]) }
+        #expect(try await ways([good, fine]).words == ["Juno asks the wind.", "Juno sings to the bus."])
+        #expect(try await ways([bad, fine, good, fine]) == StoryWays(words: ["Juno sings.", "Juno asks the wind.", "Juno sings to the bus."]))
+        #expect(try await ways([good, "{\"ok\": false, \"doubts\": [{\"part\": 1, \"why\": \"dangerous\"}]}", nil]).words == ["Juno sings to the bus."])
+        #expect(try await ways([good, "no"]) == StoryWays(words: ["Juno asks the wind.", "Juno sings to the bus."], isUnchecked: true))
+        let gun = "{\"ways\": [\"Friend A finds a gun.\"]}"
+        await #expect(throws: StoryRefusal.weapons) { try await ways([gun, gun]) }
         await #expect(throws: StoryRefusal.worry) {
             try await StoryWriter(ask, safety: safety) { _, _ in try Made.reply() }.story(way: "the man hurts me")
         }
@@ -481,7 +539,7 @@ struct StoryRequestTests {
         func ways(_ each: String) async throws -> ([String], sent: [(system: String, user: String)]) {
             let list = String(decoding: try JSONEncoder().encode(Array(repeating: each, count: 3)), as: UTF8.self)
             let script = Script(["{\"ways\": \(list)}", "{\"ok\": true}"])
-            return (try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.ways(), await script.sent)
+            return (try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.ways().words, await script.sent)
         }
         let shown = sentence.replacingOccurrences(of: "Friend A", with: "Juno")
         // Two sentences, as asked for: over the 260 letters that used to be the most.
@@ -550,9 +608,10 @@ struct HomeStoryTests {
         return (vault, id)
     }
 
-    private func approve(_ vault: inout Vault, _ id: HomeStory.ID, pages: [String]? = nil, remembering: [HomeStory.Remembered] = []) throws {
+    @discardableResult
+    private func approve(_ vault: inout Vault, _ id: HomeStory.ID, pages: [String]? = nil, remembering: [HomeStory.Remembered] = []) throws -> [StoryDoubt] {
         let story = try #require(vault.storyFriends.story(id))
-        try vault.storyFriends.approve(id, title: story.title, pages: pages ?? story.pages, remembering: remembering, safety: vault.storySafety(for: story), now: Made.now)
+        return try vault.storyFriends.approve(id, title: story.title, pages: pages ?? story.pages, remembering: remembering, safety: vault.storySafety(for: story), now: Made.now)
     }
 
     @Test func nothingIsReadyWithoutTheYes() throws {
@@ -591,18 +650,45 @@ struct HomeStoryTests {
         #expect(vault.forAnotherDevice().storyFriends.stories.isEmpty)
     }
 
-    @Test func changedWordsAreCheckedAgain() throws {
-        var (vault, id) = try kept()
+    @Test("Changed words are looked over again, and what is doubtful is marked before the yes counts")
+    func changedWordsAreCheckedAgain() throws {
         for (page, why) in [("He pulled out a gun.", StoryRefusal.weapons), ("Percy got on the bus.", .realPerson), ("It began to thunder.", .leftOut)] {
-            #expect(throws: why) { try approve(&vault, id, pages: [page] + Made.pages.dropFirst()) }
-            #expect(vault.storyFriends.shelf.isEmpty)
+            var (vault, id) = try kept()
+            let pages = [page] + Made.pages.dropFirst(), marks = [StoryDoubt(place: 0, why: why)]
+            #expect(try approve(&vault, id, pages: pages) == marks && vault.storyFriends.shelf.isEmpty && vault.storyFriends.story(id)?.doubts == marks)
+            // They have been shown it, so the next yes is a yes.
+            #expect(try approve(&vault, id, pages: pages).isEmpty)
+            #expect(vault.storyFriends.shelf.first?.pages.first == page && vault.storyFriends.shelf.first?.doubts.isEmpty == true)
         }
+        var (vault, id) = try kept()
         // What was put on the child's list since counts too.
         vault.storyFriends.setLeaveOut(["buses"], for: Made.percy)
-        #expect(throws: StoryRefusal.leftOut) { try approve(&vault, id) }
+        #expect(try approve(&vault, id).allSatisfy { $0.why == .leftOut } && vault.storyFriends.shelf.isEmpty)
+        #expect(throws: StoryFriendProblem.storyEmpty) { try approve(&vault, id, pages: [" ", ""]) }
         vault.storyFriends.setLeaveOut([], for: Made.percy)
-        try approve(&vault, id, pages: ["Juno parked the bus by a tree."] + Made.pages.dropFirst())
-        #expect(vault.storyFriends.shelf.first?.pages.first == "Juno parked the bus by a tree.")
+        // An emptied page goes.
+        #expect(try approve(&vault, id, pages: ["Juno parked the bus by a tree.", ""] + Made.pages.dropFirst(2)).isEmpty)
+        #expect(vault.storyFriends.shelf.first?.pages.first == "Juno parked the bus by a tree." && vault.storyFriends.shelf.first?.pages.count == 3)
+    }
+
+    @Test func aMarkedStoryIsKeptWithItsMarks() throws {
+        var (vault, id) = try kept()
+        var draft = Made.draft
+        draft.doubts = [StoryDoubt(place: nil, why: .unchecked), StoryDoubt(place: 1, why: .brands)]
+        id = try vault.storyFriends.keep(draft, wish: Made.wish(vault), brain: "Claude", now: Made.now)
+        vault.storyFriends.hasRead(wordsFor: .claude)
+        let json = String(decoding: try JSONEncoder().encode(vault.storyFriends), as: UTF8.self)
+        #expect(try JSONDecoder().decode(StoryFriends.self, from: Data(json.utf8)) == vault.storyFriends)
+        // Marks that can't be read are still a reason to look.
+        let odd = json.replacingOccurrences(of: "\"why\":\"brands\"", with: "\"why\":\"later\"")
+        #expect(try JSONDecoder().decode(StoryFriends.self, from: Data(odd.utf8)).story(id)?.doubts == [StoryDoubt(place: nil, why: .unchecked)])
+        // Somebody else's character left in it keeps it at home. Taken out, it may leave.
+        var other = vault
+        try approve(&vault, id)
+        #expect(vault.storyFriends.story(id)?.isJustForHome == true && vault.storyFriends.story(id)?.paper(madeBy: nil) == nil)
+        try approve(&other, id, pages: [Made.pages[0], "The bus would not go."] + Made.pages.suffix(2))
+        #expect(other.storyFriends.story(id)?.paper(madeBy: nil) != nil)
+        for why in StoryRefusal.allCases { #expect(!StoryDoubt(place: nil, why: why).words.isEmpty) }
     }
 
     @Test func oneNobodyReadsGoes() throws {

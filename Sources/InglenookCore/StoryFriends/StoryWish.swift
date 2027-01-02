@@ -67,7 +67,7 @@ public enum StoryLength: String, Codable, Sendable, CaseIterable, Identifiable {
 }
 
 /// A picture book has a few words on each page and leaves the rest to its picture. A story is mostly words.
-public enum StoryForm: String, Codable, Sendable, CaseIterable, Identifiable {
+public enum StoryBookForm: String, Codable, Sendable, CaseIterable, Identifiable {
     case pictureBook, story
 
     public var id: String { rawValue }
@@ -147,7 +147,7 @@ public struct StoryWish: Codable, Sendable, Equatable {
     public var age = StoryAge.fiveToSeven
     public var theme = StoryLesson.justForFun
     public var length = StoryLength.medium
-    public var form = StoryForm.story
+    public var form = StoryBookForm.story
     public var style = StoryStyle.asItComes
     /// An author whose rhythm, humour and pace to write in the feel of, and nothing else of theirs (agreed 2 Jan 2027).
     public var author: String?
@@ -171,7 +171,7 @@ public struct StoryWish: Codable, Sendable, Equatable {
         age = try c.decode(StoryAge.self, forKey: .age)
         theme = try c.decode(StoryLesson.self, forKey: .theme)
         length = (try? c.decodeIfPresent(StoryLength.self, forKey: .length)) ?? .medium
-        form = (try? c.decodeIfPresent(StoryForm.self, forKey: .form)) ?? .story
+        form = (try? c.decodeIfPresent(StoryBookForm.self, forKey: .form)) ?? .story
         style = (try? c.decodeIfPresent(StoryStyle.self, forKey: .style)) ?? .asItComes
         author = try c.decodeIfPresent(String.self, forKey: .author)
         isTheirWorld = try c.decodeIfPresent(Bool.self, forKey: .isTheirWorld) ?? false

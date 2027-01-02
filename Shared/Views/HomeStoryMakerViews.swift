@@ -82,7 +82,7 @@ struct HomeStoryMaker: View {
                 leftOut
                 if StoryVisitors.areOffered { visitors }
                 asking
-                if !making.ways.isEmpty, !hasChanged { ways }
+                if !hasChanged { ways }
             }
             .disabled(making.isWorking)
             .safeAreaInset(edge: .bottom) { if let doing = making.doing { working(doing) } }
@@ -171,7 +171,7 @@ struct HomeStoryMaker: View {
 
     private var kind: some View {
         Section {
-            Picker("Make", selection: $typed.wish.form) { ForEach(StoryForm.allCases) { Text($0.words).tag($0) } }
+            Picker("Make", selection: $typed.wish.form) { ForEach(StoryBookForm.allCases) { Text($0.words).tag($0) } }
                 .accessibilityIdentifier("story-form")
             Picker("For", selection: $typed.wish.age) { ForEach(StoryAge.allCases) { Text($0.words).tag($0) } }
             Picker("About", selection: $typed.wish.theme) { ForEach(StoryLesson.allCases) { Text($0.words).tag($0) } }
@@ -258,11 +258,12 @@ struct HomeStoryMaker: View {
         let kind = model.storyBrain.kind
         if let why = model.vault.storyProblem(with: kind) { return why }
         return kind == .onDevice ? "Written by \(kind.noun). Nothing leaves it."
-                                 : "Written by \(kind.noun). You see the exact words before they go."
+                                 : model.vault.storyFriends.wordsRead.contains(kind) ? "Written by \(kind.noun). Afterwards, See what went shows the exact words." : "Written by \(kind.noun). You see the exact words before the first ones go."
     }
 
     private var ways: some View {
         Section {
+            if making.waysAreUnchecked { NoticeRow(StoryWays.unchecked, kind: .warning) }
             ForEach(Array(making.ways.enumerated()), id: \.offset) { index, way in
                 Button { model.writeStory(way: way, own: false) } label: {
                     Text(way).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -276,6 +277,7 @@ struct HomeStoryMaker: View {
                 Button("Write theirs", systemImage: "pencil") { model.writeStory(way: typed.own, own: true) }
                     .accessibilityIdentifier("story-write-own")
             }
+            if let went = making.went { StoryWentButton(went: went) }
         } header: {
             SectionHeader("How could it go?")
         } footer: {
@@ -308,9 +310,22 @@ struct HomeStoryMaker: View {
     }
 }
 
-/// The exact words before they go to an AI off this device.
+/// See what went, under what came back.
+struct StoryWentButton: View {
+    let went: StoryMaking.Going
+    @State private var showing = false
+
+    var body: some View {
+        Button("See what went", systemImage: "doc.text.magnifyingglass") { showing = true }
+            .accessibilityIdentifier("story-went")
+            .sheet(isPresented: $showing) { StoryGoingSheet(going: went).talksInFront() }
+    }
+}
+
+/// The exact words before they go to an AI off this device, the first time, or after they have gone.
 struct StoryGoingSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     let going: StoryMaking.Going
 
     var body: some View {
@@ -327,24 +342,27 @@ struct StoryGoingSheet: View {
                                                       : "\(going.keptBack) lines about your friends stay here. They name someone, or aren't right for a story.", kind: .note)
                     }
                 } header: {
-                    SectionHeader("What goes to \(going.recipient)")
+                    SectionHeader(going.hasGone ? "What went to \(going.recipient)" : "What goes to \(going.recipient)")
                 } footer: {
-                    FooterText("Names are put back on this device. Inglenook's rules for stories go with it, the same every time. The story that comes back goes once more, to be looked at again.")
+                    FooterText("Names are put back on this device. Inglenook's rules for stories go with it, the same every time. The story that comes back goes again, to be looked at and for any doubtful page to be put right."
+                               + (going.hasGone ? "" : " You are asked this once. After that it just goes, and See what went shows the words."))
                 }
                 .lookRows()
                 Section {
-                    Button("Send", systemImage: "paperplane") { model.storyMaking.answer(true) }
-                        .accessibilityIdentifier("story-send")
+                    if !going.hasGone {
+                        Button("Send", systemImage: "paperplane") { model.storyMaking.answer(true) }
+                            .accessibilityIdentifier("story-send")
+                    }
                     HowThisWorksLink("How stories are kept safe", paragraphs: StorySafety.told)
                 }
                 .lookRows()
             }
             .lookPage()
-            .navigationTitle("Before it goes")
+            .navigationTitle(going.hasGone ? "What went" : "Before it goes")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.cancel(hasChanges: false)) { model.storyMaking.answer(false) }
+            .wayOut(.cancel(hasChanges: false)) { if going.hasGone { dismiss() } else { model.storyMaking.answer(false) } }
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)
@@ -467,7 +485,7 @@ struct HomeStoriesShot: View {
         Group {
             switch part {
             case "maker": StoryFriendsView().sheet(isPresented: $showing) { HomeStoryMaker(wish: StoryWish()).talksInFront() }
-            case "first": if let story = model.vault.storyFriends.toRead.first { HomeStoryReadFirst(storyID: story.id) }
+            case "first", "marked": if let story = model.vault.storyFriends.toRead.first { HomeStoryReadFirst(storyID: story.id) }
             case "page": if let story = model.vault.storyFriends.shelf.first { HomeStoryPage(storyID: story.id) }
             case "reader", "longreader": if let story = model.vault.storyFriends.shelf.first { HomeStoryReader(storyID: story.id) }
             case "library": NavigationStack { HomeStoryLibrary() }
@@ -500,8 +518,12 @@ struct HomeStoriesShot: View {
         // A long one has as much on each page as one for 5 to 7 is asked for.
         let isLong = ["longreader", "pictures", "library"].contains(part)
         let pages = isLong ? Array(repeating: HomeStorySeed.pages.dropLast().joined(separator: " ") + " " + HomeStorySeed.longer, count: 15) + HomeStorySeed.pages.suffix(1) : HomeStorySeed.pages
-        let draft = HomeStoryDraft(title: "The Bus and the Wind", pages: pages.map { $0.replacingOccurrences(of: "Friend A", with: "Juno") },
+        var draft = HomeStoryDraft(title: "The Bus and the Wind", pages: pages.map { $0.replacingOccurrences(of: "Friend A", with: "Juno") },
                                    toRemember: [HomeStory.Remembered(friend: juno.id, words: "The wind is a friend")])
+        if part == "marked" {
+            draft.pages[1] = "The bus gave one small cough, so Juno lit a match to look inside."
+            draft.doubts = [StoryDoubt(place: nil, why: .unchecked), StoryDoubt(place: 1, why: .dangerous)]
+        }
         var ready: HomeStory.ID?
         model.changeStoryFriends { friends in
             ready = try friends.keep(draft, wish: wish, brain: "Claude", now: Date())

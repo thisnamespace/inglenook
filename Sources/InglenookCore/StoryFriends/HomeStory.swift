@@ -31,8 +31,12 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
 
     /// Where the cover's picture is kept among the pages' (`pictures`).
     public static let cover = -1
+    /// Fewer came back than were asked for, so it is asked for again.
+    static let fewestPages = 4
     /// More than is ever asked for, since a long page is read as two.
-    public static let pageCount = 4...40
+    static let mostPages = 40
+    /// The most of a page that is kept.
+    static let mostPageLetters = 4_000
     public static let mostTitleLetters = 80
     /// How long one waits to be read by a grown-up before it goes.
     public static let unreadDays = 7
@@ -48,7 +52,7 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     /// Favourites from a book or a programme, named in its words.
     public let visitors: [String]
     /// For good, once anyone else's character is in it: it has no way out of Inglenook.
-    public let isJustForHome: Bool
+    public internal(set) var isJustForHome: Bool
     /// Set in a favourite's own world, as a grown-up asked for this one.
     public let isTheirWorld: Bool
     public let isPictureBook: Bool
@@ -58,6 +62,8 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
     public internal(set) var toRemember: [Remembered]
     /// What was to be left out, to check changed words against. Empty once it is ready.
     public internal(set) var leftOut: [String]
+    /// What the checks weren't sure of, to show a grown-up as they read it. Empty once it is ready.
+    public internal(set) var doubts: [StoryDoubt] = []
     /// A painted picture for its cover and some of its pages, by the page, each one agreed by a grown-up.
     public internal(set) var pictures: [Int: ItemPicture.ID] = [:]
     /// Those painted and checked, and waiting for that.
@@ -81,12 +87,13 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         state = .toRead
         toRemember = draft.toRemember
         leftOut = wish.leaveOut
+        doubts = draft.doubts
         made = now
         self.brain = brain
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, pages, friends, madeBy, named, age, isBedtime, visitors, isJustForHome, isTheirWorld, isPictureBook, state, toRemember, leftOut, pictures, picturesToSee, made, brain
+        case id, title, pages, friends, madeBy, named, age, isBedtime, visitors, isJustForHome, isTheirWorld, isPictureBook, state, toRemember, leftOut, doubts, pictures, picturesToSee, made, brain
     }
 
     public init(from decoder: Decoder) throws {
@@ -108,10 +115,19 @@ public struct HomeStory: Codable, Sendable, Hashable, Identifiable {
         state = (try? c.decode(State.self, forKey: .state)) ?? .toRead
         toRemember = try c.decodeIfPresent([Remembered].self, forKey: .toRemember) ?? []
         leftOut = try c.decodeIfPresent([String].self, forKey: .leftOut) ?? []
+        // Marks a later version wrote, that can't be read here, are still a reason to look.
+        doubts = (try? c.decodeIfPresent([StoryDoubt].self, forKey: .doubts) ?? []) ?? [StoryDoubt(place: nil, why: .unchecked)]
         pictures = try c.decodeIfPresent([Int: UUID].self, forKey: .pictures) ?? [:]
         picturesToSee = try c.decodeIfPresent([Int: UUID].self, forKey: .picturesToSee) ?? [:]
         made = try c.decode(Date.self, forKey: .made)
         brain = try c.decodeIfPresent(String.self, forKey: .brain) ?? "an AI"
+    }
+
+    /// Where its marks are, in words: "the title, page 3 and page 7". Nil where none is on a page.
+    public var markedPlaces: String? {
+        let places = Set(doubts.compactMap(\.place)).sorted().map { $0 == Self.cover ? "the title" : "page \($0 + 1)" }
+        guard let last = places.last else { return nil }
+        return places.count == 1 ? last : places.dropLast().joined(separator: ", ") + " and " + last
     }
 
     public var pictureIDs: [ItemPicture.ID] { Array(pictures.values) + Array(picturesToSee.values) }
@@ -199,7 +215,7 @@ extension StoryFriends {
     public var shelf: [HomeStory] { stories.filter { $0.state == .ready }.sorted { $0.made > $1.made } }
     public var toRead: [HomeStory] { stories.filter { $0.state == .toRead }.sorted { $0.made > $1.made } }
 
-    /// Keeps a story that has passed every check, for a grown-up to read.
+    /// Keeps a story that has been checked, with what is doubtful marked, for a grown-up to read.
     @discardableResult
     public mutating func keep(_ draft: HomeStoryDraft, wish: StoryWish, brain: String, now: Date) throws -> HomeStory.ID {
         guard stories.count < Self.mostStories else { throw StoryFriendProblem.tooManyStories }
@@ -208,23 +224,38 @@ extension StoryFriends {
         return story.id
     }
 
-    /// The grown-up's yes, on the words as they are on the screen. They are checked again, whether or not any was
-    /// changed, and nothing is ready if they don't pass.
+    /// The grown-up's yes, on the words as they are on the screen. They are looked over again, whether or not any was
+    /// changed. Something doubtful that they haven't been shown is marked first, and the story waits for another yes.
+    /// - Returns: what was marked just now. Empty once it is ready.
     public mutating func approve(_ id: HomeStory.ID, title: String, pages: [String], remembering: [HomeStory.Remembered],
-                                 safety: StorySafety, now: Date) throws {
+                                 safety: StorySafety, now: Date) throws -> [StoryDoubt] {
         guard let index = stories.firstIndex(where: { $0.id == id }) else { throw StoryFriendProblem.storyGone }
         let title = StoryText.oneLine(title), pages = pages.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard !title.isEmpty, pages.contains(where: { !$0.isEmpty }) else { throw StoryFriendProblem.storyEmpty }
+        guard title.count <= HomeStory.mostTitleLetters, pages.allSatisfy({ $0.count <= HomeStory.mostPageLetters }) else { throw StoryFriendProblem.storyTooLong }
+        let doubts = safety.doubts(in: HomeStoryDraft(title: title, pages: pages))
+        let unseen = doubts.filter { !stories[index].doubts.contains($0) }
+        guard unseen.isEmpty else {
+            stories[index].doubts += unseen
+            return unseen
+        }
+        // Somebody else's character may be in it, if what was marked as one is still there.
+        let was = [HomeStory.cover: stories[index].title].merging(stories[index].pages.enumerated().map { ($0.offset, $0.element) }) { $1 }
+        let isOn = [HomeStory.cover: title].merging(pages.enumerated().map { ($0.offset, $0.element) }) { $1 }
+        let marked = stories[index].doubts.filter { one in one.why == .brands && one.place.map { was[$0] == isOn[$0] } ?? true }
+        if doubts.contains(where: { $0.why == .brands }) || !marked.isEmpty { stories[index].isJustForHome = true }
         // Only what was offered, and what a friend has room for.
         let ticked = stories[index].toRemember.filter(remembering.contains)
-        if let refusal = safety.check(HomeStoryDraft(title: title, pages: pages, toRemember: ticked)) { throw refusal }
         stories[index].title = title
-        stories[index].pages = pages
+        stories[index].pages = pages.filter { !$0.isEmpty }
+        stories[index].doubts = []
         stories[index].toRemember = []
         stories[index].leftOut = []
         stories[index].state = .ready
         for one in ticked where (friend(one.friend)?.remembers.count ?? StoryFriend.mostRemembers) < StoryFriend.mostRemembers {
             try change(one.friend, now: now) { $0.remembers.append(one.words) }
         }
+        return []
     }
 
     /// Whose name goes in a story, or nobody's. Only a friend who is in it can have one.

@@ -376,7 +376,7 @@ public struct StoryPainter: Sendable {
         if let problem = StoryPictureCheck.refuses(found.picture, findings: found.findings) { throw problem }
         guard let made = StoryPaintReference(found.picture, findings: found.findings, what: .painted, label: "the picture to check") else { throw StoryPaintProblem.notChecked }
         let look = try await send(ask.lookRequest(words: words, pictures: pictures, made: made, apiKey: apiKey, by: company), StoryPainting.lookPurpose)
-        guard let text = try? BrainRequest.text(from: look, kind: company.kind), StoryReply.secondLook(text) == nil else { throw StoryRefusal.secondLook }
+        guard let text = try? BrainRequest.text(from: look, kind: company.kind), StoryReply.isPlainYes(text) else { throw StoryRefusal.secondLook }
         return found.picture
     }
 }

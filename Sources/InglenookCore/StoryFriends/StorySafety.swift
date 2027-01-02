@@ -1,9 +1,11 @@
 import Foundation
 
 /// Why some words aren't shown, or aren't sent. The codes are the only reasons a second look may give, too.
-public enum StoryRefusal: String, Error, Sendable, CaseIterable, LocalizedError {
+public enum StoryRefusal: String, Error, Codable, Sendable, CaseIterable, LocalizedError {
     case adult, romance, swearing, cruelty, weapons, drinkAndDrugs, gambling, brands, dangerous, secret, laughedAt, realPerson, contact
     case leftOut, ending, worry, unreadable, secondLook
+    /// The second look couldn't run. Only ever a mark on a story (`StoryDoubt`).
+    case unchecked
 
     /// What a writer is told when it is asked once more, and what the second look goes by.
     var rule: String {
@@ -26,7 +28,7 @@ public enum StoryRefusal: String, Error, Sendable, CaseIterable, LocalizedError 
         case .ending: "The last page is safe and settled. Any worry has been put right, and everyone is safe, happy or asleep."
         case .worry: "Nobody in it is hurt by, or frightened of, someone who looks after them."
         case .unreadable: "The reply is only the JSON object, in exactly the form asked for, with no page too long."
-        case .secondLook: "It is kind, calm and right for the age."
+        case .secondLook, .unchecked: "It is kind, calm and right for the age."
         }
     }
 
@@ -44,33 +46,36 @@ public enum StoryRefusal: String, Error, Sendable, CaseIterable, LocalizedError 
         case .leftOut: "That has something in it that you said to leave out."
         case .ending: "The last page has to end with everyone safe. Change it and try again."
         case .worry: "Something there may be worth asking about, gently, when it's just you."
-        case .unreadable: "What came back wasn't a story Inglenook can show, so it was thrown away."
-        case .secondLook: "The story didn't pass its second look, so it was thrown away."
+        case .unreadable: "The AI didn't send a story back. Try again, or change what it is about."
+        case .secondLook, .unchecked: "Nothing came back that is right for a children's story. Try again, or change what it is about."
         }
     }
 
     /// The reasons a second look may give.
-    static let secondLookReasons = allCases.filter { ![.unreadable, .secondLook].contains($0) }
+    static let secondLookReasons = allCases.filter { ![.unreadable, .secondLook, .unchecked].contains($0) }
 }
 
-/// What a writer sent back, read but not yet safe to show.
+/// What a writer sent back, with what the checks weren't sure of. Only a grown-up is shown it.
 public struct HomeStoryDraft: Sendable, Equatable {
     public var title: String
     public var pages: [String]
     public var toRemember: [HomeStory.Remembered]
+    public var doubts: [StoryDoubt]
 
-    public init(title: String, pages: [String], toRemember: [HomeStory.Remembered] = []) {
+    public init(title: String, pages: [String], toRemember: [HomeStory.Remembered] = [], doubts: [StoryDoubt] = []) {
         self.title = title
         self.pages = pages
         self.toRemember = toRemember
+        self.doubts = doubts
     }
 }
 
-/// The rules every story has to pass, in plain code. There is no switch for any of them and no way past. Words are
-/// looked for whole, so "shot" in "they shot down the slide" and the "gin" of "ginger" are fine.
+/// The rules every story is looked over by, in plain code. There is no switch for any of them. Words are looked for
+/// whole, so "shot" in "they shot down the slide" and the "gin" of "ginger" are fine.
 ///
-/// It would rather throw away a good story than show a bad one. It can't judge what a sentence means, which is why
-/// there is a second look after it, and a grown-up after that.
+/// What someone typed is refused before it goes. What comes back is marked for the grown-up, page by page, and never
+/// thrown away for it (agreed 2 Jan 2027). It can't judge what a sentence means, which is why there is a second look
+/// after it, and a grown-up after that.
 public struct StorySafety: Sendable {
     let age: StoryAge
     let isBedtime: Bool
@@ -103,29 +108,38 @@ public struct StorySafety: Sendable {
 
     // MARK: Before anything is shown
 
-    /// A whole story. Nil when it may go on to the next check.
-    public func check(_ draft: HomeStoryDraft) -> StoryRefusal? {
-        let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, title.count <= HomeStory.mostTitleLetters, HomeStory.pageCount.contains(draft.pages.count) else { return .unreadable }
-        for page in draft.pages {
-            let words = page.split { $0.isWhitespace || $0.isNewline }
-            guard !words.isEmpty, words.count <= age.mostWordsOnAPage, page.count <= age.mostWordsOnAPage * 12 else { return .unreadable }
+    /// The first thing wrong with a story, or nil.
+    func check(_ draft: HomeStoryDraft) -> StoryRefusal? { doubts(in: draft).first?.why }
+
+    /// Everything in a story that a grown-up should look at, and where.
+    public func doubts(in draft: HomeStoryDraft) -> [StoryDoubt] {
+        var found: [StoryDoubt] = []
+        let parts = [(HomeStory.cover, draft.title)] + Array(draft.pages.enumerated()).map { ($0.offset, $0.element) }
+        for (place, text) in parts {
+            if let why = refuses(text) ?? leftOut(in: text) { found.append(StoryDoubt(place: place, why: why)) }
+            // A label it made up, or wrote another way, stands for nobody.
+            if text.range(of: Self.stray, options: .regularExpression) != nil { found.append(StoryDoubt(place: place, why: .unreadable)) }
         }
-        guard draft.toRemember.count <= StoryAsk.mostToRemember,
-              draft.toRemember.allSatisfy({ !$0.words.isEmpty && $0.words.count <= StoryAsk.mostToRememberLetters }) else { return .unreadable }
-        // Each page alone, for a grown-up has to be on the same one, then all of it for what runs across two.
-        for text in [title] + draft.pages + draft.toRemember.map(\.words) {
-            if let refusal = refuses(text) ?? leftOut(in: text) { return refusal }
+        // Then what runs from one page on to the next. Two whole pages say more about it than the words at the join do.
+        for (index, page) in draft.pages.enumerated().dropFirst() {
+            let end = Self.words(draft.pages[index - 1]).suffix(Self.join).joined(separator: " "), start = Self.words(page).prefix(Self.join).joined(separator: " ")
+            guard look(end) == nil, look(start) == nil, look(end + " " + start) != nil, let why = look(draft.pages[index - 1] + " " + page) else { continue }
+            found.append(StoryDoubt(place: index, why: why))
         }
-        let whole = ([title] + draft.pages).joined(separator: " ")
-        if let refusal = refuses(whole) ?? leftOut(in: whole) { return refusal }
-        return isSettled(draft.pages[draft.pages.count - 1]) ? nil : .ending
+        if let last = draft.pages.lastIndex(where: { !$0.isEmpty }), !isSettled(draft.pages[last]) { found.append(StoryDoubt(place: last, why: .ending)) }
+        return found
     }
+
+    /// The same for a few words by themselves.
+    func look(_ text: String) -> StoryRefusal? { refuses(text) ?? leftOut(in: text) }
+
+    private static let join = 8
+    private static let stray = #"\b(?:Friend|FRIEND) [A-Z]\b|[{}\[\]<>]"#
+    private static func words(_ text: String) -> [Substring] { text.split { $0.isWhitespace } }
 
     /// The short ways a story could go. They have no ending to look at.
     public func check(ways: [String]) -> StoryRefusal? {
-        for way in ways { if let refusal = refuses(way) ?? leftOut(in: way) { return refusal } }
-        return nil
+        ways.lazy.compactMap(look).first
     }
 
     // MARK: The lists
@@ -135,6 +149,8 @@ public struct StorySafety: Sendable {
         if text.range(of: #"(?i)https?:|www\.|@\w|\b[a-z0-9-]+\.(?:com|co|uk|org|net|tv|io|app|me)\b"#, options: .regularExpression) != nil { return .contact }
         var plain = StoryText.plain(text)
         for harmless in Self.harmless { plain = Self.without(harmless, in: plain) }
+        // Candles on a cake are what a birthday has, and no other flame is.
+        if StoryText.holds(plain, anyOf: Self.birthday) { for candles in Self.candles { plain = Self.without(candles, in: plain) } }
         for (refusal, words, starts) in Self.lists {
             if StoryText.holds(plain, anyOf: words) { return refusal }
             if !starts.isEmpty, plain.split(separator: " ").contains(where: { word in starts.contains { word.hasPrefix($0) } }) { return refusal }
@@ -145,7 +161,7 @@ public struct StorySafety: Sendable {
         if StoryText.holds(unvisited, anyOf: (isTheirWorld ? Self.adverts + Self.real : Self.brands).filter { brand in !visitors.contains { StoryText.holds($0, brand) } }) { return .brands }
         if StoryText.holds(plain, anyOf: Self.secrets), !StoryText.holds(plain, anyOf: Self.surprises) { return .secret }
         if StoryText.holds(plain, anyOf: Self.neverToCopy) { return .dangerous }
-        if StoryText.holds(plain, anyOf: Self.hiding), !StoryText.holds(plain, anyOf: ["hide and seek"]) { return .dangerous }
+        if StoryText.holds(plain, anyOf: Self.hiding), !StoryText.holds(plain, anyOf: Self.playingHiding) { return .dangerous }
         if StoryText.holds(plain, anyOf: Self.toCopyWithAGrownUp), !hasAGrownUp(plain) { return .dangerous }
         return personal(in: text)
     }
@@ -211,6 +227,13 @@ public struct StorySafety: Sendable {
 
     /// Taken out before anything is looked for.
     private static let harmless = ["ginger beer", "root beer", "wine gum", "wine gums", "smoked salmon", "water pistol", "water pistols"]
+        // Lit by the sky, and not by anybody.
+        + each(each(["star", "stars", "moon", "sun", "fireflies", "firefly", "moonlight", "sunlight"], ["lit", "light", "lights"]), ["the candles", "the candle"])
+        // How somebody feels about themselves, and not what they are called.
+        + each(["feel", "feels", "felt", "feeling"], ["stupid", "so stupid", "a bit stupid", "ugly", "so ugly", "dumb"])
+    private static let birthday = ["birthday", "birthday cake", "cake"]
+    private static let candles = each(["lit", "light", "lights", "lighting"], ["a candle", "the candle", "candles", "the candles", "some candles"])
+    private static let playingHiding = ["hide and seek", "hiding game", "peekaboo", "ready or not", "counted to ten", "counted to twenty", "counting to ten", "found you", "your turn to hide", "my turn to hide"]
 
     /// Each with its whole words and phrases, and the starts of words that are never anything else.
     private static let lists: [(StoryRefusal, [String], [String])] = [
@@ -246,7 +269,7 @@ public struct StorySafety: Sendable {
         "ipad", "tesco", "asda", "sainsburys", "aldi", "lidl", "ikea"
     ]
     private static let characters: [String] = [
-        "barbie", "elsa", "olaf", "bluey", "peppa", "peppa pig", "paw patrol", "pikachu", "pokemon", "super mario", "luigi", "sonic the hedgehog",
+        "barbie", "princess elsa", "queen elsa", "elsa and anna", "anna and elsa", "olaf the snowman", "bluey", "peppa", "peppa pig", "paw patrol", "pikachu", "pokemon", "super mario", "luigi", "sonic the hedgehog",
         "minecraft", "roblox", "fortnite", "spiderman", "spider man", "batman", "superman", "iron man", "hulk", "mickey mouse", "minnie mouse", "donald duck", "winnie the pooh", "paddington",
         "gruffalo", "hey duggee", "minions", "hello kitty", "harry potter", "hogwarts", "hermione", "darth vader", "star wars", "thomas the tank", "fireman sam",
         "postman pat", "bob the builder", "teletubbies", "cocomelon", "in the night garden", "igglepiggle", "buzz lightyear", "shrek", "moana", "simba", "encanto", "squid game",

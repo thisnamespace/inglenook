@@ -2745,6 +2745,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("A story to read first", open + [part, "first"], false),
             ("A story's page", open + [part, "page"], true),
             ("A story being read", open + [part, "reader"], true),
+            ("A story with marks", open + [part, "marked"], false),
             ("The library", open + [part, "library"], true),
             ("A story's pictures", open + [part, "pictures"], true),
             ("Leave out", open + [part, "leaveout"], true),
