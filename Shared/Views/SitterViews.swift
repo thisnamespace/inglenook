@@ -37,7 +37,7 @@ struct SitterSheetView: View {
             }
             ForEach(children) { child in
                 Section {
-                    TextField("Bedtime, such as 19:30, bath and two stories", text: bedtime(child.id), axis: .vertical)
+                    TextField(SitterPage.bedtime(of: child).map { "Bedtime, \($0) from their page" } ?? "Bedtime, such as 19:30, bath and two stories", text: bedtime(child.id), axis: .vertical)
                         .accessibilityLabel("Bedtime for \(child.name)")
                     TextField("Meals and snacks, such as tea at 17:00", text: meals(child.id), axis: .vertical)
                         .accessibilityLabel("Meals and snacks for \(child.name)")

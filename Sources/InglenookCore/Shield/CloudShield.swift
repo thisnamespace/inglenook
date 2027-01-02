@@ -8,7 +8,8 @@ import Foundation
 //   2. Apple's on-device model points at names and the like plain code can't know. It only points:
 //      plain code takes the words out.
 //   3. Plain code checks all of it again. If a step fails, nothing goes, and there is no "send
-//      anyway": the words can be edited and sent again.
+//      anyway": the words can be edited and sent again. Where only Apple's model can't finish, Inglenook's own check
+//      may take its place, and the person sees the cleaned words and taps Send (agreed 2 Jan 2027, `ShieldStandIn`).
 // The labels are put back as the real words on this device only, in the answer and in any change
 // the brain proposes.
 // In an everyday question's history, an answer that says what was put back into it (`ConversationTurn.putBack`) is the
@@ -39,6 +40,14 @@ public struct CloudWords: Sendable, Equatable {
     }
 }
 
+extension CloudWords {
+    /// All of it, for a person to read before it goes.
+    public var toRead: String {
+        guard !items.isEmpty || !history.isEmpty else { return question }
+        return PromptBuilder.user(question: question, context: items, history: history)
+    }
+}
+
 /// A request's words once the shield has passed them.
 public struct CloudShielded: Sendable, Equatable {
     public var words: CloudWords
@@ -46,6 +55,9 @@ public struct CloudShielded: Sendable, Equatable {
     public var labels: [String: String]
     /// The kinds of detail taken out, for the Sent log and the line under the answer.
     public var removed: [ShieldDetail]
+    /// Apple's model couldn't finish, so Inglenook's own check took its place (`ShieldStandIn`). The person has to see
+    /// these words and tap Send before they go.
+    public var usedStandIn = false
 
     /// Puts the real words back in what the brain sends.
     public var restoring: NameMask { NameMask(labels: labels) }
@@ -97,6 +109,9 @@ public struct CloudShield: Sendable {
     public var rules: ShieldRules
     /// Family names for labels, or nil where this brain may be sent names.
     public var names: NameMask?
+    /// What reads the words where Apple's model can't (`ShieldStandIn`). Nil, and then nothing goes, unless the caller
+    /// shows the person the cleaned words and waits for Send (`withStandIn`).
+    var standIn: (@Sendable (String) -> ShieldModelResult)?
     /// The family's own street, with or without its number. The town in the same line stays.
     private let homeRules: [Rule]
     /// The family's own town, where this brain isn't shown the home area. An event's place, or a title, says
@@ -123,6 +138,14 @@ public struct CloudShield: Sendable {
         self.calendar = calendar
     }
 
+    /// This shield with Inglenook's own check for where Apple's model can't finish. Only for a send whose cleaned words the
+    /// person is shown first, when `CloudShielded.usedStandIn` says so.
+    public var withStandIn: CloudShield {
+        var shield = self
+        shield.standIn = { ShieldStandIn.read($0) }
+        return shield
+    }
+
     /// The model reads this many characters at a time: all of the question and what the user said before it,
     /// up to `mostParts` parts, and up to `mostSharedParts` of the items and earlier answers (no answer is read for
     /// an everyday question). Each read
@@ -143,9 +166,10 @@ public struct CloudShield: Sendable {
                       model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
         if let open = lettingTheTownGo(for: words) { return try await open.clean(words, readsAnswers: readsAnswers, model: model) }
         var swaps = Swaps()
-        var first = try plain(words, into: &swaps)
+        var first = try plain(words, into: &swaps), usedStandIn = false
         if rules.checksWithModel {
-            guard let model else { throw CloudShieldStop.modelUnavailable }
+            guard model != nil || standIn != nil else { throw CloudShieldStop.modelUnavailable }
+            let model = model ?? { _ in throw CloudShieldStop.modelUnavailable }
             let typed = first.theirs ?? [first.question]
             let own = typed + first.history.filter { $0.role == .user }.map(\.text)
             var parts = Self.parts(of: swaps.written(own.joined(separator: "\n")))
@@ -162,14 +186,23 @@ public struct CloudShield: Sendable {
                 } catch {
                     // Apple's model can give up on a long part, such as a list. It is tried once more in smaller pieces
                     // before anything is refused, and nothing goes unless every piece has been read.
-                    found += try await Self.inPieces(part, lengths: [Self.smallPartLength, Self.smallestPartLength], model: model)
+                    do {
+                        found += try await Self.inPieces(part, lengths: [Self.smallPartLength, Self.smallestPartLength], model: model)
+                    } catch {
+                        try Task.checkCancellation()
+                        guard let standIn else { throw error }
+                        found += standIn(part).found
+                        usedStandIn = true
+                    }
                 }
             }
             first = Self.map(first) { text, part in
                 part.contactOnly || part.putBack != nil ? text : taking(found, from: text, into: &swaps)
             }
         }
-        return try finish(first, swaps)
+        var clean = try finish(first, swaps)
+        clean.usedStandIn = usedStandIn
+        return clean
     }
 
     /// A part Apple's model gave up on, in smaller and smaller pieces. One that is already as small isn't asked again: it

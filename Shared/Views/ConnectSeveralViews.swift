@@ -16,7 +16,9 @@ struct ConnectionGroupView: View {
 
     var body: some View {
         let sources = ConnectionsView.listed(by: model).filter { ConnectionGroup($0) == group }
-        let together = model.offeredConnections.filter { ConnectionGroup($0) == group }
+        let together = (model.offeredConnections + model.offeredAIParts).filter { ConnectionGroup($0) == group }
+        let waiting = model.isGrownUpsDevice ? sources.filter { model.vault.aiKeyMissing(for: $0) != nil } : []
+        let keys = BrainKind.allCases.filter { kind in waiting.contains { model.vault.aiKeyMissing(for: $0) == kind } }
         let count = ConnectionRun.rows(ticked: Set(together))
         Form {
             if !together.isEmpty {
@@ -27,6 +29,16 @@ struct ConnectionGroupView: View {
                     .accessibilityIdentifier("group-together")
                 } footer: {
                     FooterText("You see what each one is for first, and can leave any out.")
+                }
+                .lookRows()
+            }
+            if !keys.isEmpty {
+                Section {
+                    ForEach(keys, id: \.self) { kind in
+                        NavigationLink("Add your \(WebSearch.searcher(kind) ?? kind.name) key") { BrainKeyView(kind: kind) }
+                    }
+                } footer: {
+                    FooterText("For \(VisitWords.list(waiting.map { ConnectionRun.name(of: $0) })). With a key, the button above switches them on too.")
                 }
                 .lookRows()
             }
@@ -56,16 +68,87 @@ struct ConnectionGroupView: View {
     }
 }
 
+/// One page before any AI part is switched on with the rest: the company by name, and what each one ticked sends it. Each
+/// can be taken out here, and nothing is on until the button at the foot.
+struct AIPartsPage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Binding var choice: ConnectionChoice
+    /// The AI parts read here and left ticked, once the button is tapped.
+    @Binding var agreed: Set<ConnectorID>?
+    /// What it opened with, so one taken out stays to be put back.
+    @State private var shown: [AIPart.Told]
+
+    init(choice: Binding<ConnectionChoice>, agreed: Binding<Set<ConnectorID>?>, questions: BrainKind) {
+        _choice = choice
+        _agreed = agreed
+        _shown = State(initialValue: AIPart.told(choice.wrappedValue.ticks, questions: questions))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("Some of what you ticked asks an AI company. This is what each one sends, and when.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .lookRows()
+                ForEach(shown) { told in
+                    Section {
+                        ForEach(told.sources, id: \.self) { id in
+                            let isOn = choice.ticks.contains(id)
+                            TickRow(title: ConnectionRun.name(of: id), line: AIPart.sends(id), isOn: isOn) {
+                                if isOn { choice.ticks.remove(id) } else { choice.ticks.insert(id) }
+                            }
+                            .accessibilityIdentifier("ai-part-\(id.rawValue)")
+                        }
+                        if told.sources.contains(.webSearch) {
+                            HowThisWorksLink("More about web search", paragraphs: WebSearch.switchOnFacts(told.brain))
+                        }
+                    } header: {
+                        SectionHeader(told.title)
+                    } footer: {
+                        FooterText(model.familyKeyConsentLine(told.brain).map { $0 + "." }
+                                   ?? "On your own key, so \(told.company) charges you for each one and knows it came from you.")
+                    }
+                    .lookRows()
+                }
+                Section { FooterText("Every send is in Settings, Privacy, Sent log. You can switch any of them off in Connections.") }
+                    .listRowBackground(Color.clear)
+                    .lookRows()
+            }
+            .switchOnBar(count: choice.count, identifier: "ai-parts-agree") {
+                agreed = Set(shown.flatMap(\.sources)).intersection(choice.ticks)
+                dismiss()
+            }
+            .lookPage()
+            .navigationTitle("Before you switch on")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .wayOut(.cancel(hasChanges: false))
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 600)
+        #endif
+    }
+}
+
 /// "Switch on several", from Connections: every group, or one, whose own button asked for all of it.
 struct ConnectSeveralView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var choice = ConnectionChoice()
     @State private var opened = false
+    @State private var explaining = false
+    /// Agreed to on the page that names the company. Nil until then, and after Cancel.
+    @State private var agreed: Set<ConnectorID>?
     /// Nil for all of them.
     var group: ConnectionGroup?
 
-    private var offered: [ConnectorID] { model.offeredConnections.filter { group == nil || ConnectionGroup($0) == group } }
+    private var offered: [ConnectorID] {
+        (model.offeredConnections + model.offeredAIParts).filter { group == nil || ConnectionGroup($0) == group }
+    }
 
     var body: some View {
         let offered = offered
@@ -88,7 +171,18 @@ struct ConnectSeveralView: View {
                 ConnectTickSections(offered: offered, choice: $choice)
             }
         }
-        .switchOnBar(count: choice.count, identifier: "connect-switch-on") { switchOn() }
+        .switchOnBar(count: choice.count, identifier: "connect-switch-on") {
+            // One that asks an AI company waits for the page that names it.
+            if choice.ticks.isDisjoint(with: AIPart.all) { switchOn() } else { explaining = true }
+        }
+        // Once the page is gone, so iOS's own sheets have somewhere to show.
+        .sheet(isPresented: $explaining, onDismiss: {
+            guard let parts = agreed else { return }
+            agreed = nil
+            switchOn(explained: parts)
+        }) {
+            AIPartsPage(choice: $choice, agreed: $agreed, questions: model.brain(for: .ask).kind).environment(model)
+        }
         .pushedTitle(group?.title ?? "Switch on several")
         .lookPage()
         .onAppear {
@@ -104,8 +198,8 @@ struct ConnectSeveralView: View {
         }
     }
 
-    private func switchOn() {
-        let run = model.connectionRun(ticked: choice.ticks, addsToo: choice.addsToo)
+    private func switchOn(explained: Set<ConnectorID> = []) {
+        let run = model.connectionRun(ticked: choice.ticks, addsToo: choice.addsToo, explained: explained)
         choice = ConnectionChoice()
         Task { await model.switchOn(run) }
     }

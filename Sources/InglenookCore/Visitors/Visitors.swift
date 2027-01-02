@@ -516,8 +516,8 @@ public struct VisitorBook: Codable, Sendable, Hashable {
     }
 }
 
-enum VisitWords {
-    static func list(_ words: [String]) -> String {
+public enum VisitWords {
+    public static func list(_ words: [String]) -> String {
         words.count < 2 ? (words.first ?? "") : words.dropLast().joined(separator: ", ") + " and " + (words.last ?? "")
     }
 }

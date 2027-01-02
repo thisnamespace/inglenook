@@ -108,6 +108,7 @@ struct HomeCardView: View {
         case .statement: HomeStatementCard(card: card, now: context.now) { context.show(.bills) }
         case .hiddenCalendars: HomeHiddenCalendarsCard(card: card)
         case .extraSupport: HomeExtraSupportCard(card: card)
+        case .nextThing: HomeNextThingCard(card: card, now: context.now)
         }
     }
 

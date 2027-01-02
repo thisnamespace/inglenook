@@ -241,7 +241,7 @@ struct BrainSettingsView: View {
                 NavigationLink("What is taken out") { ShieldRulesView() }
             } footer: {
                 FooterText(brain.kind.leavesDevice
-                    ? "Contact details, account numbers, amounts of money and family names become labels on this device before anything goes. If that can't finish, nothing is sent. A price you type in your question goes as you wrote it."
+                    ? "Contact details, account numbers, amounts of money and family names become labels on this device before anything goes. If Apple's model can't finish its part, you see the cleaned words first and tap Send. A price you type in your question goes as you wrote it."
                     : "Nothing leaves with this AI.")
             }
             .lookRows()
@@ -1301,6 +1301,7 @@ struct KnowsView: View {
             MovementKnownSection()
             HomeLayoutKnownSection()
             WhatIUseKnownSection()
+            NextThingsKnownSection()
             SetupKnownSection()
             FoodPhotosKnownSection()
             MailKnownSection()

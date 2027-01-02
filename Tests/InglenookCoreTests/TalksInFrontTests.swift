@@ -36,6 +36,10 @@ import Testing
         "HomeStoryMakerViews.swift": 2,
         // A guide's distress card.
         "SetupGuideView.swift": 1,
+        // The page that names the company, which needs an answer first.
+        "ConnectSeveralViews.swift": 1,
+        // The exact words Inglenook checked by itself, which need an answer first, as the consent sheet beside them does.
+        "CloudConsentSheet.swift": 1,
         // Not a sheet at all: the sums for a plate.
         "HealthMealViews.swift": 1,
     ]

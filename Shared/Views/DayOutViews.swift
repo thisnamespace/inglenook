@@ -168,6 +168,10 @@ struct DayOutWishesSection: View {
         }
         .lookRows()
         .onAppear { under = wishes.keepUnderPence.map { Price.pounds($0) } ?? "" }
+        // Set somewhere else, such as by a guide, so leaving this page doesn't put the old one back.
+        .onChange(of: wishes.keepUnderPence) { _, new in
+            if DayOutWishes.pence(typed: under) != new { under = new.map { Price.pounds($0) } ?? "" }
+        }
     }
 
     private func alter(_ change: (inout DayOutWishes) -> Void) { model.update { change(&$0.outings.wishes) } }

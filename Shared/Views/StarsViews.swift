@@ -47,11 +47,13 @@ enum StarWords {
 struct StarsSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: RewardForm.Subject?
+    @State private var guide: SetupGuide?
 
     private var book: StarBook { model.vault.stars }
 
     var body: some View {
         Form {
+            Section { HelpMeChooseButton(.everyday(.children), opens: $guide) } footer: { FooterText("Chores that suit each child's age.") }.lookRows()
             Section {
                 Toggle("Chore stars", isOn: Binding(
                     get: { book.on },
@@ -137,6 +139,7 @@ struct StarsSettingsView: View {
         .pushedTitle("Chore stars")
         .saysWhatHappened()
         .sheet(item: $editing) { RewardForm(subject: $0).talksInFront() }
+        .setupGuide($guide)
         .lookPage()
     }
 

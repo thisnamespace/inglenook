@@ -234,6 +234,7 @@ struct CheckInSheet: View {
 /// To do, Check-ins: the list, with add, edit and delete.
 struct CheckInsSettingsView: View {
     @Environment(AppModel.self) private var model
+    @State private var guide: SetupGuide?
     @State private var editing: CheckIn?
     @State private var notificationsOff = false
     /// Why an alarm that is switched on wouldn't ring.
@@ -276,6 +277,7 @@ struct CheckInsSettingsView: View {
                 FooterText("Open Inglenook at least every \(CheckInScheduler.daysAhead) days, so it can plan the asks. Deleting a check-in deletes its history.")
             }
             .lookRows()
+            Section { HelpMeChooseButton(.everyday(.checkIns), opens: $guide) }.lookRows()
             Section {
                 Picker("Keep history for", selection: Binding(
                     get: { model.vault.checkInHistory },
@@ -299,6 +301,7 @@ struct CheckInsSettingsView: View {
             }
         }
         .sheet(item: $editing) { checkIn in CheckInEditor(checkIn: checkIn).talksInFront() }
+        .setupGuide($guide)
         .lookPage()
     }
 }

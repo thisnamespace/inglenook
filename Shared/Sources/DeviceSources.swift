@@ -1041,6 +1041,14 @@ final class DeviceSources {
         return made.calendarIdentifier
     }
 
+    /// Where iOS puts a new event and a new reminder, which says something of whose device this is. Empty until allowed.
+    func usualCalendarIDs() -> Set<String> {
+        var usual: Set<String> = []
+        if calendarAllowed, let id = store.defaultCalendarForNewEvents?.calendarIdentifier { usual.insert(id) }
+        if remindersAllowed, let id = store.defaultCalendarForNewReminders()?.calendarIdentifier { usual.insert(id) }
+        return usual
+    }
+
     /// The calendars or lists that may be Only me: ones the user can write to, never a subscribed or
     /// birthday one. EventKit doesn't say whether one is shared, so the screen says where to look.
     func calendarsForOnlyMe(list: Bool) -> [CalendarInfo] {

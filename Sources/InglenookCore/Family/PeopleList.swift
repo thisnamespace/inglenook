@@ -96,8 +96,11 @@ extension ProfileBook {
     /// Whether the family has already said what this name on a calendar means.
     public func isAnswered(_ name: String) -> Bool { answeredNames.contains { ProfileText.isSame($0, name) } }
 
-    /// Asks again about every name that could mean more than one person.
-    public mutating func forgetAnsweredNames() { answeredNames = [] }
+    /// Asks again about every name that could mean more than one person, and about people kept apart.
+    public mutating func forgetAnsweredNames() {
+        answeredNames = []
+        keptApart = []
+    }
 
     mutating func answer(_ name: String) {
         let name = ProfileText.oneLine(name)
@@ -273,9 +276,9 @@ extension Vault {
         var found: [String: [String]] = [:], people: [String: FamilyProfile.ID] = [:]
         let family = profiles.people.filter { !ProfileBook.isUntouchedPlaceholder($0) }
         for (calendar, title) in titles.sorted(by: { ($0.value, $0.key) < ($1.value, $1.key) }) where personTags[calendar] == nil {
-            if let known = PersonTagMatcher.name(forTitle: title, among: family.map(\.name)) {
-                found[known, default: []].append(calendar)
-                people[known] = family.first { $0.name == known }?.id
+            if let known = PersonTagMatcher.person(forTitle: title, among: family) {
+                found[known.name, default: []].append(calendar)
+                people[known.name] = known.id
             } else if let name = PersonTagMatcher.newName(inTitle: title), profiles.match(calendarName: name, visitors: visitors.people.map(\.name)) == .new {
                 let key = found.keys.first { ProfileText.isSame($0, name) } ?? name
                 found[key, default: []].append(calendar)
@@ -289,5 +292,15 @@ extension Vault {
         let id: FamilyProfile.ID
         if let known = found.person { id = known } else { id = try profiles.addProfile(named: found.name, stage: stage, now: now).id }
         for calendar in found.calendars { setPerson(id, ofCalendar: calendar) }
+    }
+
+    /// Whether someone found in the calendars may be you: while you are the "Me" Inglenook made, with nothing filled in.
+    public var mayFindYou: Bool { profiles.ownerProfile.map(ProfileBook.isUntouchedPlaceholder) == true }
+
+    /// The person found is you, so "Me" takes their name and there is no second page.
+    public mutating func addAsYou(_ found: FoundPerson) throws {
+        guard mayFindYou, found.person == nil, let me = profiles.owner else { throw ProfileError.noSuchPerson(found.name) }
+        try renamePerson(me, to: found.name)
+        for calendar in found.calendars { setPerson(me, ofCalendar: calendar) }
     }
 }

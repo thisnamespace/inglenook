@@ -124,6 +124,7 @@ private struct StoryPaintGoingSheet: View {
                     Text(going.words)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                    if going.isOurCheck { OurCheckNotice() }
                     if going.keptBack > 0 {
                         NoticeRow(going.keptBack == 1 ? "1 line stays here. It names someone, or isn't right for a picture."
                                                       : "\(going.keptBack) lines stay here. They name someone, or aren't right for a picture.", kind: .note)

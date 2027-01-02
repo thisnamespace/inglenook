@@ -24,6 +24,7 @@ struct HouseView: View {
     @State private var newName = ""
     @State private var problem: String?
     @State private var sheet: HouseSheet?
+    @State private var guide: SetupGuide?
 
     var body: some View {
         let house = model.vault.house
@@ -33,6 +34,7 @@ struct HouseView: View {
                 Section { NavigationLink { HomeControlView() } label: { ValueRow("Rooms", value: "Lights, heating and locks") } }
                     .lookRows()
             }
+            if house.replacing.isEmpty { guideSection }
             runningSection(house)
             replacingSection(house)
             Section {
@@ -45,7 +47,9 @@ struct HouseView: View {
             .lookRows()
             ClothesSection()
             jobsSection
+            if !house.replacing.isEmpty { guideSection }
         }
+        .setupGuide($guide)
         .pushedTitle("The house")
         .saysWhatHappened()
         .sheet(item: $sheet) { sheet in
@@ -60,6 +64,10 @@ struct HouseView: View {
             .talksInFront()
         }
         .lookPage()
+    }
+
+    private var guideSection: some View {
+        Section { HelpMeChooseButton(.everyday(.house), opens: $guide) } footer: { FooterText("What to test, clean and change, how often, and the bins.") }.lookRows()
     }
 
     // MARK: Running low

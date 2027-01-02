@@ -23,6 +23,7 @@ struct BillsView: View {
     @State private var unread: String?
     @State private var readingStatement = false
     @State private var moneySheet: MoneySheet?
+    @State private var guide: SetupGuide?
 
     /// What was read in a picture, or in what was typed, waiting for the person to choose.
     struct Found: Identifiable {
@@ -85,6 +86,7 @@ struct BillsView: View {
                 typing
                 adding
             }
+            Section { HelpMeChooseButton(.everyday(.bills), opens: $guide) } footer: { FooterText("Reminders for what you pay, and a budget to start from.") }.lookRows()
             Section {
                 NavigationLink { MoneyMonthsView() } label: { Label("Months and budgets", systemImage: "chart.bar.doc.horizontal") }
                     .accessibilityIdentifier("bills-months")
@@ -116,6 +118,7 @@ struct BillsView: View {
         .resultBanner($notice)
         .saysWhatHappened()
         .sheet(item: $editing) { BillForm(subject: $0).talksInFront() }
+        .setupGuide($guide)
         .moneySheet($moneySheet)
         .sheet(isPresented: $readingStatement) {
             StatementView(bills: model.spendingBills).talksInFront()

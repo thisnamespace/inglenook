@@ -54,6 +54,8 @@ struct SetupGuideView: View {
     /// What the answers came to, to change on the last page.
     @State private var targets = PlanTargets.none
     @State private var tracking = PersonTracking.off
+    /// For an everyday guide: each thing it would put in place, ticked or not.
+    @State private var items: [GuideItem] = []
     @State private var looksBack = false
     @State private var reminds = false
     @State private var problem: String?
@@ -68,6 +70,7 @@ struct SetupGuideView: View {
         case .healthPlan: HealthGuide.questions(typed.answers)
         case .eatingWell: EatingGuide.questions(typed.answers, numbersHidden: model.numbersHidden)
         case .workouts: WorkoutGuide.questions(asksHealth: !model.vault.workouts.isOn, calendar: .current)
+        case .everyday(let one): one.questions(typed.answers, in: model.guideWorld(for: one))
         }
     }
 
@@ -114,6 +117,7 @@ struct SetupGuideView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .solidHeader()
+            .coversMoneyIf(guide == .everyday(.bills))
             .wayOut(keeping: $typed, as: .setupGuide, of: guide.name, within: guide.person?.uuidString, isDone: isDone) { _ in guide.title }
         }
         .presentationSizing(.page)
@@ -137,6 +141,7 @@ struct SetupGuideView: View {
             case .healthPlan: HealthGuide.start(from: model.vault.healthPlan)
             case .eatingWell: person.map { EatingGuide.start(from: model.meals.tracking.tracking(for: $0)) } ?? GuideAnswers()
             case .workouts: WorkoutGuide.start(from: model.vault.workouts)
+            case .everyday(let one): one.start(in: model.guideWorld(for: one))
             }
             typed.at = questions.first?.id
         }
@@ -240,6 +245,7 @@ struct SetupGuideView: View {
             guard let person else { return }
             tracking = EatingGuide.filled(typed.answers, over: model.meals.tracking.tracking(for: person), numbersHidden: model.numbersHidden)
         case .workouts: break
+        case .everyday(let one): items = one.items(typed.answers, in: model.guideWorld(for: one))
         }
     }
 
@@ -306,22 +312,54 @@ struct SetupGuideView: View {
         case .healthPlan: healthFilled
         case .eatingWell: eatingFilled
         case .workouts: workoutsFilled
+        case .everyday(let one): everydayFilled(one)
         }
         Section {
             if let problem { NoticeRow(problem, kind: .warning) }
             if canUse { MainButton("Use this") { use() }.accessibilityIdentifier("guide-use") }
-            backButton(to: questions.last?.id)
+            if let last = questions.last { backButton(to: last.id) }
         } footer: {
-            FooterText(HealthPlanSafety.notAdvice)
+            if !isEveryday { FooterText(HealthPlanSafety.notAdvice) }
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .lookRows()
     }
 
+    private var isEveryday: Bool { if case .everyday = guide { true } else { false } }
+
     private var canUse: Bool {
-        guard case .eatingWell = guide else { return true }
-        return !tracking.isOff
+        switch guide {
+        case .healthPlan, .workouts: true
+        case .eatingWell: !tracking.isOff
+        case .everyday: items.contains(where: \.isOn) && (model.canWriteReminders || !EverydayGuide.needsReminders(items))
+        }
+    }
+
+    /// By its id, since a thing that is done leaves the list while its row is still on the screen.
+    private func binding(_ item: GuideItem) -> Binding<GuideItem> {
+        Binding(get: { items.first { $0.id == item.id } ?? item }, set: { new in
+            if let index = items.firstIndex(where: { $0.id == item.id }) { items[index] = new }
+        })
+    }
+
+    @ViewBuilder private func everydayFilled(_ one: EverydayGuide) -> some View {
+        let world = model.guideWorld(for: one)
+        if let note = one.note(items, in: world) { Section { NoticeRow(note) }.lookRows() }
+        if one == .children, world.vault.profiles.people.allSatisfy({ $0.stage == .adult }) {
+            Section { NavigationLink("Add who's in the family") { PeopleView() } }.lookRows()
+        }
+        let groups = items.map(\.group).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        ForEach(groups, id: \.self) { group in
+            Section {
+                ForEach(items.filter { $0.group == group }) { GuideItemRows(item: binding($0)) }
+            } header: {
+                SectionHeader(group)
+            }
+            .lookRows()
+        }
+        // Chores, bins and bills are kept in Reminders, so it has to be let add to them.
+        if EverydayGuide.needsReminders(items), !model.canWriteReminders { Section { AllowWritingRows(id: .reminders, always: true) }.lookRows() }
     }
 
     @ViewBuilder private var healthFilled: some View {
@@ -418,6 +456,9 @@ struct SetupGuideView: View {
     private func use() {
         guard !isSaving else { return }
         problem = nil
+        if let waiting = items.first(where: \.isMissingDay) {
+            return say("Choose a day for \(waiting.title), or untick it.")
+        }
         isSaving = true
         Task {
             var why: String?
@@ -428,6 +469,12 @@ struct SetupGuideView: View {
                 if let person { model.setTracking(tracking, for: person) }
             case .workouts:
                 why = await model.useWorkoutGuide(typed.answers, anyApply: anyApply, hasAsked: hasAsked, reminds: reminds)
+            case .everyday: break
+            }
+            if isEveryday {
+                let result = await model.useEverydayGuide(items)
+                items.removeAll { result.done.contains($0.id) }
+                why = result.problem
             }
             isSaving = false
             if let why { return say(why) }
@@ -457,6 +504,10 @@ struct SetupGuideView: View {
                 .lookRows()
             }
         case .eatingWell: EmptyView()
+        case .everyday(.meals): Section { NavigationLink("Put what they need on the shopping list") { GroceryBuildView() } }.lookRows()
+        case .everyday(.children):
+            if model.vault.stars.on { Section { NavigationLink("Chore stars and rewards") { StarsSettingsView() } }.lookRows() }
+        case .everyday: EmptyView()
         case .workouts:
             Section {
                 NavigationLink(model.vault.workouts.kit.contains(where: \.hasWeights) ? "Add my weights, or plan it with AI" : "Plan it with AI instead") { WorkoutSetUpView() }
@@ -477,11 +528,41 @@ struct SetupGuideView: View {
         case .healthPlan: "It's in Everyday, Health plan. Change any of it there, or run this again with Help me choose."
         case .eatingWell: "Plan some meals and the week fills in. Change any of it in Everyday, Food tracking, \(TrackingSettingsView.title)."
         case .workouts: "Your first workout is in Everyday, Home workouts. Change any of it there, or run this again with Help me choose."
+        case .everyday(let one): one.endWords
         }
     }
 }
 
+private extension View {
+    /// Amounts of its own are covered once money locks itself. Which guide it is never changes while it is open.
+    @ViewBuilder func coversMoneyIf(_ covers: Bool) -> some View {
+        if covers { coversMoney(fromTheStart: false) } else { self }
+    }
+}
+
 // MARK: Parts
+
+/// One thing a guide would put in place: a tick, and its day or time to change while it is ticked.
+private struct GuideItemRows: View {
+    @Binding var item: GuideItem
+
+    var body: some View {
+        TickRow(title: item.title, line: item.line, isOn: item.isOn) { item.isOn.toggle() }
+            .accessibilityIdentifier("guide-item-\(item.id)")
+        if item.isOn, let time = item.time {
+            DatePicker("At", selection: Binding(get: { CheckInEditor.date(time) }, set: { item.time = CheckInEditor.minutes($0) }), displayedComponents: .hourAndMinute)
+                .accessibilityLabel("\(item.title), at")
+        }
+        if item.isOn, let day = item.day {
+            DatePicker("Next due", selection: Binding(get: { day }, set: { item.day = $0 }), in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                .accessibilityLabel("\(item.title), next due")
+        } else if item.isMissingDay {
+            Button("Choose when it is next due", systemImage: "calendar") { item.day = Calendar.current.startOfDay(for: Date()) }
+                .accessibilityLabel("Choose when \(item.title) is next due")
+                .accessibilityIdentifier("guide-day-\(item.id)")
+        }
+    }
+}
 
 /// How far along it is, the question, and a line on it.
 private struct GuideHeading: View {

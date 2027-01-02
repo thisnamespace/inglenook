@@ -178,6 +178,47 @@ struct StoryRequestTests {
         #expect(throws: StoryRefusal.realPerson) { try self.ask { $0.trouble = "Ella falls over" } }
     }
 
+    @Test("A favourite by itself needs nothing read by Apple's model, so that can't stop the story")
+    func aFavouriteCantBeStopped() async throws {
+        struct Refused: Error {}
+        let vault = try Made.vault()
+        var wish = StoryWish()
+        wish.madeBy = Made.ella
+        wish.friends = [vault.storyFriends.friends[1].id]
+        wish.visitors = ["Captain Thimbles tugboat"]
+        let ask = try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish), visitorsOffered: true)
+        #expect(ask.typed == ["an owl"])
+        // Only what was typed is read, never Inglenook's lines or the favourite.
+        let clean = try await vault.storyShield.clean(CloudWords(question: ask.ideas, theirs: ask.typed), model: { part in
+            guard part == "an owl" else { throw Refused() }
+            return ShieldModelResult(found: [])
+        })
+        #expect(clean.words.question == ask.ideas && ask.ideas.contains("Captain Thimbles tugboat"))
+        // The second look holds a whole story, and is read no more than that.
+        let look = ask.secondLookUser(Made.pages)
+        #expect(try await vault.storyShield.clean(CloudWords(question: look, theirs: ask.typed(way: nil)), model: { part in
+            guard part == "an owl" else { throw Refused() }
+            return ShieldModelResult(found: [])
+        }).words.question.contains("The bus coughed"))
+        // Nothing of anyone's goes unread: where Apple's model can't read what was typed, the story still stops.
+        await #expect(throws: CloudShieldStop.modelFailed) {
+            try await vault.storyShield.clean(CloudWords(question: ask.ideas, theirs: ask.typed), model: { _ in throw Refused() })
+        }
+    }
+
+    @Test func whatIsFoundInTheTypedWordsIsTakenOutOfTheSecondLookToo() async throws {
+        let vault = try Made.vault()
+        let ask = try ask { $0.trouble = "the bus is stuck outside Bartholomew Finch's shed" }
+        let typed = ask.typed(way: "They ask a cow")
+        #expect(typed.contains("the bus is stuck outside Bartholomew Finch's shed") && typed.last == "They ask a cow")
+        #expect(typed.allSatisfy(ask.user(way: "They ask a cow").contains))
+        let look = ask.secondLookUser(["The bus was outside Bartholomew Finch's shed."])
+        let clean = try await vault.storyShield.clean(CloudWords(question: look, theirs: typed), model: { _ in
+            ShieldModelResult(found: [ShieldFinding("Bartholomew Finch", .otherName)])
+        })
+        #expect(!clean.words.question.contains("Bartholomew"))
+    }
+
     @Test func onlyLabelsThatNameNobodyComeBack() throws {
         let vault = try Made.vault()
         #expect(vault.storyFriends.friends.count == 2)

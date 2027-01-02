@@ -5,11 +5,13 @@ import SwiftUI
 /// starts as it always was: quiet from 22:00, and no line. Each phone has its own.
 struct EveningsView: View {
     @Environment(AppModel.self) private var model
+    @State private var guide: SetupGuide?
 
     var body: some View {
         let evening = model.vault.daysThatMatter.evening
         let briefingOff = model.vault.lockScreenSettings.level == .off
         Form {
+            Section { HelpMeChooseButton(.everyday(.mornings), opens: $guide) }.lookRows()
             Section {
                 Button("Hear the day") { Task { await model.sayMorning(model.heardWords(.morning), in: nil) } }
                 Toggle("A button on Home until 11:00", isOn: Binding(get: { model.vault.daysThatMatter.morningButton },
@@ -67,6 +69,7 @@ struct EveningsView: View {
             Section { HowThisWorksLink(paragraphs: Self.facts) }.lookRows()
         }
         .pushedTitle("Mornings and evenings")
+        .setupGuide($guide)
         .lookPage()
     }
 

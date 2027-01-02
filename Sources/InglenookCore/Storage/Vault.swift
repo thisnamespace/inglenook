@@ -265,6 +265,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// What this person has a hand with; the rest is out of sight (`WhatIUse`). On this device only, as `homeLayout`
     /// is, and listed the same way (rule 6). Everything shows until something is chosen.
     public var whatIUse: WhatIUse = .everything
+    /// What Home has offered, one new thing at a time, and what was said (`NextThingBook`). On this device only: a copy
+    /// never carries it. Listed in What Inglenook knows once there is one (rule 6).
+    public var nextThings: NextThingBook = .none
     /// Food photos: the meals logged, by name and mark, and the Claude model to ask (`FoodPhotoBook`). Never a
     /// picture or a figure. On this device only: a copy never carries it. Listed in What Inglenook knows (rule 6).
     public var foodLog: FoodPhotoBook = .empty
@@ -366,7 +369,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits, away, setupHere
         case deletedEvents
         case deletedThings
-        case storyFriends, workouts
+        case storyFriends, workouts, nextThings
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -478,6 +481,7 @@ public struct Vault: Codable, Sendable, Equatable {
         homeLayout = (try? c.decodeIfPresent(HomeLayout.self, forKey: .homeLayout)) ?? .standard
         homeHabits = (try? c.decodeIfPresent(HomeHabits.self, forKey: .homeHabits)) ?? .empty
         whatIUse = (try? c.decodeIfPresent(WhatIUse.self, forKey: .whatIUse)) ?? .everything
+        nextThings = (try? c.decodeIfPresent(NextThingBook.self, forKey: .nextThings)) ?? .none
         foodLog = (try? c.decodeIfPresent(FoodPhotoBook.self, forKey: .foodLog)) ?? .empty
         healthPlan = (try? c.decodeIfPresent(HealthPlanSettings.self, forKey: .healthPlan)) ?? .off
         workouts = (try? c.decodeIfPresent(WorkoutBook.self, forKey: .workouts)) ?? .empty
@@ -696,6 +700,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.homeLayout = .standard
         copy.homeHabits = .empty
         copy.whatIUse = .everything
+        copy.nextThings = .none
         copy.foodLog = .empty
         copy.healthPlan = .off
         copy.workouts = .empty
@@ -771,6 +776,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.homeLayout = homeLayout
         next.homeHabits = homeHabits
         next.whatIUse = whatIUse
+        next.nextThings = nextThings
         next.costs = costs.restoring(copy.costs)
         next.sizing = sizing.restoring(copy.sizing)
         next.foodLog = foodLog

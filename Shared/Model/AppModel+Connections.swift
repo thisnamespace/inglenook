@@ -39,13 +39,22 @@ extension AppModel {
         }
     }
 
+    /// The AI parts a group may switch on with the rest, once their page has been read: those with a key, on a grown-up's
+    /// device. Not in the first run, which has no key yet.
+    var offeredAIParts: [ConnectorID] {
+        guard isGrownUpsDevice else { return [] }
+        return AIPart.all.filter { ConnectionsView.isListed($0, model: self) && vault.mayOffer(aiPart: $0) }
+    }
+
     /// Whether anyone has said where home is, as an address or a town.
     var knowsHome: Bool {
         vault.travel.home != nil || !vault.profiles.homeArea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func connectionRun(ticked: Set<ConnectorID>, addsToo: Bool) -> ConnectionRun {
-        ConnectionRun(ticked: ticked, addsToo: addsToo, policy: vault.policy, knowsHome: knowsHome, startsFromHere: vault.travel.start == .currentLocation)
+    /// - Parameter explained: the AI parts on the page the person just agreed to.
+    func connectionRun(ticked: Set<ConnectorID>, addsToo: Bool, explained: Set<ConnectorID> = []) -> ConnectionRun {
+        ConnectionRun(ticked: ticked, addsToo: addsToo, policy: vault.policy, knowsHome: knowsHome, startsFromHere: vault.travel.start == .currentLocation,
+                      explained: explained.intersection(offeredAIParts))
     }
 
     /// Asks for each in turn, saving it as it is answered, and reads everything again once at the end. One nobody answers
@@ -105,6 +114,12 @@ extension AppModel {
                 outcome.add(id, isOn: false, problem: problem)
                 continue
             }
+            // Agreed to by the company's name, as its own page does.
+            if id == .webSearch {
+                agreeToWebSearch()
+                outcome.add(id, isOn: vault.webSearchOn)
+                continue
+            }
             guard await saveGrant(run.grant(for: id, from: vault.policy), for: id, asked: isHealth) else { return outcome }
             outcome.add(id, isOn: vault.policy.grant(for: id).access > .off)
         }
@@ -124,6 +139,7 @@ extension AppModel {
     var calendarTitles: [String: String] {
         #if DEBUG
         if let seeded = ConnectingSeed.titles { return seeded }
+        if SamePersonSeed.isOn { return SamePersonSeed.titles }
         #endif
         var titles: [String: String] = [:]
         for id in [ConnectorID.calendar, .reminders] where vault.policy.allows(.read, on: id) {

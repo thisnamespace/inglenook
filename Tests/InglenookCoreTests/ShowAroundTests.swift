@@ -34,7 +34,8 @@ struct ShowAroundTests {
     @Test func aGuideNeedsTheAdultWhoseDeviceItIs() {
         let me = UUID()
         #expect(FeaturePlace.food.guide(for: me) == .eatingWell(me) && FeaturePlace.workouts.guide(for: me) == .workouts)
-        #expect(FeaturePlace.allCases.allSatisfy { $0.guide(for: nil) == nil })
+        #expect([FeaturePlace.food, .workouts, .healthPlan].allSatisfy { $0.guide(for: nil) == nil })
+        #expect(FeaturePlace.meals.guide(for: nil) == .everyday(.meals) && FeaturePlace.gifts.guide(for: me) == nil)
     }
 
     /// A first run asks what matters most between the choices and the list, once.

@@ -342,6 +342,11 @@ final class AppModel {
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
     /// In memory only: the answer is what the vault keeps.
     private(set) var consentRequest: ConsentRequest?
+    private(set) var standInRequest: StandInRequest?
+    /// The last words the person read and sent that way, and to whom, so the same ones aren't asked about twice. Gone on a lock.
+    @ObservationIgnored private var standInSent: (words: String, to: BrainKind)?
+    /// The sheet for these has come up.
+    @ObservationIgnored var standInSeen: UUID?
 
     /// Where a send that needs consent started, so only that screen shows the sheet.
     enum ConsentOrigin { case ask, capture, sitWithMe, inPlace }
@@ -349,6 +354,15 @@ final class AppModel {
     struct ConsentRequest: Identifiable {
         let id = UUID()
         let summary: ConsentSummary
+        let origin: ConsentOrigin
+        fileprivate let answer: CheckedContinuation<Bool, Never>
+    }
+
+    /// Words Inglenook checked by itself, waiting to be read before they go (`ShieldStandIn`).
+    struct StandInRequest: Identifiable {
+        let id = UUID()
+        let words: String
+        let recipient: String
         let origin: ConsentOrigin
         fileprivate let answer: CheckedContinuation<Bool, Never>
     }
@@ -499,6 +513,7 @@ final class AppModel {
                 connecting = ConnectingSeed.desk
                 vault = ConnectingSeed.vault(vault)
             }
+            if SamePersonSeed.isOn { vault = SamePersonSeed.vault(vault) }
             // "-InglenookSeedSetUp" is the set-up gone through: three invented people, calendars and
             // reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }
@@ -812,6 +827,7 @@ final class AppModel {
         reminders = []
         pending = []
         answerConsent(false)
+        forgetStandIn()
         answerCost(.notNow)
         outbound = nil
         finishOutbound()
@@ -1171,6 +1187,7 @@ final class AppModel {
         ResultDesk.shared.forget()
         pending = []
         answerConsent(false)
+        forgetStandIn()
         answerCost(.notNow)
         outbound = nil
         finishOutbound()
@@ -3307,6 +3324,8 @@ final class AppModel {
         var shielded: CloudShielded?
         if let shield = vault.cloudShield(for: kind) {
             if ownThreadSawOthers == nil, skill == nil { doing(.checkingWords) }
+            // Only where there is a screen to read the cleaned words on.
+            let shield = origin == nil ? shield : shield.withStandIn
             let toClean = CloudWords(question: question, items: visible, history: history, questionTyped: typed && skill == nil)
             if isEveryday {
                 // An ordinary one passes plain code and goes, for every AI as for Claude (`EverydayRisk`).
@@ -3315,6 +3334,8 @@ final class AppModel {
             } else {
                 shielded = try await shield.clean(toClean, model: shieldStep)
             }
+            guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
+            if let shielded, let origin { try await showStandIn(shielded, from: origin, to: settings) }
             guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         }
         if ownThreadSawOthers == nil, skill == nil { doing(.asking(kind.name)) }
@@ -3682,6 +3703,50 @@ final class AppModel {
         request.answer.resume(returning: agreed)
     }
 
+    // MARK: Words Inglenook checked by itself
+
+    /// Where Apple's model couldn't finish its check, the person reads the cleaned words and taps Send, each time. Throws
+    /// if they don't, and nothing goes. Nothing happens for words Apple's model did check.
+    func showStandIn(_ clean: CloudShielded, from origin: ConsentOrigin, to settings: BrainSettings) async throws {
+        guard clean.usedStandIn else { return }
+        let words = clean.words.toRead, mark = openMark
+        if let standInSent, standInSent.words == words, standInSent.to == settings.kind { return }
+        answerStandIn(false)
+        // One sheet has to be gone before another can open.
+        try await Task.sleep(for: .milliseconds(450))
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        standInSeen = nil
+        let send = await withCheckedContinuation { answer in
+            let request = StandInRequest(words: words, recipient: settings.kind.noun, origin: origin, answer: answer)
+            standInRequest = request
+            // On a screen that can't show it, nothing goes and it says so, rather than wait for ever.
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                guard standInRequest?.id == request.id, standInSeen != request.id else { return }
+                answerStandIn(false)
+            }
+        }
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        guard send || standInSeen != nil else { throw CloudShieldStop.modelFailed }
+        guard send else { throw ConsentError.declined(settings.kind.noun) }
+        standInSent = (words, settings.kind)
+        try await Task.sleep(for: .milliseconds(450))
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+    }
+
+    /// The answer on that sheet. Closing it any other way is No.
+    func answerStandIn(_ send: Bool) {
+        guard let request = standInRequest else { return }
+        standInRequest = nil
+        request.answer.resume(returning: send)
+    }
+
+    /// As Inglenook locks.
+    private func forgetStandIn() {
+        answerStandIn(false)
+        standInSent = nil
+    }
+
     func withdrawConsent(for brain: BrainKind) {
         update { $0.withdrawConsent(for: brain) }
     }
@@ -3710,7 +3775,7 @@ final class AppModel {
     func cleanedForClaude(_ text: String) async throws -> (clean: CloudShielded, leftOut: Int) {
         let screened = SecurityCodes.screen(text)
         let mark = openMark
-        let clean = try await vault.appShield().clean(CloudWords(question: screened.text), model: shieldStep)
+        let clean = try await vault.appShield().withStandIn.clean(CloudWords(question: screened.text), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         return (clean, screened.leftOut)
     }

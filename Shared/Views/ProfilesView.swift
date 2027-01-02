@@ -10,11 +10,13 @@ struct ProfilesSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let book = model.vault.profiles
+        let book = model.vault.profiles, titles = model.calendarTitles
+        let found = model.vault.peopleFound(in: titles)
         Section {
-            ForEach(book.people) { profile in
-                DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
+            ForEach(model.vault.peopleToList) { profile in
+                DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner, calendarTitles: titles)
                 StageQuestionRow(personID: profile.id)
+                ForEach(found.filter { $0.person == profile.id }) { FoundCalendarsRow(found: $0, titles: titles) }
             }
             if book.people.isEmpty {
                 NavigationLink("Add someone") { AddPersonView() }
@@ -65,6 +67,8 @@ struct DeletableProfileRow: View {
     @Environment(AppModel.self) private var model
     let profile: FamilyProfile
     let isOwner: Bool
+    /// To name their calendars under them, where there is room for it.
+    var calendarTitles: [String: String] = [:]
     @State private var confirmingDelete = false
     @State private var refused = false
 
@@ -72,7 +76,8 @@ struct DeletableProfileRow: View {
         NavigationLink {
             ProfileEditor(profileID: profile.id)
         } label: {
-            ProfileRow(profile: profile, isOwner: isOwner, calendars: model.vault.calendars(of: profile.id).count)
+            let theirs = model.vault.calendars(of: profile.id)
+            ProfileRow(profile: profile, isOwner: isOwner, calendars: theirs.count, titles: Set(theirs.compactMap { calendarTitles[$0] }).sorted())
         }
         // No full swipe, and not a destructive role: either would take the row away before the second tap.
         .swipeActions(allowsFullSwipe: false) {
@@ -172,6 +177,8 @@ struct ProfileRow: View {
     let profile: FamilyProfile
     var isOwner = false
     var calendars = 0
+    /// The names of their calendars and lists, each once.
+    var titles: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -180,6 +187,12 @@ struct ProfileRow: View {
                 Text(summary)
                     .font(.footnote)
                     .foregroundStyle(Brand.inkMuted)
+            }
+            if !titles.isEmpty {
+                Text(titles.formatted(.list(type: .and)))
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .combine)
@@ -319,6 +332,13 @@ struct ProfileEditor: View {
             .lookRows()
 
             PersonCalendarsSection(profile: profile)
+
+            SamePersonPicker(personID: profile.id) { person in
+                // This page has gone into the other, or has both now. Its fields are read again, so leaving doesn't put the old ones back.
+                guard let now = model.vault.profiles.profile(person), person == profileID else { return dismiss() }
+                name = now.name
+                notes = now.notes
+            }
 
             alsoCalledSection(profile)
 
@@ -600,10 +620,13 @@ struct KnowsProfilesSections: View {
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
             }
             NavigationLink(SettingsPlace.people.title) { PeopleView() }
-            if !book.answeredNames.isEmpty {
-                Text("You've said who these calendar names mean: \(book.answeredNames.formatted(.list(type: .and)))").fixedSize(horizontal: false, vertical: true)
+            if !book.answeredNames.isEmpty || !book.keptApartNames.isEmpty {
+                if !book.answeredNames.isEmpty {
+                    Text("You've said who these calendar names mean: \(book.answeredNames.formatted(.list(type: .and)))").fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(book.keptApartNames, id: \.self) { Text("You've said \($0) are two people").fixedSize(horizontal: false, vertical: true) }
                 Button("Ask me again") { model.update { $0.profiles.forgetAnsweredNames() } }
-                    .accessibilityHint("Only about a name that could mean more than one person")
+                    .accessibilityHint("Only about a name that could mean more than one person, or two who could be one")
             }
             if model.vault.policy.grant(for: .profiles).access < .read {
                 SourceSettingsLink(id: .profiles) { Text("Open Profiles") }
