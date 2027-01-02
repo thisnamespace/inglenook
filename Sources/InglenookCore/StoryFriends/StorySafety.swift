@@ -123,7 +123,8 @@ public struct StorySafety: Sendable {
         // Then what runs from one page on to the next. Two whole pages say more about it than the words at the join do.
         for (index, page) in draft.pages.enumerated().dropFirst() {
             let end = Self.words(draft.pages[index - 1]).suffix(Self.join).joined(separator: " "), start = Self.words(page).prefix(Self.join).joined(separator: " ")
-            guard look(end) == nil, look(start) == nil, look(end + " " + start) != nil, let why = look(draft.pages[index - 1] + " " + page) else { continue }
+            // With a word put between them it is gone, so it was the join that made it.
+            guard look(end) == nil, look(start) == nil, look(end + " " + start) != nil, look(end + " and " + start) == nil, let why = look(draft.pages[index - 1] + " " + page) else { continue }
             found.append(StoryDoubt(place: index, why: why))
         }
         if let last = draft.pages.lastIndex(where: { !$0.isEmpty }), !isSettled(draft.pages[last]) { found.append(StoryDoubt(place: last, why: .ending)) }

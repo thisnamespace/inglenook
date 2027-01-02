@@ -536,15 +536,16 @@ struct StoryRequestTests {
     func aLongWayIsNotThrownAway() async throws {
         let vault = try Made.vault(), ask = try ask(), safety = vault.storySafety(for: ask.wish)
         let sentence = "Friend A follows a trail of silver buttons down the windy hill to a little door, and behind it a sleepy band of mice is looking for its lost lullaby."
+        let colours = ["silver", "golden", "copper"]
         func ways(_ each: String) async throws -> ([String], sent: [(system: String, user: String)]) {
-            let list = String(decoding: try JSONEncoder().encode(Array(repeating: each, count: 3)), as: UTF8.self)
+            let list = String(decoding: try JSONEncoder().encode(colours.map { each.replacingOccurrences(of: "silver", with: $0) }), as: UTF8.self)
             let script = Script(["{\"ways\": \(list)}", "{\"ok\": true}"])
             return (try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.ways().words, await script.sent)
         }
         let shown = sentence.replacingOccurrences(of: "Friend A", with: "Juno")
         // Two sentences, as asked for: over the 260 letters that used to be the most.
         let two = try await ways(sentence + " " + sentence)
-        #expect(two.0 == Array(repeating: shown + " " + shown, count: 3) && shown.count * 2 > 260)
+        #expect(two.0 == colours.map { (shown + " " + shown).replacingOccurrences(of: "silver", with: $0) } && shown.count * 2 > 260)
         #expect(two.sent[0].system.contains("at most \(StoryAsk.mostWayWords) words"))
         // Far too long: the whole sentences that fit.
         #expect(try await ways(Array(repeating: sentence, count: 5).joined(separator: " ")).0.allSatisfy { $0.count <= StoryAsk.mostWayLetters && $0.hasSuffix("lullaby.") })
