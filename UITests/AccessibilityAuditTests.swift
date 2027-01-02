@@ -375,6 +375,8 @@ final class AccessibilityAuditTests: XCTestCase {
             ("How it went", connected + ["-InglenookOpenSettings", "switchonseveral"], "Not on: Photos"),
             ("One nobody answered", ["-InglenookSeedConnected", "unanswered", "-InglenookOpenSettings", "switchonseveral"], "Not on: Reminders"),
             ("People, a full family", board + connected + ["-InglenookOpenSettings", "people"], "Already in your calendars"),
+            ("People, you twice", ["-InglenookSeedTwice", "-InglenookOpenSettings", "people"], "Is Robin you?"),
+            ("People, which one is you", ["-InglenookSeedTwice", "nobody", "-InglenookOpenSettings", "people"], "Which one is you?"),
             ("People, nobody yet", ["-InglenookOpenSettings", "people"], "Family"),
             ("Add someone", ["-InglenookOpenSettings", "addperson"], "Add them as"),
             ("Whose each calendar is", connected + ["-InglenookOpenSettings", "calendarsandlists"], "Percy's school"),

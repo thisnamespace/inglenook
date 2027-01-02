@@ -330,6 +330,8 @@ public struct ProfileBook: Codable, Sendable, Hashable {
     public var owner: FamilyProfile.ID?
     /// Names on calendars the family has said the meaning of (`PeopleList.swift`), so none is asked about again.
     public internal(set) var answeredNames: [String] = []
+    /// Those the family has said aren't the same person (`SamePerson.swift`), so none is asked about again.
+    var keptApart: [KeptApart] = []
 
     /// The name the owner's profile has until the person renames it.
     public static let ownerPlaceholderName = "Me"
@@ -345,7 +347,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
 
     public static let empty = ProfileBook()
 
-    enum CodingKeys: String, CodingKey { case people, homeArea, travel, budget, owner, answeredNames }
+    enum CodingKeys: String, CodingKey { case people, homeArea, travel, budget, owner, answeredNames, keptApart }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -356,6 +358,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
         budget = (try? c.decodeIfPresent(Budget.self, forKey: .budget)) ?? .any
         owner = try? c.decodeIfPresent(UUID.self, forKey: .owner)
         answeredNames = (try? c.decodeIfPresent([String].self, forKey: .answeredNames)) ?? []
+        keptApart = ((try? c.decodeIfPresent([Lenient<KeptApart>].self, forKey: .keptApart)) ?? []).compactMap(\.value)
     }
 
     /// The owner is always written, as null when there is none, so a vault saved by this build can
@@ -368,6 +371,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
         try c.encode(budget, forKey: .budget)
         try c.encode(owner, forKey: .owner)
         if !answeredNames.isEmpty { try c.encode(answeredNames, forKey: .answeredNames) }
+        if !keptApart.isEmpty { try c.encode(keptApart, forKey: .keptApart) }
     }
 
     public func profile(_ id: FamilyProfile.ID) -> FamilyProfile? {

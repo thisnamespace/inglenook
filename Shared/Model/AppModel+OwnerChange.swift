@@ -52,6 +52,11 @@ extension AppModel {
         return true
     }
 
+    /// Asked before two entries in People are made one person. Only with you as one of them.
+    func ownerAgreesToJoin(_ one: FamilyProfile.ID, _ other: FamilyProfile.ID) async -> Bool {
+        await goesAhead(vault.ownerChange(joining: one, other), OwnerChange.reason)
+    }
+
     private func goesAhead(_ change: OwnerChange, _ reason: String) async -> Bool {
         switch change {
         case .nothing, .free: true
