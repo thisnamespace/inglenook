@@ -180,6 +180,7 @@ struct WorkoutAskView: View {
             } else if let plan = desk.draft {
                 Section {
                     NoticeRow("Your plan is ready to look over.", kind: .done)
+                    if plan.draftedBy == nil { NoticeRow("The AI couldn't write one this time, so Inglenook made this from what you picked.", kind: .note) }
                     NavigationLink("Look it over") { WorkoutDraftView(plan: plan, anyApply: anyApply, hasAsked: hasAsked) }
                         .accessibilityIdentifier("workouts-look-over")
                 }
@@ -190,10 +191,7 @@ struct WorkoutAskView: View {
                     Button("Try again") { model.askForWorkouts() }
                     // Never a dead end: Inglenook's own plan needs no AI.
                     Button("Make one without AI") {
-                        switch model.makeWorkoutPlan() {
-                        case .success(let plan): desk.draft = plan
-                        case .failure(let why): desk.problem = why.localizedDescription
-                        }
+                        model.planWorkoutsWithoutAI()
                     }
                     .accessibilityIdentifier("workouts-ask-plain")
                 }

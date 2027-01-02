@@ -276,9 +276,35 @@ struct WorkoutTests {
         }
         guard case .plan(let good) = try ask.read(plan("floor-press"), from: "Claude", now: now) else { Issue.record("no plan"); return }
         #expect(good.draftedBy == "Claude" && good.workouts.map(\.name) == ["Workout A"])
-        for bad in [plan("handstand"), plan("pull-up"), plan("floor-press", 9), plan("floor-press", 3, 12, 8), plan("floor-press", 3, 1, 300), plan("floor-press", times: 3)] {
+        for bad in [plan("handstand"), plan("pull-up"), plan("")] {
             #expect(throws: WorkoutAsk.Stop.unreadable) { try ask.read(bad, from: "Claude", now: now) }
         }
+        let known = try #require(WorkoutExercise.named("floor-press"))
+        for slip in [plan("floor-press", 9), plan("floor-press", 3, 12, 8), plan("floor-press", 3, 1, 300), plan("floor-press", times: 3), plan("floor-press", 0)] {
+            guard case .plan(let fixed) = try ask.read(slip, from: "Claude", now: now) else { Issue.record("no plan"); return }
+            #expect(fixed.workouts.count <= 3)
+            for one in fixed.workouts.flatMap(\.exercises) {
+                #expect(one.exercise == known.id && (1...5).contains(one.sets) && one.low <= one.high && one.low >= known.least && one.high <= known.most)
+            }
+        }
+    }
+
+    @Test func oneSlipDoesntLoseThePlan() throws {
+        let book = try book(), ask = try WorkoutAsk(book)
+        // Words round it, a comma too many, numbers as text, a name for an id, one not on the list and one there twice.
+        let untidy = """
+        Here is your plan!
+        ```json
+        {"workouts": [{"exercises": [{"id": "Floor-Press", "sets": "3", "low": "8", "high": "12"}, {"id": "handstand", "sets": 3, "low": 5, "high": 8}, {"id": "floor-press", "sets": 2, "low": 8, "high": 12}, {"name": "\(WorkoutExercise.named("bridge")?.name ?? "")", "sets": 2},]}]}
+        ```
+        Enjoy.
+        """
+        guard case .plan(let plan) = try ask.read(untidy, from: "Apple's AI", now: now) else { Issue.record("no plan"); return }
+        #expect(plan.workouts.count == 1 && plan.workouts[0].exercises.map(\.exercise) == ["floor-press", "bridge"])
+        // Far too much for the time comes down to what fits.
+        let many = ask.allowed.map { "{\"id\": \"\($0.id)\", \"sets\": 5, \"low\": \($0.range.lowerBound), \"high\": \($0.range.upperBound)}" }.joined(separator: ",")
+        guard case .plan(let trimmed) = try ask.read("{\"workouts\": [{\"exercises\": [\(many)]}]}", from: "Claude", now: now) else { Issue.record("no plan"); return }
+        #expect(WorkoutProgress.minutes(trimmed.workouts[0].exercises) <= Double(book.minutes) * 1.25 + 2)
     }
 
     @Test func itIsOffUntilSwitchedOnAndOnlyOnYourOwnKey() throws {

@@ -71,19 +71,45 @@ enum OnDeviceBrain {
     static func respond(system: String, user: String) async throws -> String {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            let session = OnDeviceModel.session(instructions: system)
-            let response = try await session.respond(to: user)
-            return response.content
+            do {
+                return try await OnDeviceModel.session(instructions: system).respond(to: user).content
+            } catch {
+                try Task.checkCancellation()
+                let stop = OnDeviceStop(error)
+                guard stop == .declined else { throw stop }
+                // What it won't write one time it often will the next, since it doesn't write the same words twice.
+                do { return try await OnDeviceModel.session(instructions: system).respond(to: user).content } catch {
+                    try Task.checkCancellation()
+                    throw OnDeviceStop(error)
+                }
+            }
         }
         #endif
         throw BrainError.unreadableResponse(unavailableReason)
     }
 
-    /// An answer in `BrainReply`'s shape through guided generation, so it can't be malformed.
+    /// An answer in `BrainReply`'s shape. Apple stops its form for some ordinary questions, and always the same ones, so
+    /// one it stops is asked again for plain words, under the same guard, and read as any other AI's answer is.
     /// - Parameter wordsOnly: a question with nothing to propose, so only words are asked for (`GuidedWords`).
     /// - Parameter progress: given the words so far each time there are more, to show as they are written.
     @MainActor
     static func reply(system: String, user: String, wordsOnly: Bool = false, progress: ((String) -> Void)? = nil) async throws -> BrainReply {
+        do {
+            return try await guidedReply(system: system, user: user, wordsOnly: wordsOnly, progress: progress)
+        } catch {
+            try Task.checkCancellation()
+            guard isAvailable else { throw error }
+            let stop = OnDeviceStop(error)
+            guard stop == .declined else { throw stop }
+            let reply = BrainReply.parse(try await respond(system: system, user: user))
+            progress?(reply.reply)
+            return wordsOnly ? BrainReply(reply: reply.reply, mentions: reply.mentions) : reply
+        }
+    }
+
+    /// The same through guided generation, so it can't be malformed.
+    @MainActor
+    private static func guidedReply(system: String, user: String, wordsOnly: Bool = false, progress: ((String) -> Void)? = nil) async throws -> BrainReply {
         #if DEBUG
         if UITestBrain.mode == .scripted { return UITestBrain.reply(to: user) }
         #endif

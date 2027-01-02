@@ -6,7 +6,7 @@ import SwiftUI
 // Story friends (`StoryFriends`): made together on a grown-up's device, the grown-up holding it and the child doing
 // the inventing. Nothing here fills in an answer or suggests one.
 
-/// Every friend, in the order they were made, and the three ways to begin another.
+/// Bedtime stories: make one, the ones made, then every friend in the order they were made and the three ways to begin another.
 struct StoryFriendsView: View {
     @Environment(AppModel.self) private var model
     @State private var making: StoryFriendForm.Subject?
@@ -17,6 +17,7 @@ struct StoryFriendsView: View {
                 Section { NoticeRow("This is for the grown-ups, on their own devices.") }.lookRows()
             } else {
                 let friends = model.vault.storyFriends.friends
+                HomeStoriesSection { making = StoryFriendForm.Subject(start: .telling) }
                 Section {
                     if friends.isEmpty {
                         EmptyState(title: "No friends yet", systemImage: "face.smiling",
@@ -30,6 +31,8 @@ struct StoryFriendsView: View {
                             }
                         }
                     }
+                } header: {
+                    SectionHeader("Story friends")
                 } footer: {
                     FooterText("Made together: you hold the phone, they do the inventing.")
                 }
@@ -45,7 +48,6 @@ struct StoryFriendsView: View {
                     FooterText("Their words are kept as they say them. An AI is told what a friend is like only when you make a story, and sees a drawing only if you send it for a painted picture.")
                 }
                 .lookRows()
-                HomeStoriesSection()
             }
         }
         .sheet(item: $making) { StoryFriendForm(subject: $0).talksInFront() }

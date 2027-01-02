@@ -4,15 +4,24 @@ import SwiftUI
 // Story books: the shelf, a story a grown-up reads first, one being read, and how each leaves Inglenook. Only
 // `HomeStoryReadFirst` shows a story nobody has said yes to.
 
-/// The shelf and Make a story, on the page of story friends.
+/// Make a story and the shelf, at the top of Bedtime stories.
 struct HomeStoriesSection: View {
     @Environment(AppModel.self) private var model
+    /// Make a story, before there is anyone for it to be about.
+    let makeFriend: () -> Void
     @State private var making: Making?
     @State private var reading: Reading?
 
     private struct Making: Identifiable {
         let id = UUID()
-        var wish = StoryWish()
+        var wish = Making.bedtime
+
+        /// Calmer, and off again with a tap.
+        private static var bedtime: StoryWish {
+            var wish = StoryWish()
+            wish.isBedtime = true
+            return wish
+        }
     }
 
     private struct Reading: Identifiable { let id: HomeStory.ID }
@@ -34,25 +43,31 @@ struct HomeStoriesSection: View {
             .lookRows()
         }
         Section {
-            ForEach(book.shelf) { story in
-                NavigationLink { HomeStoryPage(storyID: story.id) } label: {
-                    Label(story.title, systemImage: "book.closed").fixedSize(horizontal: false, vertical: true)
-                }
+            Button("Make a story", systemImage: "wand.and.stars") {
+                if book.friends.contains(where: { $0.name != nil }) { making = Making() } else { makeFriend() }
             }
-            Button("Make a story", systemImage: "wand.and.stars") { making = Making() }
-                .disabled(!book.friends.contains { $0.name != nil })
                 .accessibilityIdentifier("make-a-story")
                 // Each sheet on a view of its own: two on one view get in each other's way.
                 .sheet(item: $making, onDismiss: openMade) { HomeStoryMaker(wish: $0.wish).talksInFront() }
             HowThisWorksLink("How stories are kept safe", paragraphs: StorySafety.told)
                 .sheet(item: $reading, onDismiss: startAgain) { HomeStoryReadFirst(storyID: $0.id).talksInFront() }
-        } header: {
-            SectionHeader("Story books")
         } footer: {
-            FooterText(book.friends.contains { $0.name != nil } ? "A story about your own friends, in words. You read it before anyone else does."
-                                                                 : "Make a friend with a name first, and a story can be about them.")
+            FooterText(book.friends.contains { $0.name != nil } ? "A new story about your own story friends. You read it before anyone else does."
+                                                                 : "First you make up someone for it to be about, and give them a name. Then the story can begin.")
         }
         .lookRows()
+        if !book.shelf.isEmpty {
+            Section {
+                ForEach(book.shelf) { story in
+                    NavigationLink { HomeStoryPage(storyID: story.id) } label: {
+                        Label(story.title, systemImage: "book.closed").fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } header: {
+                SectionHeader("Your stories")
+            }
+            .lookRows()
+        }
     }
 
     /// The story that was just made, once the sheet it was made on has gone.

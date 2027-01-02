@@ -232,13 +232,21 @@ enum StoryReply {
     static let maxBytes = 64 * 1024
 
     /// One JSON object with these keys and no others.
-    private static func object(_ text: String, keys: Set<String>) throws -> Data {
+    /// - Parameter alone: nothing may be written round it.
+    private static func object(_ text: String, keys: Set<String>, alone: Bool = false) throws -> Data {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasPrefix("```"), text.hasSuffix("```"), let line = text.firstIndex(of: "\n") {
             text = String(text[line...].dropLast(3)).trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        guard text.utf8.count <= maxBytes else { throw StoryRefusal.unreadable }
+        // A small model says "Here it is:" first, or leaves a comma too many.
+        if !alone {
+            let found = JSONScan.objects(in: text)
+            guard found.count == 1 else { throw StoryRefusal.unreadable }
+            text = JSONScan.removingTrailingCommas(found[0])
+        }
         let data = Data(text.utf8)
-        guard data.count <= maxBytes, let whole = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let whole = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               Set(whole.keys).isSubset(of: keys) else { throw StoryRefusal.unreadable }
         return data
     }
@@ -251,8 +259,9 @@ enum StoryReply {
     private struct Ways: Decodable { let ways: [String] }
 
     static func ways(_ text: String, for ask: StoryAsk) throws -> [String] {
-        let ways = try read(Ways.self, object(text, keys: ["ways"])).ways.map { ask.naming(StoryText.oneLine($0)) }
-        guard (2...3).contains(ways.count), ways.allSatisfy({ !$0.isEmpty && $0.count <= StoryAsk.mostWayLetters }) else { throw StoryRefusal.unreadable }
+        let ways = Array(try read(Ways.self, object(text, keys: ["ways"])).ways.map { ask.naming(StoryText.oneLine($0)) }
+            .filter { !$0.isEmpty && $0.count <= StoryAsk.mostWayLetters }.prefix(3))
+        guard ways.count >= 2 else { throw StoryRefusal.unreadable }
         return ways
     }
 
@@ -266,8 +275,9 @@ enum StoryReply {
     /// The story with the friends' names in it. The lengths are `StorySafety.check`'s to judge.
     static func story(_ text: String, for ask: StoryAsk) throws -> HomeStoryDraft {
         let story = try read(Story.self, object(text, keys: ["title", "pages", "remember"]))
-        let remembered = try (story.remember ?? []).map { one in
-            guard let who = ask.labels.first(where: { $0.label == one.who.trimmingCharacters(in: .whitespaces) }) else { throw StoryRefusal.unreadable }
+        // One about nobody in the story is left out: it is only an offer.
+        let remembered = (story.remember ?? []).compactMap { one -> HomeStory.Remembered? in
+            guard let who = ask.labels.first(where: { $0.label == one.who.trimmingCharacters(in: .whitespaces) }) else { return nil }
             return HomeStory.Remembered(friend: who.friend, words: ask.naming(StoryText.oneLine(one.what)))
         }
         let draft = HomeStoryDraft(title: ask.naming(StoryText.oneLine(story.title)),
@@ -282,7 +292,7 @@ enum StoryReply {
 
     /// Nil only for a plain yes. Anything else, or anything that can't be read, is a no.
     static func secondLook(_ text: String) -> StoryRefusal? {
-        guard let data = try? object(text, keys: ["ok", "why"]), let look = try? JSONDecoder().decode(Look.self, from: data) else { return .secondLook }
+        guard let data = try? object(text, keys: ["ok", "why"], alone: true), let look = try? JSONDecoder().decode(Look.self, from: data) else { return .secondLook }
         if look.ok, look.why == nil { return nil }
         return look.why.flatMap(StoryRefusal.init(rawValue:)).flatMap { StoryRefusal.secondLookReasons.contains($0) ? $0 : nil } ?? .secondLook
     }

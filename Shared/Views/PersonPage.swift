@@ -292,7 +292,7 @@ private struct PersonMomentsPage: View {
                 .lookRows()
             }
             Section {
-                if stories.isEmpty { Text("No stories yet").foregroundStyle(Brand.inkMuted) }
+                if stories.isEmpty { Text("No memories yet").foregroundStyle(Brand.inkMuted) }
                 ForEach(stories) { story in NavigationLink(story.title) { StoryView(storyID: story.id) } }
             } header: {
                 SectionHeader("Memories")

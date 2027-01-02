@@ -221,11 +221,15 @@ public enum CaptureBrain {
     /// Reads a cloud brain's reply. Anything that isn't a draft, such as an action, is ignored.
     public static func parse(_ reply: String, people: [String], now: Date, calendar: Calendar,
                              readBy: String) -> [CaptureDraft] {
+        drafts(from: found(in: reply) ?? [], people: people, now: now, calendar: calendar, readBy: readBy)
+    }
+
+    /// What a reply in plain text holds, not checked yet. Nil when it can't be read.
+    public static func found(in reply: String) -> [Found]? {
         struct Reply: Decodable { var drafts: [Found]? }
         guard let start = reply.firstIndex(of: "{"), let end = reply.lastIndex(of: "}"), start < end,
-              let data = String(reply[start...end]).data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(Reply.self, from: data) else { return [] }
-        return drafts(from: decoded.drafts ?? [], people: people, now: now, calendar: calendar, readBy: readBy)
+              let data = String(reply[start...end]).data(using: .utf8) else { return nil }
+        return (try? JSONDecoder().decode(Reply.self, from: data)).map { $0.drafts ?? [] }
     }
 
     /// Checks each draft a brain wrote. Only events and reminders with a title and a real date are
