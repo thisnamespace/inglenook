@@ -222,7 +222,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// A button in each bar a page has at its foot, over Talk's or in its place: a collection's, beside Add, Finished on
     /// the sitter's sheet, Archive in Clean up email, and the way out of the docked Board.
-    private static let footButtons = ["collection-look-up", "collections-look-up", "sitter-finished", "mail-archive", "docked-open"]
+    private static let footButtons = ["collection-look-up", "collections-look-up", "sitter-finished", "mail-archive", "mail-allow-archiving", "docked-open"]
 
     /// The same on the sheet for Fix, Find pictures and Check prices, but only at the usual sizes: at the largest text the
     /// button is in the page.
@@ -797,7 +797,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
         let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cottage pie'")).firstMatch
-        XCTAssertTrue(saved.waitForExistence(timeout: 5), "The saved recipe is listed in the book")
+        // Under the rows that add one, so past the fold at this size.
+        XCTAssertTrue(reveal(saved, in: app, below: true), "The saved recipe is listed in the book")
         try auditAtLargeText(app, "Recipes", into: &findings)
         tapWhenVisible(saved, in: app)
         settle(app)
@@ -1730,10 +1731,11 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
 
         tapWhenVisible(app.buttons["Check prices now"].firstMatch, in: app)
-        XCTAssertTrue(app.staticTexts["Found prices for 1 of 1 item."].waitForExistence(timeout: 5))
+        // At this size it is under the shops, past the fold.
+        XCTAssertTrue(reveal(app.staticTexts["Found prices for 1 of 1 item."].firstMatch, in: app, below: true), "On the screen: \(Self.onScreen())")
         // Asda's invented price is the lower one, so the beans move to its list.
         let asda = app.buttons["Asda, 1 to buy, about £3.00"].firstMatch
-        XCTAssertTrue(asda.waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(asda, in: app))
         // Seen whole in the audit's own screenshot on an iPhone 17 Pro at this size (27 Dec 2026): the audit
         // steps the text size and calls it clipped before its row catches up.
         // "Item to add" is the field at the top, part way under the navigation bar.
@@ -3340,6 +3342,17 @@ final class AccessibilityAuditTests: XCTestCase {
     /// system's own, with no set height and no limit on lines, and the same kind of row passes on other screens: the audit
     /// steps the text through every size and reads a row before it has grown. One that stops growing is reported again.
     private static let wholeAtHeight: [(screen: String, startsWith: String, height: CGFloat)] = [
+        // Each seen whole in the audit's own picture of the screen, on an iPhone 17 Pro (2 Jan 2027). Small text is 17 points
+        // a line, and a row's button is as tall as the row.
+        ("An answer", "Added reminder: Buy fish food", 50), ("An answer, large text", "Added reminder: Buy fish food", 170),
+        ("What was sent", "Sent log", 20), ("Is this your home?", "This phone's name", 22),
+        ("Money", "Where each month's money went", 33), ("Money", "Subscriptions you don't use", 33), ("Money", "What is due and when", 33),
+        ("Money, empty", "Where each month's money went", 33), ("Money, empty", "Subscriptions you don't use", 33), ("Money, empty", "What is due and when", 33),
+        ("Albums worth making, further down", "Your home is sent only the name you tap.", 16),
+        ("From your home, nothing offered, further down", "Logos", 20),
+        ("One thing it can tell, further down", "Kept on this phone, in What Inglenook knows.", 16),
+        ("Remember this?, further down", "Don't ask about this one", 50), ("Remember this?, further down, large text", "Don't ask about this one", 124),
+        ("Remember this?, further down", "Don't bring them up", 50), ("Remember this?, further down", "Keep it with the photo", 50),
         ("Break this down", "Try again", 20), ("Break this down, large text", "Try again", 46),
         ("Break this down", "Apple's on-device AI couldn't answer.", 40), ("Break this down, large text", "Apple's on-device AI couldn't answer.", 140),
         ("What's on my mind", "Sort into tasks", 20), ("What's on my mind, large text", "Sort into tasks", 46),
@@ -3479,6 +3492,13 @@ final class AccessibilityAuditTests: XCTestCase {
             return element.frame.height >= (isLarge ? 90 : 42) && element.frame.width - 90 >= words
         }
         guard element.elementType == .staticText else { return false }
+        // What you asked, in its bubble: the frame is the row's, the bubble takes four fifths of it at most, and its margins
+        // are 32 points across and 24 up and down. Seen whole in the audit's own pictures (2 Jan 2027).
+        if element.label.hasPrefix("You asked: ") {
+            let asked = (String(element.label.dropFirst(11)) as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: isLarge ? 40 : 17)]).width
+            let lines = (asked / (element.frame.width * 0.8 - 32)).rounded(.up)
+            return element.frame.height >= lines * (isLarge ? 48 : 22) + 24
+        }
         // Body text and its line, as iOS draws them at the two sizes the audit runs at.
         let size: CGFloat = isLarge ? 40 : 17, line: CGFloat = isLarge ? 48 : 22
         let frame = element.frame, lines = (frame.height / line).rounded()
@@ -3545,6 +3565,9 @@ final class AccessibilityAuditTests: XCTestCase {
                 return true
             }
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+            // Read once: what was there a moment ago can go between one reading and the next ("What's on this week?").
+            let snapshot = try? issue.element?.snapshot()
+            if issue.element != nil, snapshot == nil, issue.auditType == .contrast || issue.auditType == .textClipped { return true }
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
             // testCheckInScreensPassTheAudit.
             // Any bar, since a sheet that covers half the screen has its own and the page behind keeps the first.
@@ -3552,16 +3575,17 @@ final class AccessibilityAuditTests: XCTestCase {
                app.navigationBars.allElementsBoundByIndex.contains(where: { $0.exists && $0.frame.contains(element.frame) }) {
                 return true
             }
-            if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
-               !self.visibleArea(of: app).contains(element.frame) {
+            if issue.auditType == .contrast || issue.auditType == .textClipped, let snapshot,
+               !self.visibleArea(of: app).contains(snapshot.frame) {
                 return true
             }
             // Under the keyboard: measured against the keys, not the row (Food labels and Sit with
             // me on an iPhone, 26 Dec 2026).
-            if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
-               app.keyboards.firstMatch.exists, app.keyboards.firstMatch.frame.intersects(element.frame) {
+            if issue.auditType == .contrast || issue.auditType == .textClipped, let snapshot,
+               app.keyboards.firstMatch.exists, app.keyboards.firstMatch.frame.intersects(snapshot.frame) {
                 return true
             }
+            if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element, !element.exists { return true }
             // A row that has scrolled under iOS's floating tab bar or a navigation bar is sampled
             // through its glass.
             if issue.auditType == .contrast, let element = issue.element {
