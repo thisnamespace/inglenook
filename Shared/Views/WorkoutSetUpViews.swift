@@ -212,8 +212,9 @@ struct WorkoutAskView: View {
             ForEach(question.choices, id: \.self) { choice in Button(choice) { send(choice) } }
             TextField("Or say it your way", text: $typed, axis: .vertical)
                 .accessibilityIdentifier("workouts-answer")
-            if let stays {
-                NoticeRow(stays, kind: .warning)
+            if let stays { NoticeRow(stays, kind: .warning) }
+            if desk.keptSomethingHere {
+                NoticeRow(WorkoutAsk.keptHere, kind: .note)
                 // The list takes its place, and says nothing of why.
                 ForEach(WorkoutAvoid.allCases) { one in
                     Toggle("Leave out \(one.label.lowercased())", isOn: Binding(

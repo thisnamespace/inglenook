@@ -17,6 +17,8 @@ import Foundation
 /// A kind of detail the shield took out. The Sent log keeps these with the text that was sent.
 public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
     case name, address, postcode, phone, email, birthDate, accountNumber
+    /// A password, a PIN, a security code or a sign-in link. It is taken out, and never put back (rule 13).
+    case secret
     /// An amount of money. Only Apple's on-device model may see one (Michael, 27 Dec 2026), so the
     /// cloud shield always takes it out. Web search's shield leaves a typed search's price alone.
     case amount
@@ -37,6 +39,7 @@ public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
         case .email: "an email address"
         case .birthDate: "a date of birth"
         case .accountNumber: "an account number"
+        case .secret: "a password or a code"
         case .amount: "an amount of money"
         case .otherName: "another name"
         case .school: "a school"
@@ -52,7 +55,7 @@ public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
     /// Schools, clubs, hospitals, workplaces and health words it finds when it knows the words.
     public var plainCode: Bool {
         switch self {
-        case .name, .address, .postcode, .phone, .email, .birthDate, .accountNumber, .amount: true
+        case .name, .address, .postcode, .phone, .email, .birthDate, .accountNumber, .secret, .amount: true
         case .otherName, .school, .club, .medicalPlace, .workplace, .health, .other: false
         }
     }
@@ -116,21 +119,23 @@ public enum SearchShield {
     /// - Parameter placeWords: words the user marked as places, which are never misheard names.
     public static func scrub(_ text: String, people: [ShieldPerson], places: [String] = [],
                              now: Date = Date(), calendar: Calendar = .current, omitPeople: Bool = false,
-                             ownWords: Bool = false, placeWords: PlaceWords = .none) -> ShieldedText {
+                             ownWords: Bool = false, placeWords: PlaceWords = .none, keepingSchools: Bool = false) -> ShieldedText {
         // Contact details first, so a name inside an email address doesn't break the address up.
         let (cleaned, details) = removingDetails(from: normalised(text), places: places, now: now, calendar: calendar,
                                                  ownWords: ownWords)
         var removed = details
         // Named places before names, so "St James's Hospital" is "a hospital", not someone's.
-        let (placed, kinds) = generalisingPlaces(in: cleaned)
+        let (placed, kinds) = generalisingPlaces(in: cleaned, keepingSchools: keepingSchools)
         removed += kinds
-        let health = removingHealth(from: placed)
-        if health.removed { removed.append(.health) }
-        let omit = omitPeople || health.keptDescribing
+        var health = removingHealth(from: placed)
+        // The person's own search keeps its health words, and loses whoever it names.
+        let staysAsAsked = ownWords && !health.keptDescribing && (health.removed || omitPeople)
+        if staysAsAsked { health.text = placed } else if health.removed { removed.append(.health) }
+        let omit = omitPeople || health.keptDescribing || staysAsAsked
         let who = omit ? people.map { ShieldPerson(names: $0.names, description: removedMark) } : people
         var (named, foundName) = replacingNames(in: health.text, people: who, placeWords: placeWords)
         if foundName { removed.append(.name) }
-        if omit { named = withoutWhoItsFor(named) }
+        if omit { named = staysAsAsked ? withoutNames(named) : withoutWhoItsFor(named) }
         return ShieldedText(text: tidied(named), removed: removed)
     }
 
@@ -141,13 +146,13 @@ public enum SearchShield {
     /// - Parameter placeWords: as for `scrub`.
     public static func check(_ text: String, people: [ShieldPerson], places: [String] = [],
                              now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false,
-                             placeWords: PlaceWords = .none) -> [ShieldDetail] {
+                             placeWords: PlaceWords = .none, keepingSchools: Bool = false) -> [ShieldDetail] {
         var found: [ShieldDetail] = []
         let text = normalised(text)
         if replacingNames(in: text, people: people, placeWords: placeWords).found { found.append(.name) }
         found += removingDetails(from: text, places: places, now: now, calendar: calendar, ownWords: ownWords).found
-        found += generalisingPlaces(in: text).found
-        if hasPersonalHealth(text) { found.append(.health) }
+        found += generalisingPlaces(in: text, keepingSchools: keepingSchools).found
+        if !ownWords, hasPersonalHealth(text) { found.append(.health) }
         return Array(Set(found)).sorted()
     }
 
@@ -189,6 +194,15 @@ public enum SearchShield {
             guard piece.isWord, position < wordIndices.count, wordIndices[position] == index else {
                 output += piece.text
                 index += 1
+                continue
+            }
+            // "Percy Pig" is a sweet, whoever in the family is called Percy.
+            let brand = WellKnownNames.length(at: position, in: wordIndices.map { pieces[$0].text }, entries: entries)
+            if brand > 0 {
+                let last = wordIndices[position + brand - 1]
+                output += pieces[index...last].map(\.text).joined()
+                index = last + 1
+                position += brand
                 continue
             }
             if let match = longestMatch(at: position, words: wordIndices.map { pieces[$0].text }, entries: entries, placeWords: placeWords) {

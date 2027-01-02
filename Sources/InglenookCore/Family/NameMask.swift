@@ -102,7 +102,7 @@ public struct NameMask: Sendable, Equatable {
     }
 
     public func masking(_ turns: [ConversationTurn]) -> [ConversationTurn] {
-        turns.map { ConversationTurn(role: $0.role, text: masking($0.text)) }
+        turns.map { ConversationTurn(role: $0.role, text: masking($0.text), typed: $0.typed) }
     }
 
     /// The labels this puts in some words, because the names they stand for are there.

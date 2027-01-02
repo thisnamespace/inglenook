@@ -53,10 +53,11 @@ extension SearchShield {
                                "worked for", "office at", "job at", "employed by", "employer is", "works in", "work in"]
 
     /// The text with named places made general, and the kinds found.
-    static func generalisingPlaces(in text: String) -> (text: String, found: [ShieldDetail]) {
+    /// - Parameter keepingSchools: an adult tapped to search with the school's name, this once.
+    static func generalisingPlaces(in text: String, keepingSchools: Bool = false) -> (text: String, found: [ShieldDetail]) {
         var text = text
         var found: [ShieldDetail] = []
-        for (range, general, detail) in namedPlaces(in: text) {
+        for (range, general, detail) in namedPlaces(in: text) where !(keepingSchools && detail == .school) {
             text.replaceSubrange(range, with: general)
             found.append(detail)
         }

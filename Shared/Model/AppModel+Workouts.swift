@@ -43,6 +43,10 @@ final class WorkoutDesk {
     fileprivate(set) var draft: WorkoutPlan?
     fileprivate(set) var problem: String?
     fileprivate(set) var going: Going?
+    /// Part of the last answer was about the person's health or body, and stayed here.
+    fileprivate(set) var keptSomethingHere = false
+    /// The AI whose first request was read and sent for this plan. Its next ones go without the sheet (agreed 2 Jan 2027).
+    @ObservationIgnored fileprivate var agreed: BrainKind?
     @ObservationIgnored fileprivate var withDone = false
     @ObservationIgnored fileprivate var work: Task<Void, Never>?
     @ObservationIgnored fileprivate var turn = 0
@@ -66,6 +70,8 @@ final class WorkoutDesk {
         draft = nil
         problem = nil
         withDone = false
+        keptSomethingHere = false
+        agreed = nil
         said = []
         note = nil
     }
@@ -230,6 +236,7 @@ extension AppModel {
         let desk = workoutDesk, words = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let question = desk.question, !desk.isWorking else { return nil }
         if let stop = WorkoutAsk.stops(words) { return stop.errorDescription }
+        desk.keptSomethingHere = WorkoutAsk.withoutTheBody(words).leftOut
         desk.answers.append(WorkoutAsk.Answer(question: question.text, answer: words, isPicked: question.choices.contains(words)))
         desk.question = nil
         askForWorkouts()
@@ -309,8 +316,20 @@ extension AppModel {
         // The family's names go as labels. What was shown is what goes, word for word.
         let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: ask.words, theirs: ask.typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        guard await workoutDesk.show(clean.words.question, recipient: chosen.kind.noun, isOurCheck: clean.usedStandIn) else { throw CancellationError() }
+        // The first request is read before it goes. The ones after it hold the same and the answers just given.
+        if workoutDesk.agreed != chosen.kind {
+            guard await workoutDesk.show(clean.words.question, recipient: chosen.kind.noun, isOurCheck: clean.usedStandIn) else { throw CancellationError() }
+            workoutDesk.agreed = chosen.kind
+        }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        // One that can't be used is asked for once more, with what was wrong (`AskAgain`).
+        do { return try await sendWorkoutStep(ask, clean, to: chosen, again: nil, mark, read) } catch WorkoutAsk.Stop.unreadable {
+            return try await sendWorkoutStep(ask, clean, to: chosen, again: WorkoutAsk.slip, mark, read)
+        }
+    }
+
+    private func sendWorkoutStep(_ ask: WorkoutAsk, _ clean: CloudShielded, to chosen: BrainSettings, again: String?, _ mark: LockWatch.Mark,
+                                 _ read: (String, BrainKind) throws -> WorkoutAsk.Step) async throws -> WorkoutAsk.Step {
         let settings = try await agreeCost(chosen, CostEstimate.short(characters: ask.system.count + ask.words.count))
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // It may have been switched off while the sheets were up.
@@ -318,7 +337,7 @@ extension AppModel {
         try checkConsentStillCovers(settings)
         try Task.checkCancellation()
         var request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: settings.kind),
-                                            system: [ask.system, clean.note].compactMap { $0 }.joined(separator: "\n\n"), user: clean.words.question)
+                                            system: [ask.system, clean.note].compactMap { $0 }.joined(separator: "\n\n"), user: AskAgain.words(clean.words.question, again))
         request.timeoutInterval = 90
         let sending = request, networkGuard = vault.networkGuard(sendingTo: settings)
         let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: WorkoutAsk.purpose, sources: [.workoutPlans],

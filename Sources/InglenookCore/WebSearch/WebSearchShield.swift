@@ -56,12 +56,17 @@ public struct ShieldBlock: Sendable, Hashable {
         case stillFound([ShieldDetail])
         /// What was taken out is what the search was about, so the rest would find something else.
         case subjectHeldBack([ShieldDetail])
+        /// It names a school, and an adult may send that name with a tap (rule 8).
+        case schoolNamed
     }
 
     public var reason: Reason
     /// What "search anyway" would send: text plain code cleaned and checked. Nil when there is none,
     /// and then the search can't go at all.
     public var fallback: CleanSearch?
+    /// The same search with the school's name in it, and nothing else that was taken out. Only an adult's tap sends it, each
+    /// time, and it isn't remembered.
+    public var withSchool: CleanSearch?
     /// The words taken for a name, as they were written, when that is what held the search back
     /// (`Vault.heldWords`).
     public var heldNames: [String] = []
@@ -70,6 +75,9 @@ public struct ShieldBlock: Sendable, Hashable {
     public var spoken: String {
         let why: String
         switch reason {
+        case .schoolNamed:
+            return "That names a school, which I don't send by myself." + (fallback == nil ? " Nothing was sent. A tap sends it this once."
+                : " Nothing was sent. Search without the name, or tap to send it this once?")
         case .nothingLeft: why = "That was all names or contact details, which I don't send, so there was nothing left to look up."
         case .modelUnavailable: why = "I couldn't check the search for private details, because Apple's on-device model isn't available."
         case .modelFailed, .modelAdded: why = "I couldn't finish checking the search for private details."
@@ -179,9 +187,31 @@ public enum WebSearchShield {
     ///   check for names and no other.
     public static func clean(_ query: String, people: [ShieldPerson], places: [String] = [],
                              now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false, placeWords: PlaceWords = .none,
-                             model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
+                             isAdult: Bool = false, model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
+        func once(keepingSchools: Bool) async -> ShieldOutcome {
+            await checked(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
+                          keepingSchools: keepingSchools, model: model)
+        }
+        let plain = await once(keepingSchools: false)
+        guard ownWords, isAdult else { return plain }
+        let (general, namesSchool): (CleanSearch?, Bool) = switch plain {
+        case .ready(let search): (search, search.removed.contains(.school))
+        case .blocked(let block):
+            switch block.reason {
+            case .subjectHeldBack(let found), .stillFound(let found): (block.fallback, found.contains(.school))
+            default: (nil, false)
+            }
+        }
+        guard namesSchool, case .ready(let withSchool) = await once(keepingSchools: true) else { return plain }
+        return .blocked(ShieldBlock(reason: .schoolNamed, fallback: general, withSchool: withSchool))
+    }
+
+    private static func checked(_ query: String, people: [ShieldPerson], places: [String], now: Date, calendar: Calendar, ownWords: Bool,
+                                placeWords: PlaceWords, keepingSchools: Bool,
+                                model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
         // Step 1.
-        let first = SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        let first = SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
+                                       keepingSchools: keepingSchools)
         func takenForNames() -> [String] {
             SearchShield.takenForNames(in: query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
         }
@@ -189,7 +219,8 @@ public enum WebSearchShield {
             return .blocked(ShieldBlock(reason: .nothingLeft, fallback: nil))
         }
         // Plain code checks its own work too, so "search anyway" never sends what step 1 missed.
-        let missed = SearchShield.check(first.text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        let missed = SearchShield.check(first.text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
+                                        keepingSchools: keepingSchools)
         guard missed.isEmpty else {
             return .blocked(ShieldBlock(reason: .stillFound(missed), fallback: nil, heldNames: missed.contains(.name) ? takenForNames() : []))
         }
@@ -201,15 +232,20 @@ public enum WebSearchShield {
 
         // Step 2. The model sees family members only as "my child" and the like, so it points only
         // at what's left.
-        guard let model else { return .blocked(ShieldBlock(reason: .modelUnavailable, fallback: fallback)) }
+        guard model != nil || ownWords else { return .blocked(ShieldBlock(reason: .modelUnavailable, fallback: fallback)) }
         let masked = SearchShield.scrub(query, people: people.map { ShieldPerson(names: $0.names, description: $0.mask) },
-                                        places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+                                        places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
+                                        keepingSchools: keepingSchools)
         var second: ShieldModelResult
         do {
+            guard let model else { throw CloudShieldStop.modelUnavailable }
             second = try await model(masked.text)
         } catch {
-            return .blocked(ShieldBlock(reason: .modelFailed, fallback: fallback))
+            // The person's own search goes with Inglenook's own look for names in place of Apple's (rule 8). Any other waits.
+            guard ownWords else { return .blocked(ShieldBlock(reason: .modelFailed, fallback: fallback)) }
+            second = ShieldStandIn.readSearch(masked.text)
         }
+        if keepingSchools { second.found.removeAll { $0.detail == .school } }
         // A word marked as a place isn't somebody's name. Pointed at as anything else, it goes as before.
         second.found.removeAll { isName($0) && placeWords.holds(trimmed($0.text).joined(separator: " ")) }
         // A health word stays only when it describes a place or a product, as "autism friendly
@@ -217,13 +253,13 @@ public enum WebSearchShield {
         // 26 Dec 2026). Describing a person, a condition, a medicine or a symptom, it goes.
         // A medicine bought in a shop stays too, as the product searched for.
         let staying = second.found.filter { finding in
-            finding.detail == .health && (describesAThing(finding.text, in: masked.text)
+            finding.detail == .health && (ownWords || describesAThing(finding.text, in: masked.text)
                 || (!isSomeones(finding.text, in: masked.text)
                     && SearchShield.isShopMedicine(trimmed(finding.text).joined(separator: " "), in: masked.text)))
         }
         let base = staying.isEmpty ? first.text
             : SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, omitPeople: true,
-                                     ownWords: ownWords, placeWords: placeWords).text
+                                     ownWords: ownWords, placeWords: placeWords, keepingSchools: keepingSchools).text
         let (text, byModel) = removing(second.found.filter { !staying.contains($0) }, from: base)
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
             return .blocked(ShieldBlock(reason: .nothingLeft, fallback: fallback))
@@ -232,7 +268,8 @@ public enum WebSearchShield {
         guard added.isEmpty else { return .blocked(ShieldBlock(reason: .modelAdded(added), fallback: fallback)) }
 
         // Step 3.
-        let found = SearchShield.check(text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        let found = SearchShield.check(text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords,
+                                       keepingSchools: keepingSchools)
         guard found.isEmpty else {
             return .blocked(ShieldBlock(reason: .stillFound(found), fallback: fallback, heldNames: found.contains(.name) ? takenForNames() : []))
         }

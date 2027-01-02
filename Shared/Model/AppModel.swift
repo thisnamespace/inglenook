@@ -2594,7 +2594,8 @@ final class AppModel {
             exchanges[index].costNote = result.spent.uses > 0 ? quietCostLine(settings.kind) : nil
             noteSize(of: exchanges[index])
             // One about their books is told to no brain again, not even as history.
-            if !result.staysHere { conversation.record(question: asked, reply: ownReply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth) }
+            if !result.staysHere { conversation.record(question: asked, reply: ownReply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth,
+                                                           typed: !handedOver && shown == text) }
             threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
@@ -2743,7 +2744,9 @@ final class AppModel {
     /// turn is still in the conversation: one that has ended since is told of nothing.
     func remember(_ id: Exchange.ID, question: String, reply: String, for brain: BrainKind, sawHealth: Bool = false) {
         guard isHere(id) else { return }
-        conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy, sawHealth: sawHealth)
+        let turn = exchanges.first { $0.id == id }
+        conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy, sawHealth: sawHealth,
+                            typed: turn.map { !$0.handedOver && $0.instruction == nil } ?? false)
     }
 
     /// Changes one turn of the conversation, for a file that isn't this one.

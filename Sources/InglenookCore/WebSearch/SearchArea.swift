@@ -89,8 +89,8 @@ public struct SearchArea: Sendable, Hashable {
     /// near Leeds". One that keeps a health word, such as "autism friendly cinema", says the town at
     /// most, so the two together say less about anyone. Unchanged when there is nothing to say.
     public func put(in search: CleanSearch, level: SearchAreaLevel) -> CleanSearch {
-        let health = SearchShield.removingHealth(from: search.text).keptDescribing
-        guard let words = words(health && level == .postcodeStart ? .town : level) else { return search }
+        let words = SearchShield.removingHealth(from: search.text), health = words.keptDescribing || words.removed
+        guard let words = self.words(health && level == .postcodeStart ? .town : level) else { return search }
         let near = "near " + words
         var done = search
         if let regex = try? NSRegularExpression(pattern: Self.nearMe, options: [.caseInsensitive]),

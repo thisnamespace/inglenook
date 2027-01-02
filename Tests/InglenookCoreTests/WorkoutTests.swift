@@ -246,13 +246,17 @@ struct WorkoutTests {
 
     @Test(arguments: ["I have a bad back", "my knee hurts", "I weigh 82 kg", "I'm 47", "I had surgery in May", "asthma", "I'm pregnant", "high blood pressure", "trying to lose weight", "5 ft", "my GP said no"])
     func whatIsAboutTheBodyStaysHere(answer: String) throws {
-        #expect(WorkoutAsk.stops(answer) == .health)
-        #expect(throws: WorkoutAsk.Stop.health) { try WorkoutAsk(book(), answers: [WorkoutAsk.Answer(question: "What have you done before?", answer: answer)]) }
+        // It is taken out and the rest goes (rule 8).
+        #expect(WorkoutAsk.withoutTheBody(answer).leftOut)
+        let ask = try WorkoutAsk(book(), answers: [WorkoutAsk.Answer(question: "What have you done before?", answer: answer + ", so no lunges")])
+        #expect(!ask.words.contains(answer) && !ask.typed.joined().contains(answer) && ask.words.contains("Answer: no lunges"))
+        let alone = try WorkoutAsk(book(), answers: [WorkoutAsk.Answer(question: "What have you done before?", answer: answer)])
+        #expect(!alone.words.contains(answer) && alone.words.contains("Answer: skipped"))
     }
 
     @Test(arguments: ["I did weights at a gym for a year", "Mornings before work", "I don't like planks", "A few press-ups", ""])
     func ordinaryAnswersGo(answer: String) throws {
-        #expect(WorkoutAsk.stops(answer) == nil)
+        #expect(WorkoutAsk.stops(answer) == nil && WorkoutAsk.withoutTheBody(answer) == (answer, false))
         #expect(try WorkoutAsk(book(), answers: [WorkoutAsk.Answer(question: "q", answer: answer)]).words.contains(answer.isEmpty ? "skipped" : answer))
     }
 

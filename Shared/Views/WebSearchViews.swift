@@ -31,9 +31,11 @@ struct WebTurnRows: View {
             buttons(yes: "Search the web", no: "Don't search")
         case .blocked:
             HeldWordRows(exchange: exchange, held: turn.held, disabled: disabled)
-            buttons(yes: "Search anyway", no: "Skip it")
+            schoolButton
+            buttons(yes: turn.withSchool == nil ? "Search anyway" : "Search without it", no: "Skip it")
         case .heldBack:
             HeldWordRows(exchange: exchange, held: turn.held, disabled: disabled)
+            schoolButton
             // Back in the field, to change and send again. There is no way to send it as it is.
             Button("Change the words") { model.askDraft = turn.query }
                 .disabled(disabled)
@@ -41,6 +43,15 @@ struct WebTurnRows: View {
             buttons(yes: "Search with \(WebSearch.searcher(kind) ?? kind.name)", no: "Don't search")
         case .settled, .whatFor:
             EmptyView()
+        }
+    }
+
+    @ViewBuilder private var schoolButton: some View {
+        if turn.withSchool != nil {
+            Button("Search with the school's name") { Task { await model.searchNamingSchool(exchange.id) } }
+                .disabled(disabled)
+                .accessibilityHint("Sends the name this once")
+                .accessibilityIdentifier("search-naming-school")
         }
     }
 

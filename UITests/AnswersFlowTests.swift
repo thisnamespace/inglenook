@@ -16,11 +16,8 @@ extension FlowTests {
         try launch(brain: .scripted, arguments: ["-InglenookSeedWebSearch"])
         open("Ask")
         say("Search the web for wellies size 12")
-        // No on-device model in a test, so the check can't finish and it asks first.
-        let anyway = app.buttons["Search anyway"].firstMatch
-        XCTAssertTrue(anyway.waitForExistence(timeout: 10), "It searched without its check, or not at all.")
+        // No on-device model in a test, so Inglenook's own check takes its place and the person's own words go (rule 8).
         hideKeyboard()
-        reach(anyway)
         XCTAssertTrue(answer("I saw a price of £12.00 at Argos.").waitForExistence(timeout: 10), "The answer doesn't say what was found.")
         XCTAssertFalse(text(containing: "links are on").exists, "It tells someone reading that the links are on screen.")
         XCTAssertFalse(text(containing: "Searched for").exists, "What was searched for is still under the answer.")

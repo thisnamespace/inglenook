@@ -243,7 +243,8 @@ struct EverydayAnswerBackTests {
 
     @Test func aSecurityCodeIsNeverPassedOn() async throws {
         let passed = try await clean("Thanks", [user("What does a text from a bank look like?"), answer("Your verification code is 482913")])
-        #expect(passed.words.history == [user("What does a text from a bank look like?")])
+        #expect(passed.words.history.first == user("What does a text from a bank look like?"))
+        #expect(!passed.words.history.map(\.text).joined().contains("482913"))
     }
 
     /// Outside the everyday lane no turn says what was put back, so every pattern reads an answer.

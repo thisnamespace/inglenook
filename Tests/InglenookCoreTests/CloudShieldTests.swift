@@ -112,7 +112,8 @@ struct CloudShieldTests {
         #expect(clean.words.question == "Child B starts at [school 1] and Adult A works at [workplace 1]")
         #expect(clean.removed == [.name, .school, .workplace])
         #expect(clean.restoring.unmasking("Email [school 1] first") == "Email Hillside Primary School first")
-        #expect(try plain("Percy starts at Hillside Primary School", namesGo: true).words.question == "Percy starts at Hillside Primary School")
+        // A school's name never goes, even where names do (rule 13).
+        #expect(try plain("Percy starts at Hillside Primary School", namesGo: true).words.question == "Percy starts at [school 1]")
     }
 
     @Test func healthGoesButAnAllergyStays() throws {
@@ -149,7 +150,7 @@ struct CloudShieldTests {
         // Nor by a vault someone has changed: Keep is read as the standard.
         let forced = try JSONDecoder().decode(ShieldRules.self, from: Data(#"{"kinds":{"phone":"keep","school":"keep","club":"later"}}"#.utf8))
         #expect(forced.treatment(for: .phone, namesGo: true) == .label)
-        #expect(forced.treatment(for: .school, namesGo: false) == .keep)
+        #expect(forced.treatment(for: .school, namesGo: true) == .label)
         #expect(forced.treatment(for: .club, namesGo: false) == .label)
         #expect(forced.checksWithModel)
     }
@@ -198,8 +199,11 @@ struct CloudShieldTests {
 
     // MARK: Nothing goes when a step fails
 
-    @Test func aSecurityCodeStopsTheQuestionAndLeavesTheContext() throws {
-        #expect(throws: CloudShieldStop.securityCode) { try plain("My verification code is 482913, what is it for?") }
+    @Test func aSecurityCodeIsTakenOutAndTheRestGoes() throws {
+        let asked = try plain("My verification code is 482913, what is it for?")
+        #expect(asked.words.question == "My verification code is (taken out), what is it for?")
+        #expect(asked.removed == [.secret] && !asked.labels.values.contains("482913"))
+        #expect(throws: CloudShieldStop.securityCode) { try plain("My verification code is 482913") }
         let clean = try Self.shield().plainClean(CloudWords(question: "What's on?", items: [
             ContextItem(id: "1", source: .reminders, title: "Your login code is 482913"),
             ContextItem(id: "2", source: .reminders, title: "Milk", detail: "Semi-skimmed\nYour security code is 482913")]))

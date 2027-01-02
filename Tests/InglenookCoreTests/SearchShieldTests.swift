@@ -89,7 +89,8 @@ struct SearchShieldTests {
         let written = SearchShield.words(in: output).map(SearchShield.folded)
         let words = Set(written + written.map { SearchShield.stripPossessive($0, allowBareS: false).0 })
         let kept = Set(c.keep.flatMap { SearchShield.words(in: $0) }.map(SearchShield.folded))
-        for gone in c.gone {
+        // A search the person typed keeps its health words, once nobody is named (rule 8, agreed 2 Jan 2027).
+        for gone in c.gone where !SearchShield.hasPersonalHealth(gone) {
             let goneDigits = digits(gone)
             if goneDigits.count >= 4 {
                 // Spoken digits are counted too, so "seven seven double oh" can't slip through as words.

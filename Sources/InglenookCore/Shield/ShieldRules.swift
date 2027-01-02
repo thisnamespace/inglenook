@@ -41,11 +41,11 @@ public struct ShieldWord: Codable, Sendable, Hashable, Identifiable {
 
 public struct ShieldRules: Codable, Sendable, Equatable {
     public static let maxWords = 100
-    /// Contact details, account numbers and amounts of money. No answer needs them, so they can't be
-    /// set to Keep. Only Apple's on-device model may see an amount (Michael, 27 Dec 2026).
-    public static let neverKept: [ShieldDetail] = [.phone, .email, .address, .postcode, .birthDate, .accountNumber, .amount]
+    /// Contact details, account numbers, schools and clubs, and amounts of money from a source. They can't be set to Keep
+    /// (rule 13). An amount the person typed or said goes as written, and isn't one of these.
+    public static let neverKept: [ShieldDetail] = [.phone, .email, .address, .postcode, .birthDate, .accountNumber, .amount, .school, .club]
     /// The rest: kept or not as the level each brain has allows, until a rule is set here.
-    public static let changeable: [ShieldDetail] = [.otherName, .school, .club, .workplace, .medicalPlace, .health]
+    public static let changeable: [ShieldDetail] = [.otherName, .workplace, .medicalPlace, .health]
 
     /// The family's own choice for a kind, by `ShieldDetail`. One not listed follows the standard.
     private var kinds: [String: ShieldTreatment]
@@ -78,7 +78,7 @@ public struct ShieldRules: Codable, Sendable, Equatable {
     /// Sets a kind's treatment, or nil to go back to the standard. Keep is refused for contact
     /// details and account numbers.
     public mutating func set(_ treatment: ShieldTreatment?, for kind: ShieldDetail) {
-        guard treatment != .keep || !Self.neverKept.contains(kind) else { return }
+        guard kind != .secret, treatment != .keep || !Self.neverKept.contains(kind) else { return }
         kinds[kind.rawValue] = treatment
     }
 
@@ -87,6 +87,8 @@ public struct ShieldRules: Codable, Sendable, Equatable {
     ///   level that says names may go. Then what isn't a contact detail stays too, unless a rule
     ///   says otherwise.
     public func treatment(for kind: ShieldDetail, namesGo: Bool) -> ShieldTreatment {
+        // A password or a code goes, with nothing in its place to put back.
+        if kind == .secret { return .remove }
         let chosen = kinds[kind.rawValue]
         if Self.neverKept.contains(kind) { return chosen == .remove ? .remove : .label }
         return chosen ?? (namesGo ? .keep : .label)

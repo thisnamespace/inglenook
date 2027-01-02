@@ -42,6 +42,8 @@ struct WebTurn {
     var answer: WebAnswer?
     /// The words that held it back as names, for "Sampleton is a place".
     var held: [HeldWord] = []
+    /// The search with a school's name in it. Only an adult's tap sends it, this once (rule 8).
+    var withSchool: CleanSearch?
 
     /// True while the turn waits for a tap or a spoken answer.
     var waits: Bool {
@@ -169,6 +171,16 @@ extension AppModel {
         await search(turn.query, in: exchange.id, spoken: false, ownWords: turn.ownWords)
     }
 
+    /// The tap that searches with a school's name in it, this once. Said, a yes sends the search without it.
+    func searchNamingSchool(_ id: Exchange.ID) async {
+        guard state == .unlocked, vault.isAnAdultsPhone, let turn = exchanges.first(where: { $0.id == id })?.web, turn.isBlocked,
+              let search = turn.withSchool else { return }
+        settle(id)
+        let exchange = Exchange(question: "Search with the school's name", brain: brain(for: .ask))
+        appendExchange(exchange)
+        await self.search(turn.query, in: exchange.id, spoken: false, cleaned: search, ownWords: turn.ownWords)
+    }
+
     /// Apple's on-device model for the shield's second step. None in a UI test, unless its seed stands in for it.
     private var webShieldStep: (@Sendable (String) async throws -> ShieldModelResult)? {
         #if DEBUG
@@ -239,7 +251,7 @@ extension AppModel {
             doing(.checkingWords)
             let outcome = await WebSearchShield.clean(query, people: vault.webSearchPeople(query: query),
                                                       places: vault.webSearchPlaces, ownWords: ownWords,
-                                                      placeWords: vault.webSearchPlaceWords, model: webShieldStep)
+                                                      placeWords: vault.webSearchPlaceWords, isAdult: vault.isAnAdultsPhone, model: webShieldStep)
             switch outcome {
             case .ready(let ready):
                 search = ready
@@ -247,7 +259,7 @@ extension AppModel {
                 let stage: WebTurn.Stage = block.fallback.map { .blocked(fallback: $0) } ?? .heldBack
                 let held = isPrivate ? [] : vault.heldWords(block)
                 tell([block.spoken, PlaceWords.offer(held)].compactMap { $0 }.joined(separator: " "), to: id,
-                     web: WebTurn(query: query, stage: stage, ownWords: ownWords, held: held), spoken: spoken)
+                     web: WebTurn(query: query, stage: stage, ownWords: ownWords, held: held, withSchool: block.withSchool), spoken: spoken)
                 return
             }
         }

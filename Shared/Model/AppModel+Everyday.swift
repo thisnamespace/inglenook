@@ -75,7 +75,7 @@ extension AppModel {
             return EverydayHistory.Said(words: turn.handedOver ? ScreenWords.tidied(words) : words,
                                         isEveryday: turn.everyday != nil && !turn.pasted && !turn.waitsForYes, reply: turn.result?.reply,
                                         putBack: turn.everyday?.putBack,
-                                        sameBrain: turn.brain?.kind == brain, wasStopped: turn.stoppedByShield)
+                                        sameBrain: turn.brain?.kind == brain, wasStopped: turn.stoppedByShield, typed: !turn.handedOver)
         }
         return EverydayHistory.told(said, withStopped: withStopped)
     }
@@ -143,7 +143,7 @@ extension AppModel {
         if split.history.count < told.turns.count { told.leftOut += 1 }
         // A password or a paste in the question itself is asked about each time, whatever had a yes before it.
         let fresh = EverydayRisk.found(question: question, names: vault.everydayNames, pasted: handedOver)
-        let needed = askFiles.approval.needed(risk, question: asked, fresh: fresh, files: files)
+        let needed = askFiles.approval.needed(risk, question: asked, fresh: fresh, files: files, isChild: picturesAreAChilds)
         if !needed.isEmpty {
             var result = AskResult(reply: "")
             result.check = EverydaySendCheck(kinds: needed, goes: shielded?.words.question ?? words.question,

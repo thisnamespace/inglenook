@@ -3,7 +3,7 @@ import Foundation
 // What an AI is asked for a workout plan (agreed 1 Jan 2027). It may ask up to five questions and then draft one. It is
 // told the kit, the goal, the days and minutes, the movements to leave out and never why, and the answers. Never a body
 // weight, a height, an age, anything from Apple Health or the health plan, a condition, an injury or a safety answer:
-// `stops` holds those back on this device, and there is no way past it. What comes back is only ever exercises from
+// `withoutTheBody` takes those out on this device and the rest goes, and there is no way past it. What comes back is only ever exercises from
 // Inglenook's own list, checked here, and nothing starts without a tap.
 
 public struct WorkoutAsk: Sendable, Equatable {
@@ -46,6 +46,7 @@ public struct WorkoutAsk: Sendable, Equatable {
         allowed = book.possible
         guard !allowed.isEmpty else { throw WorkoutProblem.nothingPossible }
         for answer in answers { if let stop = Self.stops(answer.answer) { throw stop } }
+        let answers = answers.map { Answer(question: $0.question, answer: Self.withoutTheBody($0.answer).words, isPicked: $0.isPicked) }
         days = book.days
         minutes = book.minutes
         goal = book.goal
@@ -80,11 +81,10 @@ public struct WorkoutAsk: Sendable, Equatable {
     // MARK: What never goes
 
     public enum Stop: Error, Equatable, Sendable, LocalizedError {
-        case health, tooLong, unreadable, off
+        case tooLong, unreadable, off
 
         public var errorDescription: String? {
             switch self {
-            case .health: "That says something about your health, your age or your body, so it stays here. Tick what to leave out instead, and it won't be told why."
             case .tooLong: "Use up to \(WorkoutAsk.mostAnswerLetters) letters."
             case .unreadable: "What came back wasn't a plan Inglenook can use, so it was thrown away. Try again, or let Inglenook make one."
             case .off: "Workout plans is off, so nothing was sent."
@@ -94,8 +94,28 @@ public struct WorkoutAsk: Sendable, Equatable {
 
     /// Why an answer stays on this device, or nil.
     public static func stops(_ answer: String) -> Stop? {
-        guard answer.count <= mostAnswerLetters else { return .tooLong }
-        return isAboutTheBody(answer) ? .health : nil
+        answer.count <= mostAnswerLetters ? nil : .tooLong
+    }
+
+    /// Said when part of an answer stayed on this device.
+    public static let keptHere = "What you said about your health, your age or your body stayed here. Tick anything to leave out, and it won't be told why."
+
+    /// What the AI is told when its answer couldn't be used.
+    public static let slip = "It has to be one JSON object and nothing else: a question, which never asks about their health, age, body or name, or workouts made only of the ids in the list."
+
+    /// An answer without the parts about the person's health, age or body: "I've a bad knee, so no lunges" goes as "no lunges".
+    public static func withoutTheBody(_ answer: String) -> (words: String, leftOut: Bool) {
+        guard isAboutTheBody(answer) else { return (answer, false) }
+        var parts: [String] = [], rest = Substring(answer)
+        while let cut = rest.range(of: #"[.,;:!?\n]+\s*|\s+(?:but|so|because|and|since|as)\s+"#, options: [.regularExpression, .caseInsensitive]) {
+            parts.append(String(rest[..<cut.lowerBound]))
+            rest = rest[cut.upperBound...]
+        }
+        parts.append(String(rest))
+        let kept = parts.map { $0.replacingOccurrences(of: #"^\s*(?:(?:but|so|because|and|since|as)\s+)?"#, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !isAboutTheBody($0) }.joined(separator: ", ")
+        // Together they may still say it, as "my", then "age".
+        return (isAboutTheBody(kept) ? "" : kept, true)
     }
 
     private static let bodyWords = #"(?i)\b(?:"# + [

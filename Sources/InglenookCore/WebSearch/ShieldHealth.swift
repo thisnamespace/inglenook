@@ -6,7 +6,8 @@ import Foundation
 // Anywhere else it describes a person, a condition, a medicine or a symptom, and it goes.
 // One more case stays: a medicine bought in a shop, searched for as a product ("any offers on
 // Calpol", "cheapest ibuprofen"), with the same rule about who it is for. A question about a dose
-// isn't shopping, so there the medicine goes.
+// isn't shopping, so there the medicine goes, unless the person typed or said the search themselves: then a health
+// word stays and any name goes (rule 8, agreed 2 Jan 2027).
 // Plain code knows the common words below; Apple's on-device model finds the rest in step 2.
 
 extension SearchShield {
@@ -103,6 +104,18 @@ extension SearchShield {
     /// True when a health word that describes a person is still in the text, for step 3.
     static func hasPersonalHealth(_ text: String) -> Bool {
         removingHealth(from: text).removed
+    }
+
+    /// In a search the person typed or said, a health word stays once nobody is named with it (rule 8, agreed 2 Jan 2027):
+    /// "Calpol dose for Isla, 3 years old" goes as "Calpol dose, 3 years old". Only the name goes, and the "for" before it.
+    static func withoutNames(_ text: String) -> String {
+        let mark = NSRegularExpression.escapedPattern(for: removedMark)
+        var t = text
+        for (pattern, template) in [(mark + #"'s?"#, removedMark), (#"(?i)\b(?:for|with|to|from|by|does|has|is)\s+(?="# + mark + ")", ""),
+                                    (mark + #"\s*(?:,|and|or|&)\s*"# + mark, removedMark)] {
+            t = t.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+        }
+        return t
     }
 
     /// With a health word kept, the search says nothing of who it is for: people are already the

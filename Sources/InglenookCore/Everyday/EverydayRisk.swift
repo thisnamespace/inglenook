@@ -218,12 +218,20 @@ public struct EverydayApproval: Sendable, Equatable {
     public init() {}
 
     /// What still needs a yes: empty when it may go.
+    /// What an adult is still asked about (rule 13): someone's face, a page of writing or a file, and a paste that reads as
+    /// someone else's letter. Anything else they typed goes once it has been cleaned, and what was taken out is said under
+    /// the answer. A child's device is asked about all of them, as before.
+    public static let adultsAreAsked: Set<EverydayRisk.Kind> = [.face, .page, .file, .pasted]
+
     /// - Parameters:
+    ///   - isChild: this device is a child's, or nobody has said whose it is.
     ///   - found: what is high risk in all that would go.
     ///   - question: the question as it was asked.
     ///   - fresh: what is high risk in the question by itself.
     public func needed(_ found: Set<EverydayRisk.Kind>, question: String = "", fresh: Set<EverydayRisk.Kind> = [],
-                       files going: [AskAttachment] = []) -> Set<EverydayRisk.Kind> {
+                       files going: [AskAttachment] = [], isChild: Bool = true) -> Set<EverydayRisk.Kind> {
+        let asked = isChild ? Set(EverydayRisk.Kind.allCases) : Self.adultsAreAsked
+        let found = found.intersection(asked), fresh = fresh.intersection(asked)
         var needed = found.subtracting(kinds)
         if !questions.contains(question) { needed.formUnion(fresh.intersection(Self.eachTime)) }
         for file in going where !files.contains(file.id) {

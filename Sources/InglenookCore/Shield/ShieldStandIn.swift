@@ -24,6 +24,12 @@ public enum ShieldStandIn {
     /// Reads some words with what this platform has.
     public static func read(_ text: String) -> ShieldModelResult { read(text, marks: marks) }
 
+    /// For a web search the person typed: only what reads as somebody's name. A capital alone is mostly a brand there.
+    static func readSearch(_ text: String, marks: Marks = ShieldStandIn.marks) -> ShieldModelResult {
+        let found = marks(text).filter { $0.name == .person }.map(\.words) + introduced(in: text)
+        return ShieldModelResult(found: found.map { ShieldFinding($0, .otherName) })
+    }
+
     static func read(_ text: String, marks: Marks) -> ShieldModelResult {
         let marked = marks(text)
         var found = marked.filter { $0.name == .person }.map(\.words)

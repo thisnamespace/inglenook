@@ -23,14 +23,17 @@ public enum EverydayHistory {
         public var sameBrain: Bool
         /// The shield stopped it, so it has never passed the checks.
         public var wasStopped: Bool
+        /// The person typed or said it: not pasted, and not handed over by Siri or a Shortcut (`ConversationTurn.typed`).
+        public var typed: Bool
 
-        public init(words: String, isEveryday: Bool, reply: String? = nil, putBack: [String]? = nil, sameBrain: Bool = true, wasStopped: Bool = false) {
+        public init(words: String, isEveryday: Bool, reply: String? = nil, putBack: [String]? = nil, sameBrain: Bool = true, wasStopped: Bool = false, typed: Bool = false) {
             self.words = words
             self.isEveryday = isEveryday
             self.reply = reply
             self.putBack = putBack
             self.sameBrain = sameBrain
             self.wasStopped = wasStopped
+            self.typed = typed
         }
     }
 
@@ -76,8 +79,9 @@ public enum EverydayHistory {
             }
             if let last = told.turns.indices.last, told.turns[last].role == .user {
                 told.turns[last].text += "\n\n" + words
+                told.turns[last].typed = told.turns[last].typed && message.typed
             } else {
-                told.turns.append(ConversationTurn(role: .user, text: words))
+                told.turns.append(ConversationTurn(role: .user, text: words, typed: message.typed))
             }
             guard let reply = message.reply, !reply.isEmpty else { continue }
             if message.sameBrain {
