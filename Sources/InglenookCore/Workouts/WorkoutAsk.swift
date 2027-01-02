@@ -119,7 +119,7 @@ public struct WorkoutAsk: Sendable, Equatable {
             "- \(one.id): \(one.name), \(one.pattern.rawValue), \(one.range.lowerBound) to \(one.range.upperBound) \(one.unit)\(one.load == nil ? "" : ", with a weight")"
         }.joined(separator: "\n")
         let ask = mayAsk ? """
-        If one more answer would make a better plan, ask one short question, with up to 4 short choices. Ask about what they have done before, what they like or dislike, or how their week goes. \
+        If one more answer would make a better plan, ask one question of under 200 letters, with up to 4 choices of under 70 letters each. Ask about what they have done before, what they like or dislike, or how their week goes. \
         Never ask for a weight, a height, an age, a sex, a condition, an injury, pain, medicine or anything else about their health or body, or for a name. Reply with one JSON object and nothing else:
         {"question": "...", "choices": ["...", "..."]}
         When you know enough, reply with the plan instead:
