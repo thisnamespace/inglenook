@@ -120,6 +120,10 @@ struct StorySafetyTests {
         draft.pages[3] = "Juno was home, but something was watching."
         #expect(try safety().check(draft) == .ending)
         #expect(try safety(bedtime: true).check(Made.draft) == .ending)
+        for end in ["Soon they were all snoring softly.", "Juno dozed off in the chair.", "Juno closed her eyes. All was quiet."] {
+            draft.pages[3] = end
+            #expect(try safety(bedtime: true).check(draft) == nil, "\(end)")
+        }
         draft.pages[3] = "Juno was home and fell fast asleep."
         #expect(try safety(bedtime: true).check(draft) == nil)
     }
@@ -300,10 +304,17 @@ struct StoryRequestTests {
         let vault = try Made.vault(), ask = try ask(), safety = vault.storySafety(for: ask.wish)
         let many = try StoryReply.story(Made.reply(pages: Array(repeating: Made.pages[3], count: 13)), for: ask)
         #expect(safety.check(many) == .unreadable)
-        for bad in ["{\"title\": \"A\"}", "{\"title\": \"A\", \"pages\": [1]}", "{\"title\": \"A\", \"pages\": [\"b\"], \"sell\": \"c\"}", "Once upon a time",
-                    try Made.reply() + Made.reply(), try Made.reply(title: "Friend B and the bus")] {
+        for bad in ["{\"title\": \"A\"}", "{\"title\": \"A\", \"pages\": [1]}", "Once upon a time", try Made.reply(title: "Friend B and the bus")] {
             #expect(throws: StoryRefusal.unreadable) { try StoryReply.story(bad, for: ask) }
         }
+        // Another field, or a second object, is never shown and loses nothing.
+        for untidy in [try Made.reply().replacingOccurrences(of: "{\"title\"", with: "{\"sell\": \"c\", \"title\""), "{\"note\": \"a\"} " + (try Made.reply()), try Made.reply() + Made.reply()] {
+            #expect(try StoryReply.story(untidy, for: ask) == Made.draft)
+        }
+        // A page too long for the age is turned into two, with every word still there.
+        let sentence = "Juno pushed the bus along the top of the windy hill.", long = Array(repeating: sentence, count: 15).joined(separator: " ")
+        let turned = try StoryReply.story(Made.reply(pages: [long] + Made.pages.dropFirst()), for: ask)
+        #expect(turned.pages.count == 5 && turned.pages.prefix(2).joined(separator: " ") == long && safety.check(turned) == nil)
         // Words round it are passed over, and what somebody who isn't in it remembers is left out.
         let untidy = try StoryReply.story("Here it is:\n" + Made.reply(remember: "[{\"who\": \"Friend C\", \"what\": \"a\"}]") + "\nSleep well!", for: ask)
         #expect(untidy.pages.count == Made.pages.count && untidy.toRemember.isEmpty)
@@ -366,6 +377,59 @@ struct StoryRequestTests {
         await #expect(throws: StoryRefusal.worry) {
             try await StoryWriter(ask, safety: safety) { _, _ in try Made.reply() }.story(way: "the man hurts me")
         }
+    }
+
+    @Test("A way an AI wrote a little long is shown, and can be picked")
+    func aLongWayIsNotThrownAway() async throws {
+        let vault = try Made.vault(), ask = try ask(), safety = vault.storySafety(for: ask.wish)
+        let sentence = "Friend A follows a trail of silver buttons down the windy hill to a little door, and behind it a sleepy band of mice is looking for its lost lullaby."
+        func ways(_ each: String) async throws -> ([String], sent: [(system: String, user: String)]) {
+            let list = String(decoding: try JSONEncoder().encode(Array(repeating: each, count: 3)), as: UTF8.self)
+            let script = Script(["{\"ways\": \(list)}", "{\"ok\": true}"])
+            return (try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.ways(), await script.sent)
+        }
+        let shown = sentence.replacingOccurrences(of: "Friend A", with: "Juno")
+        // Two sentences, as asked for: over the 260 letters that used to be the most.
+        let two = try await ways(sentence + " " + sentence)
+        #expect(two.0 == Array(repeating: shown + " " + shown, count: 3) && shown.count * 2 > 260)
+        #expect(two.sent[0].system.contains("at most \(StoryAsk.mostWayWords) words"))
+        // Far too long: the whole sentences that fit.
+        #expect(try await ways(Array(repeating: sentence, count: 5).joined(separator: " ")).0.allSatisfy { $0.count <= StoryAsk.mostWayLetters && $0.hasSuffix("lullaby.") })
+        // One that long can be made into a story.
+        let script = Script([try Made.reply(), "{\"ok\": true}"]), picked = two.0[0]
+        let long = picked + " " + String(repeating: "Then they hum. ", count: 8).trimmingCharacters(in: .whitespaces)
+        #expect(long.count > StoryWish.mostLetters && long.count <= StoryAsk.mostWayLetters)
+        #expect(try await StoryWriter(ask, safety: safety) { try await script.answer($0, $1) }.story(way: long) == Made.draft)
+    }
+
+    @Test func waysThatCantBeReadAreAskedForAgainInTheirOwnWords() async throws {
+        let vault = try Made.vault(), ask = try ask(), script = Script(["I can't do that.", "No."])
+        await #expect(throws: StoryRefusal.unreadable) {
+            try await StoryWriter(ask, safety: vault.storySafety(for: ask.wish)) { try await script.answer($0, $1) }.ways()
+        }
+        #expect(await script.sent.last?.user.hasSuffix(StoryAsk.waysForm) == true)
+    }
+
+    @Test func aFavouriteIsSaidToBeAllowed() throws {
+        let with = try ask { $0.visitors = ["Peppa Pig"] }, without = try ask()
+        for system in [with.waysSystem, with.storySystem] {
+            let rules = try #require(system.range(of: StoryAsk.rules)), exception = try #require(system.range(of: "The one exception to those rules"))
+            #expect(rules.upperBound <= exception.lowerBound && !system.contains("Peppa"))
+        }
+        #expect(!without.waysSystem.contains("exception") && !without.storySystem.contains("exception"))
+        // Half of a favourite's name is still them, and nobody else's.
+        let vault = try Made.vault(), safety = vault.storySafety(for: with.wish)
+        #expect(safety.refuses("Peppa waved to Juno") == nil && safety.refuses("Bluey waved to Juno") == .brands)
+        #expect(vault.storySafety(for: without.wish).refuses("Peppa waved to Juno") == .brands)
+    }
+
+    @Test func whatCantBeRememberedDoesntLoseTheStory() throws {
+        let vault = try Made.vault(), ask = try ask()
+        let one = "{\"who\": \"Friend A\", \"what\": \"Friend A pushed the bus\"}"
+        let long = "{\"who\": \"Friend A\", \"what\": \"\(String(repeating: "and on ", count: 40))\"}"
+        let draft = try StoryReply.story(Made.reply(remember: "[\(long), \(one), \(one), \(one)]"), for: ask)
+        #expect(draft.toRemember.map(\.words) == ["Juno pushed the bus", "Juno pushed the bus"])
+        #expect(vault.storySafety(for: ask.wish).check(draft) == nil)
     }
 
     @Test func onlyAnAIThatMayBeToldIsAsked() throws {

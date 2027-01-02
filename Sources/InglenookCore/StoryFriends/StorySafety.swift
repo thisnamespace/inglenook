@@ -138,7 +138,8 @@ public struct StorySafety: Sendable {
         }
         var unvisited = plain
         for visitor in visitors { unvisited = Self.without(visitor, in: unvisited) }
-        if StoryText.holds(unvisited, anyOf: Self.brands) { return .brands }
+        // "Peppa" is the same visitor as "Peppa Pig".
+        if StoryText.holds(unvisited, anyOf: Self.brands.filter { brand in !visitors.contains { StoryText.holds($0, brand) } }) { return .brands }
         if StoryText.holds(plain, anyOf: Self.secrets), !StoryText.holds(plain, anyOf: Self.surprises) { return .secret }
         if StoryText.holds(plain, anyOf: Self.neverToCopy) { return .dangerous }
         if StoryText.holds(plain, anyOf: Self.hiding), !StoryText.holds(plain, anyOf: ["hide and seek"]) { return .dangerous }
@@ -298,7 +299,8 @@ public struct StorySafety: Sendable {
                                         + ["crossed the road", "cross the road", "crossed the street", "walked to school", "went out", "went into the woods", "went into the forest"],
                                     ["alone", "all alone", "by himself", "by herself", "by themselves", "by itself", "on his own", "on her own", "on their own", "on its own"])
 
-    private static let sleeping = ["asleep", "sleep", "sleeping", "slept", "goodnight", "good night", "night night", "sweet dreams", "dream", "dreams", "dreamed", "dreaming", "dreamt"]
+    private static let sleeping = ["asleep", "sleep", "sleeping", "slept", "goodnight", "good night", "night night", "sweet dreams", "dream", "dreams", "dreamed", "dreaming", "dreamt",
+                                   "snoring", "snored", "dozing", "dozed off", "nodded off", "slumber"] + each(["closed", "shut"], ["his eyes", "her eyes", "their eyes", "its eyes"])
     private static let settled = ["safe", "safely", "home", "happy", "happily", "hug", "hugs", "hugged", "smile", "smiled", "smiles", "smiling", "cosy", "snug", "warm", "friends", "together", "all was well",
                                   "laughed", "giggled", "cheered", "proud", "celebrated", "all right", "peaceful", "better"]
     private static let unsettled = ["to be continued", "still lost", "nobody came", "no one came", "never came back", "gone forever", "gone for ever", "still crying", "cried and cried", "all alone",

@@ -26,7 +26,7 @@ public enum StoryAge: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// The most words on a page. A longer one throws the story away.
+    /// The most words on a page. A longer one is turned into two as it is read (`StoryReply.story`).
     public var mostWordsOnAPage: Int {
         switch self {
         case .twoToFour: 60
