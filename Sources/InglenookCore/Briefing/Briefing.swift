@@ -92,7 +92,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// words (`FamilyChatNotice`). A switch and nothing else. Nil while it is off.
     public var familyChat: Bool?
     /// What the morning message says besides the day, worded at this level, and how many changes wait for a yes, so the
-    /// background check can set the mornings again (`DailyMessage`, Pip's decision, 2 Jan 2027). Never an amount. Nil when
+    /// background check can set the mornings again (`DailyMessage`, agreed 2 Jan 2027). Never an amount. Nil when
     /// there is nothing.
     public var morning: LockScreenMorning?
 

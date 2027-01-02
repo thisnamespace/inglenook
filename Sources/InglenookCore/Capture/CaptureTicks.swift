@@ -1,7 +1,7 @@
 import Foundation
 
 // A letter asks for more than dates: a cake tin to send in, a form to sign, flour to buy. Plain code finds the ones with no
-// date too, and decides what starts ticked on Capture's one list, whose Add takes everything ticked at once (Pip's decision,
+// date too, and decides what starts ticked on Capture's one list, whose Add takes everything ticked at once (agreed
 // 2 Jan 2027, rule 4). Anything unclear starts unticked and says why. Nothing here adds anything.
 
 extension CaptureDraft {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Something the morning message says besides the day itself: a clash on a later day, a birthday with nothing planned, or
-/// a bill whose notice starts. Each was a notification of its own until Pip asked for one message (2 Jan 2027).
+/// a bill whose notice starts. Each was a notification of its own until one message was asked for (agreed 2 Jan 2027).
 /// Worded at the briefing level, as the notification was, so the background check can set the mornings again without the
 /// vault (rule 10).
 public struct MorningNote: Codable, Sendable, Equatable {
@@ -49,7 +49,7 @@ public struct LockScreenMorning: Codable, Sendable, Equatable {
     }
 }
 
-/// The one message each morning (Pip's decision, 2 Jan 2027): four lines at most, in this order, leaving out any with
+/// The one message each morning (agreed 2 Jan 2027): four lines at most, in this order, leaving out any with
 /// nothing to say. What can't wait, the day, what is due, and what needs a yes. Plain code, no AI. The widget and Siri
 /// keep the whole day (`BriefingBuilder`).
 public enum DailyMessage {

@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// Recently deleted (Pip's decision, 2 Jan 2027): events, conversations and everything else deleted in Inglenook, in one list,
+// Recently deleted (agreed 2 Jan 2027): events, conversations and everything else deleted in Inglenook, in one list,
 // to put back for 30 days. Opened from What Inglenook knows, Calendar, Past conversations and Settings.
 
 struct RecentlyDeletedView: View {

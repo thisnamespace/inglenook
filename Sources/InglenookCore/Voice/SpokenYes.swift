@@ -49,7 +49,7 @@ public enum SpokenYes {
     /// How long the question stands. After that a yes could be for anything, and only the tap is left.
     public static let goodFor: TimeInterval = 2 * 60
     /// Whether what the person asked for is done there and then, said back, with Undo, instead of being asked about first.
-    /// Written and not switched on: it waits for Pip's yes to its rule (put to them on 2 Jan 2027).
+    /// Written and not switched on: its rule isn't agreed yet.
     public static let doesAtOnce = false
     /// The most changes read out at once.
     public static let mostAtOnce = 5

@@ -54,7 +54,7 @@ import Testing
             == .word(.changeAsked, question: "I'll change Swimming, in Family: the start to Saturday 2 January at 10:00. Shall I?"))
     }
 
-    /// Written for when what is asked for is done straight away, and not switched on until Pip agrees its rule.
+    /// Written for when what is asked for is done straight away, and not switched on until its rule is agreed.
     @Test func whatIsDoneAtOnceIsSaidInFullAndADeleteIsAlwaysAskedAbout() throws {
         #expect(!SpokenYes.doesAtOnce)
         #expect(SpokenYes.mayBeDoneAtOnce(.addAsked) && SpokenYes.mayBeDoneAtOnce(.changeAsked) && SpokenYes.mayBeDoneAtOnce(.sendAsked))

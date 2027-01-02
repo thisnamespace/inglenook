@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// Deleting something of Inglenook's own (`Deletion`, Pip's decision, 2 Jan 2027). One tap, with Undo at the foot of the screen
+// Deleting something of Inglenook's own (`Deletion`, agreed 2 Jan 2027). One tap, with Undo at the foot of the screen
 // and 30 days in Recently deleted. It asks first only where `AppModel.asksFirst` says why: it is on someone else's phone too,
 // or it can't be put back.
 

@@ -1,7 +1,7 @@
 import Foundation
 import InglenookCore
 
-// Capture's Add all (Pip's decision, 2 Jan 2027, rule 4): one tap adds everything ticked on the list, each of which was on the
+// Capture's Add all (agreed 2 Jan 2027, rule 4): one tap adds everything ticked on the list, each of which was on the
 // screen with the line it came from, and one Undo takes them all back. Anything unclear starts unticked (`CaptureTicks`).
 extension AppModel {
     struct CaptureAdded {

@@ -1,7 +1,7 @@
 import Foundation
 import InglenookCore
 
-// Recently deleted, for everything but events and conversations (`DeletedThings`, Pip's decision, 2 Jan 2027). The person's
+// Recently deleted, for everything but events and conversations (`DeletedThings`, agreed 2 Jan 2027). The person's
 // own tap on Delete is enough where the thing can be put back and is on no one else's phone; `asksFirst` says when it isn't.
 extension AppModel {
     /// What to ask before this goes, or nil where the tap on Delete is enough: it goes from someone else's phone too, or some of it

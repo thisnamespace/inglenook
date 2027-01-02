@@ -1,6 +1,6 @@
 import Foundation
 
-// Recently deleted (Pip's decision, 2 Jan 2027). What the person deletes from Inglenook goes here for 30 days, so it can
+// Recently deleted (agreed 2 Jan 2027). What the person deletes from Inglenook goes here for 30 days, so it can
 // be put back: recipes, gift ideas, collections, books, firsts, stories, visitors, family aims, people and reminders.
 // Events have had a list of their own since 1 Jan (`DeletedEvents`), and past conversations theirs (`ConversationShelf`).
 // Like those, this is in the vault on this device only: no brain, no other device, no encrypted copy, no widget and no

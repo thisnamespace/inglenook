@@ -818,7 +818,7 @@ final class FlowTests: FlowTestCase {
         app.buttons["Undo today, Family walks"].firstMatch.tap()
         XCTAssertTrue(text(containing: "0 of 5").waitForExistence(timeout: 5), "Undo didn't take it back.")
         reach(app.buttons["Delete this aim"].firstMatch)
-        // One tap, and Undo puts it back (Pip's decision, 2 Jan 2027).
+        // One tap, and Undo puts it back (agreed 2 Jan 2027).
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "Deleting doesn't offer Undo.")
         XCTAssertTrue(findAbove(text(containing: "No family aims yet")), "It is still there.")
@@ -1589,7 +1589,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(form.waitForExistence(timeout: 5), "Change it first didn't open the form.")
         XCTAssertEqual(app.textFields["Title"].firstMatch.value as? String, title)
         form.buttons["Cancel"].tap()
-        // One tap adds what is ticked (Pip's decision, 2 Jan 2027).
+        // One tap adds what is ticked (agreed 2 Jan 2027).
         reach(app.buttons["capture-add-all"].firstMatch)
         XCTAssertTrue(text(containing: "Added 1 event").waitForExistence(timeout: 5), "Capture didn't say the event was added.")
         snap("Capture added it")

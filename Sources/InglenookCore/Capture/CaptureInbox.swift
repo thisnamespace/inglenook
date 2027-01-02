@@ -31,7 +31,7 @@ public enum CaptureInbox {
     /// The longest link kept. Links are never fetched; one goes in an event's notes.
     public static let maxLinkCharacters = 2_000
     /// How long an item may wait before it is deleted unread.
-    /// 3 days, as the quiet inbox (Pip's decision, 2 Jan 2027).
+    /// 3 days, as the quiet inbox (agreed 2 Jan 2027).
     public static let lifetime: TimeInterval = 3 * 24 * 60 * 60
     /// A file dated this far in the future came from a clock that was wrong, so it is not trusted to expire.
     static let clockSlack: TimeInterval = 60 * 60

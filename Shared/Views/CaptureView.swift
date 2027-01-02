@@ -22,7 +22,7 @@ enum CaptureItem: Transferable {
 /// A cloud brain reads it only after you tap Ask and see what goes. The text goes when the sheet
 /// closes; the drafts too, except across a lock, when they wait in the vault (`KeptCapture`, rule 6).
 /// Everything found is on one list, each with the line it came from and a tick, and one tap adds what is ticked, with one Undo
-/// (Pip's decision, 2 Jan 2027, rule 4). Anything unclear starts unticked, and one that would change an event already in the
+/// (agreed 2 Jan 2027, rule 4). Anything unclear starts unticked, and one that would change an event already in the
 /// calendar keeps a button of its own, which opens the form filled in. A line that looks like
 /// a one-time code is left out, with why, and Read it anyway (`SecurityCodes`).
 struct CaptureView: View {
@@ -782,5 +782,12 @@ struct CaptureDraftRow: View {
         let prefix = draft.kind == .reminder ? "Due " : ""
         if draft.isAllDay { return prefix + day }
         return prefix + day + ", " + draft.start.formatted(.dateTime.hour().minute())
+    }
+}
+
+extension CaptureDraftRow {
+    /// One off Capture's list, such as from an email: no tick, and buttons of its own.
+    init(draft: CaptureDraft, onOpen: @escaping (EditorSeed) -> Void, onReminder: @escaping () -> Void, onSkip: @escaping () -> Void) {
+        self.init(draft: draft, tick: nil, why: draft.weekdayDiffers ? .weekdayDiffers : nil, onTick: {}, onOpen: onOpen, onReminder: onReminder, onSkip: onSkip)
     }
 }
