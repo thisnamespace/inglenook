@@ -21,21 +21,6 @@ public enum MainPlace: String, Codable, CaseIterable, Sendable, Hashable {
     }
 }
 
-/// How Calendar is shown. It opens on the week.
-public enum CalendarShow: String, CaseIterable, Sendable, Hashable, Identifiable {
-    case day, week, everyone
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .day: "Day"
-        case .week: "Week"
-        case .everyone: "Everyone"
-        }
-    }
-}
-
 /// A named part of Everyday or Family. Each feature is in one of them and nowhere else.
 public enum PlaceGroup: String, CaseIterable, Sendable, Hashable, Identifiable {
     case foodAndLists, houseAndMoney, health, doTogether, makeAndKeep
@@ -223,8 +208,7 @@ extension SettingsPlace {
 
 /// Where a launch asks to start, by name. The tabs there were before still have a place each.
 public enum StartingPlace: Sendable, Hashable {
-    case home, conversation, you, settings, everyday, family
-    case calendar(CalendarShow)
+    case home, conversation, you, settings, calendar, everyday, family
     case feature(FeaturePlace)
 
     public init?(named name: String) {
@@ -234,17 +218,13 @@ public enum StartingPlace: Sendable, Hashable {
         case "ask", "talk", "conversation": self = .conversation
         case "you": self = .you
         case "settings": self = .settings
-        case "calendar": self = .calendar(.week)
-        // Today's own screen is Calendar's day, and the Board's day is everyone's.
-        case "today": self = .calendar(.day)
-        case "board": self = .calendar(.everyone)
+        // Calendar is one day at a time (2 Jan 2027). Today, the Board, and its own Day, Week and Everyone were there before.
+        case "calendar", "today", "board", "day", "week", "everyone": self = .calendar
         // Health was one place, and is a part of Everyday now.
         case "everyday", "health": self = .everyday
         case "family": self = .family
         default:
-            if let shows = CalendarShow(rawValue: name) {
-                self = .calendar(shows)
-            } else if let place = FeaturePlace.allCases.first(where: { $0.rawValue.lowercased() == name || $0.title.lowercased().filter { !$0.isWhitespace } == name }) {
+            if let place = FeaturePlace.allCases.first(where: { $0.rawValue.lowercased() == name || $0.title.lowercased().filter { !$0.isWhitespace } == name }) {
                 self = .feature(place)
             } else {
                 return nil

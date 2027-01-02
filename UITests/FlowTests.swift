@@ -267,62 +267,45 @@ final class FlowTests: FlowTestCase {
         snap("Gift bought")
     }
 
-    /// Calendar's three: it opens on the week, with a way to the week after, then everyone, then one day.
+    /// Calendar is one day, today first, with the names over it to choose whose events show: one person, several, or everyone.
     @MainActor
-    func testCalendarShowsADayAWeekAndEveryone() throws {
+    func testCalendarIsOneDayAndShowsWhoeverIsPicked() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
         openTab("Calendar")
-        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5), "Calendar doesn't open on the week.")
-        snap("The week")
-        // On a large iPad, seven columns the same width, and the day chosen in full under them.
-        let columns = app.buttons.matching(identifier: "week-column")
-        if columns.count > 0 {
-            XCTAssertEqual(columns.count, 7, "A day of the week has no card.")
-            let first = columns.element(boundBy: 0), last = columns.element(boundBy: 6)
-            XCTAssertEqual(first.frame.width, last.frame.width, accuracy: 1, "The days aren't the same width.")
-            last.tap()
-            XCTAssertTrue(last.isSelected, "A day tapped isn't the one chosen.")
-            XCTAssertTrue(app.descendants(matching: .any)["week-day-chosen"].firstMatch.exists, "The day chosen isn't shown under the week.")
-            snap("A day chosen in the week")
-        }
-        let control = app.segmentedControls.firstMatch, top = control.exists ? control.frame.minY : 0
-        app.buttons["Week after"].firstMatch.tap()
-        XCTAssertNotEqual(app.staticTexts["week-stepper-title"].firstMatch.label, "This week")
-        // One tap back to this week, then the week before, and on to the week after again.
-        let thisWeek = app.buttons["week-this"].firstMatch
-        XCTAssertTrue(thisWeek.waitForExistence(timeout: 5), "Another week has no way back to this week.")
-        thisWeek.tap()
-        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5), "This week didn't come back.")
-        app.buttons["Week before"].firstMatch.tap()
-        XCTAssertTrue(thisWeek.waitForExistence(timeout: 5), "The week before isn't on show.")
-        thisWeek.tap()
-        app.buttons["Week after"].firstMatch.tap()
-        // The day picked in one is the day in the other two, with one way back to today, and the control doesn't move.
-        let back = app.buttons["today.back"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "Another week has no way back to today.")
-        open("Today")
-        // The week after, Monday to Sunday, so today isn't in it.
-        let days = app.buttons.matching(NSPredicate(format: "identifier MATCHES 'day-[0-9]+'"))
-        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5), "Day has no week strip.")
-        XCTAssertTrue(back.exists, "Day forgot the week that was on show.")
-        if control.exists { XCTAssertEqual(control.frame.minY, top, accuracy: 1, "Day, Week and Everyone moves as Day opens.") }
-        back.tap()
-        open("Everyone")
-        XCTAssertTrue(app.staticTexts["On now"].waitForExistence(timeout: 5), "Everyone doesn't show the day.")
-        if control.exists { XCTAssertEqual(control.frame.minY, top, accuracy: 1, "Day, Week and Everyone moves as Everyone opens.") }
-        snap("Everyone")
-        // A row opens the event, and another day shows its own.
-        let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next: '")).firstMatch
-        reach(next)
-        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A person's next thing doesn't open.")
-        app.buttons["way-out"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Calendar doesn't open on a day.")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Calendar doesn't open on today.")
+        for gone in ["Day", "Week"] { XCTAssertFalse(app.segmentedControls.buttons[gone].exists, "Calendar still has \(gone).") }
+        let everyone = app.buttons["whose-everyone"].firstMatch
+        XCTAssertTrue(everyone.waitForExistence(timeout: 5) && everyone.isSelected, "Calendar doesn't open on everyone.")
+        let dentist = eventRow("Dentist"), swimming = eventRow("Swimming lesson"), bins = eventRow("Recycling goes out")
+        for row in [bins, swimming, dentist] { XCTAssertTrue(find(row), "Everyone is missing \(row).") }
+        snap("Calendar, everyone")
+
+        // One person: theirs alone, and not what is for the whole family.
+        pickWhose("Percy")
+        XCTAssertTrue(dentist.waitForNonExistence(timeout: 5), "Percy's day has Sam's dentist on it.")
+        XCTAssertFalse(bins.exists, "Percy's day has the whole family's on it.")
+        XCTAssertTrue(swimming.exists || findAbove(swimming), "Percy's day has lost his swimming.")
+        XCTAssertFalse(everyone.isSelected, "Everyone is still picked.")
+        snap("Calendar, Percy")
+
+        // A second beside them, and the same choice on another day.
+        pickWhose("Sam")
+        XCTAssertTrue(find(dentist), "Sam's dentist isn't there beside Percy's day.")
+        XCTAssertTrue(app.buttons["whose-person-Percy"].firstMatch.isSelected, "Picking Sam took Percy off.")
+        snap("Calendar, Percy and Sam")
         showDay(1)
-        XCTAssertTrue(app.staticTexts["On now"].waitForNonExistence(timeout: 5), "Everyone is still on today.")
-        snap("Everyone, tomorrow")
-        back.tap()
-        open("Today")
-        snap("One day")
-        // What it has besides, in its menu. Hear the day is only here, on Day.
+        XCTAssertTrue(find(eventRow("Robin's party")), "Percy's party isn't on tomorrow.")
+        XCTAssertFalse(eventRow("Park run").exists, "Tomorrow has Ella's run on it.")
+        pickWhose("Percy")
+        XCTAssertTrue(text(containing: "Nothing on tomorrow for Sam").waitForExistence(timeout: 5), "It doesn't say that Sam has nothing on.")
+        snap("Calendar, nothing on for Sam")
+
+        // Everyone brings them all back.
+        pickWhose("everyone")
+        XCTAssertTrue(find(eventRow("Park run")), "Everyone didn't bring the rest back.")
+        app.buttons["today.back"].firstMatch.tap()
+        // What it has besides, in its menu.
         app.buttons["calendar-menu"].firstMatch.tap()
         for entry in ["Find a time", "Share the day", "Go to date", "Hear the day", "Week names"] {
             XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 5), "Calendar's menu has no \(entry).")
@@ -1352,10 +1335,10 @@ final class FlowTests: FlowTestCase {
                       "Grouped by person, lists that are no one's are not under Everyone.")
     }
 
-    /// Two events at once for the same person show as a clash in Calendar's day and for everyone. The person
+    /// Two events at once for the same person show as a clash in Calendar, for everyone and on that person's own day. The person
     /// comes from the name given to their calendar in Settings, People and invites.
     @MainActor
-    func testAClashShowsOnTheDayAndForEveryone() throws {
+    func testAClashShowsOnTheDay() throws {
         try launch()
         turnOn("Calendars")
         addProfile("Robin")
@@ -1377,7 +1360,7 @@ final class FlowTests: FlowTestCase {
         // says whose it is and what it clashes with, in words.
         let row = eventRow(first)
         XCTAssertTrue(find(row) || findAbove(row), "\(first) is not in Calendar.")
-        // Everyone's row says "In 34 minutes" between the two when the event is within the hour.
+        // The row says "In 34 minutes" between the two when the event is within the hour.
         // Another test's event at the same hour may be named in the clash too.
         XCTAssertTrue(row.label.contains(", Robin, ") && row.label.contains("Clashes with ") && row.label.contains(second),
                       "The row doesn't name Robin and the clash: \(row.label)")
@@ -1389,14 +1372,11 @@ final class FlowTests: FlowTestCase {
         // audit fails it now and then once leftover events make it several lines long.
         try auditElements(labelled: [first, second], on: "the day's event rows", contrastMeasuredOn: ["Clashes with "])
 
-        // For everyone it is on the events' lines in the day's list, and not in a card as well.
-        open("Everyone")
-        // As on the day, another test's event at the same hour may be named in the clash too.
-        let boardClash = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS 'Clashes with ' AND label CONTAINS %@", first, second)).firstMatch
-        XCTAssertTrue(find(boardClash), "Everyone doesn't say the clash beside the event.")
-        XCTAssertFalse(text(containing: "Robin: ").exists, "Everyone says the clash again in a card.")
-        snap("Clash, for everyone")
-        try auditElements(labelled: [first, second, "Robin"], on: "Everyone")
+        // Picking Robin keeps them both, clash and all.
+        pickWhose("Robin")
+        XCTAssertTrue((find(row) || findAbove(row)) && row.label.contains("Clashes with "), "Robin's own day doesn't say the clash.")
+        snap("Clash, on Robin's day")
+        pickWhose("everyone")
 
         deleteEvent(first)
         let left = eventRow(second)
@@ -1873,7 +1853,7 @@ final class FlowTests: FlowTestCase {
     }
 
     /// Home's card: a walk in Apple Health, invented in test mode, is offered and counts only with a yes. Then
-    /// Calendar's one line, for everyone, has the family's total.
+    /// Calendar's one line, on today, has the family's total.
     @MainActor
     func testAWalkIsOfferedOnHomeAndCalendarHasTheTotal() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedAims"])
@@ -1885,9 +1865,9 @@ final class FlowTests: FlowTestCase {
         yes.tap()
         XCTAssertTrue(button(startingWith: "Family walks, 4 of 5").waitForExistence(timeout: 5), "A yes didn't count it.")
         XCTAssertTrue(yes.waitForNonExistence(timeout: 5), "It is offered again.")
-        open("Everyone")
-        XCTAssertTrue(find(text(containing: "Family walks: 4 of 5")), "Everyone has no line for it.")
-        snap("Everyone, with the family's total")
+        open("Today")
+        XCTAssertTrue(find(text(containing: "Family walks: 4 of 5")), "Calendar has no line for it.")
+        snap("Calendar, with the family's total")
     }
 
     // MARK: One control for talking, and conversations of their own (30 Dec 2026)

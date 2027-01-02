@@ -1,6 +1,6 @@
 import Foundation
 
-/// The week in Calendar's Day strip and for everyone: Monday to Sunday (agreed 1 Jan 2027: a week always
+/// The week in the strip over Calendar's day: Monday to Sunday (agreed 1 Jan 2027: a week always
 /// starts on Monday). The weeks before and after are reached a week at a time, or with Go to date. Plain code, so it works with no brain (rule 12). Nothing here is kept: the
 /// events are read live for the week on show (rule 6).
 public enum WeekStrip {
@@ -64,7 +64,7 @@ public enum WeekStrip {
         return calendar.date(byAdding: .day, value: 1, to: start) ?? start
     }
 
-    /// What Calendar keeps of a day picked in Day, Week or Everyone, which share it: its start, or nil for today, so that
+    /// What Calendar keeps of a day picked: its start, or nil for today, so that
     /// today still follows the date over midnight.
     public static func kept(_ day: Date, now: Date, calendar: Calendar) -> Date? {
         calendar.isDate(day, inSameDayAs: now) ? nil : calendar.startOfDay(for: day)

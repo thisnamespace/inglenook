@@ -268,17 +268,17 @@ extension FlowTests {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The event is still there after Delete.")
     }
 
-    /// Any day at all is reached from Calendar, whichever way it is shown, and opens on Day.
+    /// Any day at all is reached from Calendar, and its Today comes back from another.
     @MainActor
-    func testCalendarGoesToADateFromAnyView() throws {
+    func testCalendarGoesToADate() throws {
         try launch(arguments: Self.home)
-        for shows in ["Week", "Everyone"] {
-            open(shows)
-            app.buttons["calendar-menu"].firstMatch.tap()
-            app.buttons["Go to date"].firstMatch.tap()
-            XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
-            app.buttons["goToDate.today"].firstMatch.tap()
-            XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Its Today didn't show today.")
-        }
+        open("Today")
+        showDay(1)
+        app.buttons["calendar-menu"].firstMatch.tap()
+        app.buttons["Go to date"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
+        app.buttons["goToDate.today"].firstMatch.tap()
+        let today = app.buttons["day-0"].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 5) && today.isSelected, "Its Today didn't show today.")
     }
 }

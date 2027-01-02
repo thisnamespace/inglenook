@@ -197,7 +197,7 @@ struct PersonAvatar: View {
 /// anything to know under it. The Board shows it in its wall-sized type, Today in the list's, and the
 /// Board as a screen of its own in type to read from across a room.
 struct DayEventLine: View {
-    enum Scale { case board, list, room }
+    enum Scale { case list, room }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -224,7 +224,6 @@ struct DayEventLine: View {
     var people: [String]?
 
     @ScaledMetric(relativeTo: .title) private var roomTimeWidth: CGFloat = 108
-    @ScaledMetric(relativeTo: .title3) private var boardTimeWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .body) private var listTimeWidth: CGFloat = 60
 
     /// Whose it is only says something once the family has people, as on every other row.
@@ -258,7 +257,6 @@ struct DayEventLine: View {
     private var titleFont: Font {
         switch scale {
         case .room: .title
-        case .board: .title3
         case .list: .body
         }
     }
@@ -266,14 +264,12 @@ struct DayEventLine: View {
     private var lineFont: Font {
         switch scale {
         case .room: .title3
-        case .board: .body
         case .list: .subheadline
         }
     }
     private var timeWidth: CGFloat {
         switch scale {
         case .room: roomTimeWidth
-        case .board: boardTimeWidth
         case .list: listTimeWidth
         }
     }
@@ -281,7 +277,6 @@ struct DayEventLine: View {
     private var discLift: CGFloat {
         switch scale {
         case .room: 9
-        case .board: 6
         case .list: 5
         }
     }
@@ -379,13 +374,11 @@ struct DayEventDisc: View {
     /// Everyone, in the order that gives each their colour. Nil for the vault's own.
     var people: [String]?
     @ScaledMetric(relativeTo: .title) private var roomSize: CGFloat = 42
-    @ScaledMetric(relativeTo: .title3) private var boardSize: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var listSize: CGFloat = 26
 
     private var size: CGFloat {
         switch scale {
         case .room: roomSize
-        case .board: boardSize
         case .list: listSize
         }
     }

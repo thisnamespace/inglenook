@@ -43,17 +43,6 @@ extension AppModel {
         return trade
     }
 
-    /// "17, 3 more for Cinema trip", "12", or nil when this person doesn't collect stars. What is
-    /// left comes first, as on the child's own screen.
-    func starLine(for person: String?) -> String? {
-        guard let person, vault.stars.collects(person) else { return nil }
-        let book = vault.stars
-        if let left = book.left(for: person) {
-            return "\(book.total(for: person)), \(left)"
-        }
-        return "\(book.total(for: person))"
-    }
-
     /// The chores of people who collect stars, for setting what each is worth.
     var starChores: [FamilyReminder] {
         reminders.filter { $0.isChore && vault.stars.collects($0.person) }

@@ -143,12 +143,6 @@ struct OpenTabAction {
     @MainActor func callAsFunction(_ place: FeaturePlace) {
         window?.open(.place(place))
     }
-
-    /// Calendar, on the day, the week or everyone.
-    @MainActor func callAsFunction(_ shows: CalendarShow) {
-        window?.calendarShows = shows
-        window?.show(.calendar)
-    }
 }
 
 /// Opens You over the window. It holds the window for the reason `OpenTabAction` does.
@@ -180,8 +174,6 @@ final class WindowTab {
     }
     /// Counts each tap on Home's tab while Home is in front, which goes back to the day.
     private(set) var homeTaps = 0
-    /// Calendar's day, week or everyone, as last chosen in this window.
-    var calendarShows = CalendarShow.week
     /// What Everyday and Family were last asked to open from outside. The visit goes up each time, which starts that
     /// tab's pages again from there.
     private(set) var stops: [AppTab: PlaceStop] = [:]
@@ -194,7 +186,6 @@ final class WindowTab {
     init(_ selected: AppTab, start: StartingPlace? = nil) {
         self.selected = selected
         switch start {
-        case .calendar(let shows): calendarShows = shows
         case .feature(let place): stops[AppTab(place.tab)] = .place(place)
         case .you: showsYou = true
         default: break
@@ -465,7 +456,7 @@ private struct WindowTabs: View {
             // shows while locked (rule 10).
             .badge(model.pending.count)
             Tab(AppTab.calendar.title, systemImage: "calendar", value: AppTab.calendar) {
-                page(CalendarTabView(shows: Bindable(window).calendarShows).asksFromHere(), on: .calendar)
+                page(CalendarTabView().asksFromHere(), on: .calendar)
             }
             Tab(AppTab.everyday.title, systemImage: "square.grid.2x2", value: AppTab.everyday) {
                 page(PlacesTabView(tab: .everyday, stop: window.stops[.everyday]).id(window.visits[.everyday, default: 0]).asksFromHere(), on: .everyday)

@@ -29,7 +29,7 @@ struct WeekStripTests {
     @Test func aChosenDayHoldsAndNothingChosenIsToday() {
         let saturday = date("2026-12-12T15:00:00Z")
         #expect(WeekStrip.selected(saturday, now: now, calendar: utc) == date("2026-12-12T00:00:00Z"))
-        // Day, Week and Everyone keep the one day between them, and today as none.
+        // Calendar keeps the day picked, and today as none.
         #expect(WeekStrip.kept(saturday, now: now, calendar: utc) == date("2026-12-12T00:00:00Z"))
         #expect(WeekStrip.kept(now, now: now, calendar: utc) == nil)
         #expect(WeekStrip.selected(nil, now: now, calendar: utc) == date("2026-12-10T00:00:00Z"))

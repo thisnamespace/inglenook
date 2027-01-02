@@ -79,7 +79,7 @@ struct AimsView: View {
     @ViewBuilder private var choices: some View {
         let aims = model.vault.aims
         Section {
-            Toggle("Show in Calendar, Everyone", isOn: Binding(get: { aims.onBoard }, set: { on in model.changeAims { $0.onBoard = on } }))
+            Toggle("Show in Calendar", isOn: Binding(get: { aims.onBoard }, set: { on in model.changeAims { $0.onBoard = on } }))
         } footer: {
             FooterText("What you're doing, and the family's total.")
         }
@@ -553,18 +553,20 @@ struct HomeAimsCard: View {
     }
 }
 
-/// The Board's one small line: "Family walks: 3 of 5." Nothing unless it was switched on, and never a name.
-struct AimsLine: View {
+/// Calendar's one small line, on today: "Family walks: 3 of 5." Nothing unless it was switched on, and never a name.
+struct AimsSection: View {
     @Environment(AppModel.self) private var model
     let now: Date
 
     var body: some View {
         if model.vault.aims.onBoard, let line = AimWords.board(model.aimsShowing(now: now)) {
-            Label { Text(line) } icon: { Image(systemName: "figure.2.and.child.holdinghands").foregroundStyle(Brand.tileInk) }
-                .font(.title3)
-                .foregroundStyle(Color.primary)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("board.aims")
+            Section {
+                Label { Text(line) } icon: { Image(systemName: "figure.2.and.child.holdinghands").foregroundStyle(Brand.tileInk) }
+                    .foregroundStyle(Color.primary)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("calendar-aims")
+            }
+            .lookRows()
         }
     }
 }
@@ -581,7 +583,7 @@ struct AimsKnownSection: View {
                 ForEach(book.aims) { aim in
                     NavigationLink { AimView(aimID: aim.id) } label: { ValueRow(aim.title, value: AimWords.total(aim)) }
                 }
-                if book.onBoard { Text("Shows on this device's Board") }
+                if book.onBoard { Text("Shows in this device's Calendar") }
                 if book.offersWorkouts { Text("Offers to count your workouts") }
                 if book.passedCount > 0 { ValueRow("Workouts you said not to count, this week", value: "\(book.passedCount)") }
                 NavigationLink("Change") { AimsView() }

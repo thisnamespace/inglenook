@@ -86,7 +86,7 @@ extension AppModel {
                        isPrivateChat: privateChat != nil, waiting: pending.count)
     }
 
-    /// Calendar's Everyone is on screen with Keep screen on, for whoever is in the room.
+    /// The Board is up as a screen of its own, for whoever is in the room.
     private var isUpForTheRoom: Bool {
         #if os(iOS)
         ScreenAwake.isForTheRoom

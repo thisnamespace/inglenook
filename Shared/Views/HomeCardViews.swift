@@ -203,7 +203,7 @@ private struct HomeToDoCard: View {
     }
 }
 
-/// One to-do on a card, on Home and for each person in Calendar, Everyone: its circle ticks it off and its words open it.
+/// One to-do on a card, on Home: its circle ticks it off and its words open it.
 struct HomeToDoRow: View {
     @Environment(AppModel.self) private var model
     let reminder: FamilyReminder

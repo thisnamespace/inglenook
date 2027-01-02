@@ -6,8 +6,11 @@ import SwiftUI
 struct CalendarDayView: View {
     @Environment(AppModel.self) private var model
     /// The day picked in the week strip or with Go to date. Nil for today, so the day follows the date over
-    /// midnight. Calendar holds it for Week and Everyone too, in memory only: after a lock it is today.
+    /// midnight. Calendar holds it in memory only: after a lock it is today.
     @Binding var chosenDay: Date?
+    /// Whose events and to-dos show, of the names over the day.
+    let whose: WhoseEvents
+    let choices: [WhoseEvents.Choice]
     /// Calendar's own sheet, for any day at all.
     let goToDate: () -> Void
     /// The week of meals, and Bills and renewals, opened from the line at the top.
@@ -44,12 +47,16 @@ struct CalendarDayView: View {
     /// The day on show is one Inglenook holds already: today or one of the six after it.
     private var showsHeldDay: Bool { WeekStrip.isHeld(selectedDay, now: now, calendar: .current) }
     /// The events of the week on show. Of this week, the days gone are read here, and the rest are held already.
-    private var shownEvents: [FamilyEvent] {
+    private var allEvents: [FamilyEvent] {
         guard showsThisWeek else { return weekEvents }
         let held = Set(model.events.map(\.id))
         return weekEvents.filter { !held.contains($0.id) } + model.events
     }
-    private var shownClashes: [Clash] { showsThisWeek && showsHeldDay ? model.clashes : ClashDetector.clashes(in: shownEvents) }
+    /// Of those, the ones for whoever is picked.
+    private var shownEvents: [FamilyEvent] { allEvents.filter(whose.shows) }
+    /// Worked out from everyone's, so a row says the same clash whoever is picked.
+    private var shownClashes: [Clash] { showsThisWeek && showsHeldDay ? model.clashes : ClashDetector.clashes(in: allEvents) }
+    private var shownReminders: [FamilyReminder] { model.reminders.filter(whose.shows) }
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -100,7 +107,7 @@ struct CalendarDayView: View {
                 if calendarOn {
                     Section {
                         VStack(spacing: 4) {
-                            // As Week's heading, with its arrows, for a keyboard, a pointer and VoiceOver.
+                            // The day, with arrows a week back and on, for a keyboard, a pointer and VoiceOver.
                             WeekStepper(title: selectedDay.asHeading(now: now), offset: Binding(get: { 0 }, set: { move(weeks: $0) }))
                             // "Week A", on today and on the first day of each week.
                             if let week = weekName(selectedDay) {
@@ -110,6 +117,7 @@ struct CalendarDayView: View {
                                           count: { WeekStrip.events(shownEvents, on: $0, calendar: .current).count },
                                           onSelect: { show($0) },
                                           onMove: { move(weeks: $0) })
+                            WeatherLine(day: selectedDay).font(.subheadline).padding(.horizontal, 16)
                         }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -131,6 +139,12 @@ struct CalendarDayView: View {
                 }
 
                 deletedSection
+
+                // Where the forecast under the week comes from, last, as on Home.
+                if calendarOn, model.weather(on: selectedDay) != nil {
+                    Section { AppleWeatherLink().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                        .lookRows()
+                }
             }
             #if os(iOS)
             // The week and the day sit close, as one block, with the space of a list's own sections.
@@ -213,7 +227,7 @@ struct CalendarDayView: View {
     @ViewBuilder private var summarySection: some View {
         let parts = TodaySummary.parts(day: selectedDay, now: now,
                                        events: calendarOn ? shownEvents : [], clashes: calendarOn ? shownClashes : [],
-                                       reminders: model.reminders,
+                                       reminders: shownReminders,
                                        needs: calendarOn ? EventNeeds.needs(on: selectedDay, events: shownEvents, facts: model.vault.memory,
                                                                             people: model.vault.people, calendar: .current) : [],
                                        dinner: model.meals.plan.meal(on: MealDay.stamp(selectedDay, calendar: .current), at: .dinner)?
@@ -251,7 +265,7 @@ struct CalendarDayView: View {
             model.toDoShowsOverdue = true
             openTab(.toDo)
         case .due:
-            scrollTarget = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current).first?.id
+            scrollTarget = WeekStrip.reminders(shownReminders, on: selectedDay, calendar: .current).first?.id
         case .meals:
             showingMeals = true
         case .bills:
@@ -279,7 +293,7 @@ struct CalendarDayView: View {
         // A clash is said once (item v of the 24 Dec review): on the rows of its own events,
         // above. Only one on another day, whose rows are not on show, is listed here.
         let elsewhere = WeekStrip.clashesElsewhere(
-            model.clashes, shown: WeekStrip.events(model.events, on: selectedDay, calendar: .current))
+            model.clashes, shown: WeekStrip.events(model.events, on: selectedDay, calendar: .current)).filter(whose.shows)
         if calendarOn, !elsewhere.isEmpty {
             Section {
                 ForEach(elsewhere) { clash in
@@ -319,6 +333,8 @@ struct CalendarDayView: View {
 
         MealsTodaySection(day: selectedDay)
 
+        AimsSection(now: now)
+
         if !calendarOn, model.vault.whyOff(.calendar) == .chosen {
             // Off by choice: one line, which opens Calendars in Settings (`SwitchOnInPlace.swift`).
             Section {
@@ -332,7 +348,7 @@ struct CalendarDayView: View {
     @ViewBuilder private var otherDaySections: some View {
         daySection(selectedDay).readingColumn(.first)
 
-        let due = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current)
+        let due = WeekStrip.reminders(shownReminders, on: selectedDay, calendar: .current)
         if !due.isEmpty {
             Section {
                 ForEach(due) { reminder in
@@ -375,12 +391,20 @@ struct CalendarDayView: View {
                 // Not read is not free: say so, and never "Nothing on today".
                 SystemRefusedRows(id: .calendar, chooseAgain: false)
             } else if list.isEmpty {
-                Text(nothingOn(day, relative)).foregroundStyle(Brand.inkMuted)
+                Text(nothingOn(day, relative) + (whose.words(in: choices).map { " for \($0)" } ?? "")).foregroundStyle(Brand.inkMuted)
+                // Empty because nothing can be theirs yet: say so, with the way to put it right.
+                let without = whose.withoutCalendar(in: choices, calendars: model.vault.people)
+                if !without.isEmpty {
+                    NavigationLink { CalendarsAndListsView() } label: {
+                        Text("\(EventRowStyle.list(without)) \(without.count == 1 ? "has" : "have") no calendar yet. Choose whose each one is")
+                    }
+                    .accessibilityIdentifier("whose-no-calendar")
+                }
             }
             let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
             ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
                 if index == nowAt { NowLine(now: now) }
-                // The Board's line, in the list's type. A tap opens it to read, with Directions there.
+                // The same line as the Board as a screen has, in the list's type. A tap opens it to read, with Directions there.
                 Button { viewing = event } label: {
                     DayEventLine(event: event, now: now, clashes: shownClashes, showsEnd: true, showsPlace: true,
                                  countdown: DayTimeline.countdown(event, now: now, calendar: .current), day: day)
@@ -409,10 +433,10 @@ struct CalendarDayView: View {
         }
     }
 
-    /// Overdue and due today, for everyone.
+    /// Overdue and due today, for whoever is picked.
     private var toDoNow: [FamilyReminder] {
         let board = model.toDoBoard()
-        return board.items(.overdue) + board.items(.today)
+        return (board.items(.overdue) + board.items(.today)).filter(whose.shows)
     }
 
     /// The week's name, "Week A", on today and on the first day of each new week. Nil otherwise.

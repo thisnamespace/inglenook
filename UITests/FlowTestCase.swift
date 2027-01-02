@@ -102,9 +102,9 @@ class FlowTestCase: XCTestCase {
         let topBar = navigationBar.exists ? navigationBar.frame : .null
         // Contrast is judged only on what is wholly between the bars, clear of both.
         let window = app.windows.firstMatch.frame
-        // Calendar's Day, Week and Everyone stands on its own ground under the bar, with 8 points below it, and what
+        // The names over Calendar's day stand on their own ground under the bar, with 8 points below it, and what
         // has scrolled under that can't be seen. One behind a sheet covers nothing in the sheet.
-        let picker = app.descendants(matching: .any)["calendar-show"].firstMatch
+        let picker = app.descendants(matching: .any)["calendar-whose"].firstMatch
         let pickerFoot = picker.exists && picker.isHittable ? picker.frame.maxY + 8 : window.minY
         let top = max(topBar.isNull ? window.minY : topBar.maxY, pickerFoot)
         let bottom = tabGlass.isNull ? window.maxY : tabGlass.minY
@@ -162,12 +162,11 @@ class FlowTestCase: XCTestCase {
     }
 
     /// Goes to a place by name, the way a person does: one of the five tabs, a feature, You, the conversation
-    /// ("Ask"), or one of Calendar's three: the day ("Today"), the week ("Week") and everyone ("Everyone").
+    /// ("Ask"), or Calendar's day ("Today").
     @MainActor
     func open(_ place: String, file: StaticString = #filePath, line: UInt = #line) {
         switch place {
-        case "Today": openCalendar("Day", file: file, line: line)
-        case "Week", "Everyone": openCalendar(place, file: file, line: line)
+        case "Today": openCalendar(file: file, line: line)
         case "Ask": openConversation(file: file, line: line)
         case "You": openYou(file: file, line: line)
         default:
@@ -177,25 +176,26 @@ class FlowTestCase: XCTestCase {
         }
     }
 
-    /// Calendar, on Day, Week or Everyone. At the largest text sizes the three are a menu.
+    /// Calendar, on its day.
     @MainActor
-    func openCalendar(_ shows: String, file: StaticString = #filePath, line: UInt = #line) {
+    func openCalendar(file: StaticString = #filePath, line: UInt = #line) {
         openTab("Calendar", file: file, line: line)
         // Week names, from Calendar's menu, opens over it.
         if app.navigationBars["Week names"].exists { goBack() }
-        let segment = app.segmentedControls.buttons[shows].firstMatch
-        if segment.waitForExistence(timeout: 5) {
-            if !segment.isSelected {
-                segment.tap()
-                Thread.sleep(forTimeInterval: 0.5)
-            }
-            XCTAssertTrue(segment.isSelected, "Calendar doesn't show \(shows).", file: file, line: line)
-            return
+    }
+
+    /// Taps one of the names over Calendar's day: "everyone", "family", or a person's.
+    @MainActor
+    func pickWhose(_ who: String, file: StaticString = #filePath, line: UInt = #line) {
+        let id = ["everyone", "family"].contains(who) ? "whose-\(who)" : "whose-person-\(who)"
+        let name = app.buttons[id].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "Calendar has no \(who) to pick.", file: file, line: line)
+        // With a long family the last ones are off the side.
+        let names = app.descendants(matching: .any)["calendar-whose"].firstMatch, window = app.windows.firstMatch.frame
+        for _ in 0..<4 where !name.isHittable {
+            if name.frame.midX > window.midX { names.swipeLeft() } else { names.swipeRight() }
         }
-        let menu = app.buttons["calendar-show"].firstMatch
-        XCTAssertTrue(menu.exists, "Calendar has no Day, Week and Everyone.", file: file, line: line)
-        menu.tap()
-        app.buttons[shows].firstMatch.tap()
+        name.tap()
     }
 
     /// The conversation on Home. On an iPhone the bar opens it; on an iPad it is beside the day already.

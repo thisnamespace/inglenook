@@ -1,8 +1,8 @@
 import InglenookCore
 import SwiftUI
 
-// Calendar (Michael, 30 Dec 2026): Day, Week and Everyone, in place of Today's own screen, the Board and This week
-// on Home. It opens on the week. Finding a time, sharing the day and Calendar's own settings are in its menu, and
+// Calendar (Pip, 2 Jan 2027): one day at a time, with the names over it to choose whose events show, in place of Day,
+// Week and Everyone. Any other day is on the week over it. Finding a time, sharing the day and Calendar's own settings are in its menu, and
 // plus adds an event on the day on show.
 
 /// A sheet over Calendar.
@@ -21,86 +21,77 @@ private enum CalendarSheet: Identifiable {
 
 struct CalendarTabView: View {
     @Environment(AppModel.self) private var model
-    @Binding var shows: CalendarShow
-    /// The day on show, which Day, Week and Everyone share. Nil for today. In memory only.
+    /// The day on show. Nil for today. In memory only.
     @State private var day: Date?
+    /// Whose events show. In memory only, so after a lock it is everyone's again.
+    @State private var whose = WhoseEvents()
     @State private var sheet: CalendarSheet?
     @State private var namingWeeks = false
-    /// Held while Everyone is on screen, for an iPad left open in the kitchen.
-    @State private var keepsAwake = false
 
     private var calendarOn: Bool { model.vault.policy.allows(.read, on: .calendar) }
 
     var body: some View {
         NavigationStack {
-            Group {
-                switch shows {
-                case .day: CalendarDayView(chosenDay: $day, goToDate: { sheet = .goToDate })
-                case .week: CalendarWeekView(day: $day)
-                case .everyone: EveryoneView(chosenDay: $day)
+            let choices = calendarOn ? WhoseEvents.choices(people: model.vault.everyone) : []
+            CalendarDayView(chosenDay: $day, whose: whose.among(choices), choices: choices, goToDate: { sheet = .goToDate })
+                .navigationTitle(MainPlace.calendar.title)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    // Nobody to choose between until the family has people.
+                    if !choices.isEmpty { WhoseEventsBar(choices: choices, whose: $whose) }
                 }
-            }
-            // One title on all three, and each says its day or week on its own page, so the control under the bar stays put.
-            .navigationTitle(MainPlace.calendar.title)
-            .safeAreaInset(edge: .top, spacing: 0) { CalendarShowPicker(shows: $shows) }
-            // Whichever way it is shown, for an event added, changed or deleted here.
-            .saysWhatHappened()
-            // The same ground as the lists on the other tabs, with the cards raised on it.
-            .background(Surface.page)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            // Held while Everyone is on screen, and held again on coming back from another tab.
-            .onChange(of: keepsAwake) { _, on in ScreenAwake.board(keepOn: on, onScreen: shows == .everyone) }
-            .onChange(of: shows) { _, now in ScreenAwake.board(keepOn: keepsAwake, onScreen: now == .everyone) }
-            .onAppear { ScreenAwake.board(keepOn: keepsAwake, onScreen: shows == .everyone) }
-            .onDisappear { ScreenAwake.board(keepOn: keepsAwake, onScreen: false) }
-            #endif
-            .solidHeader()
-            .settingsWithinReach()
-            .yourFaceInBar()
-            .toolbar {
-                // The way back from another day, in words, only while one is on show.
-                if calendarOn, let day, !Calendar.current.isDateInToday(day) {
-                    ToolbarItem(placement: .navigation) {
-                        Button("Today") { self.day = nil }
-                            .accessibilityIdentifier("today.back")
-                            .accessibilityHint("Goes back to today")
-                    }
-                }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    menu
-                    if calendarOn {
-                        Button {
-                            // On the day on show, so an event for Saturday starts on Saturday.
-                            sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: day ?? Date())))
-                        } label: {
-                            Label("Add event", systemImage: "plus")
+                // For an event added, changed or deleted here.
+                .saysWhatHappened()
+                // The same ground as the lists on the other tabs, with the cards raised on it.
+                .background(Surface.page)
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .solidHeader()
+                .settingsWithinReach()
+                .yourFaceInBar()
+                .toolbar {
+                    // The way back from another day, in words, only while one is on show.
+                    if calendarOn, let day, !Calendar.current.isDateInToday(day) {
+                        ToolbarItem(placement: .navigation) {
+                            Button("Today") { self.day = nil }
+                                .accessibilityIdentifier("today.back")
+                                .accessibilityHint("Goes back to today")
                         }
-                        .keyboardShortcut("n")
                     }
-                }
-            }
-            .navigationDestination(isPresented: $namingWeeks) { WeekNamesView() }
-            .sheet(item: $sheet) { sheet in
-                Group {
-                    switch sheet {
-                    case .newEvent(let seed):
-                        // The day moves to the one the event is on, so it is there to see.
-                        EventEditorView(seed: seed, onSaved: { show($0) })
-                    case .goToDate:
-                        GoToDateSheet(day: day ?? Date()) { picked in
-                            show(picked)
-                            shows = .day
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        menu
+                        if calendarOn {
+                            Button {
+                                // On the day on show, so an event for Saturday starts on Saturday.
+                                sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: day ?? Date())))
+                            } label: {
+                                Label("Add event", systemImage: "plus")
+                            }
+                            .keyboardShortcut("n")
                         }
-                    case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
-                    case .shareDay: DayShareSheet()
                     }
                 }
-                .talksInFront()
-            }
-            // Test mode only: "-InglenookOpenSettings weeknames" opens that page here, for a screenshot.
-            .opensAskedScreen(in: .calendar)
-            .reopensKeptPlace()
+                .navigationDestination(isPresented: $namingWeeks) { WeekNamesView() }
+                .sheet(item: $sheet) { sheet in
+                    Group {
+                        switch sheet {
+                        case .newEvent(let seed):
+                            // The day moves to the one the event is on, and everyone's show, so it is there to see.
+                            EventEditorView(seed: seed, onSaved: { saved in
+                                whose = WhoseEvents()
+                                show(saved)
+                            })
+                        case .goToDate:
+                            GoToDateSheet(day: day ?? Date()) { show($0) }
+                        case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
+                        case .shareDay: DayShareSheet()
+                        }
+                    }
+                    .talksInFront()
+                }
+                // Test mode only: "-InglenookOpenSettings weeknames" opens that page here, for a screenshot.
+                .opensAskedScreen(in: .calendar)
+                .reopensKeptPlace()
         }
     }
 
@@ -115,14 +106,9 @@ struct CalendarTabView: View {
                     .accessibilityHint("Finds when everyone is free")
                 Button("Share the day", systemImage: "square.and.arrow.up") { sheet = .shareDay }
                 Button("Go to date", systemImage: "calendar") { sheet = .goToDate }
-                if shows == .day {
-                    Button("Hear the day", systemImage: "speaker.wave.2") { model.hear(.morning) }
-                        .accessibilityHint("Says the day aloud, in under a minute")
-                }
+                Button("Hear the day", systemImage: "speaker.wave.2") { model.hear(.morning) }
+                    .accessibilityHint("Says the day aloud, in under a minute")
             }
-            #if os(iOS)
-            if shows == .everyone { Toggle("Keep screen on", systemImage: "sun.max", isOn: $keepsAwake) }
-            #endif
             Divider()
             Button("Week names", systemImage: "textformat.abc") { namingWeeks = true }
         } label: {
@@ -132,73 +118,87 @@ struct CalendarTabView: View {
     }
 }
 
-/// Day, Week or Everyone, over the page. A segmented control stays small while the text round it grows, so at the
-/// accessibility sizes it is a menu that says which is on show.
-private struct CalendarShowPicker: View {
+/// Whose events show, over the day: Everyone, each person, and what is for the whole family. A tap on a name adds it or
+/// takes it off. At the accessibility sizes it is a menu that says who is on show.
+private struct WhoseEventsBar: View {
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Binding var shows: CalendarShow
+    let choices: [WhoseEvents.Choice]
+    @Binding var whose: WhoseEvents
+
+    /// Without anyone picked who has since left the family.
+    private var shown: WhoseEvents { whose.among(choices) }
+
+    private func tap(_ choice: WhoseEvents.Choice) {
+        var next = shown
+        next.tap(choice)
+        whose = next
+    }
+
+    private func title(_ choice: WhoseEvents.Choice) -> String {
+        switch choice {
+        case .everyone: EventRowStyle.everyone
+        case .person(let name): name
+        case .wholeFamily: "Whole family"
+        }
+    }
 
     var body: some View {
         Group {
-            if typeSize.isAccessibilitySize {
-                Menu {
-                    ForEach(CalendarShow.allCases) { show in
-                        Button { shows = show } label: {
-                            if show == shows { Label(show.title, systemImage: "checkmark") } else { Text(show.title) }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(shows.title).foregroundStyle(Color.primary)
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Show")
-                .accessibilityValue(shows.title)
-            } else {
-                Picker("Show", selection: $shows) {
-                    ForEach(CalendarShow.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 560)
-            }
+            if typeSize.isAccessibilitySize { menu } else { names }
         }
-        .accessibilityIdentifier("calendar-show")
-        .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(Brand.page)
     }
-}
 
-/// The week, a day under a day on an iPhone and seven columns where there is room. A tap on an event opens it.
-private struct CalendarWeekView: View {
-    @Environment(AppModel.self) private var model
-    @Binding var day: Date?
-    @State private var viewing: FamilyEvent?
-
-    var body: some View {
-        GeometryReader { proxy in
-            ScrollViewReader { reader in
-                ScrollView {
-                    WeekBoardView(width: max(proxy.size.width - 32, 0), now: Date(), open: { viewing = $0 }, day: $day)
-                        .padding()
-                }
-                .refreshable { await model.refresh() }
-                // A day picked in Day or Everyone is in view here too, once the week has its events.
-                .task {
-                    guard let day else { return }
-                    try? await Task.sleep(for: .milliseconds(100))
-                    // Only as far as it takes, so a week that shows it already stays at its top.
-                    reader.scrollTo(day)
+    private var names: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(choices) { choice in
+                    let isOn = shown.isOn(choice)
+                    Button { tap(choice) } label: {
+                        Text(title(choice))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isOn ? Brand.onTile : Color.primary)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Surface.card), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                    .accessibilityIdentifier("whose-\(choice.id)")
                 }
             }
+            .padding(.horizontal, 16)
         }
-        .opensEvents($viewing)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Whose events")
+        .accessibilityIdentifier("calendar-whose")
     }
+
+    private var menu: some View {
+        Menu {
+            ForEach(choices) { choice in
+                Button { tap(choice) } label: {
+                    if shown.isOn(choice) { Label(title(choice), systemImage: "checkmark") } else { Text(title(choice)) }
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(words).foregroundStyle(Color.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel("Whose events")
+        .accessibilityValue(words)
+        .accessibilityIdentifier("calendar-whose")
+        .padding(.horizontal, 16)
+    }
+
+    private var words: String { shown.words(in: choices).map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? EventRowStyle.everyone }
 }

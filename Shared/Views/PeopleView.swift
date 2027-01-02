@@ -338,7 +338,7 @@ struct CalendarsAndListsView: View {
         if item.mayBeOnlyMe {
             Toggle(isOn: Binding(get: { vault.onlyMe.calendars.contains(item.id) },
                                  set: { on in Task { await model.setOnlyMe(item.id, on: on) } })) {
-                line("Only me", "Out of Everyone in Calendar, the widget and Siri, and no AI off this device sees it.")
+                line("Only me", "Out of the Board as a screen, the widget and Siri, and no AI off this device sees it.")
             }
         }
         Toggle(isOn: Binding(

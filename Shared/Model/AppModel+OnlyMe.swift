@@ -7,8 +7,6 @@ import InglenookCore
 extension AppModel {
     var eventsForOthers: [FamilyEvent] { vault.eventsForOthers(events + dayDesk.covers) }
     var remindersForOthers: [FamilyReminder] { vault.onlyMe.forOthers(reminders) }
-    /// Worked out from what others may see, so a clash never hints at something private.
-    var clashesForOthers: [Clash] { ClashDetector.clashes(in: eventsForOthers) }
 
     /// A reminder's title for the Lock Screen, or nil when its list is Only me.
     func titleForOthers(_ reminder: FamilyReminder) -> String? {

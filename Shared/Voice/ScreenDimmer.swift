@@ -4,8 +4,8 @@ import Observation
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// Keeps the screen from sleeping while anything holds it (`AwakeHolds`): the Board's Keep screen
-/// on, the Board as a screen of its own, a hands-free conversation, a Sit with me session. Each holds and lets go of its own, so one
+/// Keeps the screen from sleeping while anything holds it (`AwakeHolds`): the Board
+/// as a screen of its own, a hands-free conversation, a Sit with me session. Each holds and lets go of its own, so one
 /// ending never lets the screen sleep under another.
 @MainActor
 enum ScreenAwake {
@@ -14,9 +14,6 @@ enum ScreenAwake {
     static func hold(_ holder: AwakeHolds.Holder) { change { $0.hold(holder) } }
 
     static func release(_ holder: AwakeHolds.Holder) { change { $0.release(holder) } }
-
-    /// The Board's hold: on while its Keep screen on is on and the Board is on screen.
-    static func board(keepOn: Bool, onScreen: Bool) { change { $0.board(keepOn: keepOn, onScreen: onScreen) } }
 
     /// The Board is up for the room to see, so a yes could be anyone's (`SpokenYes.Room`).
     static var isForTheRoom: Bool { holds.isForTheRoom }

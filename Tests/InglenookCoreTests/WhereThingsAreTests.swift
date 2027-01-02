@@ -7,7 +7,6 @@ import Testing
 struct WhereThingsAreTests {
     @Test func thePlacesAreInTheirOrder() {
         #expect(MainPlace.allCases.map(\.title) == ["Home", "Calendar", "Everyday", "Family", "Settings", "You"])
-        #expect(CalendarShow.allCases.map(\.title) == ["Day", "Week", "Everyone"])
         #expect(PlaceGroup.on(.everyday).map(\.title) == ["Food and lists", "House and money", "Health"])
         #expect(PlaceGroup.on(.family).map(\.title) == ["Do together", "Make and keep"])
         #expect(PlaceGroup.allCases.map { $0.places.map(\.title) } == [
@@ -75,12 +74,10 @@ struct WhereThingsAreTests {
     /// The names the app was opened with before still lead somewhere, and to the page that does the same.
     @Test func theOldNamesStillWork() {
         #expect(StartingPlace(named: "Home") == .home)
-        #expect(StartingPlace(named: "Today") == .calendar(.day))
-        #expect(StartingPlace(named: "Board") == .calendar(.everyone))
+        for name in ["Calendar", "Today", "Board", "Day", "Week", "Everyone"] { #expect(StartingPlace(named: name) == .calendar, "\(name)") }
         #expect(StartingPlace(named: "To do") == .feature(.toDo))
         #expect(StartingPlace(named: "Ask") == .conversation)
         #expect(StartingPlace(named: "Settings") == .settings)
-        #expect(StartingPlace(named: "Calendar") == .calendar(.week))
         #expect(StartingPlace(named: "Tidy up") == .feature(.tidyUp))
         #expect(StartingPlace(named: "You")?.place == .you)
         #expect(StartingPlace(named: "Health") == .everyday)

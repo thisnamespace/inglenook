@@ -17,13 +17,6 @@ enum BoardSeed {
     /// the short screens a full day never shows (Michael's own home, 29 Dec 2026).
     static let isQuiet = isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedQuiet")
 
-    /// "-InglenookBoardShow tomorrow" opens the Board scrolled to that part: today, tomorrow, meals or people. "week" opens the week.
-    static var partToShow: String? {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard isOn, let flag = arguments.firstIndex(of: "-InglenookBoardShow"), flag + 1 < arguments.count else { return nil }
-        return arguments[flag + 1]
-    }
-
     private static let sam = FamilyProfile(name: "Sam")
     private static let ella = FamilyProfile(name: "Ella")
     private static let percy = FamilyProfile(name: "Percy", stage: .child)

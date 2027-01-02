@@ -25,8 +25,8 @@ final class AccessibilityAuditTests: XCTestCase {
         // Collects every finding on every tab, so one run shows the whole list.
         var findings: [String] = []
         var toMeasure: [TextToMeasure] = []
-        // The four, Calendar's other two ways, the conversation, and To do, a tab until 30 Dec 2026.
-        let tabs = ["Home", "Week", "Today", "Everyone", "Everyday", "Family", "To do", "Ask", "Settings"], tabCount = 5
+        // The five, the conversation, and To do, a tab until 30 Dec 2026.
+        let tabs = ["Home", "Calendar", "Everyday", "Family", "To do", "Ask", "Settings"], tabCount = 5
         for tab in tabs {
             open(tab, in: app)
             // Rows still fading in are read half way to their colour.
@@ -867,11 +867,10 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(reveal(tonight, in: app, below: true) && tonight.label.contains("Takeaway"), "Home shows tonight's meal")
         try auditAtLargeText(app, "Home, with meals", into: &findings)
 
-        // Everyone is the family's, so the dish says who it is for.
-        open("Everyone", in: app)
-        XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
-                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "Everyone shows the day's meals")
-        try auditAtLargeText(app, "Everyone, with meals", into: &findings)
+        // The day has the dish too.
+        open("Today", in: app)
+        XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Dinner: Takeaway'")).firstMatch, in: app, below: true), "Calendar shows the day's meals")
+        try auditAtLargeText(app, "Calendar, with meals", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -1873,7 +1872,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let home = ["-InglenookSeedBoard", "-InglenookSeedSpeaking"]
         try auditWithABrain([
             ("Home while it speaks", home), ("To do while it speaks", home + ["-InglenookOpenTab", "To do"]),
-            ("Everyone while it speaks", home + ["-InglenookOpenTab", "Everyone"]), ("Family while it speaks", home + ["-InglenookOpenTab", "Family"]), ("Settings while it speaks", home + ["-InglenookOpenTab", "Settings"])
+            ("Calendar while it speaks", home + ["-InglenookOpenTab", "Calendar"]), ("Family while it speaks", home + ["-InglenookOpenTab", "Family"]), ("Settings while it speaks", home + ["-InglenookOpenTab", "Settings"])
         ])
     }
 
@@ -2085,14 +2084,12 @@ final class AccessibilityAuditTests: XCTestCase {
     private func opening(tab name: String) -> [String] { ["-InglenookOpenTab", name] }
     private var largeText: [String] { ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] }
 
-    /// Calendar's three ways, Everyday, Family, Settings and You, with something in them.
+    /// Calendar, Everyday, Family, Settings and You, with something in them.
     @MainActor
     func testTheTabsPassTheAudit() throws {
         let extras = ["-InglenookSeedExtras", "-InglenookSeedFirsts", "-InglenookSeedHouse"], linked = ["-InglenookHomeLink", "YES", "-InglenookSeedHomeLink"]
         try auditSeeded([
-            ("Calendar, a week", opening(tab: "Calendar"), true),
-            ("Calendar, a day", opening(tab: "Day"), true),
-            ("Calendar, everyone", opening(tab: "Everyone"), true),
+            ("Calendar", opening(tab: "Calendar"), true),
             ("Everyday", extras + opening(tab: "Everyday"), true),
             ("Family", extras + opening(tab: "Family"), true),
             ("Settings", opening(tab: "Settings"), true),
@@ -2123,7 +2120,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testTheTabsWithNothingYetPassTheAudit() throws {
         var findings: [String] = []
         for large in [false, true] {
-            for (name, arguments) in [("Calendar", opening(tab: "Calendar")), ("Everyone", opening(tab: "Everyone")), ("Everyday", opening(tab: "Everyday")),
+            for (name, arguments) in [("Calendar", opening(tab: "Calendar")), ("Everyday", opening(tab: "Everyday")),
                                       ("Family", opening(tab: "Family")), ("Food tracking", opening(page: "foodtracking")),
                                       ("Tidy up", opening(page: "tidyup")), ("You", opening(tab: "You"))] {
                 let app = XCUIApplication()
@@ -2574,7 +2571,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("One aim", seeded + ["-InglenookOpenSettings", "aim"], true),
             ("A new aim", seeded + ["-InglenookOpenSettings", "newaim"], false),
             ("Home with aims", seeded + home, false),
-            ("Everyone with aims", seeded + ["-InglenookOpenTab", "Everyone"], false),
+            ("Calendar with aims", seeded + ["-InglenookOpenTab", "Calendar"], false),
             ("One aim, nothing done yet", quiet + ["-InglenookOpenSettings", "aim"], true),
             ("Home with an aim, a quiet day", quiet + home, false),
             ("Family aims, none", ["-InglenookOpenSettings", "aims"], true),
@@ -4175,8 +4172,7 @@ final class AccessibilityAuditTests: XCTestCase {
             closeSidebarOverContent(app)
         }
         switch place {
-        case "Today": tab("Calendar"); show("Day", in: app)
-        case "Week", "Everyone": tab("Calendar"); show(place, in: app)
+        case "Today": tab("Calendar")
         case "Ask":
             tab("Home")
             let bar = app.buttons["home-conversation"].firstMatch
@@ -4223,15 +4219,6 @@ final class AccessibilityAuditTests: XCTestCase {
             steps += 1
         }
         for _ in 0..<2 { app.swipeDown() }
-    }
-
-    /// Calendar's Day, Week or Everyone. At an accessibility size the three are a menu.
-    @MainActor
-    private func show(_ shows: String, in app: XCUIApplication) {
-        let segment = app.segmentedControls.buttons[shows].firstMatch
-        if segment.waitForExistence(timeout: 3) { return segment.tap() }
-        tapWhenVisible(app.buttons["calendar-show"].firstMatch, in: app)
-        pickFromMenu(app.buttons[shows].firstMatch)
     }
 
     /// On an iPad in portrait at an accessibility size the tabs are a sidebar that opens over the
