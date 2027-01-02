@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// Guided set-up (Pip's yes, 1 Jan 2027): one question to a screen, answered by tapping, then the whole set-up to look
+// Guided set-up (agreed 1 Jan 2027): one question to a screen, answered by tapping, then the whole set-up to look
 // over and change, and Use this. What is asked and filled in is `SetupGuide.swift`, in InglenookCore. No AI is asked
 // anything, and nothing is kept or switched on until Use this. The full form stays on its own page.
 

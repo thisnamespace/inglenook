@@ -41,7 +41,7 @@ extension FlowTests {
     func testAStoryWaitsForAGrownUp() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "storybooks"])
         reach(app.buttons["make-a-story"].firstMatch)
-        reach(app.switches["story-who"].firstMatch)
+        switchOn("story-who")
         reach(app.buttons["story-ways"].firstMatch)
         reach(app.buttons["story-way-1"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any)["story-read-title"].firstMatch.waitForExistence(timeout: 15), "It didn't open to be read.")

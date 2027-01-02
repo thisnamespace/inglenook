@@ -1,6 +1,6 @@
 import Foundation
 
-// The guides for everyday things (Pip, 1 Jan 2027): a few questions answered by tapping, and a list of what the answers
+// The guides for everyday things (agreed 1 Jan 2027): a few questions answered by tapping, and a list of what the answers
 // come to. Each thing on the list can be left out, and some have a day or a time to change, before Use this puts the
 // rest in place. Plain code and fixed words: no AI is asked or told anything (rule 12).
 

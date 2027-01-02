@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// What matters most (Pip, 1 Jan 2027: "Users should also be able to say what features are most important to them"). Up to
+// What matters most (agreed 1 Jan 2027). Up to
 // three features, in the order they are picked, which come straight after the day on Home. Kept in `HomeLayout`, on this
 // device only, and listed in What Inglenook knows (rule 6). Everyday and Family keep their own order.
 

@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// One new thing at a time on Home (Pip, 1 Jan 2027). What is offered, when and how often is `NextThing.swift`, in
+// One new thing at a time on Home (agreed 1 Jan 2027). What is offered, when and how often is `NextThing.swift`, in
 // InglenookCore.
 
 struct HomeNextThingCard: View {

@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-// The tour, the list of everything Inglenook can do, and what each feature is as it is first opened (Pip, 1 Jan 2027).
+// The tour, the list of everything Inglenook can do, and what each feature is as it is first opened (agreed 1 Jan 2027).
 // The words are `ShowAround.swift`, in InglenookCore.
 
 // MARK: The tour

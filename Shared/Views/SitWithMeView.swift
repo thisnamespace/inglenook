@@ -184,6 +184,7 @@ struct SitWithMeView: View {
         .buttonStyle(.tile)
         .controlSize(.large)
         .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .accessibilityIdentifier("sit-start")
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
     }

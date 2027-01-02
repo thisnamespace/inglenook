@@ -374,7 +374,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Part-way through the prompts", ["-InglenookSeedConnected", "part", "-InglenookOpenSettings", "switchonseveral"], "2 of 5: Reminders"),
             ("How it went", connected + ["-InglenookOpenSettings", "switchonseveral"], "Not on: Photos"),
             ("One nobody answered", ["-InglenookSeedConnected", "unanswered", "-InglenookOpenSettings", "switchonseveral"], "Not on: Reminders"),
-            ("People, a full family", board + connected + ["-InglenookOpenSettings", "people"], "Already in your calendars"),
+            ("People, a full family", board + connected + ["-InglenookOpenSettings", "people"], "Could be Percy"),
             ("People, you twice", ["-InglenookSeedTwice", "-InglenookOpenSettings", "people"], "Is Robin you?"),
             ("People, which one is you", ["-InglenookSeedTwice", "nobody", "-InglenookOpenSettings", "people"], "Which one is you?"),
             ("People, nobody yet", ["-InglenookOpenSettings", "people"], "Family"),
@@ -769,7 +769,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
         settle(app)
         // The empty state reads as one element: its title, then its sentence.
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'No recipes yet'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'No recipes yet'")).firstMatch, in: app, below: true),
+                      "On the screen: \(Self.onScreen())")
         try auditAtLargeText(app, "Recipes, empty", into: &findings)
 
         tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
@@ -1528,6 +1529,8 @@ final class AccessibilityAuditTests: XCTestCase {
         let toggle = app.switches["Look barcodes up at Open Food Facts"].firstMatch
         tapWhenVisible(toggle, in: app)
         if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        // The number pad is still up, and covers the button at this size.
+        if app.keyboards.firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
         settle(app)
         XCTAssertTrue(reveal(app.buttons["Look up"].firstMatch, in: app), "On the screen: \(Self.onScreen())")
         tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
@@ -3913,7 +3916,11 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func isUnderTheFoot(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         if ["home-talk", "home-conversation"].contains(element.identifier) { return false }
-        let frame = element.frame, keyboard = app.keyboards.firstMatch, bar = app.buttons["home-conversation"].firstMatch
+        let frame = element.frame, keyboard = app.keyboards.firstMatch
+        // Sit with me has a bar of its own, with Start in it. A tap meant for the row under it started the session.
+        let start = app.buttons["sit-start"].firstMatch
+        let bar = start.exists ? start : app.buttons["home-conversation"].firstMatch
+        if start.exists, element.label == start.label { return false }
         let edge: CGFloat
         if keyboard.exists {
             edge = keyboard.frame.minY

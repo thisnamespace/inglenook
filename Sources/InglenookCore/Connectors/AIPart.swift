@@ -1,7 +1,7 @@
 import Foundation
 
 /// The sources that ask an AI company on the person's own key, and what each tells it. A group may switch these on with the
-/// rest, after one page that names the company and says what every one ticked sends (Pip, 2 Jan 2027). Each still has its
+/// rest, after one page that names the company and says what every one ticked sends (agreed 2 Jan 2027). Each still has its
 /// own page and its own switch, and what each asks before a send stays as it is: the words or the picture on the screen,
 /// and a tap.
 public enum AIPart {

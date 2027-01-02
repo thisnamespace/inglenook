@@ -1,6 +1,6 @@
 import Foundation
 
-// Guided set-up (Pip's yes, 1 Jan 2027): a few plain questions answered by tapping, which fill in a whole form to look
+// Guided set-up (agreed 1 Jan 2027): a few plain questions answered by tapping, which fill in a whole form to look
 // over, change and use. What is asked and what each answer fills in is here, in plain code: no AI is asked or told
 // anything, so it works with none (rule 12), and nothing is switched on or kept until Use this is tapped. The full form
 // stays where it was.
