@@ -98,7 +98,7 @@ final class BrainFlowTests: FlowTestCase {
         try launch(brain: .scripted, script: [
             "parcel": ["reply": "I can add that.", "actions": [nameless]],
             "sort a reminder": ["reply": "I can add that.", "actions": [nameless]]
-        ])
+        ], arguments: ["-InglenookAsksFirst"])
         turnOn("Reminders")
         ask("Sort a reminder out for me", expecting: "That change wasn't made. The reason is below.")
         XCTAssertTrue(text(containing: "It had no name").waitForExistence(timeout: 5), "It doesn't say why.")

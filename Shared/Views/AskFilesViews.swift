@@ -231,6 +231,8 @@ struct AskFilesTray: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // At the largest text these took the whole box, and Send was under the keyboard (2 Jan 2027).
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.horizontal, 18)
             .padding(.top, 12)
             .sheet(item: $cropping) { cropped in

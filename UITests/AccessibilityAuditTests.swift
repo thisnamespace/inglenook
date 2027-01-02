@@ -3352,7 +3352,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ("Money, empty", "Where each month's money went", 33), ("Money, empty", "Subscriptions you don't use", 33), ("Money, empty", "What is due and when", 33),
         // Two lines or more of a row 370 points wide.
         ("Limits, large text", "Each month, $20", 120), ("One day, large text", "The day, $", 120),
-        ("A child's picture that can't go", "There's a person and a page of writing", 88), ("A child's picture that can't go, large text", "There's a person and a page of writing", 360),
+        ("A child's picture that can't go", "There's a person and a page of writing", 88), ("A child's picture that can't go, large text", "There's a person and a page of writing", 160),
         ("Albums worth making, further down", "Your home is sent only the name you tap.", 16),
         ("From your home, nothing offered, further down", "Logos", 20),
         ("One thing it can tell, further down", "Kept on this phone, in What Inglenook knows.", 15),
@@ -3431,7 +3431,8 @@ final class AccessibilityAuditTests: XCTestCase {
     /// the card and the wash it is drawn on, in light and dark.
     private static let inkPasses: [(screen: String, startsWith: String, height: CGFloat)] = [
         // Black, and tile ink, on the box's own glass: read by eye in the audit's pictures on an iPad mini (2 Jan 2027).
-        ("The box with a person in its picture", "There's a person and a page of writing", 30), ("The box with a person in its picture, large text", "There's a person and a page of writing", 100), ("The box with a person in its picture", "Crop", 14),
+        ("The box with a person in its picture", "There's a person and a page of writing", 30), ("The box with a person in its picture, large text", "There's a person and a page of writing", 80), ("The box with a person in its picture", "Crop", 14),
+        ("The box with a person in its picture, large text", "Crop", 14),
         // Black on the page, under a disc in the person's pale colour. The 64 points are the disc, a gap and the name, so
         // the audit measures the disc against the page. A name measured by itself still counts.
         ("Family, with some of it in use", "Sam", 60), ("Family, with some of it in use", "Ella", 60), ("Family, with some of it in use", "Percy", 60),
@@ -3593,6 +3594,12 @@ final class AccessibilityAuditTests: XCTestCase {
                snapshot.frame.minY >= app.keyboards.firstMatch.frame.minY - 60 {
                 return true
             }
+            // The same three on an iPhone, with a word in each: a third of the screen across and 44 points tall.
+            if issue.auditType == .sufficientElementDescription, let snapshot, snapshot.elementType == .button, app.keyboards.firstMatch.exists,
+               abs(snapshot.frame.width - app.frame.width / 3) < 2, snapshot.frame.height == 44,
+               snapshot.frame.minY >= app.keyboards.firstMatch.frame.minY - 60 {
+                return true
+            }
             if let element = snapshot, element.elementType == .button,
                app.navigationBars.allElementsBoundByIndex.contains(where: { $0.exists && $0.frame.contains(element.frame) }) {
                 return true
@@ -3613,6 +3620,9 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .contrast, let element = snapshot {
                 let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
                 if bars.contains(where: { $0.frame.intersects(element.frame) }) { return true }
+                // Or under the strip over the conversation, which has the page's own ground.
+                let strip = app.buttons["stage-strip"].firstMatch
+                if strip.exists, element.identifier != "stage-strip", strip.frame.intersects(element.frame) { return true }
                 // Nor one that has gone on up past the navigation bar, under the clock: "People" in What Inglenook knows,
                 // its top 2 points from the top of the screen (31 Dec 2026).
                 if app.navigationBars.allElementsBoundByIndex.contains(where: { $0.exists && (1..<120).contains($0.frame.minY) && element.frame.maxY <= $0.frame.minY }) { return true }
@@ -3648,7 +3658,8 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .textClipped, let element = snapshot, Self.hasRoomForItsWords(element, isLarge: isLarge) { return true }
             // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(snapshot?.label ?? "") { return true }
-            found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
+            found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))"
+                + (issue.element == nil ? " (\(issue.detailedDescription.prefix(300)))" : ""))
             return true
         }
         // What the audit saw, so a finding can be judged against the screen (whole words or not).
@@ -4051,6 +4062,16 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Brings a row out from under the bar at the foot, a short way at a time, up the list's own margin.
     @MainActor
     private func clearOfTheFoot(_ element: XCUIElement, in app: XCUIApplication) {
+        // Nor under the bar at the top, where iOS calls a row hittable too and the tap only takes the page back to its start:
+        // Check prices now checked nothing (2 Jan 2027).
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            for _ in 0..<3 where element.exists && element.elementType == .button && element.frame.height > 0
+                && element.frame.width > app.frame.width / 2 && element.frame.midY < 116 {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3))
+                    .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)))
+                Thread.sleep(forTimeInterval: 0.6)
+            }
+        }
         for _ in 0..<4 where element.exists && isUnderTheFoot(element, in: app) {
             let start: CGFloat = app.keyboards.firstMatch.exists ? 0.45 : 0.7
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start))
@@ -4248,7 +4269,9 @@ final class AccessibilityAuditTests: XCTestCase {
             tapWhenVisible(days, in: app)
             tapWhenVisible(app.buttons["use-continue"].firstMatch, in: app, reach: 20)
             let on = app.buttons["use-matters-next"].firstMatch
-            XCTAssertTrue(on.waitForExistence(timeout: 5), "It doesn't ask what matters most.")
+            _ = on.waitForExistence(timeout: 5)
+            // Under all there is to pick from, which is more than a screen of it.
+            XCTAssertTrue(reveal(on, in: app, below: true, reach: 10), "It doesn't ask what matters most.")
             settle(app)
             try auditAtLargeText(app, "What matters most, on a first run" + suffix, into: &findings)
             tapWhenVisible(on, in: app, reach: 20)

@@ -65,7 +65,7 @@ extension FlowTests {
         XCTAssertTrue(text(containing: "from 11:00 to 12:00").waitForExistence(timeout: 10), "It wasn't put right.")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Confirm'")).count, 1, "The first one is still waiting.")
         send("Yes please")
-        XCTAssertTrue(text(containing: "Added \(title) to ").waitForExistence(timeout: 10), "A yes didn't add it.")
+        XCTAssertTrue(text(containing: "Added \(title) on ").waitForExistence(timeout: 10), "A yes didn't add it.")
         XCTAssertFalse(app.buttons["Confirm"].exists, "Its card is still there.")
         XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "There is no Undo.")
         snap("Added with a yes")

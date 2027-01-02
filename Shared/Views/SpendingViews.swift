@@ -348,7 +348,7 @@ struct SpendingLimitsView: View {
                 Button("$\(dollars)") { set(dollars * 1_000_000) }
                     .accessibilityLabel("$\(dollars) a month")
             }
-            TextField("Another amount, such as 75", text: $typed)
+            TextField("Another amount", text: $typed)
                 .accessibilityLabel("Another amount, in US dollars")
                 .accessibilityIdentifier("limit-typed")
                 #if os(iOS)

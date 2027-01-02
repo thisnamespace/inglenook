@@ -90,6 +90,8 @@ struct AskAboutChip: View {
                 }
             }
             .foregroundStyle(Color.primary)
+            // At the largest text these took the whole box, and Send was under the keyboard (2 Jan 2027).
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.leading, 18)
             .padding(.trailing, 6)
             .padding(.top, 8)

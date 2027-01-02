@@ -50,13 +50,15 @@ final class DayOutFlowTests: FlowTestCase {
     @MainActor
     func testAskingForADaySaysTheBestAndThenTheNext() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut"])
-        say("What shall we do on Saturday?", expecting: "Shall I plan that one, or would you like to hear the next?")
+        // On a Saturday it means today, which may have no room left in it, so then Sunday.
+        let day = Calendar.current.component(.weekday, from: Date()) == 7 ? "Sunday" : "Saturday"
+        say("What shall we do on \(day)?", expecting: "Shall I plan that one, or would you like to hear the next?")
         say("Hear the next", expecting: "You asked: Hear the next")
         say("Plan that one", expecting: "is planned.")
         XCTAssertTrue(find(app.buttons["Add to the calendar"].firstMatch), "The calendar has no tap of its own.")
         snap("Planned in the conversation")
         // Not "today": nothing is left of today after a quarter past five, and CI runs at any hour.
-        say("Something to do at home on Saturday", expecting: "Shall we do that, or would you like another?")
+        say("Something to do at home on \(day)", expecting: "Shall we do that, or would you like another?")
     }
 
     /// Sends a question and waits for words in what comes back. `ask` wants the whole of the reply, which goes by the day.

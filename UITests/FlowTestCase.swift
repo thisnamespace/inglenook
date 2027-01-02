@@ -477,6 +477,19 @@ class FlowTestCase: XCTestCase {
             app.swipeDown()
             done += 1
         }
+        // iOS calls one under the bar or the search at the top hittable too, and the tap then only takes the page back to its
+        // start: a face in Family opened nobody's page on an iPhone (2 Jan 2027). So it is brought out from there first.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            var last = CGRect.null
+            for _ in 0..<4 where element.exists {
+                let frame = element.frame
+                guard frame.height > 0, frame.midY < Self.topBar + 54, frame != last,
+                      element.label.isEmpty || !app.navigationBars.buttons[element.label].firstMatch.exists else { break }
+                last = frame
+                drag(by: -140)
+                Thread.sleep(forTimeInterval: 0.6)
+            }
+        }
         return element.exists && element.isHittable
     }
 
@@ -558,7 +571,8 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func openConnection(_ source: String) {
         openSettings("connections")
-        let groups = ["Calendars": "days", "Reminders": "days", "Photos": "photosAndPost", "Capture": "photosAndPost", "Shortcuts": "handingOver", "Memory": "questions"]
+        let groups = ["Calendars": "days", "Reminders": "days", "Photos": "photosAndPost", "Capture": "photosAndPost", "Shortcuts": "handingOver", "Memory": "questions",
+                      "Check-ins": "days", "Profiles": "questions"]
         guard let group = groups[source] else { return XCTFail("Say which group \(source) is in.") }
         reach(app.buttons["connections-\(group)"].firstMatch)
         reach(button(startingWith: source))

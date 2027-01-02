@@ -330,6 +330,7 @@ struct StageStripBar: View {
         .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 24 { open() } })
         .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint("Shows it in full")
+        .accessibilityIdentifier("stage-strip")
     }
 
     /// "4 things on, 1 clash". Only for a day: the rest say enough by their names.
