@@ -70,7 +70,7 @@ struct StoriesView: View {
             }
         }
         .sheet(item: $starting) { StoryForm(subject: $0).talksInFront() }
-        .pushedTitle("Stories")
+        .pushedTitle("Memories")
         .lookPage()
     }
 }
@@ -90,7 +90,7 @@ struct StoryView: View {
             list(story)
         } else {
             List { Section { Text("This story has been deleted.").foregroundStyle(Brand.inkMuted) }.lookRows() }
-                .pushedTitle("Stories")
+                .pushedTitle("Memories")
                 .lookPage()
         }
     }

@@ -67,3 +67,21 @@ extension FlowTests {
         XCTAssertFalse(text(containing: "How it works").waitForExistence(timeout: 2), "It says it again.")
     }
 }
+
+/// Connections in bunches (2 Jan 2027). Nothing is switched on, so iOS asks for nothing.
+extension FlowTests {
+    @MainActor
+    func testAGroupIsTickedTogetherAndOneCanBeLeftOut() throws {
+        try launch(arguments: ["-InglenookOpenSettings", "connections"])
+        reach(app.buttons["connections-outAndAbout"].firstMatch)
+        XCTAssertTrue(app.buttons["connection-weather"].firstMatch.waitForExistence(timeout: 5), "A group has no row for each of its own.")
+        snap("One group of connections")
+        reach(app.buttons["group-together"].firstMatch)
+        let on = app.buttons["connect-switch-on"].firstMatch
+        XCTAssertTrue(on.waitForExistence(timeout: 5), "The group isn't ticked.")
+        XCTAssertEqual(on.label, "Switch on 4")
+        reach(app.buttons["connect-weather"].firstMatch)
+        XCTAssertEqual(on.label, "Switch on 3", "One can't be left out.")
+        snap("A group to switch on together")
+    }
+}

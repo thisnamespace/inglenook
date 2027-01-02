@@ -49,7 +49,7 @@ struct StoryFriendsView: View {
             }
         }
         .sheet(item: $making) { StoryFriendForm(subject: $0).talksInFront() }
-        .pushedTitle("Story friends")
+        .pushedTitle("Bedtime stories")
         .lookPage()
     }
 

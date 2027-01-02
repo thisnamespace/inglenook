@@ -88,7 +88,8 @@ final class MailFlowTests: FlowTestCase {
     func testABuildWithNoClientIdDoesNotOfferIt() throws {
         try launch()
         openSettings("connections")
-        XCTAssertTrue(find(button(startingWith: "Home Assistant"), swipes: 8), "Connections has no row for a source beside it.")
+        reach(app.buttons["connections-photosAndPost"].firstMatch)
+        XCTAssertTrue(find(app.buttons["connection-photos"].firstMatch, swipes: 8), "Connections has no row for a source beside it.")
         XCTAssertFalse(app.buttons["connection-gmail"].exists, "Gmail is offered with nothing to sign in to.")
         app.terminate()
         try launch(arguments: ["-InglenookOpenSettings", "gmail"])
