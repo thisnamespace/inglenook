@@ -407,8 +407,10 @@ extension AppModel {
         var shielded: CloudShielded?
         if var shield = vault.cloudShield(for: kind) {
             shield.names = names
-            shielded = try await shield.clean(told.words, model: shieldStep)
+            let clean = try await shield.withStandIn.clean(told.words, model: shieldStep)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
+            try await showStandIn(clean, from: .ask, to: settings)
+            shielded = clean
         }
         let words = shielded?.words ?? told.words
         let system = [names?.masking(told.system) ?? told.system, shielded?.note].compactMap { $0 }.joined(separator: "\n\n")

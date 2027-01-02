@@ -250,6 +250,7 @@ struct WorkoutGoingSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("workouts-words")
+                    if going.isOurCheck { OurCheckNotice() }
                 } header: {
                     SectionHeader("What goes to \(going.recipient)")
                 } footer: {

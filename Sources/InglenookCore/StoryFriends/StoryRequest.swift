@@ -15,6 +15,9 @@ public struct StoryAsk: Sendable, Equatable {
     public let wish: StoryWish
     /// Everything typed or chosen that goes, between its marks.
     public let ideas: String
+    /// The words of it someone typed or chose to say about a friend, as they go: what Apple's model reads before they do.
+    /// The rest is Inglenook's own lines, and a favourite's name, which may go. Plain code checks all of it (`CloudWords.theirs`).
+    public let typed: [String]
     /// How many of the friends' lines stay here, as they name someone in the family or aren't for a story.
     public let linesKeptBack: Int
     /// Shorter for Apple's model on this device, which can write less at a time.
@@ -52,20 +55,23 @@ public struct StoryAsk: Sendable, Equatable {
 
         labels = zip("ABCDEFGH", chosen).map { Label(label: "Friend \($0)", friend: $1.id, name: StoryText.oneLine($1.name ?? "")) }
         let names = Self.mask(labels)
-        var lines: [String] = [], kept = 0
+        var lines: [String] = [], said: [String] = [], kept = 0
         lines.append("Who is in it:")
         for (label, friend) in zip(labels, chosen) {
             if let refusal = safety.refuses(label.name) { throw refusal }
             let told = Self.telling(friend, names: names, safety: safety)
             lines += ["\(label.label):"] + told.lines
+            said += told.said
             kept += told.kept
         }
         lines.append("Where: " + (wish.place.map(names.masking) ?? "you choose, somewhere a child would love"))
         lines.append("What goes wrong: " + (wish.trouble.map(names.masking) ?? "you choose, something small that can be put right"))
         if !wish.leaveOut.isEmpty { lines.append("Leave out: " + wish.leaveOut.map { "no \(names.masking($0))" }.joined(separator: ", ")) }
         if !wish.visitors.isEmpty { lines.append("Visiting for a page or two: " + wish.visitors.joined(separator: ", ")) }
+        said += ([wish.place, wish.trouble].compactMap { $0 } + wish.leaveOut).map(names.masking)
         self.wish = wish
         self.isShort = isShort
+        typed = said
         linesKeptBack = kept
         ideas = ([Self.start] + lines + [Self.end]).joined(separator: "\n")
     }
@@ -74,21 +80,26 @@ public struct StoryAsk: Sendable, Equatable {
         words.map(StoryText.oneLine).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    private static func telling(_ friend: StoryFriend, names: NameMask, safety: StorySafety, only: Set<String>? = nil) -> (lines: [String], kept: Int) {
-        var lines: [String] = [], kept = 0
+    private static func telling(_ friend: StoryFriend, names: NameMask, safety: StorySafety, only: Set<String>? = nil)
+        -> (lines: [String], said: [String], kept: Int) {
+        var lines: [String] = [], said: [String] = [], kept = 0
         for (what, words) in about(friend) where only?.contains(what) ?? true {
             let words = StoryText.oneLine(words)
-            if safety.refuses(words) == nil { lines.append("- \(what): \(names.masking(words))") } else { kept += 1 }
+            guard safety.refuses(words) == nil else { kept += 1; continue }
+            lines.append("- \(what): \(names.masking(words))")
+            said.append(names.masking(words))
         }
-        return (lines, kept)
+        return (lines, said, kept)
     }
 
     /// The friends in a picture, by only what `only` names. One with nothing that may go has no lines.
-    static func telling(_ friends: [StoryFriend], labels: [Label], safety: StorySafety, only: Set<String>) -> (lines: [String], kept: Int) {
+    static func telling(_ friends: [StoryFriend], labels: [Label], safety: StorySafety, only: Set<String>)
+        -> (lines: [String], said: [String], kept: Int) {
         let names = mask(labels)
-        return zip(labels, friends).reduce(into: (lines: [], kept: 0)) { told, one in
+        return zip(labels, friends).reduce(into: (lines: [], said: [], kept: 0)) { told, one in
             let about = telling(one.1, names: names, safety: safety, only: only)
             if !about.lines.isEmpty { told.lines += ["\(one.0.label):"] + about.lines }
+            told.said += about.said
             told.kept += about.kept
         }
     }
@@ -181,6 +192,12 @@ public struct StoryAsk: Sendable, Equatable {
     public func user(way: String?) -> String {
         guard let way = way.map(StoryText.oneLine), !way.isEmpty else { return ideas }
         return ideas.replacingOccurrences(of: "\n" + Self.end, with: "\nHow it goes: " + masking(way) + "\n" + Self.end)
+    }
+
+    /// What Apple's model reads before a request goes, with the child's own way if they said one. The same for the second
+    /// look: the rest of that is what the AI wrote, and whatever is found here is taken out of all of it.
+    public func typed(way: String?) -> [String] {
+        typed + (way.map(StoryText.oneLine).flatMap { $0.isEmpty ? nil : [masking($0)] } ?? [])
     }
 
     /// What the second look is given: the words, and what they had to keep to. None of it is in the instructions, for

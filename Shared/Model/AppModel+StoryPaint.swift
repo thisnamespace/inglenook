@@ -20,6 +20,8 @@ final class StoryPaintDesk {
         let id = UUID()
         let words: String
         let keptBack: Int
+        /// Apple's model couldn't finish, so Inglenook checked them itself.
+        let isOurCheck: Bool
         let pictures: [Picture]
         fileprivate var answer: CheckedContinuation<Bool, Never>?
     }
@@ -47,9 +49,9 @@ final class StoryPaintDesk {
         problem = nil
     }
 
-    fileprivate func show(_ words: String, keptBack: Int, pictures: [StoryPaintDesk.Picture]) async -> Bool {
+    fileprivate func show(_ words: String, keptBack: Int, isOurCheck: Bool, pictures: [StoryPaintDesk.Picture]) async -> Bool {
         answer(false)
-        return await withCheckedContinuation { going = Going(words: words, keptBack: keptBack, pictures: pictures, answer: $0) }
+        return await withCheckedContinuation { going = Going(words: words, keptBack: keptBack, isOurCheck: isOurCheck, pictures: pictures, answer: $0) }
     }
 }
 
@@ -117,11 +119,11 @@ extension AppModel {
         guard vault.storyPicturesOn else { throw vault.ownBrainKey(for: StoryPainting.company.kind) == nil ? StoryPaintProblem.noKey : .off }
         let ask = try vault.paintAsk(subject)
         let pictures = try await paintReferences(ask, subject: subject, withDrawing: withDrawing)
-        let clean = try await vault.storyShield.clean(CloudWords(question: ask.words), model: shieldStep)
+        let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: ask.words, theirs: ask.typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         let words = ask.namingFavourites(clean.words.question)
         // The sheet names the company and what it keeps, and shows all that goes, so it stands in for the consent sheet.
-        guard await storyMaking.painting.show(words, keptBack: ask.linesKeptBack, pictures: pictures) else { throw CancellationError() }
+        guard await storyMaking.painting.show(words, keptBack: ask.linesKeptBack, isOurCheck: clean.usedStandIn, pictures: pictures) else { throw CancellationError() }
         try await agreeCost(paintSettings, CostEstimate.painting)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // Something may have been changed or switched off while the sheets were up.

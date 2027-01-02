@@ -139,6 +139,7 @@ extension AppModel {
     var calendarTitles: [String: String] {
         #if DEBUG
         if let seeded = ConnectingSeed.titles { return seeded }
+        if SamePersonSeed.isOn { return SamePersonSeed.titles }
         #endif
         var titles: [String: String] = [:]
         for id in [ConnectorID.calendar, .reminders] where vault.policy.allows(.read, on: id) {
