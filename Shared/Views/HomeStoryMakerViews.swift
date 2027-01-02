@@ -189,9 +189,9 @@ struct HomeStoryMaker: View {
 
     private var visitors: some View {
         Section {
-            TextField("Their name", text: $typed.visitor).accessibilityLabel("A favourite from a book or a programme")
+            TextField("Their name", text: $typed.visitor).accessibilityLabel("A favourite from a book, film or programme")
         } header: {
-            SectionHeader("A favourite from a book or a programme")
+            SectionHeader("A favourite from a book, film or programme")
         } footer: {
             FooterText("Or use one of your own friends instead. With a favourite in it the story is just for home, for good: it can't be saved or shared. They are painted only if you switch that on, with its pictures.")
         }

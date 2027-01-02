@@ -68,6 +68,7 @@ struct ConnectionsView: View {
             Section { HowThisWorksLink(paragraphs: Self.facts) }.lookRows()
         }
         .pushedTitle("Connections")
+        .environment(\.isOnSettingsPage, true)
         .lookPage()
     }
 
@@ -367,6 +368,7 @@ struct BrainSettingsView: View {
             AIMoreSections()
         }
         .pushedTitle("AI")
+        .environment(\.isOnSettingsPage, true)
         .onChange(of: brain.kind) { _, _ in
             checkResult = nil
             offered = []
@@ -929,6 +931,7 @@ struct ConnectorView: View {
 
         }
         .pushedTitle(title ?? manifest.name)
+        .environment(\.isOnSettingsPage, true)
         .lookPage()
     }
 

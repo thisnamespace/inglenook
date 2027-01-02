@@ -95,6 +95,7 @@ extension WhatWasSent {
 }
 
 struct WhatWasSentSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let sent: WhatWasSent
 
     var body: some View {
@@ -136,7 +137,8 @@ struct WhatWasSentSheet: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)
         #else
-        .presentationDetents([.medium, .large])
+        // At the largest text half the screen holds a few lines, and not the way to the Sent log.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .solidSheet()
         #endif
     }

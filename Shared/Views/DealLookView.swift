@@ -25,7 +25,7 @@ struct DealLookView: View {
                     .accessibilityIdentifier("deal-words")
                     .disabled(looking)
                 if model.webSearchProblem != nil, !looking {
-                    NoticeRow(model.webSearchProblem ?? "", kind: .warning)
+                    NoticeRow(model.webSearchProblem ?? "", kind: .warning, showsWay: WayThere.named(in: model.webSearchProblem ?? "") != .source(.webSearch))
                     SourceSettingsLink(id: .webSearch) { Text("Open Web search") }
                 } else {
                     Button(model.dealSearcher.map { "Look with \($0)" } ?? "Look", systemImage: "magnifyingglass") { Task { await start() } }
