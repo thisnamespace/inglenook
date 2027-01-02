@@ -53,11 +53,14 @@ public struct ConnectionRun: Sendable, Equatable {
     /// - Parameters:
     ///   - knowsHome: an address or a town is saved, so where this device is needn't be asked for.
     ///   - startsFromHere: journeys start from where this device is, whatever is saved.
+    ///   - explained: the AI parts whose company and sends were on the page just agreed to (`AIPart`). Any other is held back.
     public init(ticked: Set<ConnectorID>, addsToo: Bool = false, policy: AccessPolicy = AccessPolicy(), knowsHome: Bool = false,
-                startsFromHere: Bool = true) {
+                startsFromHere: Bool = true, explained: Set<ConnectorID> = []) {
         self.addsToo = addsToo
         // One that is on already is left as it is.
         let wanted = Self.offered.filter { ticked.contains($0) && policy.grant(for: $0).access == .off }
+        // A switch left on with no key is on again from the page, as its own page would have it.
+        let parts = AIPart.all.filter { ticked.contains($0) && explained.contains($0) }
         let health = Self.healthKinds.filter { wanted.contains($0) }, places = Self.placeKinds.filter { wanted.contains($0) }
         let asksWhere = !places.isEmpty && (!knowsHome || (startsFromHere && places.contains(.travel)))
         var steps: [Step] = []
@@ -70,8 +73,8 @@ public struct ConnectionRun: Sendable, Equatable {
                 steps.append(.source(id))
             }
         }
-        self.steps = steps
-        heldBack = ConnectorID.allCases.filter { ticked.contains($0) && !Self.offered.contains($0) }
+        self.steps = steps + parts.map(Step.source)
+        heldBack = ConnectorID.allCases.filter { ticked.contains($0) && !Self.offered.contains($0) && !parts.contains($0) }
     }
 
     /// Every source it switches on, in order.
@@ -92,8 +95,10 @@ public struct ConnectionRun: Sendable, Equatable {
         min(addsToo && Self.addsTo.contains(id) ? .readWrite : .read, ConnectorManifest.manifest(for: id).maxAccess)
     }
 
-    /// The grant to save for a source. What a brain off the device may see of it isn't touched.
+    /// The grant to save for a source. What a brain off the device may see of it isn't touched, but for an AI part, whose
+    /// one switch is for just that.
     public func grant(for id: ConnectorID, from policy: AccessPolicy) -> Grant {
+        if AIPart.all.contains(id) { return AIPart.grant(for: id) }
         var grant = policy.grant(for: id)
         grant.access = access(for: id)
         return grant
@@ -103,6 +108,7 @@ public struct ConnectionRun: Sendable, Equatable {
 
     /// What it is for and, when anything leaves this device, what goes and to whom. One line on an iPhone, or two.
     public static func line(for id: ConnectorID, policy: AccessPolicy = AccessPolicy(), brains: [BrainKind] = []) -> String {
+        if AIPart.all.contains(id) { return AIPart.sends(id) }
         guard let sees = PrivacyLines.brainsWouldSee(id, policy: policy, brains: brains) else { return use(of: id) }
         return use(of: id) + " " + sees
     }

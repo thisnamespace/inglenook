@@ -14,14 +14,7 @@ struct HomeStoriesSection: View {
 
     private struct Making: Identifiable {
         let id = UUID()
-        var wish = Making.bedtime
-
-        /// Calmer, and off again with a tap.
-        private static var bedtime: StoryWish {
-            var wish = StoryWish()
-            wish.isBedtime = true
-            return wish
-        }
+        let wish: StoryWish
     }
 
     private struct Reading: Identifiable { let id: HomeStory.ID }
@@ -44,7 +37,7 @@ struct HomeStoriesSection: View {
         }
         Section {
             Button("Make a story", systemImage: "wand.and.stars") {
-                if book.friends.contains(where: { $0.name != nil }) { making = Making() } else { makeFriend() }
+                if book.friends.contains(where: { $0.name != nil }) { making = Making(wish: model.vault.newStory(now: Date(), calendar: .current)) } else { makeFriend() }
             }
                 .accessibilityIdentifier("make-a-story")
                 // Each sheet on a view of its own: two on one view get in each other's way.
