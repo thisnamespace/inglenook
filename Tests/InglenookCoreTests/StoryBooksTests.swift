@@ -260,7 +260,7 @@ struct StoryRequestTests {
         let many = try StoryReply.story(Made.reply(pages: Array(repeating: Made.pages[3], count: 13)), for: ask)
         #expect(safety.check(many) == .unreadable)
         for bad in ["{\"title\": \"A\"}", "{\"title\": \"A\", \"pages\": [1]}", "{\"title\": \"A\", \"pages\": [\"b\"], \"sell\": \"c\"}", "Once upon a time",
-                    try Made.reply() + try Made.reply(), try Made.reply(title: "Friend B and the bus")] {
+                    try Made.reply() + Made.reply(), try Made.reply(title: "Friend B and the bus")] {
             #expect(throws: StoryRefusal.unreadable) { try StoryReply.story(bad, for: ask) }
         }
         // Words round it are passed over, and what somebody who isn't in it remembers is left out.
