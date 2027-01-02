@@ -61,8 +61,9 @@ struct SheetTurnsTests {
             #expect(source.components(separatedBy: ".reopensKeptPlace(").count == 2, "\(file)")
         }
         let app = try Self.source("Shared/InglenookApp.swift"), screens = try Self.source("Shared/Views/ReopenKeptPlace.swift")
+        #expect(app.components(separatedBy: ".environment(\\.ownTab, tab)").count == 2)
         for tab in ["today", "calendar", "everyday", "family", "settings"] {
-            #expect(app.components(separatedBy: ".environment(\\.ownTab, AppTab.\(tab))").count == 2, "\(tab)")
+            #expect(app.components(separatedBy: ", on: .\(tab))").count == 2, "\(tab)")
         }
         #expect(screens.contains("isOn && ownTab == model.reopenTab") && screens.contains("isReady && isHere && model.reopenScreen != nil"))
         // The tab changes once, and never from under a sheet asked for from outside.
