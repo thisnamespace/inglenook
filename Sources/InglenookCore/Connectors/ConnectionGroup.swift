@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sources that go together, by what they are for (Pip, 2 Jan 2027), so a bunch can be switched on at once and each still
+/// Sources that go together, by what they are for (agreed 2 Jan 2027), so a bunch can be switched on at once and each still
 /// has its own switch and its own page. A group switches nothing on by itself: it ticks what is off and can join a run
 /// (`ConnectionRun`), which the person sees and can change before anything is asked. The rest stay one at a time.
 public enum ConnectionGroup: String, CaseIterable, Sendable, Hashable, Identifiable {

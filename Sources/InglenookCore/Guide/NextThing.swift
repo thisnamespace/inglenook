@@ -1,6 +1,6 @@
 import Foundation
 
-// One new thing at a time (Pip, 1 Jan 2027: "should be able to onboard different functionality at different points"). Home
+// One new thing at a time (agreed 1 Jan 2027). Home
 // offers something when what the person has done makes it useful, and never more than one. Plain code decides, with no brain
 // (rule 12). It is only ever on Home: never a notification, never late at night, and never again after "No thanks".
 

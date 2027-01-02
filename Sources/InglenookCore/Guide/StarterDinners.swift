@@ -1,6 +1,6 @@
 import Foundation
 
-// Dinners to start a week from, for a family with no recipes in yet (Pip, 1 Jan 2027). Each is a short recipe for four
+// Dinners to start a week from, for a family with no recipes in yet (agreed 1 Jan 2027). Each is a short recipe for four
 // written for Inglenook, so the shopping list, the amounts and the allergy check work from the first day. One is only
 // put in the recipe book once it has been picked.
 

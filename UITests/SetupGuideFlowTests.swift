@@ -67,7 +67,8 @@ extension FlowTests {
     func testHomeOffersOneNewThing() throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedNextThing"])
         let open = app.buttons["home-next-thing-open"].firstMatch
-        XCTAssertTrue(find(open), "Nothing new was offered.")
+        // It comes last of all, and a test opens Home with everything on it.
+        XCTAssertTrue(find(open, swipes: 20), "Nothing new was offered.")
         snap("One new thing on Home")
         reach(open)
         XCTAssertTrue(app.buttons["guide-choice-flat"].firstMatch.waitForExistence(timeout: 10), "The guide didn't open.")

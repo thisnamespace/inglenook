@@ -1,6 +1,6 @@
 import Foundation
 
-// Showing someone round (Pip, 1 Jan 2027): a short tour of the tabs, and what each feature is, how it works, and what it
+// Showing someone round (agreed 1 Jan 2027): a short tour of the tabs, and what each feature is, how it works, and what it
 // uses, said once as it is first opened and always in Settings, Help. Fixed words, with no brain (rule 12).
 
 /// A stop on the tour, in order.

@@ -173,7 +173,7 @@ public struct HomeLayout: Codable, Sendable, Equatable {
     /// The most that can be picked.
     public static let mostPicks = 3
 
-    /// What this person said matters most (Pip, 1 Jan 2027), in their order. It comes straight after the day on Home, and
+    /// What this person said matters most (agreed 1 Jan 2027), in their order. It comes straight after the day on Home, and
     /// counts for more than anything Home has learned. Only what must be seen goes above it.
     public var picks: [FeaturePlace] { Array(picked.compactMap(FeaturePlace.init(rawValue:)).prefix(Self.mostPicks)) }
 

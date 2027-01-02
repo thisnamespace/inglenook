@@ -48,7 +48,7 @@ struct ShopsSettingsView: View {
                 Section {
                     rulePicker("Everything else", subject: .everythingElse, none: "No shop", rules: rules)
                     ForEach(Aisle.allCases.filter { $0 != .other }, id: \.self) { aisle in
-                        rulePicker(aisle.label, subject: .aisle, value: aisle.rawValue, none: "As everything else", rules: rules)
+                        rulePicker(aisle.label, subject: .aisle, value: aisle.rawValue, none: "As the rest", rules: rules)
                     }
                     rulePicker("Name brands", subject: .nameBrands, none: "As their aisle", rules: rules, cheapest: true)
                 } header: {

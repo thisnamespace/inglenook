@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-/// What was said once fills in the next form (Pip, 2 Jan 2027). Invented children.
+/// What was said once fills in the next form (agreed 2 Jan 2027). Invented children.
 @Suite("Ask once, use everywhere")
 struct AskOnceTests {
     static let calendar = SitterSheetTests.calendar

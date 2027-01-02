@@ -6,7 +6,7 @@ import UIKit
 
 // One list of what Inglenook may use, to tick and switch on together (Michael, 30 Dec 2026): the second page of the first
 // run, and "Switch on several" in Connections. Nothing is ticked until the person ticks it,
-// one at a time or a group at a time (Pip, 2 Jan 2027). iOS's prompts then come one after the other,
+// one at a time or a group at a time (agreed 2 Jan 2027). iOS's prompts then come one after the other,
 // and one page says how it went. What is asked and in what order is `ConnectionRun`, in InglenookCore.
 
 /// One bunch of sources, from Connections: a button for all that can be switched on together, then each by itself.
