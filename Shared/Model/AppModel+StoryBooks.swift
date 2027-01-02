@@ -295,7 +295,7 @@ extension AppModel {
 /// Invented answers for UI tests and pictures.
 enum HomeStorySeed {
     static let pages = ["Friend A parked the bus on top of a windy hill.", "The bus gave one small cough, and would not start.",
-                        "So Friend A asked the wind for help, very politely.", "Whoosh! The bus rolled all the way home, and everyone was safe and happy."]
+                        "So Friend A asked the wind for help, very politely.", "Whoosh! The bus rolled all the way home, and everyone was safe, happy and fast asleep."]
 
     static func answer(to system: String) -> String {
         if system.contains("{\"ok\": true}") { return "{\"ok\": true}" }

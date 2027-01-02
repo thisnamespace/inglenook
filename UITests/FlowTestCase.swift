@@ -547,7 +547,7 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func openConnection(_ source: String) {
         openSettings("connections")
-        let groups = ["Calendars": "days", "Reminders": "days", "Photos": "photosAndPost", "Shortcuts": "handingOver", "Memory": "questions"]
+        let groups = ["Calendars": "days", "Reminders": "days", "Photos": "photosAndPost", "Capture": "photosAndPost", "Shortcuts": "handingOver", "Memory": "questions"]
         guard let group = groups[source] else { return XCTFail("Say which group \(source) is in.") }
         reach(app.buttons["connections-\(group)"].firstMatch)
         reach(button(startingWith: source))

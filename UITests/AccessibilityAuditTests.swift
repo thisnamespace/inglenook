@@ -786,8 +786,9 @@ final class AccessibilityAuditTests: XCTestCase {
         ingredients.typeText("500g mince\n2 onions, chopped")
         // Plain code reads each line back as an amount, a unit and a food.
         // The new recipe is a sheet, so what was read back can be below its foot.
-        XCTAssertTrue(bring(app.staticTexts["500 g mince"].firstMatch, in: app))
-        XCTAssertTrue(bring(app.staticTexts["2 onions, chopped"].firstMatch, in: app))
+        // A short way at a time: a swipe goes past it, or scrolls the words in the box instead.
+        XCTAssertTrue(creep(to: app.staticTexts["500 g mince"].firstMatch, in: app), "On the screen: \(Self.onScreen())")
+        XCTAssertTrue(creep(to: app.staticTexts["2 onions, chopped"].firstMatch, in: app), "On the screen: \(Self.onScreen())")
 
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
@@ -1847,8 +1848,9 @@ final class AccessibilityAuditTests: XCTestCase {
             XCTAssertTrue(bring(badge, in: app), "The answer has no badge.")
             try auditAtLargeText(app, "An answer" + (large ? ", large text" : ""), into: &findings)
             tapWhenVisible(badge, in: app)
-            XCTAssertTrue(app.buttons["Sent log"].firstMatch.waitForExistence(timeout: 5), "What was sent didn't open.")
             settle(app)
+            // Under what was sent, which fills the screen at the large size.
+            XCTAssertTrue(reveal(app.buttons["Sent log"].firstMatch, in: app, below: true), "What was sent didn't open.")
             try auditAtLargeText(app, "What was sent" + (large ? ", large text" : ""), into: &findings)
             app.terminate()
         }
@@ -3216,8 +3218,10 @@ final class AccessibilityAuditTests: XCTestCase {
         // Running skills' own screen: Standard, then each brain set up. Further down is a row for the skills themselves.
         tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Running skills, Standard'")).firstMatch, in: app)
         settle(app)
-        tapWhenVisible(app.buttons["ChatGPT (OpenAI)"].firstMatch, in: app)
-        XCTAssertTrue(app.buttons["ChatGPT (OpenAI)"].firstMatch.isSelected, "The brain tapped isn't shown as chosen.")
+        // A company with more than one model is a row for each, by the model's own name.
+        let gpt = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'GPT '")).firstMatch
+        tapWhenVisible(gpt, in: app)
+        XCTAssertTrue(gpt.isSelected, "The brain tapped isn't shown as chosen.")
         try auditAtLargeText(app, "Skills' brain", into: &findings)
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
@@ -3870,6 +3874,18 @@ final class AccessibilityAuditTests: XCTestCase {
         return element.exists && Self.canTap(element)
     }
 
+    /// Goes down a list a short way at a time, by its own margin, until this is on screen.
+    @MainActor
+    private func creep(to element: XCUIElement, in app: XCUIApplication) -> Bool {
+        for _ in 0..<16 {
+            if element.exists, Self.canTap(element) { return true }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.45))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2)))
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return element.exists && Self.canTap(element)
+    }
+
     /// Finds text that may have scrolled out of a list: up a little, then back down. Unlike `bring`,
     /// it needs the element to exist, not to be tappable.
     @MainActor
@@ -4021,7 +4037,8 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Names the element in a finding. Many have no label, so the type, identifier and position say where it is.
     @MainActor
     private func describe(_ element: XCUIElement?) -> String {
-        guard let element else { return "unknown element" }
+        // One that has gone since, as when a row is drawn again, would fail the test instead of being named.
+        guard let element, element.exists else { return "unknown element" }
         let frame = element.frame.integral
         var parts = ["\"\(element.label)\"", "type \(element.elementType.rawValue)"]
         if !element.identifier.isEmpty { parts.append("id \(element.identifier)") }

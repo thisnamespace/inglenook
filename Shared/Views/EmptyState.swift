@@ -167,6 +167,7 @@ struct ValueRow: View {
                     Text(typeSize.isAccessibilitySize ? value.addressesKeptWhole : value)
                         .foregroundStyle(Brand.inkMuted).multilineTextAlignment(.trailing)
                         .accessibilityLabel(value)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

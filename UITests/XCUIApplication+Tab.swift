@@ -25,7 +25,7 @@ extension XCUIApplication {
         let next = buttons["Next Page"].firstMatch
         let previous = buttons["Previous Page"].firstMatch
         for _ in 0..<3 {
-            if tab.exists, next.exists, next.isHittable, next.frame.minX < tab.frame.maxX {
+            if next.exists, next.isHittable, !tab.exists || next.frame.minX < tab.frame.maxX {
                 next.tap()
                 // The bar slides, and on its last page the arrow goes: asking again mid-slide
                 // found the arrow, then failed to tap it.

@@ -32,7 +32,7 @@ extension FlowTests {
         reach(app.buttons["guide-choice-little"].firstMatch)
         reach(app.buttons["guide-health-no"].firstMatch)
         reach(app.buttons["guide-next"].firstMatch)
-        XCTAssertTrue(find(text(containing: "60 a week")), "The targets weren't filled in.")
+        XCTAssertTrue(find(app.steppers.matching(NSPredicate(format: "label BEGINSWITH %@", "60 a week")).firstMatch), "The targets weren't filled in.")
         snap("A health plan to look over")
         reach(app.buttons["guide-use"].firstMatch)
         XCTAssertTrue(find(text(containing: "That's set up")), "It wasn't set up.")
