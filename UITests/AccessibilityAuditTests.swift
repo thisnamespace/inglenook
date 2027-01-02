@@ -127,7 +127,10 @@ final class AccessibilityAuditTests: XCTestCase {
                 swipes += 1
             }
             let grown = element.exists ? element.frame.height : 0
-            if grown < text.height * 1.5 - 1 {
+            // A tile in Everyday and Family is mostly its symbol and margins, and is a row at this size. With words that
+            // hadn't grown the row would be 52 points high.
+            let isTile = ["Everyday", "Family"].contains(text.tab) && text.height >= 80
+            if grown < (isTile ? 70 : text.height * 1.5 - 1) {
                 findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
             }
         }
@@ -211,7 +214,8 @@ final class AccessibilityAuditTests: XCTestCase {
         // The words are always there, and the microphone only with a brain.
         let button = app.buttons["home-conversation"].firstMatch
         let bar: XCUIElement
-        if button.exists { bar = button } else if let field { bar = field } else { return false }
+        let box = app.otherElements["ask-box"].firstMatch
+        if button.exists { bar = button } else if box.exists, element.frame.minY < box.frame.minY { bar = box } else if let field { bar = field } else { return false }
         let area = CGRect(x: window.minX, y: bar.frame.minY - 10, width: window.width, height: window.maxY - bar.frame.minY + 10)
         return area.intersects(element.frame) && element.frame != bar.frame
     }
@@ -1917,6 +1921,9 @@ final class AccessibilityAuditTests: XCTestCase {
                     XCTAssertTrue(send.waitForExistence(timeout: 10))
                     expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: send)
                     waitForExpectations(timeout: 15)
+                    // The box grows as the picture comes in, and pushes the rows over it up.
+                    settle(app)
+                    Thread.sleep(forTimeInterval: 1.5)
                     try auditAtLargeText(app, "The box with a person in its picture" + (large ? ", large text" : ""), into: &findings)
                     send.tap()
                     let agree = app.buttons["Agree and send"].firstMatch
@@ -3363,6 +3370,8 @@ final class AccessibilityAuditTests: XCTestCase {
         ("A deleted event, large text", "Calendar, Sam", 94),
         // A name over its value, which wraps to two lines: three in a row 370 points wide.
         ("A workout being done, large text", "Today, 3 sets of 8 to 12", 140),
+        // On an iPad the two are side by side in a row 548 points wide, with the value in two lines: 96 points and the margins.
+        ("A workout being done, large text", "Today, 3 sets of 8 to 12, at 7.5 kg", 120), ("A workout being done, large text", "Last time, 12, 12, 12 at 7.5 kg", 120),
         // One line beside a symbol: 558 points wide, 29 of them the symbol's, and the words need the other 529.
         ("Family, no invite", "iCloud needs you to sign in again.", 20),
         // Fields whose label for VoiceOver is longer than the words they show, "Name or code" and "A name or a code".
