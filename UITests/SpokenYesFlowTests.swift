@@ -10,11 +10,51 @@ extension FlowTests {
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
     }
 
-    /// "Add dentist tomorrow at 10", "make it eleven", "yes", then "undo".
+    /// Done as soon as it is asked for, and said back: "add dentist tomorrow at 10", "no, make it eleven", then "stop".
+    @MainActor
+    func testWhatIsAskedForIsDoneAndSaidBack() throws {
+        let title = unique("Dentist")
+        try launch(brain: .scripted, arguments: ["-InglenookReadsAdds"])
+        turnOn("Calendars")
+        open("Ask")
+        send("Add \(title) tomorrow at 10")
+        XCTAssertTrue(text(containing: "Added \(title) on ").waitForExistence(timeout: 10), "It wasn't added and said back.")
+        XCTAssertTrue(text(containing: "from 10:00 to 11:00").exists, "It doesn't say when.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "It waited for a tap.")
+        XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "There is no Undo.")
+        snap("Done and said back")
+        send("No, make it eleven")
+        XCTAssertTrue(text(containing: "from 11:00 to 12:00").waitForExistence(timeout: 10), "It wasn't put right.")
+        open("Today")
+        showDay(1)
+        XCTAssertTrue(find(eventRow(title)), "It isn't in the calendar.")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS '10:00'", title)).firstMatch.exists, "The first one is still there.")
+        open("Ask")
+        send("Stop")
+        XCTAssertTrue(text(containing: "OK, that's undone.").waitForExistence(timeout: 10), "It wasn't taken back.")
+        open("Today")
+        showDay(1)
+        XCTAssertFalse(eventRow(title).exists, "It is still in the calendar.")
+    }
+
+    /// Settings, AI, When I ask, starts at doing it.
+    @MainActor
+    func testWhenIAskIsInSettings() throws {
+        try launch()
+        openSettings("ai")
+        XCTAssertTrue(find(text(containing: "Ask me first")), "The choice isn't there.")
+        XCTAssertTrue(find(text(containing: "I do what you ask, say what I did")), "It doesn't start at doing it.")
+        snap("When I ask")
+        reach(text(containing: "Ask me first"))
+        XCTAssertTrue(find(text(containing: "I say it back and your yes does it")), "It didn't change.")
+        snap("When I ask, asking first")
+    }
+
+    /// With Ask me first: "Add dentist tomorrow at 10", "make it eleven", "yes", then "undo".
     @MainActor
     func testAYesAddsWhatWasSaidBack() throws {
         let title = unique("Dentist")
-        try launch(brain: .scripted, arguments: ["-InglenookReadsAdds"])
+        try launch(brain: .scripted, arguments: ["-InglenookReadsAdds", "-InglenookAsksFirst"])
         turnOn("Calendars")
         open("Ask")
         send("Add \(title) tomorrow at 10")
@@ -69,7 +109,7 @@ extension FlowTests {
     @MainActor
     func testANoLeavesItOutAndALateYesNeedsTheTap() throws {
         let title = unique("Dentist")
-        try launch(brain: .scripted, script: ["joke": ["reply": "Why did the chicken cross the road."]], arguments: ["-InglenookReadsAdds"])
+        try launch(brain: .scripted, script: ["joke": ["reply": "Why did the chicken cross the road."]], arguments: ["-InglenookReadsAdds", "-InglenookAsksFirst"])
         turnOn("Calendars")
         open("Ask")
         send("Add \(title) tomorrow at 10")

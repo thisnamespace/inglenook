@@ -171,7 +171,7 @@ final class DeviceSources {
         var hasGuests = false
         var isFromOthers = false
         var repeats = false
-        /// When the event starts, to say which one it is.
+        /// When the event starts or the reminder is due, to say which one it is.
         var start: Date?
         var isAllDay = false
     }
@@ -186,10 +186,11 @@ final class DeviceSources {
             return ChangeFacts(calendarID: event.calendar.calendarIdentifier, place: event.calendar.title, title: event.title,
                                hasGuests: event.hasAttendees, isFromOthers: CalendarReader.isFromOthers(event),
                                repeats: event.hasRecurrenceRules || event.isDetached, start: event.startDate, isAllDay: event.isAllDay)
-        case "reminders.update":
+        case "reminders.update", "reminders.complete":
             guard remindersAllowed, let reminder = store.calendarItem(withIdentifier: action.arguments["reminderID"] ?? "") as? EKReminder else { return ChangeFacts() }
             return ChangeFacts(calendarID: reminder.calendar.calendarIdentifier, place: reminder.calendar.title, title: reminder.title,
-                               repeats: reminder.hasRecurrenceRules)
+                               repeats: reminder.hasRecurrenceRules, start: reminder.dueDateComponents.flatMap(Calendar.current.date(from:)),
+                               isAllDay: reminder.dueDateComponents?.hour == nil)
         default:
             return ChangeFacts()
         }

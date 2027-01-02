@@ -335,6 +335,9 @@ public enum Proposer: String, Codable, Sendable, Equatable {
     /// An answer the user pasted into Ask, such as Claude's from the Claude app. Always waits,
     /// reads included. Inglenook sets the proposer, so nothing in the pasted text can change it.
     case pastedAnswer
+
+    /// An AI the person asked, rather than a skill, an app or someone else's words.
+    public var isBrain: Bool { self == .onDeviceBrain || self == .cloudBrain }
 }
 
 public enum ActionDecision: Sendable, Equatable {

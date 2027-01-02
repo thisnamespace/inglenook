@@ -19,7 +19,7 @@ struct PrivacyLinesTests {
     @Test func withEveryChangeAskedReadAndWriteSaysEachWaits() {
         let grant = policy(access: .readWrite).grant(for: .calendar)
         let line = OnboardingStep.accessLine(.readWrite, reminders: false, grant: grant, brains: [.onDevice])
-        #expect(line == "Also adds and changes events. Each change waits for your tap, or for your yes when you asked for it.")
+        #expect(line == "Also adds and changes events. What you ask for is done and said back, with Undo, unless you chose to be asked first. What AI suggests by itself waits for your tap.")
         #expect(ActionValidator.decide(ApprovalTests.create, policy: policy(access: .readWrite), from: .onDeviceBrain) == .needsConfirmation)
     }
 
@@ -38,7 +38,7 @@ struct PrivacyLinesTests {
         let asks = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell])
         #expect(ActionValidator.decide(ApprovalTests.create, policy: asks, from: .cloudBrain) == .needsConfirmation)
         #expect(OnboardingStep.accessLine(.readWrite, reminders: false, grant: asks.grant(for: .calendar), brains: [.claude])
-            .contains("Each change waits for your tap, or for your yes when you asked for it."))
+            .contains("What AI suggests by itself waits for your tap."))
 
         let acts = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell], cloudMayAct: true)
         #expect(ActionValidator.decide(ApprovalTests.create, policy: acts, from: .cloudBrain) == .runAndTell)
@@ -56,7 +56,7 @@ struct PrivacyLinesTests {
                         let runs = ActionValidator.decide(action, policy: policy, from: brain == .onDevice ? .onDeviceBrain : .cloudBrain) == .runAndTell
                         let line = OnboardingStep.accessLine(.readWrite, reminders: connector == .reminders,
                                                              grant: policy.grant(for: connector), brains: [brain])
-                        #expect(line.contains("Each change waits for your tap, or for your yes when you asked for it.") == !runs)
+                        #expect(line.contains("What AI suggests by itself waits for your tap.") == !runs)
                     }
                 }
             }

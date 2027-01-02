@@ -448,6 +448,8 @@ final class AppModel {
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
             vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLearning") { vault = Self.seededForLearning(vault) }
+            // "-InglenookAsksFirst" is Settings, AI, When I ask, at Ask me first.
+            if ProcessInfo.processInfo.arguments.contains("-InglenookAsksFirst") { vault.app.choose(.askFirst) }
             if TodaySeed.isOn { vault = TodaySeed.vault(vault) }
             if Self.seedsToDo { vault = Self.seededForToDo(vault) }
             if BoardSeed.isOn { vault = BoardSeed.vault(vault) }
@@ -2585,7 +2587,7 @@ final class AppModel {
             guard state == .unlocked, exchanges.contains(where: { $0.id == exchange.id }) else { return }
             let ownReply = result.reply
             // What the person asked for is said back, and a yes is then enough (`SpokenYes`).
-            if feature == .ask, !handedOver, shown == text { await askForYes(in: &result, asked: asked, exchange: exchange.id) }
+            if feature == .ask, !handedOver, shown == text { await askForYes(in: &result, asked: asked, exchange: exchange.id, spoken: spoken) }
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
             exchanges[index].partial = nil

@@ -54,13 +54,16 @@ import Testing
             == .word(.changeAsked, question: "I'll change Swimming, in Family: the start to Saturday 2 January at 10:00. Shall I?"))
     }
 
-    /// Written for when what is asked for is done straight away, and not switched on until its rule is agreed.
     @Test func whatIsDoneAtOnceIsSaidInFullAndADeleteIsAlwaysAskedAbout() throws {
-        #expect(!SpokenYes.doesAtOnce)
         #expect(SpokenYes.mayBeDoneAtOnce(.addAsked) && SpokenYes.mayBeDoneAtOnce(.changeAsked) && SpokenYes.mayBeDoneAtOnce(.sendAsked))
         for kind in [OfferKind.deleteAsked, .money, .deletes, .leavesDevice, .othersWords, .change] { #expect(!SpokenYes.mayBeDoneAtOnce(kind)) }
-        let change = Self.change(ProposedAction(tool: MealProposal.shopTool, arguments: ["text": "milk, eggs"]))
-        #expect(SpokenYes.made(change, now: Date(), calendar: .current) == "Added milk and eggs to the shopping list.")
+        #expect(SpokenYes.made(Self.change(Self.dentist), now: Self.now, calendar: Self.calendar) == "Added Dentist on Friday 1 January from 09:00 to 10:00, in Family.")
+        #expect(SpokenYes.made(Self.change(Self.later, title: "Swimming"), now: Self.now, calendar: Self.calendar)
+            == "Changed Swimming, in Family: the start to Saturday 2 January at 10:00.")
+        #expect(SpokenYes.made(Self.change(ProposedAction(tool: "reminders.complete", arguments: ["reminderID": "r"]), title: "Ring Gran"), now: Self.now, calendar: Self.calendar)
+            == "Ticked off Ring Gran, in Family.")
+        // These say more once they are done: what was on the list already, or an allergy.
+        #expect(SpokenYes.made(Self.change(Self.milk), now: Self.now, calendar: Self.calendar) == nil)
         #expect(SpokenYes.made(Self.dentistGoes(), now: Date(), calendar: .current) == nil)
     }
 
@@ -294,7 +297,8 @@ import Testing
                 continue
             }
         }
-        #expect(SpokenYes.tools == ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool, MealProposal.planTool])
+        #expect(SpokenYes.tools == ["calendar.create", "calendar.update", "reminders.create", "reminders.update", "reminders.complete", MealProposal.shopTool, MealProposal.planTool,
+                                     MealProposal.recipeTool, BuildTools.chore, MemoryItem.saveTool, ProfileBook.addTool])
         // Each of them stays on the device, whatever is added to the manifest later.
         for tool in SpokenYes.tools { #expect(ToolDescriptor.descriptor(tool)?.leavesDeviceTo == nil, "\(tool)") }
     }

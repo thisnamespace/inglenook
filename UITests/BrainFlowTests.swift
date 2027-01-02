@@ -40,7 +40,7 @@ final class BrainFlowTests: FlowTestCase {
             "swimming": ["reply": "I can add that for you.",
                          "actions": [["tool": "calendar.create",
                                       "arguments": ["title": title, "start": tomorrow(at: 10), "end": tomorrow(at: 11)]]]]
-        ])
+        ], arguments: ["-InglenookAsksFirst"])
         turnOn("Calendars")
 
         askForAChange("Add swimming tomorrow at 10")
@@ -116,7 +116,7 @@ final class BrainFlowTests: FlowTestCase {
             "choir": ["reply": "Shall I add it?",
                       "actions": [["tool": "calendar.create",
                                    "arguments": ["title": title, "start": tomorrow(at: 18), "end": tomorrow(at: 19)]]]]
-        ])
+        ], arguments: ["-InglenookAsksFirst"])
         turnOn("Calendars")
 
         askForAChange("Add choir tomorrow at 6")
@@ -253,7 +253,7 @@ final class BrainFlowTests: FlowTestCase {
         try launch(brain: .scripted, script: [
             "stamps": ["reply": "I can add that.", "actions": [["tool": "reminders.create", "arguments": ["title": waits]]]],
             "parcel": ["reply": "Done.", "actions": [["tool": "reminders.create", "arguments": ["title": runs]]]]
-        ])
+        ], arguments: ["-InglenookAsksFirst"])
         turnOn("Reminders")
         choose("Allow and tell me", for: "Add a reminder")
         let cloudMayToo = app.switches["Cloud AI may too"].firstMatch

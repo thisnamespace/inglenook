@@ -15,6 +15,18 @@ extension AppModel {
         }
     }
 
+    /// The same for one asked for, to say back. Nil where it can't be added, or needs a list made for someone, which Undo
+    /// would leave behind: the card explains either.
+    func choreSentence(_ action: ProposedAction) -> String? {
+        guard let chore = try? choreBuild(action), chore.newList == nil else { return nil }
+        return chore.sentence(collectsStars: vault.stars.collects(chore.person))
+    }
+
+    /// The list it would go in.
+    func choreListID(_ action: ProposedAction) -> String? {
+        (try? choreBuild(action)).flatMap { sources.reminderListID(forPerson: $0.person, personTags: vault.personTags) }
+    }
+
     /// Adds a chore a brain proposed, once it was confirmed. Reached only after `ActionValidator` (rule 4).
     func performChoreBuild(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }

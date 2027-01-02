@@ -85,8 +85,16 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var dockedScreen: DockedScreen = .standard
     /// What this phone's Apple Watch may show and say, once it is on. Two switches.
     public var watch: WatchChoices = .standard
-    /// How much a yes in words may do. A choice, and nothing about the family.
+    /// How much a yes in words may do, for someone who is asked first. A choice, and nothing about the family.
     public var spokenYes: SpokenYesLevel = .standard
+    /// Whether what is asked for is done at once. Choosing either also lets a yes do all it may: the narrower level is
+    /// only ever one chosen before there was this.
+    public private(set) var whenIAsk: WhenIAsk = .standard
+
+    public mutating func choose(_ choice: WhenIAsk) {
+        whenIAsk = choice
+        spokenYes = .deleteAndSend
+    }
     /// The features that have said what they are, as they were first opened, by name. Settings, Help clears it.
     public var explained: Set<String> = []
 
@@ -102,7 +110,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen, watch, spokenYes, explained }
+    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout, dockedScreen, watch, spokenYes, whenIAsk, explained }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -130,6 +138,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         watch = (try? c.decodeIfPresent(WatchChoices.self, forKey: .watch)) ?? .standard
         // None yet is the standard one, and one that can't be read is the stricter.
         spokenYes = c.contains(.spokenYes) ? (try? c.decode(SpokenYesLevel.self, forKey: .spokenYes)) ?? .addAndPlan : .standard
+        // None yet is doing it, but for someone who had chosen to have more asked about. One that can't be read asks.
+        whenIAsk = c.contains(.whenIAsk) ? (try? c.decode(WhenIAsk.self, forKey: .whenIAsk)) ?? .askFirst : spokenYes == .addAndPlan ? .askFirst : .standard
         // Checked again: a name from elsewhere is read into every brain's instructions.
         assistantName = (try? c.decodeIfPresent(String.self, forKey: .assistantName)).flatMap { $0 }.flatMap { (try? AssistantName.checked($0, family: [])) ?? nil }
     }

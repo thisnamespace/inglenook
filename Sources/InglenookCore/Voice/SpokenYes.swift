@@ -48,13 +48,13 @@ public enum SpokenYesLevel: String, Codable, Sendable, CaseIterable, Identifiabl
 public enum SpokenYes {
     /// How long the question stands. After that a yes could be for anything, and only the tap is left.
     public static let goodFor: TimeInterval = 2 * 60
-    /// Whether what the person asked for is done there and then, said back, with Undo, instead of being asked about first.
-    /// Written and not switched on: its rule isn't agreed yet.
-    public static let doesAtOnce = false
     /// The most changes read out at once.
     public static let mostAtOnce = 5
-    /// The only changes a yes makes at either level. No bill, chore, person or anything at home.
-    public static let tools: Set<String> = ["calendar.create", "calendar.update", "reminders.create", "reminders.update", MealProposal.shopTool, MealProposal.planTool]
+    static let completeTool = "reminders.complete"
+    /// The only changes a yes makes at either level, and the only ones made at once (`WhenIAsk`). No bill or person, and
+    /// what is for the home has a way of its own.
+    public static let tools: Set<String> = ["calendar.create", "calendar.update", "reminders.create", "reminders.update", completeTool, MealProposal.shopTool,
+                                            MealProposal.planTool, MealProposal.recipeTool, BuildTools.chore, MemoryItem.saveTool, ProfileBook.addTool]
     /// Whether a yes may delete an event that may have a file attached, which iOS never shows an app and Inglenook
     /// couldn't put back. Yes, as long as the question says so first (Michael's decision, 1 Jan 2027). Since no event can
     /// be told to have none, no yes would delete an event without this.
@@ -70,7 +70,8 @@ public enum SpokenYes {
     /// The longest message or email said whole. More is read on the card, and takes the tap.
     public static let longestMessage = 240
     /// Kept in Inglenook itself, so there is no calendar or list to name.
-    private static let placeless: Set<String> = [MealProposal.shopTool, MealProposal.planTool, OutgoingMessage.tool, OutgoingEmail.tool]
+    private static let placeless: Set<String> = [MealProposal.shopTool, MealProposal.planTool, MealProposal.recipeTool, BuildTools.chore, MemoryItem.saveTool, ProfileBook.addTool,
+                                                  OutgoingMessage.tool, OutgoingEmail.tool]
     static let updates: Set<String> = ["calendar.update", "reminders.update"]
 
     /// One change waiting, with what the app has just read about where it goes.
@@ -91,7 +92,8 @@ public enum SpokenYes {
         public var repeats: Bool
         /// How many calendars it is in: with more than one, which to change is a choice on the card.
         public var copies: Int
-        /// A dinner, said as its card says it: "Plan dinner on Friday 8 January: Fish pie". Nil for anything else.
+        /// A dinner, a recipe, a chore or a like, said as its card says it: "Plan dinner on Friday 8 January: Fish pie". Nil
+        /// for anything else, and for one that would leave something behind after Undo, such as a new list.
         public var sentence: String?
         /// When the event to delete or invite to starts, and whether it is all day.
         public var start: Date?
@@ -160,10 +162,7 @@ public enum SpokenYes {
     /// - Parameter withUnseenFile: `deletesWithUnseenFile`, either way, for the tests.
     static func standing(_ changes: [Change], in room: Room, policy: AccessPolicy, level: SpokenYesLevel, now: Date, calendar: Calendar,
                          withUnseenFile: Bool) -> Standing {
-        guard room.isUnlocked else { return .tap(tap("Inglenook is locked")) }
-        if room.isChilds { return .tap(tap(childsDevice)) }
-        if room.isShared { return .tap(tap("Anyone in the room could have said that")) }
-        if room.isPrivateChat { return .tap(tap("That stays when this private chat has gone")) }
+        if let why = why(room) { return .tap(tap(why)) }
         guard !changes.isEmpty else { return .tap(tap(OfferKind.change.why)) }
         for change in changes {
             if let reason = why(change, level: level, withUnseenFile: withUnseenFile) { return .tap(tap(reason)) }
@@ -181,6 +180,14 @@ public enum SpokenYes {
         return .word(kind, question: question)
     }
 
+    /// Why nothing is made by word, or at once, where the person is. Nil when it may be.
+    public static func why(_ room: Room) -> String? {
+        if !room.isUnlocked { return "Inglenook is locked" }
+        if room.isChilds { return childsDevice }
+        if room.isShared { return "Anyone in the room could have said that" }
+        return room.isPrivateChat ? "That stays when this private chat has gone" : nil
+    }
+
     /// What a yes to these is for. Nil where a delete or something to send is among other things, since one yes for
     /// both could be meant for one of them.
     private static func kind(of changes: [Change]) -> OfferKind? {
@@ -188,7 +195,7 @@ public enum SpokenYes {
         if asked.allSatisfy(deletes.contains) { return .deleteAsked }
         if asked.allSatisfy(sends.contains) { return .sendAsked }
         guard asked.allSatisfy(tools.contains) else { return nil }
-        return asked.allSatisfy(updates.contains) ? .changeAsked : .addAsked
+        return asked.allSatisfy { updates.contains($0) || $0 == completeTool } ? .changeAsked : .addAsked
     }
 
     /// "Add milk to the shopping list" goes straight on, unless other people would see it there or a child asked: then a
@@ -212,8 +219,12 @@ public enum SpokenYes {
         if change.isFromOthers { return OfferKind.othersWords.why }
         if change.hasGuests, action.tool != InviteFile.tool { return "Other people are invited to that" }
         if change.isSharedOutside { return sharedOutside }
+        // Kept wrong, an allergy could do harm, so it is read on the card.
+        if [MemoryItem.saveTool, ProfileBook.addTool].contains(action.tool),
+           isAboutAllergy(action.arguments["text"] ?? "") || action.arguments["field"]?.lowercased() == "allergies" { return "That's about an allergy" }
         if action.tool == "calendar.delete", EventSpan(arguments: action.arguments) != .thisEvent { return "There's more than one way to do that" }
         if action.tool != MealProposal.shopTool, action.arguments.values.contains(where: NeverOutside.hasAmount) { return OfferKind.money.why }
+        if action.tool == completeTool, change.repeats { return "That one repeats, and I couldn't untick it" }
         let asksRepeat = [EventRepeat.argument, EventRepeat.untilArgument].contains { !(action.arguments[$0] ?? "").isEmpty }
         if (change.repeats && action.tool != InviteFile.tool) || (change.copies > 1 && action.tool != InviteFile.tool) || (asksRepeat && updates.contains(action.tool)) { return "There's more than one way to do that" }
         if deletes.contains(action.tool) {
@@ -252,10 +263,12 @@ public enum SpokenYes {
     }
 
     /// "Added Dentist on Friday 8 January from 09:00 to 10:00, in Family." Exactly what the question would have said, once it
-    /// is done, or nil when that can't be said in full.
+    /// is done, or nil when that can't be said in full. Nil too for what says more once it is done: an allergy a dinner
+    /// goes against, or what was on the list already.
     public static func made(_ change: Change, now: Date, calendar: Calendar) -> String? {
-        guard let said = clause(change, now: now, calendar: calendar) else { return nil }
-        for (verb, done) in [("add ", "Added "), ("change ", "Changed "), ("plan ", "Planned ")] where said.hasPrefix(verb) {
+        guard ![MealProposal.shopTool, MealProposal.planTool, MemoryItem.saveTool, ProfileBook.addTool].contains(change.action.tool),
+              let said = clause(change, now: now, calendar: calendar) else { return nil }
+        for (verb, done) in [("add ", "Added "), ("change ", "Changed "), ("tick off ", "Ticked off "), ("save ", "Saved ")] where said.hasPrefix(verb) {
             return done + said.dropFirst(verb.count) + "."
         }
         return nil
@@ -311,6 +324,22 @@ public enum SpokenYes {
         case MealProposal.planTool:
             guard let said = change.sentence, said.hasPrefix("Plan "), !said.contains("\u{2026}"), whole(a["title"]) != nil else { return nil }
             return "plan" + said.dropFirst(4)
+        case completeTool:
+            guard let title = change.title.flatMap(whole) else { return nil }
+            return "tick off \(title)\(into)"
+        case MealProposal.recipeTool:
+            guard let title = whole(a["title"]) else { return nil }
+            let count = (a["text"] ?? "").split(whereSeparator: \.isNewline).count
+            return "save the recipe \(title)" + (count > 0 ? ", with \(count) ingredient\(count == 1 ? "" : "s")" : "")
+        case BuildTools.chore, ProfileBook.addTool:
+            guard let said = change.sentence, said.hasPrefix("Add "), !said.contains("\u{2026}"), whole(a["title"] ?? a["text"]) != nil else { return nil }
+            let plain = said.hasSuffix(".") ? String(said.dropLast()) : said
+            return "add" + plain.dropFirst(3)
+        case MemoryItem.saveTool:
+            // All of it or nothing: a fact is read into later answers.
+            guard let fact = a["text"]?.trimmingCharacters(in: .whitespacesAndNewlines), !fact.isEmpty, fact.count <= longestMessage,
+                  !fact.contains(where: \.isNewline) else { return nil }
+            return "remember: \(fact.hasSuffix(".") ? String(fact.dropLast()) : fact)"
         case "calendar.delete", InviteFile.tool:
             guard let title = change.title.flatMap(whole), let start = change.start else { return nil }
             let time = change.isAllDay ? "" : " at " + ProposedDate.format(start, "HH:mm", calendar)
@@ -379,7 +408,7 @@ public enum SpokenYes {
     private static let sendVerbs: Set<String> = ["text", "message", "email", "send", "tell", "invite", "write", "let", "ask", "reply", "share"]
     private static let verbs: Set<String> = [
         "add", "put", "book", "schedule", "remind", "create", "make", "move", "change", "rename", "reschedule", "shift", "bring", "push", "set", "pencil", "pop",
-        "stick", "note", "get", "swap"
+        "stick", "note", "get", "swap", "tick", "mark", "complete", "plan", "save", "remember", "keep"
     ]
     /// What a clause may begin after: "What's on Friday, and add dentist at 9".
     private static let joins: Set<String> = ["and", "then", "also", "please", "you", "ok", "okay", "now", "just", "no", "yes", "so", "can", "could", "inglenook", "ingle", "to", "lets"]
@@ -412,7 +441,7 @@ public enum SpokenYes {
     }
 
     /// "Don't add", "never mind the dentist": not "Don't forget the dentist".
-    private static func startsWithNever(_ words: [String]) -> Bool {
+    static func startsWithNever(_ words: [String]) -> Bool {
         if words.first == "do", words.dropFirst().first == "not" { return words.dropFirst(2).first != "forget" }
         return ["never", "cancel", "delete", "remove"].contains(words[0])
     }
@@ -424,14 +453,14 @@ public enum SpokenYes {
         return !words.isEmpty && (said.contains("?") || isQuestion(words))
     }
 
-    private static func isQuestion(_ words: [String]) -> Bool {
+    static func isQuestion(_ words: [String]) -> Bool {
         let rest = words.drop { ["ok", "okay", "so", "and", "hey", "hi", "inglenook", "ingle", "please"].contains($0) }
         guard let first = rest.first else { return false }
         if ["can", "could", "will", "would"].contains(first) { return rest.dropFirst().first != "you" || rest.contains { ["tell", "show", "find"].contains($0) } }
         return asking.contains(first) && !(first == "do" && rest.dropFirst().first == "not")
     }
 
-    private static func asksForSomething(_ words: [String], verbs: Set<String> = verbs) -> Bool {
+    static func asksForSomething(_ words: [String], verbs: Set<String> = verbs) -> Bool {
         let isQuestion = isQuestion(words)
         return words.indices.contains { index in
             guard verbs.contains(words[index]) else { return false }

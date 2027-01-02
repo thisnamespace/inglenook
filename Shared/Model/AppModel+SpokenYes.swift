@@ -1,34 +1,66 @@
 import Foundation
 import InglenookCore
 
-// "Add dentist Friday at 9", then "yes" (Michael's decision, 30 Dec 2026). Whether a yes is enough is `SpokenYes` in
-// the core. This tells it what is true here and now, says the change back, and makes it at the yes, with Undo. Every
-// change still passes `ActionValidator`, as it is asked about and again as it is made, and its card with Confirm and
-// Skip is under the question all along.
+// "Add dentist Friday at 9": done, said back, with Undo (`WhenIAsk`, agreed 2 Jan 2027). Where it isn't clear enough for
+// that, or the person chose to be asked first, it is said back and a yes does it (Michael's decision, 30 Dec 2026).
+// Which of the two, or whether only a tap will do, is `SpokenYes` in the core. This tells it what is true here and now.
+// Every change still passes `ActionValidator`, as it is asked about and again as it is made, and one that is asked about
+// has its card with Confirm and Skip under the question all along.
 extension AppModel {
     // MARK: Asking
 
-    /// Ends an answer with what the person asked for, said back in full, and the question a yes answers. Leaves it as it
-    /// is when they didn't ask for it, or when only the tap will do.
-    func askForYes(in result: inout AskResult, asked: String, exchange id: Exchange.ID) async {
+    /// Settings, AI, When I ask, at Do it and tell me.
+    private var doesAtOnce: Bool { vault.app.whenIAsk == .doIt }
+
+    /// Does what the person asked for and says so, or ends the answer with it said back in full and the question a yes
+    /// answers. Leaves it as it is when they didn't ask for it, or when only the tap will do.
+    func askForYes(in result: inout AskResult, asked: String, exchange id: Exchange.ID, spoken: Bool) async {
         let items = result.proposed.compactMap { id in pending.first { $0.id == id } }
         // A new skill waits in Settings, and only there.
         guard !items.isEmpty, items.count == result.proposed.count, result.proposedSkills == 0 else { return }
         let index = exchanges.firstIndex { $0.id == id } ?? 0
-        let isCorrecting = index > 0 && exchanges[index - 1].result?.readBack != nil
-        guard SpokenYes.wasAskedFor(items.map(\.action), in: asked, correcting: isCorrecting),
-              let place = talkPlaces.inFront, case .word(let kind, let question) = standing(of: items) else { return }
-        if SpokenYes.doesAtOnce, SpokenYes.mayBeDoneAtOnce(kind) {
-            guard let (made, said) = await makeThem(items.map(\.id)) else { return }
-            // One that failed keeps its card, under the words that say why.
-            result.proposed.removeAll { id in !pending.contains { $0.id == id } }
-            result.doneForYou += made
-            result.reply = SpokenYes.reply(result.reply, to: asked, then: said)
+        if items.allSatisfy({ $0.action.tool == HomeTools.control }) {
+            // Something for the home that an AI worked out. One it only suggests keeps its card.
+            guard doesAtOnce, SpokenYes.why(room) == nil, items.allSatisfy({ SpokenYes.asksAtHome($0.summary, in: asked) && $0.proposer.isBrain && !$0.action.fromMail && !$0.action.fromOthers }) else { return }
+            await doAtOnce(items, in: &result, asked: asked, spoken: spoken)
             return
         }
+        let isCorrecting = index > 0 && exchanges[index - 1].result?.readBack != nil
+        guard SpokenYes.wasAskedFor(items.map(\.action), in: asked, correcting: isCorrecting) else { return }
+        if doesAtOnce, mayGoAtOnce(items, asked: asked) {
+            await doAtOnce(items, in: &result, asked: asked, spoken: spoken)
+            return
+        }
+        guard let place = talkPlaces.inFront, case .word(let kind, let question) = standing(of: items) else { return }
         result.reply = SpokenYes.reply(result.reply, to: asked, then: question)
         result.readBack = question
         offerToMake(items.map(\.id), kind: kind, question: question, place: place, after: id)
+    }
+
+    private func doAtOnce(_ items: [PendingAction], in result: inout AskResult, asked: String, spoken: Bool) async {
+        guard let (made, said) = await makeThem(items.map(\.id)) else { return }
+        // One that failed keeps its card, under the words that say why.
+        result.proposed.removeAll { id in !pending.contains { $0.id == id } }
+        result.doneForYou += made
+        let hint = spoken && made.contains { $0.undo != nil } ? " " + UndoWords.hint : ""
+        result.reply = SpokenYes.reply(result.reply, to: asked, then: said + hint)
+    }
+
+    /// Whether these are done there and then: a yes would be enough, and the words leave nothing to ask. Another card
+    /// waiting doesn't matter here, as there is no yes that could be for it.
+    private func mayGoAtOnce(_ items: [PendingAction], asked: String) -> Bool {
+        guard case .word(let kind, _) = standing(of: items, alone: true), SpokenYes.mayBeDoneAtOnce(kind) else { return false }
+        return items.allSatisfy { item in
+            SpokenYes.isClear(spokenChange(item), in: asked, others: others(than: item), now: Date(), calendar: .current)
+        }
+    }
+
+    /// What else the words could have meant: the events still to come, or the other reminders, by name.
+    private func others(than item: PendingAction) -> [String] {
+        let a = item.action.arguments
+        if let id = a["eventID"] { return events.filter { $0.id != id && $0.end > Date() }.map(\.title) }
+        if let id = a["reminderID"] { return reminders.filter { $0.id != id && !$0.isDone }.map(\.title) }
+        return []
     }
 
     private func offerToMake(_ ids: [PendingAction.ID], kind: OfferKind, question: String, place: TalkPlaces.Place, after turn: Exchange.ID) {
@@ -42,8 +74,11 @@ extension AppModel {
     }
 
     /// Whether a yes is enough for these cards as things are now.
-    private func standing(of items: [PendingAction]) -> SpokenYes.Standing {
-        SpokenYes.standing(items.map { spokenChange($0) }, in: room, policy: vault.policy, level: vault.app.spokenYes)
+    /// - Parameter alone: no yes is being asked for, so nothing else waiting could be meant by it.
+    private func standing(of items: [PendingAction], alone: Bool = false) -> SpokenYes.Standing {
+        var room = self.room
+        if alone { room.waiting = items.count }
+        return SpokenYes.standing(items.map { spokenChange($0) }, in: room, policy: vault.policy, level: vault.app.spokenYes)
     }
 
     private var room: SpokenYes.Room {
@@ -67,16 +102,25 @@ extension AppModel {
         if item.action.tool == MealProposal.shopTool {
             isShared = vault.shoppingIsSharedOutside
         }
-        // Said as the card says it, or not at all: a dinner that can't be planned is the card's to explain.
-        let dinner = item.action.tool != MealProposal.planTool ? nil
-            : (try? MealProposal.plan(from: item.action.arguments, book: vault.meals, profiles: vault.profiles, now: Date(), calendar: .current))
-                .map { MealProposal.sentence(for: $0, profiles: vault.profiles, calendar: .current) }
+        if item.action.tool == BuildTools.chore { isShared = choreListID(item.action).map { vault.sharedWithOthers.contains($0) } ?? false }
         let isDelete = SpokenYes.deletes.contains(item.action.tool)
         return SpokenYes.Change(action: item.action, proposer: item.proposer, place: facts.place, title: facts.title, isSharedOutside: isShared,
                                 hasGuests: facts.hasGuests, isFromOthers: facts.isFromOthers, repeats: facts.repeats, copies: max(copies(of: item).count, 1),
-                                sentence: dinner, start: facts.start, isAllDay: facts.isAllDay,
+                                sentence: cardSentence(item.action), start: facts.start, isAllDay: facts.isAllDay,
                                 // EventKit has no way to tell whether there is a file, so there may always be one.
                                 keptForUndo: isDelete && canKeepCopy(of: item.action.arguments["eventID"] ?? ""), mayHoldFile: true)
+    }
+
+    /// Said as the card says it, or not at all: a dinner that can't be planned is the card's to explain.
+    private func cardSentence(_ action: ProposedAction) -> String? {
+        switch action.tool {
+        case MealProposal.planTool:
+            (try? MealProposal.plan(from: action.arguments, book: vault.meals, profiles: vault.profiles, now: Date(), calendar: .current))
+                .map { MealProposal.sentence(for: $0, profiles: vault.profiles, calendar: .current) }
+        case BuildTools.chore: choreSentence(action)
+        case ProfileBook.addTool: sentence(for: action)
+        default: nil
+        }
     }
 
     // MARK: The answer
@@ -142,7 +186,7 @@ extension AppModel {
                 continue
             }
             // Said in full while the event is still as it was.
-            let inFull = SpokenYes.doesAtOnce ? SpokenYes.made(spokenChange(item), now: Date(), calendar: .current) : nil
+            let inFull = SpokenYes.made(spokenChange(item), now: Date(), calendar: .current)
             pending.removeAll { $0.id == id }
             do {
                 let outcome = try await performMarked(item.action, from: item.proposer, by: item.by)
@@ -176,7 +220,7 @@ extension AppModel {
         }
         guard !made.isEmpty else { return false }
         // "Stop" or "cancel that", straight after something was done as it was asked for.
-        let stopsIt = SpokenYes.doesAtOnce && made.contains(where: \.byWord) && liveOffer?.after != exchanges.last?.id && UndoWords.stopsIt(asked)
+        let stopsIt = made.contains(where: \.byWord) && liveOffer?.after != exchanges.last?.id && UndoWords.stopsIt(asked)
         if UndoWords.asks(asked) || stopsIt {
             liveOffer = nil
             var problems: [String] = []
@@ -250,9 +294,9 @@ extension AppModel {
         let index = exchanges.firstIndex { $0.id == id } ?? 0
         let before = index > 0 ? exchanges[index - 1].id : nil
         // "No, make it ten" to what was done a moment ago: that is taken back, and done again as it should have been.
-        if SpokenYes.doesAtOnce, !handedOver, index > 0, let last = exchanges[index - 1].result?.doneForYou, last.count == 1,
+        if doesAtOnce, !handedOver, index > 0, let last = exchanges[index - 1].result?.doneForYou, last.count == 1,
            let wrong = last.first, wrong.byWord, canUndo(wrong), let was = wrong.action,
-           let changed = SaidToAdd.corrected(asked, was, now: now, calendar: calendar) {
+           let changed = SaidToAdd.corrected(asked, was, now: now, calendar: calendar), mayAddAtOnce(changed) {
             let said = await undo(wrong)
             guard undone.contains(wrong.id) else {
                 answer(id, reply: Self.sentence(said), web: nil, plainly: true)
@@ -297,7 +341,7 @@ extension AppModel {
         privateChat?.proposed(item.id)
         liveOffer = nil
         let words: String, change = spokenChange(item)
-        if SpokenYes.doesAtOnce, !handedOver, case .word(let kind, _) = standing(of: [item]), SpokenYes.mayBeDoneAtOnce(kind) {
+        if doesAtOnce, !handedOver, mayAddAtOnce(action) {
             pending.removeAll { $0.id == item.id }
             await addAsAsked(action, exchange: id, spoken: spoken)
             return true
@@ -319,15 +363,20 @@ extension AppModel {
         return true
     }
 
+    /// The same for what plain code read in full from the person's own words, which are clear by then.
+    private func mayAddAtOnce(_ action: ProposedAction) -> Bool {
+        guard case .word(let kind, _) = standing(of: [PendingAction(action: action, summary: "", from: nil)], alone: true) else { return false }
+        return SpokenYes.mayBeDoneAtOnce(kind)
+    }
+
     private func addAsAsked(_ action: ProposedAction, exchange id: Exchange.ID, spoken: Bool) async {
         let mark = openMark
         let words: String
         var made: [DoneForYou] = []
         do {
-            let inFull = SpokenYes.doesAtOnce
-                ? SpokenYes.made(spokenChange(PendingAction(action: action, summary: "", from: nil)), now: Date(), calendar: .current) : nil
+            let inFull = SpokenYes.made(spokenChange(PendingAction(action: action, summary: "", from: nil)), now: Date(), calendar: .current)
             let outcome = try await perform(action)
-            words = Self.sentence(inFull ?? outcome.message)
+            words = Self.sentence(inFull ?? outcome.message) + (spoken && outcome.undo != nil ? " " + UndoWords.hint : "")
             made = [DoneForYou(summary: outcome.message, undo: outcome.undo, byWord: true, action: action)]
         } catch {
             words = Self.sentence(error.localizedDescription)

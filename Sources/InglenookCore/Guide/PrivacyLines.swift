@@ -74,14 +74,14 @@ public enum PrivacyLines {
     /// What Read and write adds, for a source whose changes may or may not wait for a tap.
     public static func readAndWriteLine(things: String, on connector: ConnectorID, grant: Grant, brains: [BrainKind]) -> String {
         if someChangesRunWithoutAsking(on: connector, grant: grant, brains: brains) {
-            return "Also adds and changes \(things). Changes you set to Allow and tell me are made without asking, then shown with Undo. The rest wait for your tap, or for your yes when you asked for it."
+            return "Also adds and changes \(things). What you ask for is done and said back, with Undo, unless you chose to be asked first. Of what AI suggests by itself, what you set to Allow and tell me is made without asking, then shown with Undo. The rest waits for your tap."
         }
-        return "Also adds and changes \(things). Each change waits for your tap, or for your yes when you asked for it."
+        return "Also adds and changes \(things). What you ask for is done and said back, with Undo, unless you chose to be asked first. What AI suggests by itself waits for your tap."
     }
 
     /// The same where nothing is known of the grant. True in every state, because it is conditional.
     public static func readAndWriteLineWhateverTheState(things: String) -> String {
-        "Also adds and changes \(things). Each change waits for your tap, or for your yes when you asked for it, unless you choose otherwise in Settings."
+        "Also adds and changes \(things). What you ask for is done and said back, with Undo, unless you chose to be asked first. What AI suggests by itself waits for your tap, unless you choose otherwise in Settings."
     }
 
     // MARK: A source's detail screen
@@ -200,10 +200,10 @@ public enum PrivacyLines {
     /// Changing an event or reminder writes over what was there, and a skill's or a Mac app's
     /// proposals wait too, so they are named with the kind they sit beside. A person built by AI
     /// waits as well (Michael's default for question 72, 27 Dec 2026). A change to an event or a reminder the person
-    /// asked for themselves may have their yes in place of the tap (`SpokenYes`, 30 Dec 2026).
+    /// asked for themselves is done, with Undo, or has their yes in place of the tap (`WhenIAsk`, `SpokenYes`).
     public static let whatAlwaysWaits = [
         "Whatever you choose, four kinds of change always wait for your tap.",
-        "Anything that deletes. A change that writes over what is there waits too, for your tap or, when you asked for it in your own words, your yes.",
+        "Anything that deletes. A change that writes over what is there waits too, unless you asked for it in your own words.",
         "Anything that leaves this device, such as a message, an email, an invite or a Shortcut.",
         "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes.",
         "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks.",
@@ -216,5 +216,5 @@ public enum PrivacyLines {
     /// The same for controlling the home, said on its own screen only (Michael's decision, 30 Dec 2026).
     public static let homeAlwaysWaits =
         "Locks, garage doors and the alarm always need your tap and Face ID, every time and both ways, whoever asked. "
-        + "An automation always waits for your tap. A suggestion from an AI off this device always waits too."
+        + "An automation always waits for your tap. Anything an AI off this device suggests by itself waits too."
 }

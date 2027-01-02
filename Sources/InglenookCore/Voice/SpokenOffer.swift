@@ -37,8 +37,8 @@ public enum OfferKind: Sendable, Equatable, CaseIterable {
     case addAsked
     /// Changes the event or the reminder the person asked to change, once it has been said back. The same.
     case changeAsked
-    /// Deletes the event the person asked to delete, once it has been said back, with Undo. Only where they have left
-    /// Settings, AI, What a yes can do, at the fuller level. Only `SpokenYes` gives it.
+    /// Deletes the event the person asked to delete, once it has been said back, with Undo. Never at the narrower
+    /// `SpokenYesLevel`. Only `SpokenYes` gives it.
     case deleteAsked
     /// Fills in the message, the email or the invite the person asked for, once it has been said back, in iOS's own
     /// sheet. They tap Send there, so nothing has left at the yes. The same.

@@ -124,17 +124,17 @@ struct AIMoreSections: View {
         .lookRows()
         Section {
             // A row for each, so a long choice wraps at the largest text instead of being cut in a menu.
-            Picker("What a yes can do", selection: Binding(
-                get: { model.vault.app.spokenYes },
-                set: { level in model.update { $0.app.spokenYes = level } })) {
-                ForEach(SpokenYesLevel.allCases) { Text($0.label).tag($0) }
+            Picker("When I ask", selection: Binding(
+                get: { model.vault.app.whenIAsk },
+                set: { choice in model.update { $0.app.choose(choice) } })) {
+                ForEach(WhenIAsk.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
         } header: {
-            SectionHeader("What a yes can do")
+            SectionHeader("When I ask")
         } footer: {
-            FooterText(model.vault.app.spokenYes.footer)
+            FooterText(model.vault.app.whenIAsk.footer(model.vault.app.spokenYes))
         }
         .lookRows()
         Section {
