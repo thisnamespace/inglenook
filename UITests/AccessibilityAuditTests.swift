@@ -204,7 +204,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// with meals" and "Board, with meals" hit it on an iPad mini (25 Dec 2026). The bar runs from 10
     /// points above its buttons to the foot of the window. Its own buttons are never let off.
     @MainActor
-    private func underAskBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+    private func underAskBar(_ element: any XCUIElementAttributes, in app: XCUIApplication) -> Bool {
         let window = app.windows.firstMatch.frame
         // On Ask itself the bar is the question field at the foot of the screen ("Read only" under
         // it failed on an iPhone, 26 Dec 2026).
@@ -235,7 +235,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// the third column's words under its Add button were reported from 652 down and the same words above it were not
     /// (31 Dec 2026). The bars' own buttons are never let off.
     @MainActor
-    private func underFootBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+    private func underFootBar(_ element: any XCUIElementAttributes, in app: XCUIApplication) -> Bool {
         let window = app.windows.firstMatch.frame
         let talk = app.buttons["home-conversation"].firstMatch
         if element.label == "Add" { return false }
@@ -3347,14 +3347,17 @@ final class AccessibilityAuditTests: XCTestCase {
         // Each seen whole in the audit's own picture of the screen, on an iPhone 17 Pro (2 Jan 2027). Small text is 17 points
         // a line, and a row's button is as tall as the row.
         ("An answer", "Added reminder: Buy fish food", 50), ("An answer, large text", "Added reminder: Buy fish food", 170),
-        ("What was sent", "Sent log", 20), ("Is this your home?", "This phone's name", 22),
+        ("What was sent", "Sent log", 18),
         ("Money", "Where each month's money went", 33), ("Money", "Subscriptions you don't use", 33), ("Money", "What is due and when", 33),
         ("Money, empty", "Where each month's money went", 33), ("Money, empty", "Subscriptions you don't use", 33), ("Money, empty", "What is due and when", 33),
+        // Two lines or more of a row 370 points wide.
+        ("Limits, large text", "Each month, $20", 120), ("One day, large text", "The day, $", 120),
+        ("A child's picture that can't go", "There's a person and a page of writing", 88), ("A child's picture that can't go, large text", "There's a person and a page of writing", 360),
         ("Albums worth making, further down", "Your home is sent only the name you tap.", 16),
         ("From your home, nothing offered, further down", "Logos", 20),
-        ("One thing it can tell, further down", "Kept on this phone, in What Inglenook knows.", 16),
+        ("One thing it can tell, further down", "Kept on this phone, in What Inglenook knows.", 15),
         ("Remember this?, further down", "Don't ask about this one", 50), ("Remember this?, further down, large text", "Don't ask about this one", 124),
-        ("Remember this?, further down", "Don't bring them up", 50), ("Remember this?, further down", "Keep it with the photo", 50),
+        ("Remember this?, further down, large text", "Skip", 76), ("Remember this?, further down", "Don't bring them up", 50), ("Remember this?, further down", "Keep it with the photo", 50),
         ("Break this down", "Try again", 20), ("Break this down, large text", "Try again", 46),
         ("Break this down", "Apple's on-device AI couldn't answer.", 40), ("Break this down, large text", "Apple's on-device AI couldn't answer.", 140),
         ("What's on my mind", "Sort into tasks", 20), ("What's on my mind, large text", "Sort into tasks", 46),
@@ -3427,8 +3430,8 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Words the audit reads too low a contrast for, whose colours pass. `LookTests` holds each ink to 4.5 to 1 on the page,
     /// the card and the wash it is drawn on, in light and dark.
     private static let inkPasses: [(screen: String, startsWith: String, height: CGFloat)] = [
-        // Black, and tile ink, on the box's own glass: read by eye in the audit's picture on an iPad mini (2 Jan 2027).
-        ("The box with a person in its picture", "There's a person and a page of writing", 50), ("The box with a person in its picture", "Crop", 14),
+        // Black, and tile ink, on the box's own glass: read by eye in the audit's pictures on an iPad mini (2 Jan 2027).
+        ("The box with a person in its picture", "There's a person and a page of writing", 30), ("The box with a person in its picture, large text", "There's a person and a page of writing", 100), ("The box with a person in its picture", "Crop", 14),
         // Black on the page, under a disc in the person's pale colour. The 64 points are the disc, a gap and the name, so
         // the audit measures the disc against the page. A name measured by itself still counts.
         ("Family, with some of it in use", "Sam", 60), ("Family, with some of it in use", "Ella", 60), ("Family, with some of it in use", "Percy", 60),
@@ -3489,11 +3492,17 @@ final class AccessibilityAuditTests: XCTestCase {
     /// A text by itself, such as a row's name beside its value, has a frame as wide as its words and no more: "sidings.example"
     /// was 123 points and needs 123. One cut short is narrower than its words.
     @MainActor
-    private static func hasRoomForItsWords(_ element: XCUIElement, isLarge: Bool) -> Bool {
+    private static func hasRoomForItsWords(_ element: any XCUIElementAttributes, isLarge: Bool) -> Bool {
         // One word or two in iOS's own search field, as wide as the screen, with its symbol and margins taken off.
         if element.elementType == .searchField {
             let words = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: isLarge ? 40 : 17)]).width
             return element.frame.height >= (isLarge ? 90 : 42) && element.frame.width - 90 >= words
+        }
+        // A field shows what is typed in it, or its prompt, in one line here.
+        if element.elementType == .textField {
+            let typed = element.value as? String ?? "", shown = typed.isEmpty ? element.placeholderValue ?? "" : typed
+            let width = (shown as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: isLarge ? 40 : 17)]).width
+            return !shown.isEmpty && element.frame.height >= (isLarge ? 47 : 20) && element.frame.width >= width
         }
         guard element.elementType == .staticText else { return false }
         // What you asked, in its bubble: the frame is the row's, the bubble takes four fifths of it at most, and its margins
@@ -3503,19 +3512,23 @@ final class AccessibilityAuditTests: XCTestCase {
             let lines = (asked / (element.frame.width * 0.8 - 32)).rounded(.up)
             return element.frame.height >= lines * (isLarge ? 48 : 22) + 24
         }
-        // Body text and its line, as iOS draws them at the two sizes the audit runs at.
+        // Body text and its line, as iOS draws them at the two sizes the audit runs at. SwiftUI sets the same text a little
+        // closer, at 20.3 points a line.
         let size: CGFloat = isLarge ? 40 : 17, line: CGFloat = isLarge ? 48 : 22
-        let frame = element.frame, lines = (frame.height / line).rounded()
+        let frame = element.frame, lines = max(1, (frame.height / line).rounded())
         // One line beside a symbol that is taller than it is as tall as the symbol.
-        guard lines >= 1, abs(frame.height - lines * line) <= 2 || (lines == 1 && !isLarge && (22...28).contains(frame.height)) else { return false }
-        let words = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width
-        return lines * frame.width - 32 >= words || (lines == 1 && (-1...3).contains(frame.width - words))
+        guard frame.height >= 19, abs(frame.height - lines * line) <= 2 || (!isLarge && abs(frame.height - lines * 20.3) <= 1)
+            || (lines == 1 && !isLarge && (22...28).contains(frame.height)) else { return false }
+        let plain = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width
+        // By itself in one line, in plain or in the half bold of a heading.
+        let half = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width
+        return lines * frame.width - 32 >= plain || (lines == 1 && ((-1...3).contains(frame.width - plain) || (-1...3).contains(frame.width - half)))
     }
 
     /// Whether a finding is one of those, on that screen and as tall as it should be.
     @MainActor
-    private static func isKnownToPass(_ issue: XCUIAccessibilityAuditIssue, on screen: String) -> Bool {
-        guard let element = issue.element else { return false }
+    private static func isKnownToPass(_ issue: XCUIAccessibilityAuditIssue, _ element: (any XCUIElementAttributes)?, on screen: String) -> Bool {
+        guard let element else { return false }
         let known: [(screen: String, startsWith: String, height: CGFloat)]
         switch issue.auditType {
         case .textClipped: known = wholeAtHeight
@@ -3580,7 +3593,7 @@ final class AccessibilityAuditTests: XCTestCase {
                snapshot.frame.minY >= app.keyboards.firstMatch.frame.minY - 60 {
                 return true
             }
-            if let element = issue.element, element.elementType == .button,
+            if let element = snapshot, element.elementType == .button,
                app.navigationBars.allElementsBoundByIndex.contains(where: { $0.exists && $0.frame.contains(element.frame) }) {
                 return true
             }
@@ -3597,7 +3610,7 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element, !element.exists { return true }
             // A row that has scrolled under iOS's floating tab bar or a navigation bar is sampled
             // through its glass.
-            if issue.auditType == .contrast, let element = issue.element {
+            if issue.auditType == .contrast, let element = snapshot {
                 let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
                 if bars.contains(where: { $0.frame.intersects(element.frame) }) { return true }
                 // Nor one that has gone on up past the navigation bar, under the clock: "People" in What Inglenook knows,
@@ -3620,7 +3633,7 @@ final class AccessibilityAuditTests: XCTestCase {
             // pictures on an iPhone 17 Pro at both sizes (29 Dec 2026). The audit steps the text size
             // and calls them clipped before the row catches up, as with the fish check-in on Today.
             if issue.auditType == .textClipped, screen.hasPrefix("People who visit") || screen.hasPrefix("One visitor"),
-               let label = issue.element?.label,
+               let label = snapshot?.label,
                label.hasPrefix("Only note what they'd be happy for you to keep") || label == "Regular visitor" {
                 return true
             }
@@ -3628,13 +3641,13 @@ final class AccessibilityAuditTests: XCTestCase {
             // audit steps the text size and calls them clipped before the row catches up. The search
             // field's label is longer than the words it shows ("Name or code"), and the shopping tile on a
             // quiet day is black on white, measured with its tinted symbol.
-            if let label = issue.element?.label, Self.wholeByEye.contains(where: { screen.hasPrefix($0.screen) && $0.label == label && $0.type == issue.auditType }) {
+            if let label = snapshot?.label, Self.wholeByEye.contains(where: { screen.hasPrefix($0.screen) && $0.label == label && $0.type == issue.auditType }) {
                 return true
             }
-            if Self.isKnownToPass(issue, on: screen) { return true }
-            if issue.auditType == .textClipped, let element = issue.element, Self.hasRoomForItsWords(element, isLarge: isLarge) { return true }
+            if Self.isKnownToPass(issue, snapshot, on: screen) { return true }
+            if issue.auditType == .textClipped, let element = snapshot, Self.hasRoomForItsWords(element, isLarge: isLarge) { return true }
             // For a screen scrolled part way: only the rows being checked count.
-            if let only, !only(issue.element?.label ?? "") { return true }
+            if let only, !only(snapshot?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
             return true
         }
@@ -3999,6 +4012,15 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         clearOfTheFoot(element, in: app)
+        // A tap while the list is still running on only stops it: Check prices now did nothing that way (2 Jan 2027).
+        var last = CGRect.null
+        for _ in 0..<8 {
+            guard element.exists else { break }
+            let frame = element.frame
+            if frame == last { break }
+            last = frame
+            Thread.sleep(forTimeInterval: 0.3)
+        }
         element.tap()
     }
 
@@ -4213,7 +4235,9 @@ final class AccessibilityAuditTests: XCTestCase {
             app.launchArguments = ["-InglenookUITestMode", "-InglenookHomeCalm", "day", "-InglenookShowSetup", "-InglenookShowWelcome"]
                 + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
             app.launch()
-            XCTAssertTrue(app.buttons["use-start"].firstMatch.waitForExistence(timeout: 8), "The first run doesn't say what Inglenook is.")
+            // Under what it says first, so past the fold at the large size.
+            _ = app.buttons["use-start"].firstMatch.waitForExistence(timeout: 8)
+            XCTAssertTrue(reveal(app.buttons["use-start"].firstMatch, in: app, below: true), "The first run doesn't say what Inglenook is.")
             settle(app)
             try auditAtLargeText(app, "What Inglenook is" + suffix, into: &findings)
             tapWhenVisible(app.buttons["use-start"].firstMatch, in: app, reach: 20)
