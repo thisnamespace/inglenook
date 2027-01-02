@@ -48,6 +48,9 @@ public enum SpokenYesLevel: String, Codable, Sendable, CaseIterable, Identifiabl
 public enum SpokenYes {
     /// How long the question stands. After that a yes could be for anything, and only the tap is left.
     public static let goodFor: TimeInterval = 2 * 60
+    /// Whether what the person asked for is done there and then, said back, with Undo, instead of being asked about first.
+    /// Written and not switched on: it waits for Pip's yes to its rule (put to them on 2 Jan 2027).
+    public static let doesAtOnce = false
     /// The most changes read out at once.
     public static let mostAtOnce = 5
     /// The only changes a yes makes at either level. No bill, chore, person or anything at home.
@@ -247,6 +250,20 @@ public enum SpokenYes {
         let each = clauses.map { $0.prefix(1).uppercased() + $0.dropFirst() + "." }
         return "That's \(clauses.count) changes. \(each.joined(separator: " ")) \(shallI)"
     }
+
+    /// "Added Dentist on Friday 8 January from 09:00 to 10:00, in Family." Exactly what the question would have said, once it
+    /// is done, or nil when that can't be said in full.
+    public static func made(_ change: Change, now: Date, calendar: Calendar) -> String? {
+        guard let said = clause(change, now: now, calendar: calendar) else { return nil }
+        for (verb, done) in [("add ", "Added "), ("change ", "Changed "), ("plan ", "Planned ")] where said.hasPrefix(verb) {
+            return done + said.dropFirst(verb.count) + "."
+        }
+        return nil
+    }
+
+    /// Whether these may be done there and then once asked for: adding and changing, which Undo takes back, and filling in
+    /// something to send, which goes only by a tap on iOS's own sheet. A delete is always asked about.
+    public static func mayBeDoneAtOnce(_ kind: OfferKind) -> Bool { [.addAsked, .changeAsked, .sendAsked].contains(kind) }
 
     static func clause(_ change: Change, sayingPlace: Bool = true, now: Date, calendar: Calendar) -> String? {
         let a = change.action.arguments
@@ -472,7 +489,13 @@ public enum UndoWords {
     ]
     private static let openings: Set<String> = ["no", "nope", "oh", "um", "er", "erm", "wait", "sorry", "actually", "please", "well", "just"]
 
+    /// Said straight after something was done at once: what stops or cancels it. Not at any other time, when "stop" is to
+    /// stop talking.
+    private static let stops: Set<String> = ["stop", "stop that", "stop it", "cancel", "cancel that", "cancel it", "cancel them", "do not do that", "do not add it"]
+
     public static func asks(_ said: String) -> Bool { phrases.contains(plain(said)) }
+
+    public static func stopsIt(_ said: String) -> Bool { stops.contains(plain(said)) }
 
     /// "No" and nothing else.
     public static func isPlainNo(_ said: String) -> Bool {

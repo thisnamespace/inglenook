@@ -75,6 +75,8 @@ final class AppModel {
         var made: AIMade.ID?
         /// The person's own words made it, so nothing says it was done without asking.
         var byWord = false
+        /// What was done, while it can still be put right in words: "no, make it ten". In memory only.
+        var action: ProposedAction?
         let date = Date()
     }
 
@@ -2563,10 +2565,11 @@ final class AppModel {
                 result.reply, refused: result.refused.count,
                 madeOrWaiting: result.done.count + result.doneForYou.count + result.proposed.count + result.proposedSkills)
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
-            guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
+            guard state == .unlocked, exchanges.contains(where: { $0.id == exchange.id }) else { return }
             let ownReply = result.reply
             // What the person asked for is said back, and a yes is then enough (`SpokenYes`).
-            if feature == .ask, !handedOver, shown == text { askForYes(in: &result, asked: asked, exchange: exchange.id) }
+            if feature == .ask, !handedOver, shown == text { await askForYes(in: &result, asked: asked, exchange: exchange.id) }
+            guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
             exchanges[index].partial = nil
             exchanges[index].costNote = result.spent.uses > 0 ? quietCostLine(settings.kind) : nil

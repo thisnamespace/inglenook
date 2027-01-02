@@ -54,6 +54,22 @@ import Testing
             == .word(.changeAsked, question: "I'll change Swimming, in Family: the start to Saturday 2 January at 10:00. Shall I?"))
     }
 
+    /// Written for when what is asked for is done straight away, and not switched on until Pip agrees its rule.
+    @Test func whatIsDoneAtOnceIsSaidInFullAndADeleteIsAlwaysAskedAbout() throws {
+        #expect(!SpokenYes.doesAtOnce)
+        #expect(SpokenYes.mayBeDoneAtOnce(.addAsked) && SpokenYes.mayBeDoneAtOnce(.changeAsked) && SpokenYes.mayBeDoneAtOnce(.sendAsked))
+        for kind in [OfferKind.deleteAsked, .money, .deletes, .leavesDevice, .othersWords, .change] { #expect(!SpokenYes.mayBeDoneAtOnce(kind)) }
+        let change = Self.change(ProposedAction(tool: MealProposal.shopTool, arguments: ["text": "milk, eggs"]))
+        #expect(SpokenYes.made(change, now: Date(), calendar: .current) == "Added milk and eggs to the shopping list.")
+        #expect(SpokenYes.made(Self.dentistGoes(), now: Date(), calendar: .current) == nil)
+    }
+
+    @Test(arguments: ["stop", "Stop that", "cancel that", "No, cancel it", "don\u{2019}t do that"])
+    func aStopTakesBackWhatWasJustDone(_ said: String) { #expect(UndoWords.stopsIt(said)) }
+
+    @Test(arguments: ["cancel the dentist", "stop the timer", "yes", "make it ten"])
+    func otherWordsDoNot(_ said: String) { #expect(!UndoWords.stopsIt(said)) }
+
     @Test func whoItIsForAndHowItRepeatsAreSaidToo() {
         var action = Self.dentist
         action.arguments["person"] = "Ella"
