@@ -170,6 +170,8 @@ public struct StoryPaintAsk: Sendable, Equatable {
     public let who: [Who]
     /// What goes, as the sheet shows it once the shield has been over it.
     public let words: String
+    /// The family's own words in it, which Apple's model reads before they go. The rest is Inglenook's own lines.
+    public let typed: [String]
     public let linesKeptBack: Int
     /// Favourites from a book or a programme who are on this page, by their label. Empty unless a grown-up switched painting them on.
     let favourites: [Favourite]
@@ -193,6 +195,7 @@ public struct StoryPaintAsk: Sendable, Equatable {
         linesKeptBack = told.kept
         favourites = []
         words = Self.marked(told.lines)
+        typed = told.said
     }
 
     /// One page of a story a grown-up has said yes to. Only the family's own friends are in it, each already painted.
@@ -235,6 +238,7 @@ public struct StoryPaintAsk: Sendable, Equatable {
         who = zip(labels, there).map { Who(label: $0.label, friend: $1.id, painted: $1.painted) }
         linesKeptBack = kept
         words = Self.marked(lines)
+        typed = told.said + scene + safety.leaveOut.map(StoryAsk.mask(labels).masking)
     }
 
     /// What they look like. What they are frightened of or remember is no part of a picture.

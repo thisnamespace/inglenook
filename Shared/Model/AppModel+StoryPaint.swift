@@ -117,7 +117,7 @@ extension AppModel {
         guard vault.storyPicturesOn else { throw vault.ownBrainKey(for: StoryPainting.company.kind) == nil ? StoryPaintProblem.noKey : .off }
         let ask = try vault.paintAsk(subject)
         let pictures = try await paintReferences(ask, subject: subject, withDrawing: withDrawing)
-        let clean = try await vault.storyShield.clean(CloudWords(question: ask.words), model: shieldStep)
+        let clean = try await vault.storyShield.clean(CloudWords(question: ask.words, theirs: ask.typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         let words = ask.namingFavourites(clean.words.question)
         // The sheet names the company and what it keeps, and shows all that goes, so it stands in for the consent sheet.

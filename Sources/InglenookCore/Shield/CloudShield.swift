@@ -46,6 +46,8 @@ public struct CloudShielded: Sendable, Equatable {
     public var labels: [String: String]
     /// The kinds of detail taken out, for the Sent log and the line under the answer.
     public var removed: [ShieldDetail]
+    /// Apple's model couldn't finish, so plain code made the last check by itself (`ShieldStandIn`).
+    public var usedStandIn = false
 
     /// Puts the real words back in what the brain sends.
     public var restoring: NameMask { NameMask(labels: labels) }
@@ -97,6 +99,8 @@ public struct CloudShield: Sendable {
     public var rules: ShieldRules
     /// Family names for labels, or nil where this brain may be sent names.
     public var names: NameMask?
+    /// What reads the words where Apple's model can't. Nil, and then nothing goes, until that is agreed.
+    var standIn: (@Sendable (String) -> ShieldModelResult)? = ShieldStandIn.agreed
     /// The family's own street, with or without its number. The town in the same line stays.
     private let homeRules: [Rule]
     /// The family's own town, where this brain isn't shown the home area. An event's place, or a title, says
@@ -143,9 +147,10 @@ public struct CloudShield: Sendable {
                       model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
         if let open = lettingTheTownGo(for: words) { return try await open.clean(words, readsAnswers: readsAnswers, model: model) }
         var swaps = Swaps()
-        var first = try plain(words, into: &swaps)
+        var first = try plain(words, into: &swaps), usedStandIn = false
         if rules.checksWithModel {
-            guard let model else { throw CloudShieldStop.modelUnavailable }
+            guard model != nil || standIn != nil else { throw CloudShieldStop.modelUnavailable }
+            let model = model ?? { _ in throw CloudShieldStop.modelUnavailable }
             let typed = first.theirs ?? [first.question]
             let own = typed + first.history.filter { $0.role == .user }.map(\.text)
             var parts = Self.parts(of: swaps.written(own.joined(separator: "\n")))
@@ -162,14 +167,23 @@ public struct CloudShield: Sendable {
                 } catch {
                     // Apple's model can give up on a long part, such as a list. It is tried once more in smaller pieces
                     // before anything is refused, and nothing goes unless every piece has been read.
-                    found += try await Self.inPieces(part, lengths: [Self.smallPartLength, Self.smallestPartLength], model: model)
+                    do {
+                        found += try await Self.inPieces(part, lengths: [Self.smallPartLength, Self.smallestPartLength], model: model)
+                    } catch {
+                        try Task.checkCancellation()
+                        guard let standIn else { throw error }
+                        found += standIn(part).found
+                        usedStandIn = true
+                    }
                 }
             }
             first = Self.map(first) { text, part in
                 part.contactOnly || part.putBack != nil ? text : taking(found, from: text, into: &swaps)
             }
         }
-        return try finish(first, swaps)
+        var clean = try finish(first, swaps)
+        clean.usedStandIn = usedStandIn
+        return clean
     }
 
     /// A part Apple's model gave up on, in smaller and smaller pieces. One that is already as small isn't asked again: it

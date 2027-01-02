@@ -205,6 +205,11 @@ struct HomeStoryMaker: View {
             if let problem = making.problem {
                 NoticeRow(problem, kind: making.isWorry ? .warning : .problem)
                 if making.isWorry { Button("Who can help") { helping = true } }
+                if let instead = making.onDeviceInstead {
+                    Button("Use Apple's AI on this device", systemImage: "iphone") { instead() }
+                        .accessibilityHint("Nothing leaves this device. The story is shorter.")
+                        .accessibilityIdentifier("story-on-device")
+                }
             }
             Button(making.ways.isEmpty || hasChanged ? "Think of ways it could go" : "Think of three more", systemImage: "lightbulb") { think() }
                 .disabled(typed.wish.friends.isEmpty)
