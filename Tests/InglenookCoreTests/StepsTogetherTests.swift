@@ -78,11 +78,14 @@ struct StepsTogetherTests {
         let json = String(decoding: try JSONEncoder().encode(letters[0].envelope), as: UTF8.self)
         // The counter is a time, 1800000000 here, which has 8000 in it.
         let outside = json.replacingOccurrences(of: "1800000000", with: "")
-        for word in ["6200", "8000", "steps", "Alex", sam.replica.deviceID.uuidString, alex.replica.deviceID.uuidString, sam.member.uuidString] {
+        for word in ["steps", "Alex", sam.replica.deviceID.uuidString, alex.replica.deviceID.uuidString, sam.member.uuidString] {
             #expect(!outside.lowercased().contains(word.lowercased()), "\(word)")
         }
         let object = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         #expect(Set(object.keys) == ["v", "mailbox", "n", "until", "key", "box"])
+        // A figure is looked for in the fields that aren't random. In the others any four digits turn up by chance, as 6200 did
+        // in a mailbox on 2 Jan 2027.
+        for key in ["v", "n", "until"] { #expect(!"\(object[key] ?? "")".contains("6200") && (key == "n" || !"\(object[key] ?? "")".contains("8000")), "\(key)") }
         #expect(object["until"] as? String == "2027-01-16T00:00:00Z")
         // The home's, or anyone's, own key opens nothing, and neither does the sender's.
         let peer = try #require(alex.replica.stepsPeers.first)
