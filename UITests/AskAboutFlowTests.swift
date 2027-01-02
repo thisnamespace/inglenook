@@ -26,7 +26,7 @@ extension FlowTests {
         XCTAssertTrue(chip.exists, "The chip went with the first question.")
         snap("An answer about an event")
 
-        hideKeyboard()
+        // It is over the keyboard, which is left up: a drag to put it away took the sheet down with it (2 Jan 2027).
         app.buttons["ask-about-off"].firstMatch.tap()
         XCTAssertTrue(chip.waitForNonExistence(timeout: 5), "The cross didn't take it off.")
         // Closing the conversation comes back to the event, and it starts with no chip next time it isn't asked for.
