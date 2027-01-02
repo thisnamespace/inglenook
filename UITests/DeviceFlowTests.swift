@@ -61,7 +61,7 @@ final class DeviceFlowTests: FlowTestCase {
         tick(duplicate)
         let formButton = delete.frame
         reach(delete)
-        XCTAssertTrue(text(containing: "Inglenook can't bring them back").waitForExistence(timeout: 5),
+        XCTAssertTrue(text(containing: "Recently deleted for 30 days").waitForExistence(timeout: 5),
                       "The delete didn't ask first.")
         snap("Tidy asks before deleting")
         // The question's button has the same words as the Form's, so it is the one somewhere else.
