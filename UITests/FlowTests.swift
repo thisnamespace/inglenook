@@ -337,6 +337,9 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testFamilyHasEveryonePlacesAndASearch() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
+        // On an iPad mini the bar once hid Settings behind an arrow (2 Jan 2027).
+        XCTAssertFalse(app.buttons["Next Page"].firstMatch.waitForExistence(timeout: 1), "The tabs don't all fit.")
+        XCTAssertTrue(app.tab("Settings").isHittable, "Settings isn't in reach.")
         for (tab, ids) in [("Everyday", ["toDo", "shopping", "meals", "recipes", "house", "bills", "money", "tidyUp", "workouts", "healthPlan", "steps", "food"]),
                            ("Family", ["daysOut", "crafts", "stars", "aims", "storyFriends", "stories", "gifts", "collections", "firsts", "books"])] {
             openFront(tab)

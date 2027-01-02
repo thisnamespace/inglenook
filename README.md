@@ -10,8 +10,8 @@ Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. T
 
 | Build | Scheme | For |
 | --- | --- | --- |
-| iPhone | `Inglenook` | Your phone: Home, Calendar, Family and Settings along the bottom, with one bar above them to ask or tell Inglenook. Home holds your day and the conversation |
-| iPad | `Inglenook` (same app) | The same four places, in a sidebar or along the top, and the Board as a screen for a kitchen wall |
+| iPhone | `Inglenook` | Your phone: Home, Calendar, Everyday, Family and Settings along the bottom, with one bar above them to ask or tell Inglenook. Home holds your day and the conversation |
+| iPad | `Inglenook` (same app) | The same five places, in a sidebar, along the top, or along the bottom when the iPad is narrow or the text is large, and the Board as a screen for a kitchen wall |
 | Apple Watch | `InglenookWatch` | A glance and a voice on your own watch, off until you switch it on. Not in the iPhone app yet: [Apple Watch](#apple-watch) says how to put it there |
 | Mac | `InglenookMac` | The same app on the Mac, plus a connector so Claude Desktop can use Inglenook on your normal plan |
 

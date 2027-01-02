@@ -409,6 +409,11 @@ private struct WindowTabs: View {
     @Environment(AppModel.self) private var model
     @State private var window: WindowTab
     @State private var findRequest = 0
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat = 0
+    #endif
     /// Test mode only: where "-InglenookOpenTab" asked to begin.
     private let start: StartingPlace?
 
@@ -431,31 +436,52 @@ private struct WindowTabs: View {
         window.show(.today)
     }
 
-    /// A tab bar on iPhone; a sidebar on iPad and Mac. One bar to ask or tell Inglenook sits above the tabs on
+    #if os(iOS)
+    /// The width the tab bar is told it has. Told an iPad is narrow, iOS puts the tabs along the foot, all five of
+    /// them (`TabBarFit`). Only the bar is told so: each page inside it still has the iPad's own width.
+    private var barSizeClass: UserInterfaceSizeClass? {
+        let text: TabBarFit.Text = typeSize.isAccessibilitySize ? .accessibility : typeSize > .large ? .large : .usual
+        return sizeClass == .regular && TabBarFit.goesAtTheFoot(width: width, text: text) ? .compact : sizeClass
+    }
+    #endif
+
+    /// What every tab's page is told: which tab it is on, and the window's own width, whatever the bar was told.
+    private func page(_ content: some View, on tab: AppTab) -> some View {
+        content
+            .environment(\.ownTab, tab)
+            #if os(iOS)
+            .environment(\.horizontalSizeClass, sizeClass)
+            #endif
+    }
+
+    /// A tab bar on iPhone and a narrow iPad; a sidebar or a bar along the top on a wide iPad and Mac. One bar to ask or tell Inglenook sits above the tabs on
     /// every one of them, and on the pages inside them (`asksFromHere`). Home has it from the same place.
     private var tabs: some View {
         TabView(selection: selection) {
             Tab(AppTab.today.title, systemImage: "house", value: AppTab.today) {
-                ConversationHomeView().onDisappear { model.homeControl.stopFollowing() }
-                    .environment(\.ownTab, AppTab.today)
+                page(ConversationHomeView().onDisappear { model.homeControl.stopFollowing() }, on: .today)
             }
             // The changes waiting for a tap, so every tab says something waits. Inside the app only: nothing
             // shows while locked (rule 10).
             .badge(model.pending.count)
             Tab(AppTab.calendar.title, systemImage: "calendar", value: AppTab.calendar) {
-                CalendarTabView(shows: Bindable(window).calendarShows).asksFromHere().environment(\.ownTab, AppTab.calendar)
+                page(CalendarTabView(shows: Bindable(window).calendarShows).asksFromHere(), on: .calendar)
             }
             Tab(AppTab.everyday.title, systemImage: "square.grid.2x2", value: AppTab.everyday) {
-                PlacesTabView(tab: .everyday, stop: window.stops[.everyday]).id(window.visits[.everyday, default: 0]).asksFromHere().environment(\.ownTab, AppTab.everyday)
+                page(PlacesTabView(tab: .everyday, stop: window.stops[.everyday]).id(window.visits[.everyday, default: 0]).asksFromHere(), on: .everyday)
             }
             Tab(AppTab.family.title, systemImage: "person.2", value: AppTab.family) {
-                PlacesTabView(tab: .family, stop: window.stops[.family]).id(window.visits[.family, default: 0]).asksFromHere().environment(\.ownTab, AppTab.family)
+                page(PlacesTabView(tab: .family, stop: window.stops[.family]).id(window.visits[.family, default: 0]).asksFromHere(), on: .family)
             }
             Tab(AppTab.settings.title, systemImage: "gearshape", value: AppTab.settings) {
-                SettingsView().asksFromHere().environment(\.ownTab, AppTab.settings)
+                page(SettingsView().asksFromHere(), on: .settings)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        #if os(iOS)
+        .environment(\.horizontalSizeClass, barSizeClass)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        #endif
         // You, over whatever is showing. On a view of its own: two sheets on one view get in each other's way.
         .background {
             Color.clear.sheet(isPresented: Bindable(window).showsYou) { YouView().talksInFront() }
@@ -497,6 +523,10 @@ private struct WindowTabs: View {
         // The speaking mark, on a screen with no bar of its own to say how a conversation stands.
         .overlay(alignment: .topTrailing) {
             SpeakingMarkOverlay(openAsk: openConversation)
+                #if os(iOS)
+                // It keeps clear of the bar, so it is told what the bar is.
+                .environment(\.horizontalSizeClass, barSizeClass)
+                #endif
         }
         #if os(iOS)
         // A hands-free conversation carries on from any tab, like a call.
