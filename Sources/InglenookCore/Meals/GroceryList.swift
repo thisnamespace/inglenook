@@ -37,6 +37,18 @@ public enum Aisle: String, Codable, CodingKeyRepresentable, Sendable, CaseIterab
         return .other
     }
 
+    /// Last words that are a food or a household thing in one place and something else in another: a cake tin, a tablet.
+    private static let twoMeanings: Set<String> = ["tin", "tablet", "bulb", "foil", "spread", "powder", "paste", "seed", "cleaner", "sponge", "oil"]
+
+    /// Whether a name read from a letter is plainly something a food shop sells: satsumas are, and wrapping paper and
+    /// a cake tin aren't. By its last word, which is usually the thing itself.
+    public static func isPlainlyShopping(_ name: String) -> Bool {
+        let words = MealText.folded(name).split(whereSeparator: { !$0.isLetter }).map { MealText.singular(String($0)) }
+        guard let last = words.last, words.count <= 4 else { return false }
+        if phrases.contains(where: { $0.0 == words.joined(separator: " ") }) { return true }
+        return !twoMeanings.contains(last) && guess(for: last) != .other
+    }
+
     /// Phrases in the singular, as `guess` compares them.
     private static let phrases: [(String, Aisle)] = [
         ("coconut milk", .tinsAndDry), ("chopped tomato", .tinsAndDry), ("tomato puree", .tinsAndDry),

@@ -82,9 +82,9 @@ struct CaptureInboxTests {
     @Test func expiryIsAPureFunctionOfTimes() {
         let created = Self.now
         #expect(!CaptureInbox.isExpired(created: created, now: created))
-        #expect(!CaptureInbox.isExpired(created: created, now: created.addingTimeInterval(23 * 3600 + 59 * 60)))
-        #expect(CaptureInbox.isExpired(created: created, now: created.addingTimeInterval(24 * 3600)))
-        #expect(CaptureInbox.isExpired(created: created, now: created.addingTimeInterval(25 * 3600)))
+        #expect(!CaptureInbox.isExpired(created: created, now: created.addingTimeInterval(71 * 3600 + 59 * 60)))
+        #expect(CaptureInbox.isExpired(created: created, now: created.addingTimeInterval(72 * 3600)))
+        #expect(CaptureInbox.isExpired(created: created, now: created.addingTimeInterval(73 * 3600)))
         // A file from a clock set well ahead isn't trusted to wait.
         #expect(!CaptureInbox.isExpired(created: created.addingTimeInterval(10 * 60), now: created))
         #expect(CaptureInbox.isExpired(created: created.addingTimeInterval(2 * 3600), now: created))
@@ -94,19 +94,19 @@ struct CaptureInboxTests {
         let (folder, key) = try Self.folder()
         #expect(folder.put(Self.item("Old: return the slip by Friday 9 January"), now: Self.now) == nil)
         let old = try #require(folder.waiting().first)
-        let dayAgo = Self.now.addingTimeInterval(-25 * 3600)
+        let longAgo = Self.now.addingTimeInterval(-73 * 3600)
         #if canImport(Darwin)
-        try FileManager.default.setAttributes([.creationDate: dayAgo, .modificationDate: dayAgo], ofItemAtPath: old.url.path)
+        try FileManager.default.setAttributes([.creationDate: longAgo, .modificationDate: longAgo], ofItemAtPath: old.url.path)
         #else
-        try FileManager.default.setAttributes([.modificationDate: dayAgo], ofItemAtPath: old.url.path)
+        try FileManager.default.setAttributes([.modificationDate: longAgo], ofItemAtPath: old.url.path)
         #endif
         #expect(folder.put(Self.item(), now: Self.now) == nil)
         #expect(folder.waiting().count == 1, "the extension swept the old one as it ran")
 
-        // Left 25 hours, the new one goes too, unread.
-        #expect(folder.deleteExpired(now: Self.now.addingTimeInterval(25 * 3600)) == 1)
+        // Left 73 hours, the new one goes too, unread.
+        #expect(folder.deleteExpired(now: Self.now.addingTimeInterval(73 * 3600)) == 1)
         #expect(folder.waiting().isEmpty)
-        #expect(folder.drain(with: key, now: Self.now.addingTimeInterval(25 * 3600)).isEmpty)
+        #expect(folder.drain(with: key, now: Self.now.addingTimeInterval(73 * 3600)).isEmpty)
     }
 
     // MARK: Caps

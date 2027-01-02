@@ -1,12 +1,12 @@
 import CoreGraphics
 import Foundation
-import InglenookCore
 import ImageIO
 import PDFKit
 import UniformTypeIdentifiers
 
 /// Reads the text in a PDF on this device. A PDF with a text layer is read as it is; a scanned one
 /// is drawn page by page and read with Vision. No network, no brain. Held in memory only (rule 6).
+/// Compiled into the share extension too, so it uses nothing from InglenookCore.
 enum CapturePDFText {
     enum Failure: LocalizedError {
         case unreadable, tooLong(Int)
@@ -19,12 +19,15 @@ enum CapturePDFText {
         }
     }
 
+    /// The pages Capture reads of one, the same as `CaptureHandover.maxPDFPages`.
+    static let mostPages = 10
+
     /// - Parameter wholeUpTo: for a statement, where a page left out would leave out payments: this many pages
     ///   are read, and a longer PDF is refused. Nil reads the first few, as Capture does.
     static func text(in pdf: Data, wholeUpTo most: Int? = nil) async throws -> String {
         guard let document = PDFDocument(data: pdf) else { throw Failure.unreadable }
         if let most, document.pageCount > most { throw Failure.tooLong(most) }
-        let pages = (0..<min(document.pageCount, most ?? CaptureHandover.maxPDFPages)).compactMap { document.page(at: $0) }
+        let pages = (0..<min(document.pageCount, most ?? mostPages)).compactMap { document.page(at: $0) }
         let layer = pages.compactMap(\.string).joined(separator: "\n")
         if layer.rangeOfCharacter(from: .alphanumerics) != nil { return layer }
 

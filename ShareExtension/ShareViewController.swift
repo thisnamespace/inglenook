@@ -59,6 +59,8 @@ enum ShareReader {
     /// Pictures read from one share. Each is scaled down first, as extensions have little memory.
     static let maxPictures = 3
     static let longestSide = 2_000
+    /// The largest PDF read, the same as `CaptureHandover.maxFileBytes`.
+    static let maxFileBytes = 20 * 1024 * 1024
 
     /// Reads the share and seals it. A line that looks like a security code is never sealed, and
     /// there is no Read it anyway here (answer 36): the rest is sealed without it, and the sheet
@@ -109,7 +111,12 @@ enum ShareReader {
         for item in items {
             for provider in item.attachments ?? [] {
                 if Task.isCancelled { return shared }
-                if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                // Before the address, since a file from Files has one too.
+                if provider.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
+                    if let data = await data(from: provider, type: .pdf), data.count <= maxFileBytes {
+                        shared.add(try? await CapturePDFText.text(in: data))
+                    }
+                } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                     guard pictures < maxPictures else { continue }
                     pictures += 1
                     // The picture is held only while Vision reads it, then dropped.

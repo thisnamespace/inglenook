@@ -1582,17 +1582,16 @@ final class FlowTests: FlowTestCase {
         reach(app.buttons["Paste"].firstMatch)
         // Another Add event button may still be in the tree behind the sheet; the draft's is the last.
         XCTAssertTrue(app.staticTexts["Found"].waitForExistence(timeout: 10), "Capture found no date in the pasted text.")
-        let adds = app.buttons.matching(identifier: "Add event")
-        let add = adds.element(boundBy: adds.count - 1)
-        XCTAssertTrue(text(containing: "Nothing is added until you save it").exists)
         snap("Capture found an event")
-        add.tap()
-        // Add opens the form filled in, and saving it there is what adds it.
+        // Change it first opens the form filled in. Closed again, nothing is added.
+        reach(app.buttons["Change it first"].firstMatch)
         let form = app.navigationBars["New event"]
-        XCTAssertTrue(form.waitForExistence(timeout: 5), "Add didn't open the form.")
+        XCTAssertTrue(form.waitForExistence(timeout: 5), "Change it first didn't open the form.")
         XCTAssertEqual(app.textFields["Title"].firstMatch.value as? String, title)
-        form.buttons["Add"].tap()
-        XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5), "Capture didn't say the event was added.")
+        form.buttons["Cancel"].tap()
+        // One tap adds what is ticked (Pip's decision, 2 Jan 2027).
+        reach(app.buttons["capture-add-all"].firstMatch)
+        XCTAssertTrue(text(containing: "Added 1 event").waitForExistence(timeout: 5), "Capture didn't say the event was added.")
         snap("Capture added it")
         app.buttons["Close"].firstMatch.tap()
 

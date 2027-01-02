@@ -11,7 +11,7 @@ extension AppModel {
         return CaptureInboxFolder(root: root)
     }
 
-    /// At launch and on coming to the front, before unlock: deletes anything over 24 hours old,
+    /// At launch and on coming to the front, before unlock: deletes anything over 3 days old,
     /// unread. Needs no key.
     func sweepCaptureInbox(now: Date = Date()) {
         captureInbox?.deleteExpired(now: now)

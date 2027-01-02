@@ -3,7 +3,8 @@ import Foundation
 /// An event or reminder found in something you captured. Held in memory until you add or skip it,
 /// and in the vault across a lock (`KeptCapture`, rule 6).
 public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
-    public enum Kind: String, Codable, Sendable { case event, reminder }
+    /// Shopping goes on Inglenook's own list, and never has a date.
+    public enum Kind: String, Codable, Sendable { case event, reminder, shopping }
 
     public var kind: Kind
     public var title: String
@@ -28,6 +29,10 @@ public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
     public var details: DayDetails?
     /// Siri or a Shortcut gave each field (`SavedDetails`), so it can be an event or a reminder. Nil for anything else.
     public var handedOver: Bool?
+    /// Nothing says when: a thing to do, or shopping. `start` and `end` then mean nothing (`CaptureDraft.noDate`).
+    public var undated: Bool?
+    /// Why it isn't ticked to start with, where the words themselves say (`CaptureTicks`).
+    public var doubt: Doubt?
 
     public var id: String { "\(kind.rawValue)|\(title.lowercased())|\(start.timeIntervalSince1970)" }
 
@@ -63,9 +68,11 @@ public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
             if let person { arguments["person"] = person }
             if let link { arguments["notes"] = link }
         case .reminder:
-            arguments["due"] = iso.string(from: start)
+            if isDated { arguments["due"] = iso.string(from: start) }
+        case .shopping:
+            return ProposedAction(tool: MealProposal.shopTool, arguments: ["text": title])
         }
-        if isAllDay { arguments["allDay"] = "true" }
+        if isAllDay, isDated { arguments["allDay"] = "true" }
         return ProposedAction(tool: kind == .event ? "calendar.create" : "reminders.create", arguments: arguments)
     }
 }

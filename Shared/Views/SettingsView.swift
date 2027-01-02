@@ -959,7 +959,7 @@ struct ConnectorView: View {
         facts += [
             "With Capture on, Inglenook appears in the share sheet. In Photos, Safari, Messages or any app, share and choose Inglenook.",
             "It reads the text on this device, drops any picture and seals the text so only Inglenook can open it.",
-            "Once you unlock Inglenook, Capture shows what it found, and the sealed copy is deleted. Anything not read within 24 hours is deleted unread, and at most 10 can wait. Links are never opened.",
+            "Once you unlock Inglenook, Capture shows what it found, and the sealed copy is deleted. Anything not read within 3 days is deleted unread, and at most 10 can wait. Links are never opened.",
             "The Save for Inglenook action in Shortcuts keeps text or a link without opening the app, sealed the same way, for up to 3 days.",
             "Turning Capture off deletes anything waiting there, and its key."
         ]

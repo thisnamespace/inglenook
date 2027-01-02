@@ -12,6 +12,8 @@ struct FoundDayActions: View {
     let draft: EventDraft
     /// A reminder has a form of its own, which `onAddReminder` opens. Nil for an event.
     var onAddReminder: (() -> Void)?
+    /// On Capture's list, where one tap adds everything ticked: a new thing then has Change it first here, and no Add of its own.
+    var isOnList = false
     let onOpen: (EditorSeed) -> Void
     let onSkip: () -> Void
     @State private var match: EventMatch?
@@ -46,6 +48,9 @@ struct FoundDayActions: View {
             ConfirmSkipButtons(confirmTitle: match.differs.isEmpty ? "Add to \(match.event.title)" : "Change \(match.event.title)",
                                onConfirm: { onOpen(seed(match)) }, onSkip: onSkip)
             Button(onAddReminder == nil ? "Add as a new event" : "Add as a reminder", action: add)
+                .buttonStyle(.borderless)
+        } else if isOnList {
+            Button(action: add) { Text("Change it first").tapHeight() }
                 .buttonStyle(.borderless)
         } else {
             ConfirmSkipButtons(confirmTitle: onAddReminder != nil ? "Add reminder" : match == nil ? "Add event" : "Add as a new event",

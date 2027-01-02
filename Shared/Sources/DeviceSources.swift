@@ -233,7 +233,7 @@ final class DeviceSources {
 
     /// Returns what was done, the new event's id and whether it repeats, so "Allow and tell me" can
     /// undo it. A repeat Inglenook doesn't offer is refused, never guessed (`EventRepeat.proposed`).
-    func createEvent(_ arguments: [String: String], personTags: [String: String]) throws -> (message: String, id: String?, repeats: Bool) {
+    func createEvent(_ arguments: [String: String], personTags: [String: String], place: String? = nil) throws -> (message: String, id: String?, repeats: Bool) {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let title = arguments["title"], !title.isEmpty else { throw DeviceSourceError.badArgument("title") }
         guard let start = Self.date(arguments["start"]) else { throw DeviceSourceError.badArgument("start time") }
@@ -251,6 +251,8 @@ final class DeviceSources {
         event.startDate = start
         event.endDate = event.isAllDay ? max(end, start) : max(end, start.addingTimeInterval(60))
         if let notes = arguments["notes"], !notes.isEmpty { event.notes = notes }
+        // From Capture, which showed it. Never one of an AI's arguments, since its card wouldn't say it.
+        if let place, !place.isEmpty { event.location = place }
         event.calendar = calendar(forPerson: arguments["person"], personTags: personTags, type: .event)
             ?? store.defaultCalendarForNewEvents
         if let repeats, repeats.repeats { Self.setRepeat(repeats, on: event) }

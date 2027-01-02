@@ -538,7 +538,7 @@ final class AppModel {
         // The watch may ask for something while Inglenook is locked, or not open at all.
         if !isUITest { WatchLink.shared.attach(self) }
         #endif
-        // Before unlock: anything left in Capture's inbox over 24 hours is deleted unread.
+        // Before unlock: anything left in Capture's inbox over 3 days is deleted unread.
         sweepCaptureInbox()
         #if os(macOS)
         // A Mac's app doesn't go to the background when the lid shuts or the screen locks, so
@@ -1617,8 +1617,8 @@ final class AppModel {
     /// - Parameter readCodes: the lines were already screened, or Read it anyway was tapped, so no
     ///   line is left out as a security code.
     func captureDrafts(from text: String, readCodes: Bool = false) -> [CaptureDraft] {
-        CaptureReader.read(text, people: vault.people, now: Date(), calendar: .current, detect: CaptureDetector.dates,
-                           readCodes: readCodes)
+        CaptureReader.readAll(text, people: vault.people, now: Date(), calendar: .current, detect: CaptureDetector.dates,
+                              readCodes: readCodes)
     }
 
     /// True when Apple's model is Capture's brain and ready, so it reads each capture too.

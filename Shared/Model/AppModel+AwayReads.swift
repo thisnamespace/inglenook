@@ -115,7 +115,7 @@ extension AppModel {
     private func drafts(inLetter words: String, people: [String], onDevice: Bool) async -> [CaptureDraft] {
         let screened = SecurityCodes.screen(words)
         guard !screened.isEmpty else { return [] }
-        var drafts = CaptureReader.read(screened.text, people: people, now: Date(), calendar: .current, detect: CaptureDetector.dates, readCodes: true)
+        var drafts = CaptureReader.readAll(screened.text, people: people, now: Date(), calendar: .current, detect: CaptureDetector.dates, readCodes: true)
         guard onDevice, let more = try? await captureDraftsOnDevice(from: screened.text, readCodes: true, people: people) else { return drafts }
         var known = Set(drafts.map(\.id))
         drafts += more.filter { known.insert($0.id).inserted }

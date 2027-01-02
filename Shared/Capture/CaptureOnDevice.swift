@@ -6,15 +6,15 @@ import FoundationModels
 /// What Apple's model fills in for one capture, by guided generation. Plain code checks every
 /// field afterwards (`CaptureBrain.drafts`), as it does a cloud brain's JSON.
 @available(iOS 26.0, macOS 26.0, *)
-@Generable(description: "The events and reminders with a date in some captured text")
+@Generable(description: "The events, reminders and shopping in some captured text")
 struct CaptureExtraction {
     @Generable
     struct Item {
-        @Guide(description: "event, or reminder for something to bring, return or do by a date")
+        @Guide(description: "event, reminder for something to bring, return or do, or shopping for food or household things to buy")
         var kind: String
         @Guide(description: "A short title, such as Year 4 trip to the Science Museum")
         var title: String
-        @Guide(description: "ISO 8601 local time such as 2027-01-14T08:45:00, or a date alone such as 2027-01-14 for all day")
+        @Guide(description: "ISO 8601 local time such as 2027-01-14T08:45:00, a date alone such as 2027-01-14 for all day, or empty when no date is given")
         var start: String
         @Guide(description: "ISO 8601 local end time, or empty")
         var end: String

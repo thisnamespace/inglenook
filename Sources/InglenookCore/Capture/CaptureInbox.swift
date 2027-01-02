@@ -16,7 +16,7 @@ import Crypto
 //   wrote, even a moment later.
 // - Storing. `inbox/<random UUID>.sealed`, with complete file protection and excluded from backups.
 //   At most 10 items, each holding at most 20,000 characters of text: never the image.
-// - Deleting. Anything over 24 hours old is deleted unread, by the app at launch before unlock and by
+// - Deleting. Anything over 3 days old is deleted unread, by the app at launch before unlock and by
 //   the extension each time it runs. After Face ID the app reads each file, deletes it, and keeps the
 //   text in memory only. Switching Capture off deletes the public key, the inbox and the private key.
 //
@@ -31,7 +31,8 @@ public enum CaptureInbox {
     /// The longest link kept. Links are never fetched; one goes in an event's notes.
     public static let maxLinkCharacters = 2_000
     /// How long an item may wait before it is deleted unread.
-    public static let lifetime: TimeInterval = 24 * 60 * 60
+    /// 3 days, as the quiet inbox (Pip's decision, 2 Jan 2027).
+    public static let lifetime: TimeInterval = 3 * 24 * 60 * 60
     /// A file dated this far in the future came from a clock that was wrong, so it is not trusted to expire.
     static let clockSlack: TimeInterval = 60 * 60
 
@@ -265,7 +266,7 @@ public struct CaptureInboxFolder: Sendable {
         }
     }
 
-    /// Deletes every file over 24 hours old, unread. Needs no key, so it runs before unlock.
+    /// Deletes every file over 3 days old, unread. Needs no key, so it runs before unlock.
     @discardableResult
     public func deleteExpired(now: Date) -> Int {
         var deleted = 0

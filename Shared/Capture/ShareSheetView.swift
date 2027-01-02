@@ -34,7 +34,7 @@ struct ShareSheetView: View {
                         Text("Waiting for Inglenook")
                             .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("Open Inglenook within a day.")
+                        Text("Open Inglenook within 3 days.")
                             .fixedSize(horizontal: false, vertical: true)
                     case .refused(let message):
                         Text(message)
@@ -45,7 +45,7 @@ struct ShareSheetView: View {
                     }
                 } footer: {
                     if outcome == .kept {
-                        Text("Only Inglenook can open it, once you unlock it. Then it proposes events and reminders for you to add. Anything not read within 24 hours is deleted unread. A picture isn't kept, only its text, and links are never opened.")
+                        Text("Only Inglenook can open it, once you unlock it. Then it lists what to add. Anything not read within 3 days is deleted unread. A picture isn't kept, only its text, and links are never opened.")
                             // Color.primary, as `FooterText` uses in the app: the footer grey fails contrast.
                             .foregroundStyle(Color.primary)
                     }

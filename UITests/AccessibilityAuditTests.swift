@@ -3983,7 +3983,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 app.launch()
                 XCTAssertTrue(app.navigationBars["Inglenook"].waitForExistence(timeout: 10))
                 XCTAssertTrue(app.buttons["Done"].exists)
-                if screen == "Kept" { XCTAssertTrue(app.staticTexts["Open Inglenook within a day."].exists) }
+                if screen == "Kept" { XCTAssertTrue(app.staticTexts["Open Inglenook within 3 days."].exists) }
                 try app.performAccessibilityAudit { issue in
                     // A text button in the navigation bar sits on iOS's glass, as in the check-in sheets.
                     if let element = issue.element, element.elementType == .button,

@@ -97,7 +97,7 @@ extension AppModel {
             // Skipped meanwhile, it stays skipped.
             guard savedEmails.read.contains(where: { $0.id == email.id }) else { return }
             let there = Set(savedEmails.things.compactMap(\.draft?.id))
-            savedEmails.things += found.filter { !there.contains($0.id) }.map { EmailThing($0, in: email) }
+            savedEmails.things += found.filter { $0.isDated && !there.contains($0.id) }.map { EmailThing($0, in: email) }
         }
     }
 

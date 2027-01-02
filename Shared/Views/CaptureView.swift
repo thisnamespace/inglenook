@@ -21,8 +21,9 @@ enum CaptureItem: Transferable {
 /// and reminders in it. Plain code reads the dates, then Apple's model too when it's the chosen brain.
 /// A cloud brain reads it only after you tap Ask and see what goes. The text goes when the sheet
 /// closes; the drafts too, except across a lock, when they wait in the vault (`KeptCapture`, rule 6).
-/// Only what you save is written, to Calendar and Reminders. Add opens the event or reminder form
-/// filled in, and its Save is your own tap, whichever brain found it (rule 4). A line that looks like
+/// Everything found is on one list, each with the line it came from and a tick, and one tap adds what is ticked, with one Undo
+/// (Pip's decision, 2 Jan 2027, rule 4). Anything unclear starts unticked, and one that would change an event already in the
+/// calendar keeps a button of its own, which opens the form filled in. A line that looks like
 /// a one-time code is left out, with why, and Read it anyway (`SecurityCodes`).
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
@@ -32,6 +33,13 @@ struct CaptureView: View {
     private let resuming: ReopenedCapture?
 
     @State private var drafts: [CaptureDraft]
+    /// The drafts Add will take, by id, and those the person has ticked or unticked themselves.
+    @State private var ticked: Set<String>
+    @State private var touched: Set<String> = []
+    /// What each dated one is about in the calendar already, by the draft's id.
+    @State private var matches: [String: EventMatch] = [:]
+    @State private var scanning = false
+    @State private var choosingFile = false
     @State private var giftSheet: GiftsView.DraftSheet?
 
     /// Read by plain code from what is on the sheet, and gone with it unless you keep it.
@@ -78,6 +86,12 @@ struct CaptureView: View {
         let drafts = resuming?.capture.drafts ?? []
         _drafts = State(initialValue: drafts)
         _hasRead = State(initialValue: !drafts.isEmpty)
+        let unticked = resuming?.capture.unticked
+        _ticked = State(initialValue: Set(drafts.filter { draft in
+            unticked.map { !$0.contains(draft.id) } ?? (CaptureTicks.reason(draft, now: Date(), calendar: .current) == nil)
+        }.map(\.id)))
+        // What was chosen before the lock stays chosen.
+        _touched = State(initialValue: unticked == nil ? [] : Set(drafts.map(\.id)))
         _shown = State(initialValue: Set(drafts.map(\.id)))
     }
 
@@ -90,9 +104,9 @@ struct CaptureView: View {
                 Section {
                     // Before anything is read: what Capture is for, and what it does with a picture.
                     if !hasRead && !reading && model.savedEmails.isEmpty {
-                        EmptyState(title: "Read the dates in a letter",
+                        EmptyState(title: "Add what a letter asks for",
                                    systemImage: "doc.text.viewfinder",
-                                   message: "Inglenook reads a picture or some text on this device and proposes what to add. The picture is never kept.")
+                                   message: "Inglenook reads a picture, a PDF or some text on this device, and lists the dates, jobs and shopping in it. The picture is never kept.")
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                     }
@@ -117,6 +131,10 @@ struct CaptureView: View {
                     .controlSize(.large)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
+                    #if os(iOS)
+                    if PageScanner.canScan { Button("Scan a letter") { scanning = true } }
+                    #endif
+                    Button("Choose a file") { choosingFile = true }
                 } footer: {
                     FooterText("Nothing read is kept, and links are never opened.")
                 }
@@ -196,20 +214,33 @@ struct CaptureView: View {
                 if !drafts.isEmpty {
                     Section {
                         ForEach(drafts) { draft in
-                            CaptureDraftRow(draft: draft) { seed in
+                            CaptureDraftRow(draft: draft, tick: isOnItsOwn(draft) ? nil : ticked.contains(draft.id), why: reason(draft)) { tap(draft) } onOpen: { seed in
                                 form = CaptureForm(draftID: draft.id, kind: .event(seed))
                             } onReminder: { addReminder(draft) } onSkip: { remove(draft) }
                         }
                     } header: {
                         SectionHeader("Found")
                     } footer: {
-                        FooterText("Nothing is added until you save it. Check each date against the letter.")
+                        FooterText("Nothing is added until you tap Add. Check each date against the letter.")
                     }
                     .lookRows()
+                    Section {
+                        if !toAdd.isEmpty {
+                            Button(action: addAll) { Text(CaptureTicks.addTitle(toAdd.count)).frame(maxWidth: .infinity) }
+                                .buttonStyle(.tile)
+                                .controlSize(.large)
+                                .buttonBorderShape(.capsule)
+                                .listRowBackground(Color.clear)
+                                .accessibilityIdentifier("capture-add-all")
+                        }
+                        Button(toAdd.isEmpty ? "Skip these" : "Skip all of it") { skipAll() }
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                    }
                 } else if hasRead && !reading {
                     Section {
-                        EmptyState(title: "No dates found", systemImage: "calendar.badge.questionmark",
-                                   message: "Inglenook looks for dates such as Friday 9 January or 9/1/2027.")
+                        EmptyState(title: "Nothing left to add", systemImage: "calendar.badge.questionmark",
+                                   message: "Inglenook looks for dates such as Friday 9 January or 9/1/2027, things to do, such as Please sign the form, and shopping.")
                     }
                     .lookRows()
                 }
@@ -220,6 +251,21 @@ struct CaptureView: View {
             }
             .navigationTitle("Capture")
             .wayOut(.close)
+            .saysWhatHappened()
+            // All of them, not only the rows that have been scrolled to.
+            .task(id: "\(model.calendarReads)|\(drafts.map(\.id).joined(separator: "|"))") { lookInCalendar() }
+            .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.pdf, .image]) { result in
+                if case .success(let url) = result { Task { await readFile(url) } }
+            }
+            #if os(iOS)
+            .fullScreenCover(isPresented: $scanning) {
+                PageScanner { pages in
+                    scanning = false
+                    Task { for page in pages { await readImage(page) } }
+                }
+                .ignoresSafeArea()
+            }
+            #endif
             .dropDestination(for: CaptureItem.self) { items, _ in
                 take(items)
                 return !items.isEmpty
@@ -262,7 +308,9 @@ struct CaptureView: View {
             .keepsPlaceOnLock { place in
                 // From Home, where it is kept already.
                 if let id = resuming?.awayID { return model.leaveAwayLetter(id, drafts, things: model.savedEmails.things) }
-                place.capture = KeptCapture.keeping(drafts, things: model.savedEmails.things, withAmounts: !model.moneyLockIsOn, formDraftID: form?.draftID)
+                var kept = KeptCapture.keeping(drafts, things: model.savedEmails.things, withAmounts: !model.moneyLockIsOn, formDraftID: form?.draftID)
+                kept?.unticked = drafts.map(\.id).filter { !ticked.contains($0) }
+                place.capture = kept
             }
             .onAppear { reopenForm() }
             .lookPage()
@@ -308,7 +356,7 @@ struct CaptureView: View {
         } footer: {
             switch share {
             case .success(let share):
-                FooterText("You see what goes before anything is sent: \(share.visibility == .full ? "all the text" : "only the lines with a date"), never the picture. What it finds waits for your Add, like the rest.")
+                FooterText("You see what goes before anything is sent: \(share.visibility == .full ? "all the text" : "only the lines with a date"), never the picture. What it finds joins the list, and waits for your Add like the rest.")
             case .failure(let refusal):
                 FooterText(refusal.message)
             }
@@ -376,18 +424,34 @@ struct CaptureView: View {
         guard let file = handover.file else { return }
         switch handover.fileKind {
         case .image: await readImage(file)
-        case .pdf:
-            reading = true
-            defer { reading = false }
-            do {
-                guard let text = try await model.readLetter(file, isPDF: true, for: watch) else { return }
-                read(text)
-            } catch {
-                hasRead = true
-                say(error.localizedDescription, .problem)
-            }
+        case .pdf: await readPDF(file)
         case nil: break
         }
+    }
+
+    private func readPDF(_ file: Data) async {
+        reading = true
+        defer { reading = false }
+        do {
+            guard let text = try await model.readLetter(file, isPDF: true, for: watch) else { return }
+            read(text)
+        } catch {
+            hasRead = true
+            say(error.localizedDescription, .problem)
+        }
+    }
+
+    /// A letter saved in Files. Read where it is, and nothing of it is kept.
+    private func readFile(_ url: URL) async {
+        let mayRead = url.startAccessingSecurityScopedResource()
+        defer { if mayRead { url.stopAccessingSecurityScopedResource() } }
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        guard size <= CaptureHandover.maxFileBytes, let data = try? Data(contentsOf: url) else {
+            hasRead = true
+            say(size > CaptureHandover.maxFileBytes ? CaptureHandover.Problem.tooLarge.message : "Inglenook couldn't open that file.", .problem)
+            return
+        }
+        if UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) == true { await readPDF(data) } else { await readImage(data) }
     }
 
     /// The text stays in memory while the sheet is open, so a brain can read it; it goes when the sheet closes.
@@ -459,17 +523,71 @@ struct CaptureView: View {
     /// Adds drafts not already listed. A plain-code draft and a brain's draft of the same thing match by title and time.
     private func merge(_ found: [CaptureDraft]) {
         hasRead = true
-        var known = Set(drafts.map(\.id))
-        for draft in found where known.insert(draft.id).inserted {
-            drafts.append(draft)
-        }
+        let new = CaptureTicks.new(found, beside: drafts, in: captured, calendar: .current)
+        drafts += new
+        ticked.formUnion(new.filter { reason($0) == nil }.map(\.id))
         shown.formUnion(found.map(\.id))
+    }
+
+    // MARK: Add all
+
+    /// The ones Add takes, in the order shown.
+    private var toAdd: [CaptureDraft] { drafts.filter { ticked.contains($0.id) && !isOnItsOwn($0) } }
+
+    /// It would change an event already in the calendar, so it has a button of its own and no tick.
+    private func isOnItsOwn(_ draft: CaptureDraft) -> Bool {
+        matches[draft.id].map { !$0.isSettled && $0.event.calendarMayChange } ?? false
+    }
+
+    private func reason(_ draft: CaptureDraft) -> CaptureTicks.Reason? {
+        CaptureTicks.reason(draft, isIn: matches[draft.id]?.isSettled == true, now: Date(), calendar: .current)
+    }
+
+    private func tap(_ draft: CaptureDraft) {
+        touched.insert(draft.id)
+        if ticked.remove(draft.id) == nil { ticked.insert(draft.id) }
+    }
+
+    private func lookInCalendar() {
+        matches = drafts.filter(\.isDated).reduce(into: [:]) { found, draft in
+            found[draft.id] = model.eventMatching(FoundDay(draft, on: Date(), calendar: .current))
+        }
+        // Found in the calendar after it was ticked: unticked, unless the person ticked it.
+        for draft in drafts where matches[draft.id]?.isSettled == true && !touched.contains(draft.id) { ticked.remove(draft.id) }
+    }
+
+    private func addAll() {
+        lookInCalendar()
+        let adding = toAdd
+        guard !adding.isEmpty else { return }
+        note = nil
+        let added = model.addCaptured(adding)
+        if !added.problems.isEmpty { say(added.problems.joined(separator: " "), .problem) }
+        guard !added.drafts.isEmpty else { return }
+        let ids = Set(added.drafts.map(\.id)), before = drafts
+        drafts.removeAll { ids.contains($0.id) }
+        ResultDesk.shared.say(added.words, undo: {
+            // Back on the list, in their places.
+            let left = Set(drafts.map(\.id))
+            drafts = before.filter { ids.contains($0.id) || left.contains($0.id) } + drafts.filter { draft in !before.contains { $0.id == draft.id } }
+            Task {
+                if let problem = await model.takeBack(added) { ResultDesk.shared.say(problem, isProblem: true) }
+            }
+        }, letGo: {
+            // After Undo's time, so that the picture isn't offered for deleting while it is still needed.
+            Task { @MainActor in offerToDelete() }
+        })
+    }
+
+    private func skipAll() {
+        drafts = []
+        offerToDelete()
     }
 
     /// Add opens the form filled in. Nothing is added until it is saved there.
     private func addReminder(_ draft: CaptureDraft) {
         form = CaptureForm(draftID: draft.id, kind: .reminder(
-            ReminderSeed(person: draft.person, title: draft.reminderTitle, due: draft.start, dueHasTime: !draft.isAllDay)))
+            ReminderSeed(person: draft.person, title: draft.reminderTitle, due: draft.isDated ? draft.start : nil, dueHasTime: draft.isDated && !draft.isAllDay)))
     }
 
     /// The form opened by Add was saved: its draft is done.
@@ -576,6 +694,11 @@ struct CaptureForm: Identifiable {
 
 struct CaptureDraftRow: View {
     let draft: CaptureDraft
+    /// Whether it is ticked for Add. Nil for one with buttons of its own, which changes an event already there.
+    let tick: Bool?
+    /// Why it started unticked.
+    let why: CaptureTicks.Reason?
+    let onTick: () -> Void
     /// Opens the event form: on a new event, or on one already in the calendar that this is about.
     let onOpen: (EditorSeed) -> Void
     let onReminder: () -> Void
@@ -583,41 +706,77 @@ struct CaptureDraftRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Label(draft.title, systemImage: draft.kind == .event ? "calendar" : "checklist")
-                    .font(.headline)
-                Text(when)
-                if let person = draft.person {
-                    Text("For \(person)").font(.footnote).foregroundStyle(Brand.inkMuted)
+            if let tick {
+                Button(action: onTick) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Image(systemName: tick ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(tick ? Color.accentColor : Brand.inkMuted)
+                            .accessibilityHidden(true)
+                        what.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
                 }
-                if let sentBy = draft.sentBy {
-                    Text("Email from \(sentBy)").font(.footnote).foregroundStyle(Brand.inkMuted)
-                }
-                if draft.weekdayDiffers {
-                    Label("The text gives a different weekday for this date.", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                }
-                if let link = draft.link, draft.kind == .event {
-                    Text("Link for the notes: \(link)").font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(1)
-                }
-                Text("From: \(draft.line)").font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(3)
-                if let readBy = draft.readBy {
-                    Text("Found by \(BrainKind.inSentence(readBy))").font(.footnote).foregroundStyle(Brand.inkMuted)
-                }
+                .buttonStyle(.plain)
+                .accessibilityValue(tick ? "Ticked" : "Not ticked")
+                .accessibilityHint(tick ? "Leaves it out of Add" : "Adds it with the rest")
+                .accessibilityIdentifier("capture-found")
+            } else {
+                what.accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
-            FoundDayActions(found: FoundDay(draft, on: Date(), calendar: .current), draft: draft.eventDraft,
-                            onAddReminder: draft.kind == .reminder ? onReminder : nil, onOpen: onOpen, onSkip: onSkip)
-            // Fields that Siri gave don't say which it is.
-            if draft.handedOver == true, draft.kind == .event {
-                Button(action: onReminder) { Text("Add as a reminder").tapHeight() }
+            if draft.isDated {
+                FoundDayActions(found: FoundDay(draft, on: Date(), calendar: .current), draft: draft.eventDraft,
+                                onAddReminder: draft.kind == .reminder ? onReminder : nil, isOnList: tick != nil, onOpen: onOpen, onSkip: onSkip)
+                // Fields that Siri gave don't say which it is.
+                if draft.handedOver == true, draft.kind == .event {
+                    Button(action: onReminder) { Text("Add as a reminder").tapHeight() }
+                        .buttonStyle(.borderless)
+                }
+            } else if draft.kind == .reminder {
+                Button(action: onReminder) { Text("Change it first").tapHeight() }
                     .buttonStyle(.borderless)
             }
         }
         .padding(.vertical, 6)
+        .swipeActions { Button("Skip", action: onSkip) }
+    }
+
+    /// What it is, when, and where it came from.
+    private var what: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(draft.title, systemImage: symbol)
+                .font(.headline)
+            Text(when)
+            if let person = draft.person {
+                Text("For \(person)").font(.footnote).foregroundStyle(Brand.inkMuted)
+            }
+            if let sentBy = draft.sentBy {
+                Text("Email from \(sentBy)").font(.footnote).foregroundStyle(Brand.inkMuted)
+            }
+            if let why {
+                Label(why.line, systemImage: "exclamationmark.triangle").font(.footnote)
+            }
+            if let link = draft.link, draft.kind == .event {
+                Text("Link for the notes: \(link)").font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(1)
+            }
+            Text("From: \(draft.line)").font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(3)
+            if let readBy = draft.readBy {
+                Text("Found by \(BrainKind.inSentence(readBy))").font(.footnote).foregroundStyle(Brand.inkMuted)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var symbol: String {
+        switch draft.kind {
+        case .event: "calendar"
+        case .reminder: "checklist"
+        case .shopping: "cart"
+        }
     }
 
     private var when: String {
+        guard draft.isDated else { return draft.kind == .shopping ? "For the shopping list" : "No date" }
         let day = draft.start.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
         let prefix = draft.kind == .reminder ? "Due " : ""
         if draft.isAllDay { return prefix + day }

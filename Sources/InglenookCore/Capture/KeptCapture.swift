@@ -17,6 +17,9 @@ public struct KeptCapture: Codable, Sendable, Equatable {
     /// What emails had in them and nobody has added or skipped. Never the email or who sent it. Nil on one kept by an older version.
     public var things: [EmailThing]?
 
+    /// The drafts taken out of Add all, by their ids. Nil on one kept by an older version, and when none were.
+    public var unticked: [String]?
+
     public init(drafts: [CaptureDraft], formDraftID: String? = nil, things: [EmailThing]? = nil) {
         self.things = things
         self.drafts = drafts

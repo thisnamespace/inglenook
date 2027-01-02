@@ -167,7 +167,7 @@ public enum HomePinDay {
     public static func offered(for drafts: [CaptureDraft], now: Date, calendar: Calendar) -> String? {
         let today = calendar.startOfDay(for: now)
         guard let farthest = calendar.date(byAdding: .day, value: HomePin.farthest, to: today) else { return nil }
-        let days = drafts.map { draft -> Date in
+        let days = drafts.filter(\.isDated).map { draft -> Date in
             // An all-day one may end at the midnight after its last day.
             let last = draft.end > draft.start ? draft.end.addingTimeInterval(-1) : draft.start
             return calendar.startOfDay(for: last)
