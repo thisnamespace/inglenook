@@ -78,7 +78,8 @@ extension AppModel {
         defer { checkingPrices = false }
         do {
             let settings = brain
-            try await requireConsent(from: nil, settings: settings)
+            // Nobody is there to be asked when it runs by itself.
+            try await requireConsent(from: byItself ? nil : .ask, settings: settings)
             try await agreeCost(settings, priceCheckGuess)
             if byItself {
                 let found = try await askForPrices(queries, of: settings, at: now)
