@@ -7,18 +7,15 @@ import NaturalLanguage
 // always takes out: contact details, addresses, accounts, the family's names and their own words. This looks for
 // what is left that only a reader could know, which is mostly other people's names. Apple's Natural Language framework
 // marks names on the device and refuses no words; a capital in the middle of a sentence counts as a name too, unless
-// that framework calls it a place, or an organisation. It hides too much rather than too little, and still misses a name written small, one that
-// starts a sentence, and a health matter or a story that says who someone is without naming them.
+// that framework calls it a place or an organisation. It hides too much rather than too little, and still misses a name
+// written small, one that starts a sentence, and a health matter or a story that says who someone is without naming them. So the person sees the
+// cleaned words each time and taps Send (agreed 2 Jan 2027).
 
 public enum ShieldStandIn {
-    /// Off: today nothing goes when Apple's model can't finish. It is switched on only when the rule is agreed.
-    public static let isAgreed = false
-
-    /// The check itself, once the rule is agreed. Nil until then, and nothing goes.
-    static var agreed: (@Sendable (String) -> ShieldModelResult)? {
-        guard isAgreed else { return nil }
-        return { @Sendable text in read(text) }
-    }
+    /// Said with the cleaned words, before they go.
+    public static let why = "Apple's on-device model couldn't check these words, so Inglenook checked them itself."
+    public static let misses = "Read them first. Inglenook's own check can miss a name without a capital or at the start of a sentence, a small school or workplace, "
+        + "a health matter in unusual words, and a story that shows who someone is without naming them."
 
     public enum Name: Sendable { case person, place, organisation }
     /// What a platform's own reader calls the names in some words.

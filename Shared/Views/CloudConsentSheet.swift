@@ -87,5 +87,15 @@ extension View {
             CloudConsentSheet(summary: request.summary)
                 .environment(model)
         }
+        .background {
+            Color.clear.sheet(item: Binding(
+                get: { active && model.standInRequest?.origin == origin ? model.standInRequest : nil },
+                set: { if $0 == nil { model.answerStandIn(false) } }
+            )) { request in
+                OurCheckSheet(request: request)
+                    .environment(model)
+                    .onAppear { model.standInSeen = request.id }
+            }
+        }
     }
 }

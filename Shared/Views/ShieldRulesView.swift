@@ -100,7 +100,7 @@ struct ShieldRulesView: View {
                     get: { rules.checksWithModel },
                     set: { on in model.update { $0.shield.checksWithModel = on } }))
             } footer: {
-                FooterText("It looks for names and places your list can't know, on this device, before each question goes. If it can't run, nothing is sent. Without it, only the lists above are used, so someone else's name in a question may go.")
+                FooterText("It looks for names and places your list can't know, on this device, before each question goes. If it can't finish, Inglenook checks the words itself and shows you what would go, and nothing is sent until you tap Send. With this off, only the lists above are used, so someone else's name in a question may go.")
             }
             .lookRows()
         }

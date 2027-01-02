@@ -289,6 +289,7 @@ struct StoryGoingSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("story-words")
+                    if going.isOurCheck { OurCheckNotice() }
                     if going.keptBack > 0 {
                         NoticeRow(going.keptBack == 1 ? "1 line about a friend stays here. It names someone, or isn't right for a story."
                                                       : "\(going.keptBack) lines about your friends stay here. They name someone, or aren't right for a story.", kind: .note)

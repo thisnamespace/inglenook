@@ -326,7 +326,7 @@ enum SettingsScreen: Hashable {
              .homeLinkNext, .spokenAtHome, .fromHome, .fromHomeRead, .fromHomeChange, .homePeople,
              .familyChats, .familyChat, .familyChatOption, .familyChatStart, .familyChatAbout: .settings
         case .deletedEvents, .deletedEvent: .settings
-        case .health, .tidyUp, .checkIns, .meals, .bills, .chores, .addByVoice, .house, .laundry, .replace, .bins, .takeTurns, .clothes, .stillFits, .storedClothes,
+        case .health, .tidyUp, .checkIns, .meals, .bills, .chores, .house, .laundry, .replace, .bins, .takeTurns, .clothes, .stillFits, .storedClothes,
              .stepsTogether, .workouts, .savings, .money, .statement, .savePayments, .spent, .placeLook, .otherLogos, .mailDates, .mailCleanUp,
              .whatToEat, .favourites, .pasteList, .cookeryBook, .weekShop: .everyday
         default: .family

@@ -11,8 +11,7 @@ struct ShieldStandInTests {
         ShieldStandIn.read(text, marks: marks).found.map(\.text)
     }
 
-    @Test func itIsOffUntilTheRuleIsAgreed() async {
-        #expect(!ShieldStandIn.isAgreed)
+    @Test func itIsOnlyForASendThatIsShownFirst() async {
         let shield = CloudShield(names: nil)
         #expect(shield.standIn == nil)
         await #expect(throws: CloudShieldStop.modelFailed) { try await shield.clean(CloudWords(question: "Tea with Ottilie"), model: { _ in throw Refused() }) }

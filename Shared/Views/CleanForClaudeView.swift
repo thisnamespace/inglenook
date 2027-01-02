@@ -85,6 +85,7 @@ struct CleanForClaudeView: View {
     @ViewBuilder private func cleaned(_ result: Result) -> some View {
         Section {
             Text(result.clean.words.question).font(.callout)
+            if result.clean.usedStandIn { OurCheckNotice() }
         } header: {
             SectionHeader("Cleaned text")
         } footer: {

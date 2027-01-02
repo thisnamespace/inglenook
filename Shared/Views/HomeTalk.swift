@@ -132,7 +132,7 @@ private struct HomeTalkSheets: ViewModifier {
             .modifier(SpeechProblems(speech: HandsFreeCall.shared.speech, isInFront: isInFront) { await talk.startAgain?() })
             // The one thing that needs the screen before there is an answer: said, or whoever isn't looking
             // would hear nothing at all. Once, by the screens under the sheets.
-            .onChange(of: model.consentRequest != nil || model.costs.asking != nil) { _, asks in
+            .onChange(of: model.consentRequest != nil || model.standInRequest != nil || model.costs.asking != nil) { _, asks in
                 guard asks, !isSheet, HandsFreeCall.shared.isOn else { return }
                 AnswerSpeaker.shared.wait("There's a question on the screen to answer first.", voice: model.vault.voice)
             }

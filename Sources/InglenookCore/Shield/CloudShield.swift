@@ -8,7 +8,8 @@ import Foundation
 //   2. Apple's on-device model points at names and the like plain code can't know. It only points:
 //      plain code takes the words out.
 //   3. Plain code checks all of it again. If a step fails, nothing goes, and there is no "send
-//      anyway": the words can be edited and sent again.
+//      anyway": the words can be edited and sent again. Where only Apple's model can't finish, Inglenook's own check
+//      may take its place, and the person sees the cleaned words and taps Send (agreed 2 Jan 2027, `ShieldStandIn`).
 // The labels are put back as the real words on this device only, in the answer and in any change
 // the brain proposes.
 // In an everyday question's history, an answer that says what was put back into it (`ConversationTurn.putBack`) is the
@@ -39,6 +40,14 @@ public struct CloudWords: Sendable, Equatable {
     }
 }
 
+extension CloudWords {
+    /// All of it, for a person to read before it goes.
+    public var toRead: String {
+        guard !items.isEmpty || !history.isEmpty else { return question }
+        return PromptBuilder.user(question: question, context: items, history: history)
+    }
+}
+
 /// A request's words once the shield has passed them.
 public struct CloudShielded: Sendable, Equatable {
     public var words: CloudWords
@@ -46,7 +55,8 @@ public struct CloudShielded: Sendable, Equatable {
     public var labels: [String: String]
     /// The kinds of detail taken out, for the Sent log and the line under the answer.
     public var removed: [ShieldDetail]
-    /// Apple's model couldn't finish, so plain code made the last check by itself (`ShieldStandIn`).
+    /// Apple's model couldn't finish, so Inglenook's own check took its place (`ShieldStandIn`). The person has to see
+    /// these words and tap Send before they go.
     public var usedStandIn = false
 
     /// Puts the real words back in what the brain sends.
@@ -99,8 +109,9 @@ public struct CloudShield: Sendable {
     public var rules: ShieldRules
     /// Family names for labels, or nil where this brain may be sent names.
     public var names: NameMask?
-    /// What reads the words where Apple's model can't. Nil, and then nothing goes, until that is agreed.
-    var standIn: (@Sendable (String) -> ShieldModelResult)? = ShieldStandIn.agreed
+    /// What reads the words where Apple's model can't (`ShieldStandIn`). Nil, and then nothing goes, unless the caller
+    /// shows the person the cleaned words and waits for Send (`withStandIn`).
+    var standIn: (@Sendable (String) -> ShieldModelResult)?
     /// The family's own street, with or without its number. The town in the same line stays.
     private let homeRules: [Rule]
     /// The family's own town, where this brain isn't shown the home area. An event's place, or a title, says
@@ -125,6 +136,14 @@ public struct CloudShield: Sendable {
         }
         self.now = now
         self.calendar = calendar
+    }
+
+    /// This shield with Inglenook's own check for where Apple's model can't finish. Only for a send whose cleaned words the
+    /// person is shown first, when `CloudShielded.usedStandIn` says so.
+    public var withStandIn: CloudShield {
+        var shield = self
+        shield.standIn = { ShieldStandIn.read($0) }
+        return shield
     }
 
     /// The model reads this many characters at a time: all of the question and what the user said before it,

@@ -123,6 +123,8 @@ extension AppModel {
                 risk = risks()
                 if !risk.isEmpty { doing(.checkingWords) }
                 do {
+                    // The last one, with the least in it, may be checked by Inglenook itself and read before it goes.
+                    let shield = index == tries.count - 1 ? shield.withStandIn : shield
                     shielded = try await shield.cleanEveryday(words, risk: risk, model: shieldStep)
                     told = attempt
                     break
@@ -149,6 +151,11 @@ extension AppModel {
                                              attached: AskAttachments.count(files), removed: shielded?.removed ?? [],
                                              pictures: files.filter(\.isPicture).count)
             return EverydayAnswered(result: result)
+        }
+        // Said yes to on the card before, or not asked about there: either way the cleaned words are read first.
+        if let shielded {
+            try await showStandIn(shielded, from: .ask, to: settings)
+            guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
         }
         // The last look at what goes with it, whichever way it came here: what a yes covered doesn't count (`PictureRule`).
         if let why = pictureStop(files) { throw PictureStopped(words: why) }

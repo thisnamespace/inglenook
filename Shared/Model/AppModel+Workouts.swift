@@ -19,6 +19,8 @@ final class WorkoutDesk {
         let id = UUID()
         let words: String
         let recipient: String
+        /// Apple's model couldn't finish, so Inglenook checked them itself.
+        var isOurCheck = false
         fileprivate var answer: CheckedContinuation<Bool, Never>?
 
         #if DEBUG
@@ -68,9 +70,9 @@ final class WorkoutDesk {
         note = nil
     }
 
-    fileprivate func show(_ words: String, recipient: String) async -> Bool {
+    fileprivate func show(_ words: String, recipient: String, isOurCheck: Bool) async -> Bool {
         answer(false)
-        return await withCheckedContinuation { going = Going(words: words, recipient: recipient, answer: $0) }
+        return await withCheckedContinuation { going = Going(words: words, recipient: recipient, isOurCheck: isOurCheck, answer: $0) }
     }
 }
 
@@ -305,9 +307,9 @@ extension AppModel {
         // One sheet has to be gone before another can open.
         if asked { try await Task.sleep(for: .milliseconds(450)) }
         // The family's names go as labels. What was shown is what goes, word for word.
-        let clean = try await vault.storyShield.clean(CloudWords(question: ask.words, theirs: ask.typed), model: shieldStep)
+        let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: ask.words, theirs: ask.typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        guard await workoutDesk.show(clean.words.question, recipient: chosen.kind.noun) else { throw CancellationError() }
+        guard await workoutDesk.show(clean.words.question, recipient: chosen.kind.noun, isOurCheck: clean.usedStandIn) else { throw CancellationError() }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         let settings = try await agreeCost(chosen, CostEstimate.short(characters: ask.system.count + ask.words.count))
         guard stillOpen(mark) else { throw LockedMeanwhile() }

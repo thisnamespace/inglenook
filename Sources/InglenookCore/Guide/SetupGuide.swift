@@ -143,6 +143,11 @@ public enum HealthGuide {
     public struct Filled: Sendable, Hashable {
         public let goal: HealthGoal
         public var targets: PlanTargets
+
+        public init(goal: HealthGoal, targets: PlanTargets) {
+            self.goal = goal
+            self.targets = targets
+        }
     }
 
     public static func questions(_ answers: GuideAnswers) -> [GuideQuestion] {

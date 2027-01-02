@@ -18,12 +18,15 @@ final class StoryMaking {
         /// Lines about a friend that stay here.
         let keptBack: Int
         let recipient: String
+        /// Apple's model couldn't finish, so Inglenook checked them itself.
+        let isOurCheck: Bool
         fileprivate var answer: CheckedContinuation<Bool, Never>?
 
-        fileprivate init(words: String, keptBack: Int, recipient: String, answer: CheckedContinuation<Bool, Never>?) {
+        fileprivate init(words: String, keptBack: Int, recipient: String, isOurCheck: Bool = false, answer: CheckedContinuation<Bool, Never>?) {
             self.words = words
             self.keptBack = keptBack
             self.recipient = recipient
+            self.isOurCheck = isOurCheck
             self.answer = answer
         }
 
@@ -51,6 +54,8 @@ final class StoryMaking {
     fileprivate(set) var wish: StoryWish?
     /// The AI that was shown to the person with its words. Another is shown them again.
     @ObservationIgnored fileprivate var shownTo: BrainKind?
+    /// The typed words the person read and sent after Inglenook's own check of them.
+    @ObservationIgnored fileprivate var readByPerson: [String]?
     @ObservationIgnored fileprivate var work: Task<Void, Never>?
     /// Which piece of work is the one on screen, so one that was stopped can't write over the next.
     @ObservationIgnored fileprivate var turn = 0
@@ -82,11 +87,12 @@ final class StoryMaking {
         made = nil
         wish = nil
         shownTo = nil
+        readByPerson = nil
     }
 
-    fileprivate func show(_ words: String, keptBack: Int, recipient: String) async -> Bool {
+    fileprivate func show(_ words: String, keptBack: Int, recipient: String, isOurCheck: Bool) async -> Bool {
         answer(false)
-        return await withCheckedContinuation { going = Going(words: words, keptBack: keptBack, recipient: recipient, answer: $0) }
+        return await withCheckedContinuation { going = Going(words: words, keptBack: keptBack, recipient: recipient, isOurCheck: isOurCheck, answer: $0) }
     }
 }
 
@@ -224,11 +230,12 @@ extension AppModel {
         if let words {
             // One sheet has to be gone before another can open.
             if asked { try await Task.sleep(for: .milliseconds(450)) }
-            let clean = try await vault.storyShield.clean(CloudWords(question: words, theirs: typed), model: shieldStep)
+            let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: words, theirs: typed), model: shieldStep)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
-            let send = await storyMaking.show(clean.words.question, keptBack: ask.linesKeptBack, recipient: settings.kind.noun)
+            let send = await storyMaking.show(clean.words.question, keptBack: ask.linesKeptBack, recipient: settings.kind.noun, isOurCheck: clean.usedStandIn)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
             guard send else { throw CancellationError() }
+            if clean.usedStandIn { storyMaking.readByPerson = typed }
         }
         try await agreeCost(settings, CostEstimate.story(characters: ask.ideas.count))
         guard stillOpen(mark) else { throw LockedMeanwhile() }
@@ -258,8 +265,14 @@ extension AppModel {
             guard stillOpen(mark) else { throw LockedMeanwhile() }
             return answer
         }
-        let clean = try await vault.storyShield.clean(CloudWords(question: user, theirs: typed), model: shieldStep)
+        let clean = try await vault.storyShield.withStandIn.clean(CloudWords(question: user, theirs: typed), model: shieldStep)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        // Inglenook's own check of these typed words was read before the first request. For any other, they are read now.
+        if clean.usedStandIn, storyMaking.readByPerson != typed {
+            guard await storyMaking.show(clean.words.question, keptBack: 0, recipient: settings.kind.noun, isOurCheck: true) else { throw CancellationError() }
+            guard stillOpen(mark) else { throw LockedMeanwhile() }
+            storyMaking.readByPerson = typed
+        }
         // Story books may have been switched off while this was written or checked.
         if let why = vault.storyProblem(with: settings.kind) { throw StoryNotSent(why: why) }
         try checkConsentStillCovers(settings)
