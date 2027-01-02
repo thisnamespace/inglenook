@@ -103,6 +103,12 @@ extension FeaturePlace {
         case .workouts: person == nil ? nil : .workouts
         case .healthPlan: person == nil ? nil : .healthPlan
         case .food: person.map(SetupGuide.eatingWell)
+        case .meals: .everyday(.meals)
+        case .toDo: .everyday(.checkIns)
+        case .house: .everyday(.house)
+        case .bills, .money: .everyday(.bills)
+        case .stars: .everyday(.children)
+        case .daysOut: .everyday(.daysOut)
         default: nil
         }
     }

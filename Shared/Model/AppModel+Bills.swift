@@ -26,10 +26,11 @@ extension AppModel {
 
     /// The person's own entry from the form, or one they ticked from a picture: a new reminder in
     /// its list, or a change to the one it came from. Needs Reminders set to Read and write.
-    func saveBill(title: String, due: Date?, extras: DueExtras, changing existing: FamilyReminder? = nil) throws {
+    /// - Parameter repeats: how often it comes round, where nobody has said what it costs. Nil works it out from the price.
+    func saveBill(title: String, due: Date?, extras: DueExtras, repeats: ReminderRepeat? = nil, changing existing: FamilyReminder? = nil) throws {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         var draft = ReminderDraft(title: title, due: due, dueHasTime: existing?.dueHasTime ?? false,
-                                  repeats: due == nil ? .never : DueRules.repeats(for: extras))
+                                  repeats: due == nil ? .never : repeats ?? DueRules.repeats(for: extras))
         var original: ReminderDraft?
         if let existing {
             original = ReminderDraft(title: existing.title, due: existing.due, dueHasTime: existing.dueHasTime, repeats: existing.repeats)

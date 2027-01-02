@@ -27,6 +27,8 @@ public struct GuideChoice: Sendable, Hashable, Identifiable {
 public struct GuideQuestion: Sendable, Hashable, Identifiable {
     public enum ID: String, Sendable, Codable, CaseIterable {
         case want, active, healthCheck, measures, watch, ownFigures, kit, experience, days, minutes, leaveOut
+        case who, liked, matters, home, rents, have, binDay, bins, bills, billDays, takeHome, aim, stars
+        case travelBy, howFar, spend, homeBy, shows, up, tomorrow, nudges, quiet
     }
 
     public enum Kind: Sendable, Hashable {
@@ -58,6 +60,14 @@ public struct GuideAnswers: Codable, Sendable, Hashable {
     private var picked: [String: [String]]
 
     public init() { picked = [:] }
+
+    enum CodingKeys: String, CodingKey { case picked }
+
+    /// Take-home pay is money, which only the money lock's own file may keep, so it is asked again after a lock.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(picked.filter { $0.key != GuideQuestion.ID.takeHome.rawValue }, forKey: .picked)
+    }
 
     public func has(_ choice: String, for question: GuideQuestion.ID) -> Bool { picked[question.rawValue]?.contains(choice) == true }
     /// Answered, even if every tick was taken off again. Passed by, it isn't.
@@ -102,6 +112,7 @@ public enum SetupGuide: Sendable, Hashable, Identifiable {
     /// For one adult.
     case eatingWell(UUID)
     case workouts
+    case everyday(EverydayGuide)
 
     public var id: Self { self }
 
@@ -111,6 +122,7 @@ public enum SetupGuide: Sendable, Hashable, Identifiable {
         case .healthPlan: "healthPlan"
         case .eatingWell: "eatingWell"
         case .workouts: "workouts"
+        case .everyday(let guide): guide.rawValue
         }
     }
 
@@ -123,7 +135,9 @@ public enum SetupGuide: Sendable, Hashable, Identifiable {
         case "eatingWell":
             guard let person else { return nil }
             self = .eatingWell(person)
-        default: return nil
+        default:
+            guard let guide = name.flatMap(EverydayGuide.init(rawValue:)) else { return nil }
+            self = .everyday(guide)
         }
     }
 
@@ -132,6 +146,7 @@ public enum SetupGuide: Sendable, Hashable, Identifiable {
         case .healthPlan: "Your health plan"
         case .eatingWell: "Eating well"
         case .workouts: "Home workouts"
+        case .everyday(let guide): guide.title
         }
     }
 }

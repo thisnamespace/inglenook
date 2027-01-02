@@ -161,6 +161,7 @@ struct MealWeekView: View {
     @Environment(AppModel.self) private var model
     @State private var offset: Int
     @State private var confirmingRepeat = false
+    @State private var guide: SetupGuide?
     @State private var mealIdeas = InlineAsk()
     /// The sheet for "Use my goal in meal plans", when the brain or the words have changed.
     @State private var askingGoal = false
@@ -192,6 +193,8 @@ struct MealWeekView: View {
             }
             .lookRows()
 
+            // While nothing is planned. After that it is at the foot.
+            if book.plan.meals.isEmpty { guideSection }
             FamilyHeldMealsSection()
             if offset >= 0 { WhatToEatSection() }
             WhatWeHaveWeekSection(days: days.filter { $0 >= today }, rooms: rooms)
@@ -254,7 +257,9 @@ struct MealWeekView: View {
                 TipText("Copies the week before onto this one, day for day.")
             }
             .lookRows()
+            if !book.plan.meals.isEmpty { guideSection }
         }
+        .setupGuide($guide)
         .pushedTitle("Meals")
         // Again for another week, and when the calendar changes.
         .onChange(of: days, initial: true) { _, days in readEvenings(days) }
@@ -285,6 +290,10 @@ struct MealWeekView: View {
             MealSlotEditor(day: open.day, slot: open.slot, resuming: reopenDish)
         }
         .lookPage()
+    }
+
+    private var guideSection: some View {
+        Section { HelpMeChooseButton(.everyday(.meals), opens: $guide) } footer: { FooterText("A few questions, and a week of dinners to look over.") }.lookRows()
     }
 
     private func readEvenings(_ days: [String]) {

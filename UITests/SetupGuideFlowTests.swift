@@ -39,6 +39,30 @@ extension FlowTests {
     }
 }
 
+/// The guides for everyday things (2 Jan 2027).
+extension FlowTests {
+    @MainActor
+    func testAFewTapsSetUpTheHouse() throws {
+        try launch(arguments: ["-InglenookOwner", "Robin", "-InglenookOpenSettings", "house"])
+        reach(app.buttons["guide-house"].firstMatch)
+        reach(app.buttons["guide-choice-flat"].firstMatch)
+        reach(app.buttons["guide-choice-own"].firstMatch)
+        XCTAssertFalse(app.buttons["guide-choice-gutters"].exists, "A flat was asked about its gutters.")
+        for id in ["smoke", "boiler"] { reach(app.buttons["guide-choice-\(id)"].firstMatch) }
+        reach(app.buttons["guide-next"].firstMatch)
+        reach(app.buttons["guide-choice-none"].firstMatch)
+        XCTAssertTrue(find(app.buttons["guide-item-boiler"].firstMatch), "There was nothing to look over.")
+        snap("The house to look over")
+        // Left out, it isn't added.
+        reach(app.buttons["guide-item-boiler"].firstMatch)
+        reach(app.buttons["guide-use"].firstMatch)
+        XCTAssertTrue(find(text(containing: "That's set up")), "It wasn't set up.")
+        reach(app.buttons["guide-done"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Test the smoke alarms")), "The smoke alarms aren't on the page.")
+        XCTAssertFalse(text(containing: "Boiler service").exists, "What was left out was added.")
+    }
+}
+
 /// Being shown round (1 Jan 2027).
 extension FlowTests {
     @MainActor

@@ -21,6 +21,7 @@ struct DaysOutView: View {
     /// Ask, over this screen, with a search typed into it to read and send.
     @State private var searching = false
     @State private var notice: String?
+    @State private var guide: SetupGuide?
 
     /// For a time already chosen, such as the one asked about in the conversation.
     init(from: Date, to: Date, who: [UUID] = [], inSheet: Bool = false) {
@@ -98,6 +99,7 @@ struct DaysOutView: View {
                 find
                 results
                 DayOutWishesSection()
+                Section { HelpMeChooseButton(.everyday(.daysOut), opens: $guide) }.lookRows()
                 whatsOn
             }
             Section {
@@ -125,6 +127,7 @@ struct DaysOutView: View {
         .wayOut(inSheet ? .close : nil)
         .resultBanner($notice, undo: model.canUndoDayOut ? { Task { notice = await model.undoDayOut() } } : nil)
         .sheet(isPresented: $searching) { AskSheet().environment(model) }
+        .setupGuide($guide)
         .onAppear(perform: pickWhoIsFree)
         .task {
             guard findsNow else { return }
