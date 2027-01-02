@@ -436,7 +436,9 @@ import Testing
             // Says by name that they stay on each device, and reads nothing.
             "VaultSync.swift",
             // Puts a half-typed budget back after a lock, once money is open again.
-            "KeepsTyped.swift"
+            "KeepsTyped.swift",
+            // Help me choose, in Bills: a budget from the months there are, while money is open. Plain code.
+            "EverydayGuides.swift", "HomeGuides.swift", "AppModel+SetupGuide.swift"
         ]
         let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
         let naming = files.filter { $0.source.contains("moneyMonths") || $0.source.contains("MoneyMonth") && !$0.path.hasSuffix("/MonthBreakdown.swift") }
@@ -446,7 +448,7 @@ import Testing
             #expect(allowed.contains(name), "\(file.path) can reach the monthly totals")
         }
         // Nor do their own files ask a brain, search the web or send anything.
-        for file in naming where file.path.contains("MoneyMonths") || file.path.contains("Savings") || file.path.hasSuffix("StatementView.swift") {
+        for file in naming where file.path.contains("MoneyMonths") || file.path.contains("Savings") || file.path.hasSuffix("StatementView.swift") || file.path.contains("Guide") {
             for word in ["BrainFeature", "InlineAsk", "ContextItem", "OnDeviceModel", "GuardedHTTP", "WebSearch", "UNUserNotification"] {
                 #expect(!file.source.contains(word), "\(file.path) mentions \(word)")
             }
