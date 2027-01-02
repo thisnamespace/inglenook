@@ -127,8 +127,8 @@ final class AccessibilityAuditTests: XCTestCase {
                 swipes += 1
             }
             let grown = element.exists ? element.frame.height : 0
-            // A tile in Everyday and Family is mostly its symbol and margins, and is a row at this size. With words that
-            // hadn't grown the row would be 52 points high.
+            // A tile in Everyday and Family is mostly its symbol and margins, and is a row at this size: 78 to
+            // 80 points high on an iPad (2 Jan 2027), where a row of words that hadn't grown is a list's usual 44 to 52.
             let isTile = ["Everyday", "Family"].contains(text.tab) && text.height >= 80
             if grown < (isTile ? 70 : text.height * 1.5 - 1) {
                 findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
