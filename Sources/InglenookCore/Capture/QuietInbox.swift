@@ -191,6 +191,13 @@ public struct QuietInboxFolder: Sendable {
     /// Emails and details, which share their places.
     func othersWaiting() -> [(url: URL, created: Date)] { emailsWaiting() + detailsWaiting() }
 
+    /// How many things a person handed over will still be waiting to be looked at on `date`. Payments aren't counted, and
+    /// nothing is opened.
+    public func toLookAt(on date: Date) -> Int {
+        let limits = limits()
+        return (waiting() + othersWaiting()).count { !isExpired($0.created, now: date, limits: limits) }
+    }
+
     /// Captures and payments: what the person saved themselves.
     var ownWaiting: Int { waiting().count + paymentsWaiting().count }
 

@@ -16,6 +16,7 @@ import Testing
         "FoodPhotoViews.swift": 2, "RoughDayView.swift": 1, "SitWithMeView.swift": 1, "HealthPlanViews.swift": 2,
         // The camera again.
         "FridgePhotoViews.swift": 1, "RecipePageViews.swift": 1, "BooksMoreViews.swift": 1, "BooksViews.swift": 1, "HomePinViews.swift": 1,
+        "CaptureView.swift": 1,
         // The camera, what was found in a picture, which `HomeTalkSheets` itself shows over whatever is in front, as it does
         // the consent sheet, and the crop over that.
         "AskFilesViews.swift": 3,

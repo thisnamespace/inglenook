@@ -2,7 +2,7 @@ import Foundation
 import InglenookCore
 import UserNotifications
 
-/// Schedules the morning briefing as local notifications. No push server: each one is worked
+/// Schedules the one morning message (`DailyMessage`) as local notifications. No push server: each one is worked
 /// out on the device while Inglenook is open, and again by the background check while it is closed
 /// (`BackgroundNudges`), for the next 7 mornings, and held by iOS until its time. A morning made
 /// from what was read long before says when it was read, never "Nothing on".
@@ -27,29 +27,35 @@ enum BriefingScheduler {
     /// - Parameter meals: the meals that may sit outside the lock, for each evening's meal.
     /// - Parameter evening: when the one line about tomorrow comes, if it does (`TomorrowLine`).
     /// - Parameter occasions: birthdays and the like up to three weeks ahead, for the mornings they are said (`Occasions`).
+    /// - Parameter morning: what the message says besides the day (`MorningNote`), and the changes waiting for a yes. What was
+    ///   handed over and not looked at is counted here, without being opened.
+    /// Returns false when iOS won't take notifications, so that nothing counts as said.
     /// Each morning made from what was read `now` says when that was, if it is long before it shows.
+    @discardableResult
     static func reschedule(level: BriefingLevel, hour: Int, minute: Int, events: [FamilyEvent], leaveBy: [String: Date] = [:],
                            weekCycle: WeekCycle? = nil, calendarsReadable: Bool = true, chores: [FamilyReminder]? = nil,
                            remindersReadable: Bool = true, meals: LockScreenMeals? = nil, evening: EveningSettings = .standard, occasions: [FamilyEvent] = [],
-                           birthdayCalendarIDs: Set<String> = [], now: Date = Date(),
-                           calendar: Calendar = .current) async {
+                           birthdayCalendarIDs: Set<String> = [], morning: LockScreenMorning? = nil, now: Date = Date(),
+                           calendar: Calendar = .current) async -> Bool {
         await cancelAll()
-        guard level != .off else { return }
+        guard level != .off else { return false }
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus
-        guard status == .authorized || status == .provisional else { return }
+        guard status == .authorized || status == .provisional else { return false }
 
         let today = calendar.startOfDay(for: now)
-        for offset in 0..<7 {
+        let handedOver = CaptureInboxLocation.root.map { (QuietInboxFolder(root: $0), CaptureInboxFolder(root: $0)) }
+        for offset in 0..<DailyMessage.mornings {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today),
                   let fire = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day),
                   fire > now,
-                  let briefing = BriefingBuilder.build(for: day, events: events, level: level, calendar: calendar,
-                                                        leaveBy: leaveBy, weekCycle: weekCycle,
-                                                        calendarsReadable: calendarsReadable, chores: chores,
-                                                        remindersReadable: remindersReadable, meals: meals,
-                                                        readAt: now, shownAt: fire, occasions: occasions,
-                                                        birthdayCalendarIDs: birthdayCalendarIDs) else { continue }
+                  let briefing = DailyMessage.build(
+                      shownAt: fire, events: events, level: level, calendar: calendar, leaveBy: leaveBy, weekCycle: weekCycle,
+                      calendarsReadable: calendarsReadable, chores: chores, remindersReadable: remindersReadable, meals: meals,
+                      readAt: now, occasions: occasions, birthdayCalendarIDs: birthdayCalendarIDs,
+                      notes: morning?.notes(on: day, calendar: calendar) ?? [],
+                      waiting: (morning?.changes ?? 0) + (handedOver.map { $0.0.toLookAt(on: fire) + $0.1.toLookAt(on: fire) } ?? 0))
+            else { continue }
             let content = UNMutableNotificationContent()
             content.title = briefing.title
             content.body = briefing.body
@@ -63,6 +69,7 @@ enum BriefingScheduler {
             try? await center.add(UNNotificationRequest(identifier: prefix + String(offset), content: content, trigger: trigger))
         }
         await scheduleTomorrow(level: level, events: events, evening: evening, calendarsReadable: calendarsReadable, now: now, calendar: calendar)
+        return true
     }
 
     /// The line about tomorrow for the next few evenings, which `cancelAll` took off with the mornings. Nothing for an

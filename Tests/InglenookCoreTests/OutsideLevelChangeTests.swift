@@ -113,8 +113,8 @@ struct OutsideLevelChangeTests {
     @Test func withTheBriefingOffThereIsNoBriefingOrNudge() {
         let day = Date(timeIntervalSince1970: 1_796_601_600)
         #expect(BriefingBuilder.build(for: day, events: [], level: .off, calendar: Self.utc) == nil)
-        let plan = NudgeBuilder.plan(now: day, settings: NudgeSettings(newClash: true, choresOverdue: true, birthday: true),
-                                     briefing: BriefingSettings(level: .off), events: [], reminders: [],
+        let plan = NudgeBuilder.plan(now: day, settings: NudgeSettings(newClash: true, birthday: true),
+                                     briefing: BriefingSettings(level: .off), events: [],
                                      history: NudgeHistory(), calendar: Self.utc)
         #expect(plan.nudges.isEmpty)
         #expect(LockScreenItem.briefing.detail(at: .off) == 0)

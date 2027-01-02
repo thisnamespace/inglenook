@@ -49,7 +49,7 @@ struct BackgroundNudgeTests {
     func foreground(_ vault: inout Vault, _ file: inout LockScreenSettings?, events: [FamilyEvent], at time: Date) -> NudgePlan {
         vault.nudgeHistory = vault.nudgeHistory.absorbing(file?.clashNudges)
         let plan = NudgeBuilder.plan(now: time, settings: vault.nudges, briefing: vault.briefing, events: events,
-                                     reminders: [], history: vault.nudgeHistory, calendar: utc)
+                                     history: vault.nudgeHistory, calendar: utc)
         vault.nudgeHistory = plan.history
         file = vault.lockScreenSettings
         return plan
@@ -185,7 +185,7 @@ struct BackgroundNudgeTests {
 
     @Test func theOutsideCopyHoldsOnlyClashKeys() throws {
         var vault = vault(.details)
-        vault.nudges = NudgeSettings(newClash: true, choresOverdue: true, birthday: true)
+        vault.nudges = NudgeSettings(newClash: true, birthday: true)
         vault.nudgeHistory = NudgeHistory(knownClashes: ["0123456789abcdef0123456789abcdef"],
                                           scheduled: ["fedcba9876543210fedcba9876543210": morning])
         let outside = try #require(vault.lockScreenSettings.clashNudges)
@@ -220,7 +220,7 @@ struct BackgroundNudgeTests {
         let history = try JSONDecoder().decode(NudgeHistory.self, from: Data(old.utf8))
         #expect(history.knownClashes == nil)
         let plan = NudgeBuilder.plan(now: now, settings: NudgeSettings(newClash: true), briefing: BriefingSettings(level: .details),
-                                     events: events("Ella"), reminders: [], history: history, calendar: utc)
+                                     events: events("Ella"), history: history, calendar: utc)
         #expect(plan.nudges.isEmpty)
     }
 }

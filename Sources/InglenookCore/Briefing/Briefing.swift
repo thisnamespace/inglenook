@@ -91,6 +91,10 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Set only while the family's chat and its notice are on: this phone may say that there is a new message, in fixed
     /// words (`FamilyChatNotice`). A switch and nothing else. Nil while it is off.
     public var familyChat: Bool?
+    /// What the morning message says besides the day, worded at this level, and how many changes wait for a yes, so the
+    /// background check can set the mornings again (`DailyMessage`, Pip's decision, 2 Jan 2027). Never an amount. Nil when
+    /// there is nothing.
+    public var morning: LockScreenMorning?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
@@ -135,6 +139,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         docked = try? c.decodeIfPresent(LockScreenDocked.self, forKey: .docked)
         watch = try? c.decodeIfPresent(LockScreenWatch.self, forKey: .watch)
         familyChat = try? c.decodeIfPresent(Bool.self, forKey: .familyChat)
+        morning = try? c.decodeIfPresent(LockScreenMorning.self, forKey: .morning)
     }
 
     public static let off = LockScreenSettings()
@@ -241,12 +246,7 @@ public enum BriefingBuilder {
         // A time to leave that has already gone isn't worth saying.
         let leaveBy = leaveBy.filter { $0.value >= day }
 
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.dateFormat = "EEEE d MMMM"
-        let title = formatter.string(from: start)
+        let title = dayTitle(start, calendar: calendar)
 
         // A week's name is a title, so it is said only at `.details`.
         var lines: [String] = []
@@ -305,6 +305,16 @@ public enum BriefingBuilder {
             }
         }
         return Briefing(title: title, lines: lines + after)
+    }
+
+    /// "Monday 11 January".
+    static func dayTitle(_ day: Date, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "EEEE d MMMM"
+        return formatter.string(from: day)
     }
 
     /// A briefing shown this long after its events were read says when they were read.

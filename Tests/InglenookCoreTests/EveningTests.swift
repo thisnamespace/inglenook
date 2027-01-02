@@ -36,7 +36,7 @@ struct EveningTests {
     func fire(found now: Date, _ evening: EveningSettings, clashAt start: Date) throws -> Date {
         let events = [Self.event("a", "Swimming", start), Self.event("b", "Dentist", start.addingTimeInterval(600))]
         let plan = NudgeBuilder.plan(now: now, settings: NudgeSettings(newClash: true), briefing: BriefingSettings(level: .details, hour: 9), events: events,
-                                     reminders: [], history: NudgeHistory(knownClashes: []), evening: evening, calendar: Self.calendar)
+                                     history: NudgeHistory(knownClashes: []), evening: evening, calendar: Self.calendar)
         return try #require(plan.nudges.first).fire
     }
 

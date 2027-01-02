@@ -75,8 +75,8 @@ struct WeekNamesView: View {
 
                 Section {
                     FooterText(model.vault.briefing.level == .details
-                               ? "The widget and the morning notification say this week's name."
-                               : "The widget and the morning notification say this week's name only when Notifications is set to Titles, times and names.")
+                               ? "The widget and the morning message say this week's name."
+                               : "The widget and the morning message say this week's name only when Notifications is set to Titles, times and names.")
                 }
                 .lookRows()
             }

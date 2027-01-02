@@ -32,15 +32,6 @@ struct NudgeTests {
         ]
     }
 
-    var chores: [FamilyReminder] {
-        [
-            FamilyReminder(id: "r1", title: "Put the bins out", due: date("2026-12-09T00:00:00Z"), listID: "l", person: "Sam", repeats: .weekly),
-            FamilyReminder(id: "r2", title: "Water the plants", due: date("2026-12-10T00:00:00Z"), listID: "l", repeats: .daily),
-            FamilyReminder(id: "r3", title: "Post the parcel", due: date("2026-12-08T00:00:00Z"), listID: "l"),
-            FamilyReminder(id: "r4", title: "Hoover the stairs", due: date("2026-12-12T00:00:00Z"), listID: "l", repeats: .weekly)
-        ]
-    }
-
     var birthdayEvents: [FamilyEvent] {
         [
             event("bd1", "Nora Quill's Birthday", "2026-12-13T00:00:00Z", "2026-12-14T00:00:00Z", allDay: true, calendarID: "birthdays"),
@@ -53,8 +44,8 @@ struct NudgeTests {
     }
 
     func plan(_ settings: NudgeSettings, level: BriefingLevel = .details, events: [FamilyEvent] = [],
-              reminders: [FamilyReminder] = [], history: NudgeHistory = .empty, at time: Date? = nil) -> NudgePlan {
-        NudgeBuilder.plan(now: time ?? now, settings: settings, briefing: briefing(level), events: events, reminders: reminders,
+              history: NudgeHistory = .empty, at time: Date? = nil) -> NudgePlan {
+        NudgeBuilder.plan(now: time ?? now, settings: settings, briefing: briefing(level), events: events,
                           birthdayCalendarIDs: ["birthdays"], history: history, calendar: utc)
     }
 
@@ -67,7 +58,7 @@ struct NudgeTests {
         #expect(!NudgeSettings.off.anyOn)
         #expect(Vault.fresh.nudges == .off)
         #expect(Vault.fresh.nudgeHistory == .empty)
-        let result = plan(Vault.fresh.nudges, events: clashing + birthdayEvents, reminders: chores,
+        let result = plan(Vault.fresh.nudges, events: clashing + birthdayEvents,
                           history: NudgeHistory(knownClashes: []))
         #expect(result.nudges.isEmpty)
     }
@@ -80,8 +71,8 @@ struct NudgeTests {
     }
 
     @Test func briefingOffSendsNothing() {
-        let all = NudgeSettings(newClash: true, choresOverdue: true, birthday: true)
-        let result = plan(all, level: .off, events: clashing + birthdayEvents, reminders: chores,
+        let all = NudgeSettings(newClash: true, birthday: true)
+        let result = plan(all, level: .off, events: clashing + birthdayEvents,
                           history: NudgeHistory(knownClashes: []))
         #expect(result.nudges.isEmpty)
         #expect(result.history.knownClashes == nil)
@@ -90,9 +81,8 @@ struct NudgeTests {
     @Test func eachSwitchOnlyTurnsOnItsOwnKind() {
         let events = clashing + birthdayEvents
         let history = NudgeHistory(knownClashes: [])
-        #expect(plan(NudgeSettings(newClash: true), events: events, reminders: chores, history: history).nudges.map(\.kind) == [.newClash])
-        #expect(plan(NudgeSettings(choresOverdue: true), events: events, reminders: chores, history: history).nudges.map(\.kind) == [.choresOverdue])
-        #expect(plan(NudgeSettings(birthday: true), events: events, reminders: chores, history: history).nudges.map(\.kind) == [.birthday])
+        #expect(plan(NudgeSettings(newClash: true), events: events, history: history).nudges.map(\.kind) == [.newClash])
+        #expect(plan(NudgeSettings(birthday: true), events: events, history: history).nudges.map(\.kind) == [.birthday])
     }
 
     // MARK: New clashes
@@ -201,7 +191,7 @@ struct NudgeTests {
     func clashRun(_ at: String, _ events: [FamilyEvent], _ history: NudgeHistory, hour: Int = 9, minute: Int = 30) -> NudgePlan {
         NudgeBuilder.plan(now: date(at), settings: NudgeSettings(newClash: true),
                           briefing: BriefingSettings(level: .details, hour: hour, minute: minute),
-                          events: events, reminders: [], history: history, calendar: utc)
+                          events: events, history: history, calendar: utc)
     }
 
     /// When a clash between `events` found at `found` is nudged, with the briefing at `hour`:`minute`.
@@ -258,52 +248,6 @@ struct NudgeTests {
         for secret in secrets { #expect(!(nudge.title + nudge.body).contains(secret)) }
     }
 
-    // MARK: Chores
-
-    @Test func overdueChoresAtDetails() throws {
-        let result = plan(NudgeSettings(choresOverdue: true), reminders: chores)
-        let nudge = try #require(result.nudges.first)
-        #expect(result.nudges.count == 1)
-        #expect(nudge.title == "Chores overdue")
-        #expect(nudge.fire == morning)
-        // On Friday morning the bins and the plants are late. The parcel isn't a chore.
-        #expect(nudge.body == "Put the bins out (Sam)\nWater the plants")
-    }
-
-    @Test func overdueChoresAtCountsOnly() throws {
-        let result = plan(NudgeSettings(choresOverdue: true), level: .summary, reminders: chores)
-        let nudge = try #require(result.nudges.first)
-        #expect(nudge.body == "2 chores overdue")
-        for secret in secrets { #expect(!(nudge.title + nudge.body).contains(secret)) }
-    }
-
-    @Test func choresListIsCapped() throws {
-        let many = (1...5).map {
-            FamilyReminder(id: "m\($0)", title: "Chore \($0)", due: date("2026-12-0\($0)T00:00:00Z"), listID: "l", repeats: .weekly)
-        }
-        let nudge = try #require(plan(NudgeSettings(choresOverdue: true), reminders: many).nudges.first)
-        #expect(nudge.body == "Chore 1\nChore 2\nChore 3\nand 2 more")
-    }
-
-    @Test func noChoresOverdueMeansNoNudge() {
-        let done = chores.map { var chore = $0; chore.isDone = true; return chore }
-        #expect(plan(NudgeSettings(choresOverdue: true), reminders: done).nudges.isEmpty)
-    }
-
-    @Test func atMostOneChoresNudgeEachMorning() {
-        // Fired at 07:00. The user moves the briefing to 09:00 at 08:00: no second nudge that day.
-        let first = plan(NudgeSettings(choresOverdue: true), reminders: chores)
-        let later = date("2026-12-11T08:00:00Z")
-        let second = NudgeBuilder.plan(now: later, settings: NudgeSettings(choresOverdue: true),
-                                       briefing: BriefingSettings(level: .details, hour: 9, minute: 0), events: [],
-                                       reminders: chores, history: first.history, calendar: utc)
-        #expect(second.nudges.isEmpty)
-        // The next refresh, after 09:00, plans Saturday's.
-        let saturday = plan(NudgeSettings(choresOverdue: true), reminders: chores, history: second.history,
-                            at: date("2026-12-11T10:00:00Z"))
-        #expect(saturday.nudges.first?.fire == date("2026-12-12T07:00:00Z"))
-    }
-
     // MARK: Birthdays
 
     @Test func birthdayWithNothingPlannedAtDetails() throws {
@@ -338,10 +282,10 @@ struct NudgeTests {
     // MARK: What is kept
 
     @Test func historyHoldsOnlyOpaqueKeys() throws {
-        let all = NudgeSettings(newClash: true, choresOverdue: true, birthday: true)
-        let first = plan(all, events: [clashing[0]] + birthdayEvents, reminders: chores)
-        let second = plan(all, events: clashing + birthdayEvents, reminders: chores, history: first.history)
-        #expect(second.nudges.count == 3)
+        let all = NudgeSettings(newClash: true, birthday: true)
+        let first = plan(all, events: [clashing[0]] + birthdayEvents)
+        let second = plan(all, events: clashing + birthdayEvents, history: first.history)
+        #expect(second.nudges.count == 2)
         let json = String(decoding: try JSONEncoder().encode(second.history), as: UTF8.self)
         for secret in secrets + ["a", "b", "bd1", "r1"].map({ "\"\($0)\"" }) {
             #expect(!json.contains(secret))
@@ -353,6 +297,6 @@ struct NudgeTests {
 
     @Test func oldSentKeysAreForgotten() {
         let old = NudgeHistory(knownClashes: [], scheduled: ["abc": date("2026-10-01T07:00:00Z")])
-        #expect(plan(NudgeSettings(choresOverdue: true), history: old).history.scheduled.isEmpty)
+        #expect(plan(NudgeSettings(birthday: true), history: old).history.scheduled.isEmpty)
     }
 }

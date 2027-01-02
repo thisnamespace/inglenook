@@ -95,7 +95,7 @@ struct FamilyCoverTests {
         Self.saysNothing(briefing.spoken, "briefing")
         #expect(briefing.spoken.contains("Doctor"))
         let plan = NudgeBuilder.plan(now: Self.date(2027, 1, 13, 12), settings: NudgeSettings(newClash: true), briefing: vault.briefing, events: others,
-                                     reminders: [], history: NudgeHistory(knownClashes: []), calendar: Self.calendar)
+                                     history: NudgeHistory(knownClashes: []), calendar: Self.calendar)
         #expect(plan.nudges.count == 1 && plan.nudges[0].body.contains("Doctor"))
         Self.saysNothing(String(describing: plan), "nudges")
         // A leave-by time worked out for the real one has nobody to be said to.

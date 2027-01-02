@@ -70,7 +70,7 @@ struct OutsideClearingSourceTests {
     @Test func eraseClearsTheMemoryALockDoes() throws {
         let source = try Self.source(Self.model)
         let lock = try #require(Self.body(of: "func lock()", in: source)), erase = try #require(Self.body(of: "func eraseEverything()", in: source))
-        for step in ["writeTicksNow()", "ResultDesk.shared.putAway()", "AnswerSpeaker.shared.stop()", "PlainPaper.putAway()", "stopSteps()", "lockWatch.locked()",
+        for step in ["writeTicksNow()", "ResultDesk.shared.forget()", "AnswerSpeaker.shared.stop()", "PlainPaper.putAway()", "stopSteps()", "lockWatch.locked()",
                      "events = []", "reminders = []", "pending = []", "undone = []", "skillResults = []", "justKept = nil", "splitDone = nil",
                      "answerConsent(false)", "answerCost(.notNow)", "forgetPrivateChat()", "clearThread()", "shieldReads.clear()", "stickerDesk.clear()",
                      "homeLinkActivity.clear()", "familyChatDesk.clear()", "homeControl.clear()", "mail.clear()", "forgetTravel()", "forgetWeather()"] {

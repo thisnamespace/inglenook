@@ -266,6 +266,11 @@ public struct CaptureInboxFolder: Sendable {
         }
     }
 
+    /// How many will still be waiting on `date`. Nothing is opened.
+    public func toLookAt(on date: Date) -> Int {
+        waiting().count { !CaptureInbox.isExpired(created: $0.created, now: date) }
+    }
+
     /// Deletes every file over 3 days old, unread. Needs no key, so it runs before unlock.
     @discardableResult
     public func deleteExpired(now: Date) -> Int {

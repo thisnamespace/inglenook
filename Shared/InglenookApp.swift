@@ -526,6 +526,16 @@ private struct WindowTabs: View {
             comeHome()
             Task { await model.takeCheckInResponse() }
         }
+        // The morning message was tapped: Home, on the day.
+        .onChange(of: NotificationResponder.shared.opensDay, initial: true) { _, opens in
+            guard opens else { return }
+            NotificationResponder.shared.opensDay = false
+            comeHome()
+        }
+        // The morning message counts the changes waiting for a yes.
+        .onChange(of: model.pending.count) { _, _ in
+            Task { await model.syncBriefing() }
+        }
         // Done was pressed on a check-in's notification without opening Inglenook: take it in now
         // if unlocked. Otherwise the next unlock does.
         .onChange(of: NotificationResponder.shared.ledgerTicks) { _, _ in

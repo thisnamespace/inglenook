@@ -5,12 +5,12 @@ import CryptoKit
 import Crypto
 #endif
 
-/// The kinds of nudge Inglenook can send. Each has its own switch, and every one starts off.
+/// The kinds of nudge Inglenook can send. Each has its own switch, and every one starts off. One due at the morning
+/// notification's time is said in that message and not by itself (`DailyMessage`). Chores due, late ones included, are
+/// always in it, so they have no switch.
 public enum NudgeKind: String, Codable, Sendable, CaseIterable {
     /// A clash that wasn't there at the last refresh.
     case newClash
-    /// Chores past their due date, at most once each morning.
-    case choresOverdue
     /// A birthday in the next few days with nothing else planned that day.
     case birthday
     /// Ten minutes before the time to leave for an event with a place. Needs Travel times on.
@@ -21,7 +21,6 @@ public enum NudgeKind: String, Codable, Sendable, CaseIterable {
     public var label: String {
         switch self {
         case .newClash: "New clashes"
-        case .choresOverdue: "Chores overdue"
         case .birthday: "Birthdays with nothing planned"
         case .leaveBy: "Time to leave"
         case .bills: "Bills and renewals"
@@ -32,16 +31,16 @@ public enum NudgeKind: String, Codable, Sendable, CaseIterable {
 /// The user's nudge switches, kept in the vault. All off by default.
 public struct NudgeSettings: Codable, Sendable, Hashable {
     public var newClash: Bool
-    public var choresOverdue: Bool
     public var birthday: Bool
+    /// A switch from before chores joined the morning message. Kept as it was in an older vault, and nothing reads it.
+    private var choresOverdue: Bool?
     public var leaveBy: Bool
     public var bills: Bool
 
-    public init(newClash: Bool = false, choresOverdue: Bool = false, birthday: Bool = false, leaveBy: Bool = false,
+    public init(newClash: Bool = false, birthday: Bool = false, leaveBy: Bool = false,
                 bills: Bool = false) {
         self.bills = bills
         self.newClash = newClash
-        self.choresOverdue = choresOverdue
         self.birthday = birthday
         self.leaveBy = leaveBy
     }
@@ -50,7 +49,7 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         newClash = try c.decodeIfPresent(Bool.self, forKey: .newClash) ?? false
-        choresOverdue = try c.decodeIfPresent(Bool.self, forKey: .choresOverdue) ?? false
+        choresOverdue = try c.decodeIfPresent(Bool.self, forKey: .choresOverdue)
         birthday = try c.decodeIfPresent(Bool.self, forKey: .birthday) ?? false
         leaveBy = try c.decodeIfPresent(Bool.self, forKey: .leaveBy) ?? false
         bills = try c.decodeIfPresent(Bool.self, forKey: .bills) ?? false
@@ -61,7 +60,6 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
     public func isOn(_ kind: NudgeKind) -> Bool {
         switch kind {
         case .newClash: newClash
-        case .choresOverdue: choresOverdue
         case .birthday: birthday
         case .leaveBy: leaveBy
         case .bills: bills
@@ -71,7 +69,6 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
     public mutating func set(_ kind: NudgeKind, _ on: Bool) {
         switch kind {
         case .newClash: newClash = on
-        case .choresOverdue: choresOverdue = on
         case .birthday: birthday = on
         case .leaveBy: leaveBy = on
         case .bills: bills = on
@@ -112,7 +109,7 @@ public struct NudgeHistory: Codable, Sendable, Equatable {
     public static let empty = NudgeHistory()
 
     /// The part the background check may keep outside the vault: the keys of the clashes
-    /// already seen. Opaque hashes only, and nothing about chores or birthdays.
+    /// already seen. Opaque hashes only, and nothing about birthdays.
     public var lockScreenCopy: NudgeHistory {
         NudgeHistory(knownClashes: knownClashes, scheduled: [:])
     }
@@ -137,6 +134,8 @@ public struct Nudge: Sendable, Equatable, Identifiable {
     public var fire: Date
     public var title: String
     public var body: String
+    /// The day it is about, for a clash.
+    public var about: Date?
     /// What iOS says with previews hidden, when it isn't what the kind says.
     public var preview: NotificationPreview?
 
@@ -158,7 +157,6 @@ public enum NudgeBuilder {
     public static let birthdayDaysAhead = 3
     public static let maxClashNudges = 3
     public static let maxBirthdayNudges = 3
-    public static let maxChoreLines = 3
     /// Sent keys older than this are forgotten. Every key includes a date, so it can't come round again.
     public static let keepDays = 35
     /// Overnight, from 22:00 to 07:00, a new clash that would be nudged at once waits until 07:00,
@@ -169,7 +167,7 @@ public enum NudgeBuilder {
     public static let urgentBeforeHour = 8
 
     public static func plan(now: Date, settings: NudgeSettings, briefing: BriefingSettings,
-                            events: [FamilyEvent], reminders: [FamilyReminder], birthdayCalendarIDs: Set<String> = [],
+                            events: [FamilyEvent], birthdayCalendarIDs: Set<String> = [],
                             history: NudgeHistory, evening: EveningSettings = .standard, calendar: Calendar) -> NudgePlan {
         let oldest = now.addingTimeInterval(-Double(keepDays) * 86_400)
         let sent = history.scheduled.filter { $0.value <= now && $0.value > oldest }
@@ -212,11 +210,6 @@ public enum NudgeBuilder {
             knownClashes = keyed.map(\.key).sorted()
         }
 
-        if settings.choresOverdue, let nudge = choresNudge(fire: fire, reminders: reminders, level: briefing.level,
-                                                            sent: sent, calendar: calendar) {
-            nudges.append(nudge)
-        }
-
         if settings.birthday {
             nudges += birthdayNudges(fire: fire, events: events, birthdayCalendarIDs: birthdayCalendarIDs,
                                      level: briefing.level, sent: sent, calendar: calendar)
@@ -236,7 +229,7 @@ public enum NudgeBuilder {
         guard lockScreen.level != .off, let history = lockScreen.clashNudges else { return nil }
         let result = plan(now: now, settings: NudgeSettings(newClash: true),
                           briefing: BriefingSettings(level: lockScreen.level, hour: lockScreen.hour, minute: lockScreen.minute),
-                          events: events, reminders: [], history: history, evening: lockScreen.evening ?? .standard, calendar: calendar)
+                          events: events, history: history, evening: lockScreen.evening ?? .standard, calendar: calendar)
         // A nudge this check scheduled on an earlier run is already with iOS.
         let fresh = result.nudges.filter { history.scheduled[$0.key] == nil }
         return NudgePlan(nudges: fresh, history: result.history)
@@ -286,32 +279,7 @@ public enum NudgeBuilder {
         case .summary, .off:
             body = "A new clash on \(day), at \(BriefingBuilder.time(clash.second.start, calendar))."
         }
-        return Nudge(key: key, kind: .newClash, fire: fire, title: "New clash", body: body)
-    }
-
-    // MARK: Chores
-
-    static func choresNudge(fire: Date, reminders: [FamilyReminder], level: BriefingLevel,
-                            sent: [String: Date], calendar: Calendar) -> Nudge? {
-        let key = key("chores", stamp(fire, calendar))
-        guard sent[key] == nil else { return nil }
-        let chores = reminders.filter(\.isChore)
-        let overdue = ToDoBoardBuilder.build(now: fire, reminders: chores, calendar: calendar).items(.overdue)
-        guard !overdue.isEmpty else { return nil }
-        let body: String
-        switch level {
-        case .details:
-            var lines = overdue.prefix(maxChoreLines).map { chore in
-                var line = BriefingBuilder.short(chore.title)
-                if let person = chore.person, !person.isEmpty { line += " (\(BriefingBuilder.short(person)))" }
-                return line
-            }
-            if overdue.count > maxChoreLines { lines.append("and \(overdue.count - maxChoreLines) more") }
-            body = lines.joined(separator: "\n")
-        case .summary, .off:
-            body = overdue.count == 1 ? "1 chore overdue" : "\(overdue.count) chores overdue"
-        }
-        return Nudge(key: key, kind: .choresOverdue, fire: fire, title: "Chores overdue", body: body)
+        return Nudge(key: key, kind: .newClash, fire: fire, title: "New clash", body: body, about: clash.second.start)
     }
 
     // MARK: Birthdays

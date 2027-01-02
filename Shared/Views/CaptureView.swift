@@ -237,6 +237,7 @@ struct CaptureView: View {
                             .frame(maxWidth: .infinity)
                             .listRowBackground(Color.clear)
                     }
+                    .lookRows()
                 } else if hasRead && !reading {
                     Section {
                         EmptyState(title: "Nothing left to add", systemImage: "calendar.badge.questionmark",

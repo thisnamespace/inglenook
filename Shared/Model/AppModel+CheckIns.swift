@@ -333,6 +333,8 @@ extension AppModel {
         outside.watch = Self.offersWatch ? vault.lockScreenWatch : nil
         // What is due next, for the bills widget: days, and titles at Titles, times and names. Never an amount.
         outside.bills = remindersOn ? BillsBoard.outside(dueItemsForOthers, level: outside.level, now: Date(), calendar: .current) : nil
+        // What the morning message says besides the day, so it can be set again while Inglenook is locked.
+        outside.morning = morningOutside
         return outside
     }
 

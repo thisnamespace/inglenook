@@ -124,6 +124,8 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
     var pendingCheckIn: CheckInResponse?
     /// Goes up when Done is written to the ledger, so an unlocked Inglenook takes it in at once.
     var ledgerTicks = 0
+    /// The morning message was tapped. Home opens on the day.
+    var opensDay = false
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
@@ -143,6 +145,11 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
                 IntentInbox.shared.pendingHeard = part
                 IntentInbox.shared.startTalking = true
             }
+            return
+        }
+        // The morning message opens Home on the day, with what needs a yes over it.
+        if LockScreenItem(notificationID: response.notification.request.identifier) == .briefing {
+            await MainActor.run { NotificationResponder.shared.opensDay = true }
             return
         }
         #if os(iOS)

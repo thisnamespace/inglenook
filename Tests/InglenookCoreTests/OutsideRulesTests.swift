@@ -71,7 +71,9 @@ struct OutsideRulesTests {
                                     // Only while Apple Watch is on: two switches and counts (`WatchTests`).
                                     "watch",
                                     // Only while the family's chat and its notice are on: a switch (`FamilyChatNoticeTests`).
-                                    "familyChat"]
+                                    "familyChat",
+                                    // What the morning message says besides the day, at the same level (`DailyMessageTests`).
+                                    "morning"]
         #expect(Set(keys).isSubset(of: allowed))
         // A bill outside the lock is a day and a title: never an amount.
         let bill = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(outside.bills![0])) as? [String: Any])

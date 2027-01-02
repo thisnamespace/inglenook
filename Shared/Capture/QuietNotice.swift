@@ -2,12 +2,20 @@ import Foundation
 import InglenookCore
 import UserNotifications
 
-/// The quiet inbox's one notification a day: a count and nothing else, at any briefing level.
+/// What was saved without opening Inglenook is counted in the morning message (`DailyMessage`). With that message off, the
+/// quiet inbox has one notification a day of its own: a count and nothing else.
 enum QuietNotice {
     static let identifier = "com.thisnamespace.inglenook.quiet"
 
     /// After something was saved. Nothing without permission, which is never asked for here.
     static func sendIfDue(_ inbox: QuietInboxFolder, now: Date = Date()) async {
+        guard LockScreenStore.load().level == .off else {
+            #if os(iOS)
+            // The message already set for the morning gets the new count.
+            await BackgroundNudges.run(now: now)
+            #endif
+            return
+        }
         // Not once the person has it quiet for the evening: the next thing saved says it.
         if let evening = LockScreenStore.load().evening, evening.isQuiet(now, calendar: .current) { return }
         let center = UNUserNotificationCenter.current()

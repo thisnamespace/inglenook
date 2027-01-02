@@ -1088,7 +1088,7 @@ struct BriefingSettingsView: View {
                     ForEach(BriefingLevel.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 if briefing.level != .off {
-                    DatePicker("Morning notification", selection: Binding(
+                    DatePicker("Morning message", selection: Binding(
                         get: { Calendar.current.date(bySettingHour: briefing.hour, minute: briefing.minute, second: 0, of: Date()) ?? Date() },
                         set: { date in
                             let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
@@ -1097,7 +1097,7 @@ struct BriefingSettingsView: View {
                     ), displayedComponents: .hourAndMinute)
                 }
                 if model.notificationsDenied {
-                    Label("Notifications are off for Inglenook in the Settings app, so there's no morning notification. The widget and Siri still work.",
+                    Label("Notifications are off for Inglenook in the Settings app, so there's no morning message. The widget and Siri still work.",
                           systemImage: "bell.slash")
                     #if os(iOS)
                     // A link the user taps: it opens Inglenook's page in the Settings app and sends nothing (rule 1).
@@ -1118,12 +1118,12 @@ struct BriefingSettingsView: View {
                         set: { on in Task { await model.setNudge(kind, on: on) } }
                     ))
                 }
-                HowThisWorksLink("How nudges work", paragraphs: Self.nudgeFacts + [nudgeLevel(briefing.level)])
+                HowThisWorksLink("How these work", paragraphs: Self.nudgeFacts + [nudgeLevel(briefing.level)])
             } header: {
-                SectionHeader("Nudges")
+                SectionHeader("Also tell me about")
             } footer: {
-                FooterText(briefing.level == .off ? "None comes while Show is Off, above, whatever is on here."
-                           : "Each nudge comes once, at the morning notification time.")
+                FooterText(briefing.level == .off ? "Nothing comes while Show is Off, above, whatever is on here."
+                           : "These go in the morning message. Only time to leave, and a clash before the next message, come by themselves.")
             }
             .lookRows()
 
@@ -1150,7 +1150,7 @@ struct BriefingSettingsView: View {
                         Text(line)
                     }
                 } header: {
-                    SectionHeader("Today's briefing")
+                    SectionHeader("Today's message")
                 }
                 .lookRows()
             }
@@ -1192,16 +1192,18 @@ struct BriefingSettingsView: View {
 
     /// What sets a nudge off and when it comes, in full, behind How nudges work.
     private static let nudgeFacts = [
-        "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned.",
-        "Each comes once, at the morning notification time, and is worked out when you open Inglenook.",
+        "One message a morning, in four lines at most: what can't wait, the day, what is due, and what needs your yes.",
+        "With these on it also says a clash that wasn't there before, or a birthday in the next 3 days with nothing else planned. Each is said once.",
+        "Chores due, late ones included, are always in it while Reminders are on.",
+        "Letters and links you shared, and changes an AI suggested, are only ever a count.",
         "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in \(SettingsPlace.travel.title), under your face on Home.",
-        "Bills and renewals come when each one's notice starts, such as 3 days before a bill or 30 before an MOT. They never say an amount."
+        "Bills and renewals are in it when each one's notice starts, such as 3 days before a bill or 30 before an MOT. They never say an amount."
     ]
 
     /// How much a nudge says, which follows the briefing level.
     private func nudgeLevel(_ level: BriefingLevel) -> String {
         switch level {
-        case .off: "With Show set to Off, no nudge is sent."
+        case .off: "With Show set to Off, nothing is sent."
         case .summary: "At counts only, no titles or names."
         case .details: "With titles and names, as in the briefing."
         }

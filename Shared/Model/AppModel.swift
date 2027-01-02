@@ -1894,7 +1894,7 @@ final class AppModel {
         let mark = openMark
         await loadReminders()
         guard stillOpen(mark) else { return }
-        await syncNudges()
+        await syncBriefing()
         guard stillOpen(mark) else { return }
         await syncTaskTimer()
     }
@@ -1924,8 +1924,12 @@ final class AppModel {
     // MARK: Briefing: the morning notification, the widget and Siri
 
     var briefingPreview: Briefing? {
-        BriefingBuilder.build(for: Date(), events: eventsForOthers, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes,
-                              weekCycle: vault.weekCycle)
+        let now = Date(), outside = lockScreenNow
+        return DailyMessage.build(
+            shownAt: now, events: eventsForOthers, level: outside.level, calendar: .current, leaveBy: leaveByTimes, weekCycle: outside.weekCycle,
+            calendarsReadable: !systemRefusesCalendars, chores: remindersOn ? remindersForOthers : nil, remindersReadable: !systemRefusesReminders,
+            meals: outside.meals, readAt: now, occasions: dayDesk.occasionsForOthers, birthdayCalendarIDs: sources.birthdayCalendarIDs(),
+            notes: outside.morning?.notes(on: now, calendar: .current) ?? [], waiting: outside.morning?.changes ?? 0)
     }
 
     // MARK: Week names
@@ -1972,13 +1976,14 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
         #endif
         watchMayRead()
-        await BriefingScheduler.reschedule(
+        let isSaid = await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: eventsForOthers, leaveBy: leaveByTimes,
             weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars,
             chores: remindersOn ? remindersForOthers : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals,
-            evening: vault.daysThatMatter.evening, occasions: dayDesk.occasionsForOthers, birthdayCalendarIDs: sources.birthdayCalendarIDs())
+            evening: vault.daysThatMatter.evening, occasions: dayDesk.occasionsForOthers, birthdayCalendarIDs: sources.birthdayCalendarIDs(),
+            morning: outside.morning)
         guard stillOpen(mark) else { return }
-        await syncNudges()
+        await syncNudges(isMessageSaid: isSaid)
     }
 
     /// After the level outside the lock changes, nothing already scheduled or showing may say more
@@ -2024,31 +2029,43 @@ final class AppModel {
         }
         guard stillOpen(mark) else { return }
         update { $0.nudges.set(kind, on) }
-        await syncNudges()
+        await syncBriefing()
     }
 
-    /// Works out the nudges from what was just read and hands them to iOS. Runs only while
-    /// unlocked, since the vault holds the switches and what was already sent. At the level
-    /// outside the lock: with the briefing off, or Calendars off, no nudge is sent.
-    private func syncNudges() async {
-        guard state == .unlocked, !isUITest else { return }
-        let mark = openMark
-        absorbBackgroundNudges()
-        let now = Date()
+    /// The nudges due, from what was just read. At the level outside the lock: with the briefing off, or Calendars off,
+    /// there is none. Those the morning message says are its `notes`, and the rest come by themselves (`DailyMessage`).
+    private func nudgesDue(now: Date) -> (alone: [Nudge], notes: [MorningNote], history: NudgeHistory) {
+        let level = vault.lockScreenSettings.level
+        let briefing = BriefingSettings(level: level, hour: vault.briefing.hour, minute: vault.briefing.minute)
         let plan = NudgeBuilder.plan(
-            now: now, settings: vault.nudges,
-            briefing: BriefingSettings(level: vault.lockScreenSettings.level, hour: vault.briefing.hour, minute: vault.briefing.minute),
-            events: eventsForOthers, reminders: remindersOn ? remindersForOthers : [],
+            now: now, settings: vault.nudges, briefing: briefing, events: eventsForOthers,
             birthdayCalendarIDs: sources.birthdayCalendarIDs(),
             history: vault.nudgeHistory, evening: vault.daysThatMatter.evening, calendar: .current)
-        // Leave-by nudges are worked out afresh each time from the travel times, so none is kept in the history.
-        let leaving = leaveByNudges(level: vault.lockScreenSettings.level, now: now)
-        // So are the bills', from Reminders as they are now.
-        let bills = billNudges(level: vault.lockScreenSettings.level, now: now)
-        let added = await NudgeScheduler.reschedule(plan.nudges + leaving + bills, now: now)
-        var history = plan.history
+        // Bills are worked out afresh from Reminders as they are now, and leave-by nudges from the travel times, so
+        // neither is kept in the history.
+        let folded = DailyMessage.fold(plan.nudges + billNudges(level: level, now: now), briefing: briefing, now: now, calendar: .current)
+        return (folded.alone + leaveByNudges(level: level, now: now), folded.notes, plan.history)
+    }
+
+    /// What the morning message says besides the day, and how many changes wait for a yes. Nil when there is nothing.
+    var morningOutside: LockScreenMorning? {
+        let morning = LockScreenMorning(notes: nudgesDue(now: Date()).notes, changes: pending.count)
+        return morning.isEmpty ? nil : morning
+    }
+
+    /// Hands the nudges that come by themselves to iOS, and keeps what was said. Runs only while
+    /// unlocked, since the vault holds the switches and what was already sent.
+    /// - Parameter isMessageSaid: whether iOS took the mornings, which say the rest.
+    private func syncNudges(isMessageSaid: Bool) async {
+        guard state == .unlocked, !isUITest else { return }
+        let mark = openMark
+        let now = Date()
+        let due = nudgesDue(now: now)
+        var taken = await NudgeScheduler.reschedule(due.alone, now: now)
+        if isMessageSaid { taken.formUnion(due.notes.map(\.key)) }
+        var history = due.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
-        history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
+        history.scheduled = history.scheduled.filter { $0.value <= now || taken.contains($0.key) }
         // Locked meanwhile: an empty vault would write the briefing off, and empty the widget.
         guard stillOpen(mark) else { return }
         if history != vault.nudgeHistory { update { $0.nudgeHistory = history } }

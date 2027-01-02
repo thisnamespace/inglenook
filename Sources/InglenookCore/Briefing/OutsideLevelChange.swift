@@ -5,7 +5,7 @@ import Foundation
 public enum LockScreenItem: String, CaseIterable, Sendable {
     /// The morning briefing's notifications (`BriefingBuilder`).
     case briefing
-    /// Nudges: a new clash, chores overdue, a birthday, time to leave (`NudgeBuilder`, `LeaveByPlanner`),
+    /// Nudges: a new clash, a birthday, time to leave (`NudgeBuilder`, `LeaveByPlanner`),
     /// and a walk, a stretch and something new in the family's chat, which say the same at every level (`MovementNudges`,
     /// `FamilyChatNotice`).
     case nudge
