@@ -520,7 +520,7 @@ final class AccessibilityAuditTests: XCTestCase {
             task.typeText("Washing up\n")
             tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "During the session")).firstMatch, in: app)
             let level = app.buttons["Spoken lines and the AI"].firstMatch
-            XCTAssertTrue(level.waitForExistence(timeout: 5))
+            XCTAssertTrue(level.waitForExistence(timeout: 5), "On the screen: \(Self.onScreen())")
             level.tap()
             tapWhenVisible(app.buttons["Start"].firstMatch, in: app)
             return app
@@ -758,7 +758,7 @@ final class AccessibilityAuditTests: XCTestCase {
         token.typeText("invented-token\n")
         tapWhenVisible(app.buttons["Connect"].firstMatch, in: app)
         // Below the address, the list and Find lists again, so past the fold at this size.
-        XCTAssertTrue(reveal(app.buttons["Disconnect Home Assistant"].firstMatch, in: app, below: true), "Connecting switches the source on")
+        XCTAssertTrue(reveal(app.buttons["Disconnect Home Assistant"].firstMatch, in: app, below: true), "Connecting switches the source on. On the screen: \(Self.onScreen())")
         settle(app)
         // Seen whole in the audit's own screenshot on an iPhone 17 Pro at this size (27 Dec 2026): the audit
         // steps the text size and calls it clipped before its row catches up.
@@ -1529,6 +1529,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(toggle, in: app)
         if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         settle(app)
+        XCTAssertTrue(reveal(app.buttons["Look up"].firstMatch, in: app), "On the screen: \(Self.onScreen())")
         tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Found Beanco Baked beans in tomato sauce, 415 g.")).firstMatch.waitForExistence(timeout: 5))
         // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
@@ -3885,6 +3886,14 @@ final class AccessibilityAuditTests: XCTestCase {
         !element.frame.isEmpty && element.isHittable
     }
 
+    /// What is on the screen and where, for a failure's own words: the picture of it stays in the report.
+    @MainActor
+    private static func onScreen() -> String {
+        XCUIApplication().debugDescription.split(separator: "\n")
+            .filter { $0.contains("label: '") || $0.contains("Keyboard") || $0.contains("identifier: '") }
+            .map { $0.trimmingCharacters(in: .whitespaces) }.prefix(90).joined(separator: " | ")
+    }
+
     /// Scrolls down the screen for a row, then back up it: on a short screen such as an iPad mini's
     /// the last tap may have left the list at its foot, with the next row above (22 Dec 2026).
     @MainActor
@@ -3954,7 +3963,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// an iPad mini the menu was still opening, the swipe closed it, and "Tesco" was gone (22 Dec 2026).
     @MainActor
     private func pickFromMenu(_ option: XCUIElement) {
-        XCTAssertTrue(option.waitForExistence(timeout: 5), "\(option) should be in the menu")
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "\(option) should be in the menu. On the screen: \(Self.onScreen())")
         option.tap()
     }
 
