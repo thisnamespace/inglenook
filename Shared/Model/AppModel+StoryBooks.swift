@@ -62,6 +62,8 @@ final class StoryMaking {
     fileprivate(set) var wish: StoryWish?
     /// How many of the friends' lines stayed here, for what is being asked now.
     @ObservationIgnored fileprivate var keptBack = 0
+    /// Inglenook locked part-way, which is said when Make a story is next opened.
+    @ObservationIgnored private var wasCutShort = false
     @ObservationIgnored fileprivate var work: Task<Void, Never>?
     /// Which piece of work is the one on screen, so one that was stopped can't write over the next.
     @ObservationIgnored fileprivate var turn = 0
@@ -75,6 +77,28 @@ final class StoryMaking {
         guard let going else { return }
         self.going = nil
         going.answer?.resume(returning: send)
+    }
+
+    /// The same as Inglenook locks. Only that something stopped is remembered, and never what.
+    func lock() {
+        let isCut = isWorking
+        clear()
+        wasCutShort = wasCutShort || isCut
+    }
+
+    /// Make a story is opened: whatever was being made before is not this one.
+    func open() {
+        guard !isWorking else { return }
+        clear()
+        if wasCutShort { problem = "Inglenook locked while it was working on your story, so it stopped. Start it again, and keep Inglenook open until it's done." }
+        wasCutShort = false
+    }
+
+    /// The message has been read.
+    func forgetProblem() {
+        problem = nil
+        isWorry = false
+        onDeviceInstead = nil
     }
 
     /// Stops what is under way and forgets it.

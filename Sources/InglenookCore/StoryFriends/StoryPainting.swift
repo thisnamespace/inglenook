@@ -250,7 +250,7 @@ public struct StoryPaintAsk: Sendable, Equatable {
     }
 
     /// What they look like. What they are frightened of or remember is no part of a picture.
-    private static let looks: Set<String> = ["What they are", "Always wears", "Always in their pocket", "Never changes"]
+    private static let looks: Set<String> = ["Said about them", "What they are", "Always wears", "Always in their pocket", "Never changes"]
 
     private static func marked(_ lines: [String]) -> String { ([StoryAsk.start] + lines + [StoryAsk.end]).joined(separator: "\n") }
 

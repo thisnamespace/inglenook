@@ -598,6 +598,29 @@ struct StoryRequestTests {
     }
 }
 
+struct StoryNameTests {
+    @Test(arguments: [("Juno", "Juno"), ("Mr Button", "Mr Button"), ("Sir Hop a Lot", "Sir Hop a Lot"), ("His name is Comet and he is a snowman with twigs for arms and a short twig for a nose.", "Comet"),
+                      ("it's called Bim", "Bim"), ("She\u{2019}s called Lady Moss, she lives in a shoe", "Lady Moss"), ("We call him Captain Fluff because he is fluffy", "Captain Fluff"),
+                      ("Comet, a snowman with a hat", "Comet"), ("Comet is a snowman", "Comet"), ("Her name is Salt and Pepper", "Salt and Pepper"), ("the big wobbly one from under the stairs by the door", "the big wobbly one")])
+    func onlyTheNameIsTaken(_ said: String, _ name: String) {
+        #expect(StoryName.from(said) == name)
+    }
+
+    @Test("A description typed as a name is told to the AI once, and isn't put in every line of the story")
+    func aDescriptionIsNotTheName() throws {
+        var vault = try Made.vault()
+        let said = "His name is Comet and he is a snowman with twigs for arms, and a hat that is far too big for him"
+        try vault.storyFriends.add(Made.friend(said, "a snowman", madeBy: Made.percy))
+        var wish = Made.wish(vault)
+        wish.friends = [vault.storyFriends.friends[2].id]
+        let ask = try StoryAsk(wish, friends: vault.storyFriends, safety: vault.storySafety(for: wish))
+        #expect(ask.ideas.contains("- Said about them: His name is Friend A and he is a snowman with twigs for arms") && !ask.ideas.contains("Comet"))
+        #expect(ask.naming("Friend A looks up.") == "Comet looks up.")
+        #expect(vault.storyFriends.friends[2].title == "Comet" && vault.storyFriends.friends[2].answers[.name] == said)
+        #expect(StoryFriend.nameFound(in: said) == "Comet" && StoryFriend.nameFound(in: "Juno!") == nil && StoryFriend.nameFound(in: "") == nil)
+    }
+}
+
 struct HomeStoryTests {
     private func kept(visitors: [String] = []) throws -> (vault: Vault, id: HomeStory.ID) {
         var vault = try Made.vault()

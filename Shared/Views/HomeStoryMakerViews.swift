@@ -85,7 +85,7 @@ struct HomeStoryMaker: View {
                 if !hasChanged { ways }
             }
             .disabled(making.isWorking)
-            .safeAreaInset(edge: .bottom) { if let doing = making.doing { working(doing) } }
+            .safeAreaInset(edge: .bottom) { if let doing = making.doing { working(doing) } else if let problem = making.problem { wentWrong(problem) } }
             .wayOut(keeping: $typed, as: .homeStory, isDone: making.made != nil) { _ in "" }
             .lookPage()
             .navigationTitle("Make a story")
@@ -100,8 +100,12 @@ struct HomeStoryMaker: View {
                 Color.clear.sheet(isPresented: $helping) { DistressCardView(carryOn: nil).environment(model) }
             }
         }
-        // Whatever was being made before is not this one.
-        .onAppear { if !making.isWorking { making.clear() } }
+        .onAppear { making.open() }
+        #if os(iOS)
+        // Nobody touches it while a story is written, and a phone that went to sleep would lock Inglenook and stop it.
+        .onChange(of: making.isWorking) { _, working in if working { ScreenAwake.hold(.story) } else { ScreenAwake.release(.story) } }
+        .onDisappear { ScreenAwake.release(.story) }
+        #endif
         // It doesn't go on without the sheet: a story that was made already stays, to be read.
         .onDisappear { if making.isWorking { making.clear() } }
         .onChange(of: making.made) { _, made in if made != nil { dismiss() } }
@@ -234,15 +238,6 @@ struct HomeStoryMaker: View {
 
     private var asking: some View {
         Section {
-            if let problem = making.problem {
-                NoticeRow(problem, kind: making.isWorry ? .warning : .problem)
-                if making.isWorry { Button("Who can help") { helping = true } }
-                if let instead = making.onDeviceInstead {
-                    Button("Use Apple's AI on this device", systemImage: "iphone") { instead() }
-                        .accessibilityHint("Nothing leaves this device. The story is shorter.")
-                        .accessibilityIdentifier("story-on-device")
-                }
-            }
             Button(making.ways.isEmpty || hasChanged ? "Think of ways it could go" : "Think of three more", systemImage: "lightbulb") { think() }
                 .disabled(typed.wish.friends.isEmpty && !(typed.wish.isTheirWorld && hasVisitor))
                 .accessibilityIdentifier("story-ways")
@@ -286,10 +281,28 @@ struct HomeStoryMaker: View {
         .lookRows()
     }
 
+    /// At the foot of the screen, wherever they had got to: further up, nobody saw it.
+    private func wentWrong(_ problem: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            NoticeRow(problem, kind: making.isWorry ? .warning : .problem)
+            if making.isWorry { Button("Who can help") { helping = true } }
+            if let instead = making.onDeviceInstead {
+                Button("Use Apple's AI on this device", systemImage: "iphone") { instead() }
+                    .accessibilityHint("Nothing leaves this device. The story is shorter.")
+                    .accessibilityIdentifier("story-on-device")
+            }
+            Button("OK") { making.forgetProblem() }.accessibilityIdentifier("story-problem-ok")
+        }
+        .buttonStyle(.bordered)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Brand.page)
+    }
+
     private func working(_ doing: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ThinkingRow(words: doing)
-            Text("Keep Inglenook open. It doesn't carry on without you, so a lock starts it again.")
+            Text("Keep Inglenook open until it's done. A long book can take a few minutes, and the screen stays on.")
                 .font(.footnote)
                 .foregroundStyle(Color.primary)
                 .fixedSize(horizontal: false, vertical: true)

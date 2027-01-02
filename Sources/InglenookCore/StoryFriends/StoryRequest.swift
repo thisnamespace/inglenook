@@ -116,7 +116,7 @@ public struct StoryAsk: Sendable, Equatable {
     private static func about(_ friend: StoryFriend) -> [(String, String)] {
         let said: [(StoryFriend.Question, String)] = [(.kind, "What they are"), (.wears, "Always wears"), (.pocket, "Always in their pocket"), (.scared, "Scared of"),
                                                      (.bestFriend, "Best friend"), (.says, "Says a lot"), (.never, "Would never")]
-        return said.compactMap { question, what in friend.answers[question].map { (what, $0) } }
+        return (friend.saidWithName.map { [("Said about them", $0)] } ?? []) + said.compactMap { question, what in friend.answers[question].map { (what, $0) } }
             + friend.neverChanges.map { ("Never changes", $0) } + friend.remembers.map { ("Remembers", $0) }
     }
 

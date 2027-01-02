@@ -56,7 +56,15 @@ public struct StoryFriend: Codable, Sendable, Hashable, Identifiable {
     }
 
     public var pictureIDs: [ItemPicture.ID] { [drawing, painted, paintedToSee].compactMap { $0 } }
-    public var name: String? { answers[.name] }
+    /// What they are called, and no more than that, however much was said (`StoryName`).
+    public var name: String? { answers[.name].map(StoryName.from) }
+    /// Everything that was said when asked their name, where that was more than one.
+    var saidWithName: String? { answers[.name].map(StoryText.oneLine).flatMap { StoryText.plain($0) == StoryText.plain(name ?? "") ? nil : $0 } }
+    /// What they would be called after this was said, where that isn't all of it: "Pluto", to say so as it is typed.
+    public static func nameFound(in said: String) -> String? {
+        let name = StoryName.from(said)
+        return name.isEmpty || StoryText.plain(name) == StoryText.plain(said) ? nil : name
+    }
     public var kind: String? { answers[.kind] }
 
     /// What to call them on screen. Never a name of Inglenook's making.

@@ -797,7 +797,7 @@ final class AppModel {
         // And what was typed on a page that saves as it goes.
         placeKeeper.saveAll()
         stickerDesk.clear()
-        storyMaking.clear()
+        storyMaking.lock()
         workoutDesk.clear()
         stopSteps()
         // A day out being looked at is there to pick up.
@@ -1207,7 +1207,7 @@ final class AppModel {
         clearThread()
         shieldReads.clear()
         stickerDesk.clear()
-        storyMaking.clear()
+        storyMaking.lock()
         workoutDesk.clear()
         homeLinkActivity.clear()
         familyChatDesk.clear()

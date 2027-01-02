@@ -385,6 +385,11 @@ struct StoryFriendForm: View {
                 if isNew { forward() }
             }
             .accessibilityIdentifier("friend-dont-know")
+        } footer: {
+            if question == .name {
+                FooterText(StoryFriend.nameFound(in: boxes.typed.answers[question.rawValue] ?? "").map { "In a story they'll be called \($0). The rest is kept too." }
+                           ?? "Just their name here. The next questions are about the rest of them.")
+            }
         }
         .lookRows()
     }
