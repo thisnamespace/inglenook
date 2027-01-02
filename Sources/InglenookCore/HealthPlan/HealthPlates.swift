@@ -334,3 +334,9 @@ extension HealthEntry {
         return copy
     }
 }
+
+extension Vault {
+    /// Someone listed as another adult turned out to be the person whose device this is (`SamePerson.swift`), so what was
+    /// typed in for them as another adult goes.
+    mutating func noLongerAnotherAdult(_ id: FamilyProfile.ID) { healthPlan.forget(person: id) }
+}

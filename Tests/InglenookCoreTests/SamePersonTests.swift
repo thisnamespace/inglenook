@@ -55,8 +55,8 @@ struct SamePersonTests {
     }
 
     @Test func namesThatCouldBeOnePersonAreSuggested() throws {
-        for (one, other, asks) in [("Sam", "Sam Reed", true), ("Mike", "Michael", true), ("Mike Reed", "Michael Reed", true),
-                                   ("Mike Reed", "Michael Okafor", false), ("Sam Reed", "Sam Okafor", false), ("Ella", "Percy", false)] {
+        for (one, other, asks) in [("Sam", "Sam Reed", true), ("Nick", "Nicholas", true), ("Nick Reed", "Nicholas Reed", true),
+                                   ("Nick Reed", "Nicholas Okafor", false), ("Sam Reed", "Sam Okafor", false), ("Ella", "Percy", false)] {
             let vault = try Self.vault(one, other)
             #expect(!vault.samePersonQuestions.isEmpty == asks, "\(one) and \(other)")
             #expect(vault.profiles.people.count == 2)

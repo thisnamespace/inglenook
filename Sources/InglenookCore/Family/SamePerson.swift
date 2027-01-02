@@ -53,7 +53,7 @@ enum ShortNames {
         ["timothy", "tim"], ["victoria", "vicky", "tori"], ["william", "will", "bill", "billy", "liam"], ["zachary", "zach", "zac"]
     ]
 
-    /// "Mike" and "Michael", or "Mike Reed" and "Michael Reed". Never two with different surnames.
+    /// "Nick" and "Nicholas", or "Nick Reed" and "Nicholas Reed". Never two with different surnames.
     static func areOne(_ one: String, _ other: String) -> Bool {
         let a = ProfileText.folded(one).split(separator: " ").map(String.init), b = ProfileText.folded(other).split(separator: " ").map(String.init)
         guard let first = a.first, let second = b.first, first != second, groups.contains(where: { $0.contains(first) && $0.contains(second) }) else { return false }
@@ -328,8 +328,7 @@ extension Vault {
             next.gifts.people[index].name = both.name
         }
         if kept.id == profiles.owner {
-            // Another adult's goal, typed in for them, isn't for the person whose device it is.
-            next.healthPlan.forget(person: kept.id)
+            next.noLongerAnotherAdult(kept.id)
             next.bringBackJustMe(of: kept.id)
         }
 
