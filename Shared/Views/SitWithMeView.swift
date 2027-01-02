@@ -414,7 +414,7 @@ struct SitWithMeButton: View {
 
     var body: some View {
         Button(action: open) {
-            Text(words).foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity)
+            Text(words).foregroundStyle(Brand.tileInk).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityHint(session.phase == .idle ? "A timed session for one task, with Inglenook counting down beside you" : "Opens it, to finish or stop")
         .accessibilityIdentifier("sit-with-me")
