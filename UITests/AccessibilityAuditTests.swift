@@ -3348,6 +3348,8 @@ final class AccessibilityAuditTests: XCTestCase {
         // a line, and a row's button is as tall as the row.
         ("An answer", "Added reminder: Buy fish food", 50), ("An answer, large text", "Added reminder: Buy fish food", 170),
         ("What was sent", "Sent log", 18),
+        // Two short words in white on a button as wide as the page.
+        ("One thing to read", "Not now", 78),
         ("Money", "Where each month's money went", 33), ("Money", "Subscriptions you don't use", 33), ("Money", "What is due and when", 33),
         ("Money, empty", "Where each month's money went", 33), ("Money, empty", "Subscriptions you don't use", 33), ("Money, empty", "What is due and when", 33),
         // Two lines or more of a row 370 points wide.
