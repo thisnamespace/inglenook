@@ -92,6 +92,7 @@ struct ChildClothesView: View {
             }
         }
         .pushedTitle(Self.title(for: child.name))
+        .saysWhatHappened()
         .sheet(item: $noting) { note in SizeForm(child: child, what: note.what, size: note.size).talksInFront() }
         .lookPage()
     }
@@ -136,7 +137,7 @@ struct ChildClothesView: View {
                     }
                     Button("Make it a gift idea") { said = model.makeGift(of: thing, for: child) }
                     Button("A size up") { model.changeClothes { $0.sizeUp(thing.id, for: childID) } }
-                    Button("Delete", role: .destructive) { model.changeClothes { $0.got(thing.id, for: childID) } }
+                    Button("Delete", role: .destructive) { model.deleteWithUndo(thing.line, from: \.house) { model.changeClothes { $0.got(thing.id, for: childID) } } }
                 } label: {
                     Text(thing.line)
                         .foregroundStyle(Color.primary)
@@ -304,6 +305,7 @@ struct StoredClothesView: View {
             .lookRows()
         }
         .pushedTitle("Put away for later")
+        .saysWhatHappened()
         .sheet(item: $changing) { StoredClothesForm(thing: $0.thing).talksInFront() }
         .lookPage()
     }
@@ -375,8 +377,8 @@ struct StoredClothesForm: View {
                 if let thing {
                     Section {
                         DangerButton("Delete") {
-                            model.changeClothes { $0.deleteStored(thing.id) }
                             dismiss()
+                            model.deleteWithUndo("what was put away", from: \.house) { model.changeClothes { $0.deleteStored(thing.id) } }
                         }
                     }
                     .lookRows()

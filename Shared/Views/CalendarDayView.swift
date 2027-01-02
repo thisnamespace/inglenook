@@ -351,12 +351,8 @@ struct CalendarDayView: View {
 
     /// The way to what was deleted, only while there is something to put back.
     @ViewBuilder private var deletedSection: some View {
-        let count = model.vault.deletedEvents.items.count
-        if count > 0 {
-            Section {
-                NavigationLink { DeletedEventsView() } label: { ValueRow("Recently deleted", value: "\(count)") }
-                    .accessibilityIdentifier("calendar-recently-deleted")
-            }
+        if model.recentlyDeletedCount > 0 {
+            Section { RecentlyDeletedLink(identifier: "calendar-recently-deleted") }
             .lookRows()
         }
     }

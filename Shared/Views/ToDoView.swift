@@ -778,9 +778,11 @@ struct ReminderEditorView: View {
 
     private func save() {
         do {
-            try model.saveReminder(draft, from: original, listID: listID.isEmpty ? nil : listID, id: existingID, turns: turns)
+            let save = { try model.saveReminder(draft, from: original, listID: listID.isEmpty ? nil : listID, id: existingID, turns: turns) }
+            var undo: (() -> Void)?
+            if let existingID { undo = try model.undoForEdit(ofReminder: existingID, save) } else { try save() }
             // First, so that a screen with words of its own for it has the last word.
-            ResultDesk.shared.say((existingID == nil ? "Added " : "Saved ") + draft.cleanTitle)
+            ResultDesk.shared.say((existingID == nil ? "Added " : "Saved ") + draft.cleanTitle, undo: undo)
             onSaved?()
             dismiss()
         } catch {

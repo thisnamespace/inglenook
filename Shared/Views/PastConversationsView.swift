@@ -97,9 +97,7 @@ struct PastConversationsView: View {
                     get: { shelf.picksUp },
                     set: { on in model.update { $0.conversations.picksUp = on } }))
                 if !shelf.recentlyDeleted.isEmpty {
-                    NavigationLink { DeletedConversationsView() } label: {
-                        ValueRow("Recently deleted", value: String(shelf.recentlyDeleted.count))
-                    }
+                    RecentlyDeletedLink(identifier: "conversations-recently-deleted")
                 }
             } footer: {
                 FooterText(shelf.tidying.mode.footer + " Kept for: \(model.vault.app.keepConversations.label.lowercased()). Change it in Settings, Privacy, Keep conversations for.")
@@ -350,54 +348,6 @@ private struct TidyConversationsView: View {
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 480)
         #endif
-    }
-}
-
-/// Conversations deleted in the last 30 days, to put back or delete now.
-struct DeletedConversationsView: View {
-    @Environment(AppModel.self) private var model
-    @State private var confirming = false
-
-    var body: some View {
-        let deleted = model.vault.conversations.recentlyDeleted
-        List {
-            Section {
-                if deleted.isEmpty { Text("Nothing here").foregroundStyle(Brand.inkMuted) }
-                ForEach(deleted) { conversation in
-                    PastConversationRow(conversation: conversation, detail: conversation.tidiedAs.map { "Cleared away: \($0.label)" })
-                        .swipeActions(edge: .leading) { putBack(conversation) }
-                        .swipeActions(edge: .trailing) { deleteNow(conversation) }
-                        .contextMenu {
-                            putBack(conversation)
-                            deleteNow(conversation)
-                        }
-                }
-            } footer: {
-                FooterText("Each goes for good 30 days after it was deleted, or sooner if its time in Settings, Privacy, Keep conversations for runs out.")
-            }
-            .lookRows()
-            if !deleted.isEmpty {
-                Section {
-                    DangerButton("Delete all now") { confirming = true }
-                }
-                .lookRows()
-            }
-        }
-        .lookPage()
-        .pushedTitle("Recently deleted")
-        .confirmationDialog("Delete all of these now?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Delete all", role: .destructive) { model.update { $0.conversations.emptyRecentlyDeleted() } }
-        } message: {
-            Text("They can't be put back after this.")
-        }
-    }
-
-    private func putBack(_ conversation: PastConversation) -> some View {
-        Button("Put back", systemImage: "arrow.uturn.backward") { model.update { $0.conversations.putBack(conversation.id, now: Date()) } }
-    }
-
-    private func deleteNow(_ conversation: PastConversation) -> some View {
-        Button("Delete now", systemImage: "trash", role: .destructive) { model.update { $0.conversations.deleteForGood(conversation.id) } }
     }
 }
 

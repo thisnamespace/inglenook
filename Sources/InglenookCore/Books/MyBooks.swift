@@ -498,6 +498,8 @@ public struct MyBooks: Codable, Sendable, Equatable {
 
     public mutating func delete(_ id: Book.ID) { books.removeAll { $0.id == id } }
 
+    mutating func restore(_ book: Book) { books.append(book) }
+
     public mutating func delete(_ ids: Set<Book.ID>) { books.removeAll { ids.contains($0.id) } }
 
     /// Brings books in, each put with the one it is already or added as it is. Returns how many were new and

@@ -89,6 +89,7 @@ struct AllCollectionsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !all.isEmpty, !typeSize.isAccessibilitySize { CollectionFootBar { lookUpButton } }
         }
+        .saysWhatHappened()
         .pushedTitle(SettingsPlace.collections.title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -126,8 +127,8 @@ struct CollectionView: View {
     /// What just happened, at the foot of the screen, and whether it went wrong.
     @State private var answer: String?
     @State private var isProblem = false
-    @State private var confirmingDelete = false
-    @State private var deleting: CollectionItem?
+    @State private var leaving: [Deletion] = []
+    @State private var deleting: [Deletion] = []
     /// The collection as it was before the last scan, for one Undo.
     @State private var before: ItemCollection?
     /// And as that scan left it: Undo goes once anything else has changed, so it takes back only the scan.
@@ -197,6 +198,7 @@ struct CollectionView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !typeSize.isAccessibilitySize { CollectionFootBar { footButtons(collection) } }
         }
+        .saysWhatHappened()
         .pushedTitle(collection.name)
         .toolbar { tools(collection) }
         // Nothing left behind the filter, such as the last wanted thing found: back to all of it.
@@ -307,23 +309,8 @@ struct CollectionView: View {
             .task { if sheet == nil, let file = CollectionTestFiles.catalogue(model) { sheet = .catalogue(file, picturesOnly: false) } }
             #endif
             .sheet(item: $sheet) { shown(in: $0, collection).talksInFront() }
-            // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
-            .alert("Delete \(collection.name)?", isPresented: $confirmingDelete) {
-                Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive) {
-                    model.update { $0.collections.delete(collectionID) }
-                    dismiss()
-                }
-            } message: {
-                Text("Everything in it goes, with its pictures. This can't be undone.")
-            }
-            .confirmationDialog("Delete \(deleting?.name ?? "this")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                                titleVisibility: .visible, presenting: deleting) { item in
-                Button("Delete", role: .destructive) { model.update { $0.collections.deleteItem(item.id, from: collectionID) } }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Its picture goes too. This can't be undone.")
-            }
+            .deletesThings($deleting)
+            .deletesThings($leaving) { dismiss() }
     }
 
     @ViewBuilder private func shown(in sheet: Sheet, _ collection: ItemCollection) -> some View {
@@ -474,7 +461,7 @@ struct CollectionView: View {
             Button(item.bought == nil ? "I've bought it, just for me to see" : "I haven't bought it", systemImage: "bag") { toggleBought(item) }
         }
         Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }
+        Button("Delete", systemImage: "trash", role: .destructive) { deleting = [.collectionItem(item.id, from: collectionID)] }
     }
 
     @ViewBuilder private func footButtons(_ collection: ItemCollection) -> some View {
@@ -535,7 +522,7 @@ struct CollectionView: View {
                     Button("Names you've chosen", systemImage: "character.bubble") { sheet = .names }
                 }
                 ShareLink("Export, with what you've bought", item: CollectionBook(collections: [collection]).exportCSV())
-                Button("Delete this collection", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                Button("Delete this collection", systemImage: "trash", role: .destructive) { leaving = [.collection(collectionID)] }
             }
             .accessibilityIdentifier("collection-more")
         }

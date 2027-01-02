@@ -63,6 +63,7 @@ enum VaultLoss {
         "house": "The house",
         "firsts": "Firsts and questions", "stories": "Memories", "nextWeek": "One question a week",
         "deletedEvents": "Recently deleted events",
+        "deletedThings": "Recently deleted",
         "storyFriends": "Bedtime stories",
         "workouts": "Home workouts",
         "daysThatMatter": "Days that matter", "books": "My books", "ways": "How we get there",

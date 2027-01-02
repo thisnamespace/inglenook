@@ -415,19 +415,24 @@ struct EventEditorView: View {
     }
 
     /// Says what was saved, at the foot of the screen behind, and closes.
-    private func finish(_ said: String) {
+    private func finish(_ said: String, undo: (() -> Void)? = nil) {
         // First, so that a screen with words of its own for it has the last word.
-        ResultDesk.shared.say(said)
+        ResultDesk.shared.say(said, undo: undo)
         onSaved?(draft.start)
         dismiss()
     }
 
     private func save(span: EventSpan = .thisEvent) {
         do {
-            let said = try model.addEvent(draft, from: original, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID,
-                                          span: span)
+            let calendar = calendarID.isEmpty ? nil : calendarID
+            let said: String, undo: (() -> Void)?
+            if let existingID {
+                (said, undo) = try model.changeEvent(draft, from: original, calendarID: calendar, id: existingID, span: span)
+            } else {
+                (said, undo) = (try model.addEvent(draft, from: original, calendarID: calendar, span: span), nil)
+            }
             // With its day, since that may not be the day on show.
-            finish("\(said), \(draft.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+            finish("\(said), \(draft.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))", undo: undo)
         } catch {
             self.error = error.localizedDescription
         }

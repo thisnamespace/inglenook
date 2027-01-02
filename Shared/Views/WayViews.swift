@@ -200,8 +200,8 @@ struct WayForm: View {
             if let existing {
                 Section {
                     DangerButton("Delete this way") {
-                        model.deleteWay(existing.id)
                         dismiss()
+                        model.deleteWithUndo(existing.name, from: \.ways) { model.deleteWay(existing.id) }
                     }
                 }
                 .lookRows()
@@ -307,6 +307,7 @@ struct WaysView: View {
             .lookRows()
         }
         .pushedTitle("How we get there")
+        .saysWhatHappened()
         .lookPage()
     }
 }

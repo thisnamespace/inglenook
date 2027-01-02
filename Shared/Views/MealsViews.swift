@@ -82,6 +82,7 @@ struct MealsSettingsView: View {
 /// The recipe book: every recipe by name, with a way to add one.
 struct RecipesView: View {
     @Environment(AppModel.self) private var model
+    @State private var deleting: [Deletion] = []
     @State private var adding = false
 
     static func count(_ recipes: Int) -> String {
@@ -117,7 +118,7 @@ struct RecipesView: View {
                         }
                     }
                     .onDelete { offsets in
-                        for index in offsets where recipes.indices.contains(index) { model.deleteRecipe(recipes[index].id) }
+                        deleting = offsets.filter { recipes.indices.contains($0) }.map { .recipe(recipes[$0].id) }
                     }
                 } header: {
                     SectionHeader("Recipes")
@@ -127,6 +128,8 @@ struct RecipesView: View {
                 .lookRows()
             }
         }
+        .deletesThings($deleting)
+        .saysWhatHappened()
         .pushedTitle("Recipes")
         .sheet(isPresented: $adding) {
             NavigationStack {
@@ -186,7 +189,6 @@ struct RecipeEditor: View {
     @State private var steps = ""
     @State private var tags = ""
     @State private var error: String?
-    @State private var confirmingDelete = false
     /// The form as it was when it opened, to tell whether anything has changed.
     @State private var original: KeptRecipe?
     /// Grows with the text size, so the boxes keep about five lines.
@@ -285,7 +287,7 @@ struct RecipeEditor: View {
 
             if saved != nil {
                 Section {
-                    DangerButton("Delete recipe") { confirmingDelete = true }
+                    if let recipeID { DeleteThingButton("Delete recipe", .recipe(recipeID)) { dismiss() } }
                 } footer: {
                     FooterText("Meals planned from it stay on the plan, with nothing to buy.")
                 }
@@ -306,12 +308,6 @@ struct RecipeEditor: View {
         // nothing changed there is nothing to keep.
         .keepsPlaceOnLock { place in
             if changed { place.form = .recipe(current) }
-        }
-        .confirmationDialog("Delete this recipe?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete recipe", role: .destructive) {
-                if let recipeID { model.deleteRecipe(recipeID) }
-                dismiss()
-            }
         }
     }
 

@@ -148,9 +148,16 @@ extension AppModel {
 
     // MARK: Undo, in words
 
-    /// "Undo", "No, take it off" and the like, to what the last turn added. False for anything else.
+    /// "Undo", "No, take it off" and the like, to what the last turn added, or to the last tap that
+    /// has an Undo. False for anything else.
     func undoesLast(_ asked: String, shown: String, spoken: Bool) async -> Bool {
         let made = (exchanges.last?.result?.doneForYou ?? []).filter { canUndo($0) }
+        // What was tapped since, such as a delete, if that came last.
+        if UndoWords.asks(asked), let words = ResultDesk.shared.takeBackLast(after: made.map(\.date).max()) {
+            liveOffer = nil
+            tell(UndoWords.takingBack(words), asked: shown, spoken: spoken)
+            return true
+        }
         guard !made.isEmpty else { return false }
         if UndoWords.asks(asked) {
             liveOffer = nil

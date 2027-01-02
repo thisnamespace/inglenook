@@ -324,7 +324,7 @@ private struct BillRow: View {
                 do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
             }
         } message: {
-            Text("It goes from Reminders on every device that shares the list, with any repeats, and its price goes from Inglenook. This doesn't cancel the bill itself.")
+            Text("It goes from Reminders on every device that shares the list, with any repeats, and its price goes from Inglenook. " + DeletedThings.beside + " This doesn't cancel the bill itself.")
         }
         .holdsTicks(confirmingDelete, for: item.id)
         .task(id: item) { trip = model.passportWarning(for: item) }

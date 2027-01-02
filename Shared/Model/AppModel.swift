@@ -666,6 +666,8 @@ final class AppModel {
         fileprivate let copy: DeviceSources.ReminderCopy
         /// Inglenook's own note, when it was a bill or a renewal, so Undo brings its price back too.
         fileprivate var billNote: DueExtras?
+        /// Its place in Recently deleted.
+        fileprivate var kept: DeletedThing.ID?
     }
 
     // MARK: Lock
@@ -718,8 +720,9 @@ final class AppModel {
             // Then a name on a calendar from before there was one list of people is made a person too (`PeopleList.swift`).
             let isNew = vault.profiles.ensureOwner(), isJoined = vault.joinPeople()
             if isNew || isJoined { persist() }
-            dropUnusedPictures()
             tidyDeletedEvents()
+            tidyDeletedThings()
+            dropUnusedPictures()
             tidyDayOutDraft()
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
@@ -771,7 +774,7 @@ final class AppModel {
         // Anything ticked and waiting for its Undo time is written now, so a lock loses no tick.
         writeTicksNow()
         // What was deleted goes from memory with the line that offers to undo it.
-        ResultDesk.shared.putAway()
+        ResultDesk.shared.forget()
         // And what was typed on a page that saves as it goes.
         placeKeeper.saveAll()
         stickerDesk.clear()
@@ -1163,7 +1166,7 @@ final class AppModel {
         hasReadWeek = false
         reminders = []
         // Nothing from before the erase is left in memory either.
-        ResultDesk.shared.putAway()
+        ResultDesk.shared.forget()
         pending = []
         answerConsent(false)
         answerCost(.notNow)
@@ -1728,7 +1731,7 @@ final class AppModel {
         askForSticker(reminder)
         // A tap on a row is done with typing, and Undo isn't shown over a keyboard.
         putKeyboardAway()
-        tickLine = (reminder.id, ResultDesk.shared.say(TickQueue.line(for: reminder), undo: { self.undoTick(reminder.id) }))
+        tickLine = (reminder.id, ResultDesk.shared.say(TickQueue.line(for: reminder), undo: { self.undoTick(reminder.id) }, canSayLater: false))
         writingTicks?.cancel()
         writingTicks = Task {
             while let wait = ticks.wait(now: Date()), wait > 0 || !tickHolds.isEmpty {
@@ -1786,15 +1789,22 @@ final class AppModel {
         for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
     }
 
-    /// Deletes a reminder, after the person's own second tap. What it held stays in memory for Undo, while that is offered.
+    /// Deletes a reminder, after the person's own second tap. What it held stays in memory for Undo, while that is offered, and
+    /// in Recently deleted for 30 days.
     func deleteReminder(_ reminder: FamilyReminder) throws {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         let copy = sources.copyOfReminder(id: reminder.id)
-        try sources.deleteReminder(id: reminder.id)
+        let kept = try keepBeforeDeleting(reminder, goesUnkept: saysNoCopyKept)
+        do {
+            try sources.deleteReminder(id: reminder.id)
+        } catch {
+            if let kept { update { $0.deletedThings.remove(kept) } }
+            throw error
+        }
         // One just ticked has nothing left to write to.
         ticks.undo(reminder.id)
         let note = billNotes[reminder.noteKey] ?? billNotes[reminder.id]
-        let held = copy.map { DeletedReminder(date: Date(), copy: $0, billNote: note) }
+        let held = copy.map { DeletedReminder(date: Date(), copy: $0, billNote: note, kept: kept) }
         putKeyboardAway()
         ResultDesk.shared.say("Deleted \(reminder.title)", undo: held.map { held -> () -> Void in
             {
@@ -1813,9 +1823,12 @@ final class AppModel {
     private func undoDeleteReminder(_ deleted: DeletedReminder) async -> String {
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return "This can no longer be undone here." }
         guard canWriteReminders else { return DeviceSourceError.remindersReadOnly.localizedDescription }
+        // Put back from Recently deleted already, it isn't added twice.
+        if let kept = deleted.kept, vault.deletedThings[kept] == nil { return PutBackProblem.alreadyThere.localizedDescription }
         let message: String
         do {
             message = try sources.restoreReminder(deleted.copy)
+            if let kept = deleted.kept { update { $0.deletedThings.remove(kept) } }
             await refreshReminders()
             // It comes back as a new reminder, so Inglenook's own note on a bill moves to it.
             if let note = deleted.billNote { attachBillNote(note, title: deleted.copy.title, listID: deleted.copy.listID) }
@@ -1845,16 +1858,17 @@ final class AppModel {
         let outings = vault.outings, wishes = vault.wishes, clothes = vault.house.clothes, sitter = vault.daysThatMatter.sitter
         let calendars = vault.personTags
         let friendsBefore = vault.storyFriends
+        var kept: DeletedThing.ID?
         update {
-            removed = $0.profiles.remove(id)
-            $0.outings.forget(id)
-            $0.wishes.forget(id)
+            guard let gone = $0.deletePerson(id) else { return }
+            (removed, kept) = (gone.removed, gone.kept)
         }
         guard let removed else { return }
         let held = DeletedProfile(date: Date(), removed: removed, outings: outings, wishes: wishes,
                                   clothes: clothes, sitter: sitter, calendars: calendars)
         ResultDesk.shared.say("Deleted \(Possessive.of(removed.profile.name)) profile", undo: {
             self.undoDeleteProfile(held)
+            if let kept { self.update { $0.deletedThings.remove(kept) } }
             // Their story friends and stories say who made them again, and what to leave out is back.
             self.changeStoryFriends { $0.giveBack(id, from: friendsBefore) }
         })

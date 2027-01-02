@@ -818,10 +818,12 @@ final class FlowTests: FlowTestCase {
         app.buttons["Undo today, Family walks"].firstMatch.tap()
         XCTAssertTrue(text(containing: "0 of 5").waitForExistence(timeout: 5), "Undo didn't take it back.")
         reach(app.buttons["Delete this aim"].firstMatch)
-        let confirm = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Deleting doesn't ask first.")
-        confirm.tap()
+        // One tap, and Undo puts it back (Pip's decision, 2 Jan 2027).
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Deleting doesn't offer Undo.")
         XCTAssertTrue(findAbove(text(containing: "No family aims yet")), "It is still there.")
+        undo.tap()
+        XCTAssertTrue(findAbove(button(startingWith: "Family walks, 0 of 5")), "Undo didn't put it back.")
     }
 
     /// The link with the home isn't in a normal build: no row in Settings, and no source in Connections.

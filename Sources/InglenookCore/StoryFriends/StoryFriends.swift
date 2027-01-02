@@ -232,5 +232,7 @@ public struct StoryFriends: Codable, Sendable, Hashable {
 extension Vault {
     /// Every sealed picture something still points at. Each kind of thing with a picture joins here, or its
     /// pictures are deleted as unused.
-    public var keptPictureIDs: Set<ItemPicture.ID> { collections.pictureIDs.union(storyFriends.pictureIDs) }
+    public var keptPictureIDs: Set<ItemPicture.ID> {
+        deletedThings.items.reduce(into: collections.pictureIDs.union(storyFriends.pictureIDs)) { $0.formUnion($1.pictureIDs) }
+    }
 }

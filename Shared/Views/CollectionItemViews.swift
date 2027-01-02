@@ -186,7 +186,6 @@ struct CollectionItemView: View {
     @State private var working = false
     @State private var problem: String?
     @State private var codeProblem = false
-    @State private var confirmingDelete = false
     @State private var taking = false
     @State private var finding = false
     @State private var pricing = false
@@ -307,7 +306,7 @@ struct CollectionItemView: View {
             }
             .lookRows()
             Section {
-                DangerButton("Delete this") { confirmingDelete = true }
+                DeleteThingButton("Delete this", .collectionItem(itemID, from: collectionID)) { dismiss() }
             }
             .lookRows()
         }
@@ -338,14 +337,6 @@ struct CollectionItemView: View {
             .ignoresSafeArea()
         }
         #endif
-        .confirmationDialog("Delete \(item.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                model.update { $0.collections.deleteItem(itemID, from: collectionID) }
-                dismiss()
-            }
-        } message: {
-            Text("Its picture goes too. This can't be undone.")
-        }
     }
 
     /// A field with its name before it, since a filled one, such as "4531", doesn't say what it is.

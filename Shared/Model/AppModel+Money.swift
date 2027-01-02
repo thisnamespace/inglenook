@@ -364,6 +364,7 @@ extension AppModel {
             closeMoney()
             throw MoneyProblem.notSaved
         }
+        update { $0.deletedThings.hideAmounts() }
         return code
     }
 

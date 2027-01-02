@@ -1317,7 +1317,7 @@ struct KnowsView: View {
             StoryFriendsKnownSection()
             JustMeAsideKnownSection()
             NextWeekKnownSection()
-            DeletedEventsKnownSection()
+            RecentlyDeletedKnownSection()
             BooksKnownSection()
             WaysKnownSection()
             LeftBehindWishesSection()

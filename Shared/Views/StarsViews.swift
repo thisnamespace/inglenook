@@ -135,6 +135,7 @@ struct StarsSettingsView: View {
             }
         }
         .pushedTitle("Chore stars")
+        .saysWhatHappened()
         .sheet(item: $editing) { RewardForm(subject: $0).talksInFront() }
         .lookPage()
     }
@@ -237,8 +238,8 @@ struct RewardForm: View {
                 if let reward = subject.reward {
                     Section {
                         DangerButton("Delete reward") {
-                            model.setStars { $0.deleteReward(reward.id) }
                             dismiss()
+                            model.deleteWithUndo(reward.name, from: \.stars) { model.setStars { $0.deleteReward(reward.id) } }
                         }
                     } footer: {
                         FooterText("What was already traded for it stays in the list.")

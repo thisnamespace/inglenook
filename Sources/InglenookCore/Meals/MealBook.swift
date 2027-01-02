@@ -148,6 +148,16 @@ extension MealPlan {
         }
     }
 
+    /// Links a recipe put back to the dishes and swaps that had it, where they still carry its name.
+    mutating func link(recipe: Recipe, to links: DeletedThing.RecipeLinks) {
+        rewriteDishes { dish in
+            if links.dishes.contains(dish.id), dish.recipeID == nil, dish.title == recipe.title { dish.recipeID = recipe.id }
+            for index in dish.swaps.indices where links.swaps.contains(dish.swaps[index].id) && dish.swaps[index].recipeID == nil {
+                dish.swaps[index].recipeID = recipe.id
+            }
+        }
+    }
+
     /// Gives dishes cooked from a recipe its new title, where they still carried the old one.
     mutating func retitle(recipe id: UUID, to title: String) {
         rewriteDishes { dish in

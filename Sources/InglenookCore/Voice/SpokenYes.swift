@@ -458,6 +458,8 @@ extension Vault {
 /// "Undo" and "No, take it off", said straight after something was added or changed. Plain words, and all of them.
 public enum UndoWords {
     public static let done = "OK, that's undone."
+    /// For a tap, by what was said as it was made: "Deleted Leek soup".
+    public static func takingBack(_ words: String) -> String { "OK, taking that back: \(words.prefix(1).lowercased() + words.dropFirst())." }
     /// To a plain "no", which could be about anything once it is done.
     public static let how = "That's done already. Say undo, and I'll take it back."
     /// Said after it is done to someone who is listening, not looking.

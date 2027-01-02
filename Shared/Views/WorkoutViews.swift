@@ -254,7 +254,9 @@ struct WorkoutsDoneView: View {
                         ValueRow(WorkoutExercise.named(lift.exercise)?.name ?? lift.exercise, value: lift.cameOut ? "Came out of the plan" : WorkoutWords.sets(lift))
                     }
                     ValueRow("It felt", value: session.feeling.label.lowercased())
-                    DangerButton("Delete this workout") { model.setWorkouts { $0.deleteDone(session.id) } }
+                    DangerButton("Delete this workout") {
+                        model.deleteWithUndo("the workout", from: \.workouts) { model.setWorkouts { $0.deleteDone(session.id) } }
+                    }
                 } header: {
                     SectionHeader("\(session.name), \(session.start.formatted(.dateTime.weekday(.wide).day().month(.wide)))")
                 }
@@ -263,6 +265,7 @@ struct WorkoutsDoneView: View {
             if model.vault.workouts.done.isEmpty { Section { Text("Nothing recorded yet.") }.lookRows() }
         }
         .pushedTitle("Recorded")
+        .saysWhatHappened()
         .lookPage()
     }
 }

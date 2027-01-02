@@ -10,8 +10,8 @@ import AppKit
 // takes the place of an alert that had to be dismissed before anything else could be done. There is one at a time:
 // a new one takes the place of the last. It goes by itself (`ResultTime`), and what it said then stands.
 
-/// The one line on show, and its time. In memory only. It holds what Undo needs, and drops it as it goes and as
-/// Inglenook locks (rule 6).
+/// The one line on show, and its time. In memory only. It holds what Undo needs, for five minutes at most, and drops
+/// it as Inglenook locks (rule 6).
 @MainActor
 @Observable
 final class ResultDesk {
@@ -31,6 +31,8 @@ final class ResultDesk {
     }
 
     private(set) var line: Line?
+    /// The last line with an Undo, for "undo" said after it has gone. In memory only, for five minutes at most.
+    @ObservationIgnored private var last: (words: String, undo: () -> Void, at: Date)?
     /// Something is being typed, so the line is hidden and its time waits.
     private(set) var isTyping = false
     @ObservationIgnored private var going: Task<Void, Never>?
@@ -76,14 +78,17 @@ final class ResultDesk {
     /// Says it in place of whatever was there.
     /// - Parameters:
     ///   - screen: the screen that shows it, or nil for any with `saysWhatHappened`.
+    ///   - canSayLater: whether "undo", said in Ask, may still take it back once the line has gone.
     ///   - letGo: told as it goes, however it goes.
     /// - Returns: the line, for `putAway(line:)`.
     @discardableResult
     func say(_ words: String, on screen: UUID? = nil, isProblem: Bool = false, undo: (() -> Void)? = nil,
-             letGo: @escaping () -> Void = {}) -> UUID {
+             canSayLater: Bool = true, letGo: @escaping () -> Void = {}) -> UUID {
         putAway()
         let new = Line(screen: screen, words: words, isProblem: isProblem, undo: undo, letGo: letGo)
         line = new
+        // Whatever it says, what came before it is no longer the last thing done.
+        if !isProblem { last = canSayLater ? undo.map { (words, $0, Date()) } : nil }
         AccessibilityNotification.Announcement(words).post()
         let lasts = undo == nil ? ResultTime.lasts(hasUndo: false, voiceOver: Self.voiceOver) : Self.undoLasts
         going = Task {
@@ -105,6 +110,25 @@ final class ResultDesk {
         going = nil
         line = nil
         gone.letGo()
+    }
+
+    /// Inglenook is locking: the line goes, and nothing it held stays in memory.
+    func forget() {
+        putAway()
+        last = nil
+    }
+
+    /// For Undo on the line itself.
+    func usedUndo() { last = nil }
+
+    /// "Undo", said in Ask: takes back the last tap that has one.
+    /// - Parameter date: when something else was last done, which "undo" means if it came later.
+    /// - Returns: what the line said, or nil when there is nothing to take back.
+    func takeBackLast(after date: Date?) -> String? {
+        guard let step = last, Date().timeIntervalSince(step.at) <= AppModel.undoWindow, step.at > date ?? .distantPast else { return nil }
+        forget()
+        step.undo()
+        return step.words
     }
 
     /// The same, if it is still this one.
@@ -169,6 +193,7 @@ private struct ResultBar: View {
                 if let undo {
                     Button("Undo") {
                         ResultDesk.shared.putAway()
+                        ResultDesk.shared.usedUndo()
                         undo()
                     }
                     .buttonStyle(.borderless)

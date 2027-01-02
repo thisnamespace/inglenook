@@ -31,6 +31,7 @@ struct BooksView: View {
         }
         .modifier(SearchesBooks(query: $query, isOn: model.booksOpen && !model.vault.books.books.isEmpty))
         .sheet(item: $editing) { BookForm(subject: $0).talksInFront() }
+        .saysWhatHappened()
         .pushedTitle("My books")
         .lookPage()
     }
@@ -257,6 +258,7 @@ struct BookShelfView: View {
                 .lookRows()
             }
         }
+        .saysWhatHappened()
         .pushedTitle(title)
         .lookPage()
     }
@@ -292,7 +294,6 @@ struct BookView: View {
     let bookID: Book.ID
     @State private var editing: BookForm.Subject?
     @State private var notice: String?
-    @State private var confirmingDelete = false
 
     var body: some View {
         if model.booksOpen, let book = model.vault.books.book(bookID) {
@@ -353,15 +354,7 @@ struct BookView: View {
                 if book.opinion != nil || book.halfStars != nil { ShareLink("Show someone what I thought", item: BookText.share(book, withWords: true)) }
                 if !book.wasRead { Button("Add to my wish list", systemImage: "gift") { notice = model.wishFor(book) } }
                 if let notice { NoticeRow(notice, kind: .done) }
-                DangerButton("Delete") { confirmingDelete = true }
-                    .confirmationDialog("Delete \(book.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) {
-                            model.changeBooks { $0.delete(bookID) }
-                            dismiss()
-                        }
-                    } message: {
-                        Text("What you thought of it goes too. It can't be put back.")
-                    }
+                DeleteThingButton("Delete", .book(bookID)) { dismiss() }
             } footer: {
                 FooterText("Nobody sees any of this until you send it yourself.")
             }

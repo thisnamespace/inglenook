@@ -104,6 +104,7 @@ struct WishListView: View {
             }
         }
         .pushedTitle(Self.title(for: person, isYours: isYours))
+        .saysWhatHappened()
         .lookPage()
     }
 
@@ -204,8 +205,8 @@ struct WishView: View {
                 Button("Keep it as a gift idea too") { keepAsGift(wish) }
                 if let notice { NoticeRow(notice, kind: .done) }
                 DangerButton("Delete") {
-                    model.update { $0.wishes.delete(wishID) }
                     dismiss()
+                    model.deleteWithUndo(wish.what, from: \.wishes) { model.update { $0.wishes.delete(wishID) } }
                 }
             } footer: {
                 FooterText("A gift idea is only for you: nothing about it shows on this list or goes with it.")

@@ -451,7 +451,7 @@ enum SettingsScreen: Hashable {
         case .nextWeekAsk: NextWeekShot(words: "")
         case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
         case .nextWeekHard: NextWeekShot(words: "I can't cope with it all")
-        case .deletedEvents: DeletedEventsView()
+        case .deletedEvents: RecentlyDeletedView()
         case .deletedEvent: LastDeletedEventView()
         case .familyChats: FamilyChatsView()
         case .familyChat: FamilyChatShot(part: .chat)

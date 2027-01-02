@@ -43,6 +43,7 @@ struct AimsView: View {
             }
             choices
         }
+        .saysWhatHappened()
         .pushedTitle("Family aims")
         .task(id: [model.stepsOn, model.numbersHidden]) { await model.refreshSteps() }
         .sheet(item: $making) { AimForm(subject: $0).talksInFront() }
@@ -207,7 +208,6 @@ struct AimView: View {
     @State private var changing: AimForm.Subject?
     @State private var planning: EditorSeed?
     @State private var offer: AimOffer?
-    @State private var confirmingDelete = false
 
     var body: some View {
         if let aim = model.vault.aims.aim(aimID) {
@@ -250,7 +250,9 @@ struct AimView: View {
                     Button("End it today") { model.changeAims { $0.end(aimID, now: Date(), calendar: .current) } }
                         .accessibilityHint("Keeps the days you did it")
                 }
-                DangerButton("Delete this aim") { confirmingDelete = true }
+                DeleteThingButton("Delete this aim", .aim(aimID)) { dismiss() }
+            } footer: {
+                FooterText("Stars already given stay.")
             }
             .lookRows()
         }
@@ -258,16 +260,6 @@ struct AimView: View {
         .task(id: model.vault.aims) { offer = await model.readAimOffer() }
         .sheet(item: $changing) { AimForm(subject: $0).talksInFront() }
         .sheet(item: $planning) { EventEditorView(seed: $0).talksInFront() }
-        .confirmationDialog("Delete \(aim.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                model.changeAims { $0.delete(aimID) }
-                dismiss()
-            }
-        } message: {
-            Text(model.vault.family?.sharing.aims == true
-                 ? "The aim and the days you did it go, from the phones you share aims with too. Stars already given stay."
-                 : "The aim and the days you did it go. Stars already given stay.")
-        }
         .lookPage()
     }
 

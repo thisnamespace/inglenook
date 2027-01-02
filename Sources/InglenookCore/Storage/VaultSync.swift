@@ -81,6 +81,7 @@ enum VaultSync {
         .house: "The house isn't setup, and doesn't travel this way",
         .nextWeek: "One answer, on this device",
         .deletedEvents: "Events deleted on this device, by its own calendars' identifiers",
+        .deletedThings: "What was deleted on this device, to put back here",
         .storyFriends: "Kept on this device, as their drawings don't travel",
         .ways: "Holds this device's National Rail key"
     ]

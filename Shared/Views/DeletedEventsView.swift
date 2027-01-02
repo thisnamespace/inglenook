@@ -1,62 +1,17 @@
 import InglenookCore
 import SwiftUI
 
-// Events deleted in Inglenook, to put back for 30 days (`DeletedEvents`). Opened from What Inglenook knows, and from the
-// foot of Calendar while something is in it.
+// One event deleted in Inglenook, to put back for 30 days (`DeletedEvents`). Opened from Recently deleted
+// (`RecentlyDeletedView`), with everything else that was.
 
 /// "Friday 8 January at 09:00", or the day and "all day".
-private func whenItIs(_ event: DeletedEvent) -> String {
+func whenItIs(_ event: DeletedEvent) -> String {
     let start = event.times().start, day = start.asHeading(now: Date())
     return event.isAllDay ? day + ", all day" : day + " at " + start.formatted(.dateTime.hour().minute())
 }
 
-private func whenItGoes(_ event: DeletedEvent) -> String {
+func whenItGoes(_ event: DeletedEvent) -> String {
     "Goes on " + DeletedEvents.goes(event).formatted(.dateTime.day().month(.wide))
-}
-
-struct DeletedEventsView: View {
-    @Environment(AppModel.self) private var model
-    @State private var isClearing = false
-
-    var body: some View {
-        let events = model.vault.deletedEvents.newestFirst
-        Form {
-            if events.isEmpty {
-                EmptyState(title: "Nothing here", systemImage: "trash", message: "An event you delete in Inglenook is here for \(DeletedEvents.days) days.")
-            } else {
-                Section {
-                    ForEach(events) { event in
-                        NavigationLink { DeletedEventView(id: event.id) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(event.title)
-                                Text(whenItIs(event)).font(.footnote).foregroundStyle(Brand.inkMuted)
-                                if !event.calendarName.isEmpty { Text(event.calendarName).font(.footnote).foregroundStyle(Brand.inkMuted) }
-                                Text(whenItGoes(event)).font(.footnote).foregroundStyle(Brand.inkMuted)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                        .accessibilityIdentifier("deleted-event")
-                    }
-                } footer: {
-                    FooterText(DeletedEvents.known)
-                }
-                .lookRows()
-                Section {
-                    DangerButton("Clear") { isClearing = true }
-                        .accessibilityIdentifier("deleted-events-clear")
-                }
-                .lookRows()
-            }
-        }
-        .confirmationDialog("Clear Recently deleted?", isPresented: $isClearing, titleVisibility: .visible) {
-            Button("Clear", role: .destructive) { model.update { $0.deletedEvents.clear() } }
-        } message: {
-            Text("They can't be put back after this.")
-        }
-        .saysWhatHappened()
-        .pushedTitle("Recently deleted events")
-        .lookPage()
-    }
 }
 
 /// One of them, with what won't come back with it.
@@ -165,23 +120,5 @@ struct LastDeletedEventView: View {
     var body: some View {
         DeletedEventView(id: id ?? model.vault.deletedEvents.newestFirst.first?.id ?? UUID())
             .onAppear { id = id ?? model.vault.deletedEvents.newestFirst.first?.id }
-    }
-}
-
-/// What Inglenook knows (rule 6).
-struct DeletedEventsKnownSection: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let count = model.vault.deletedEvents.items.count
-        if count > 0 {
-            Section {
-                NavigationLink { DeletedEventsView() } label: { ValueRow("Recently deleted events", value: "\(count)") }
-                    .accessibilityIdentifier("deleted-events")
-            } footer: {
-                FooterText(DeletedEvents.known)
-            }
-            .lookRows()
-        }
     }
 }

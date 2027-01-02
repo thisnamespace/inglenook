@@ -787,6 +787,36 @@ final class DeviceSources {
         return try save(draft, from: original, calendarID: calendarID, into: id.map { try occurrence($0) }, span: span)
     }
 
+    /// An event as it was before a change on the form, and as the change left it. In memory only.
+    struct EventEdited {
+        let id: String
+        let then: EventDraft
+        let calendarID: String
+        let left: EventDraft
+    }
+
+    /// A change from the form, with what it was: nil for one that repeats, or does now, which iOS can't undo day for day.
+    func editEvent(_ draft: EventDraft, from original: EventDraft?, calendarID: String?, id: String, span: EventSpan) throws -> (message: String, before: EventEdited?) {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
+        let event = try occurrence(id)
+        let isPlain = !event.hasRecurrenceRules && !event.isDetached
+        let then = Self.draft(of: event), was = event.calendar.calendarIdentifier
+        let message = try save(draft, from: original, calendarID: calendarID, into: event, span: span)
+        guard isPlain, !event.hasRecurrenceRules else { return (message, nil) }
+        return (message, EventEdited(id: CalendarReader.reference(of: event), then: then, calendarID: was, left: Self.draft(of: event)))
+    }
+
+    /// Undoes it. An event changed again since, here or anywhere else, is left alone.
+    func putBack(_ before: EventEdited) throws {
+        let event = try occurrence(before.id)
+        let now = Self.draft(of: event)
+        guard now == before.left else {
+            throw DeviceSourceError.invalid("\(event.title ?? "That event") has been changed since, so Inglenook left it alone. Change it in Calendar.")
+        }
+        _ = try save(before.then, from: now, calendarID: before.calendarID, into: event, span: .thisEvent)
+    }
+
     /// Change all copies, from the form: this day of each copy, each found on its own by its own
     /// identifier and occurrence date. A copy that can't be found is named and left; the rest change.
     /// Only what the form changed is written, so a place or a title that differs on another copy stays.
@@ -1134,6 +1164,73 @@ final class DeviceSources {
         if let completed = copy.completed { reminder.completionDate = completed }
         try store.save(reminder, commit: true)
         return "Added \(copy.title) back to \(list.title)."
+    }
+
+    /// The same, written down for Recently deleted (`DeletedThings`).
+    func keptReminder(id: String) -> DeletedReminderCopy? {
+        guard let copy = copyOfReminder(id: id) else { return nil }
+        return DeletedReminderCopy(title: copy.title, listID: copy.listID, listName: store.calendar(withIdentifier: copy.listID)?.title ?? "", due: copy.due,
+                                   start: copy.start, notes: copy.notes, location: copy.location, url: copy.url?.absoluteString,
+                                   timeZoneID: copy.timeZone?.identifier, priority: copy.priority, alarms: copy.alarms.map(Self.keptAlarm),
+                                   repeats: copy.rules.map(Self.keptRepeat), completed: copy.completed)
+    }
+
+    /// Adds a reminder from Recently deleted back.
+    /// - Parameter list: where to, when its own list has gone.
+    func restoreReminder(_ kept: DeletedReminderCopy, to list: String?) throws -> String {
+        try restoreReminder(ReminderCopy(
+            title: kept.title, listID: list ?? kept.listID, due: kept.due, start: kept.start, notes: kept.notes, location: kept.location,
+            url: kept.url.flatMap(URL.init(string:)), timeZone: kept.timeZoneID.flatMap(TimeZone.init(identifier:)), priority: kept.priority,
+            alarms: kept.alarms.compactMap(Self.alarm), rules: kept.repeats.compactMap(Self.rule), completed: kept.completed))
+    }
+
+    private static func keptRepeat(_ rule: EKRecurrenceRule) -> KeptRepeat {
+        func numbers(_ list: [NSNumber]?) -> [Int] { (list ?? []).map(\.intValue) }
+        return KeptRepeat(frequency: rule.frequency.rawValue, interval: rule.interval,
+                          weekdays: (rule.daysOfTheWeek ?? []).map { KeptRepeat.Weekday(day: $0.dayOfTheWeek.rawValue, week: $0.weekNumber) },
+                          daysOfMonth: numbers(rule.daysOfTheMonth), months: numbers(rule.monthsOfTheYear), weeksOfYear: numbers(rule.weeksOfTheYear),
+                          daysOfYear: numbers(rule.daysOfTheYear), positions: numbers(rule.setPositions), until: rule.recurrenceEnd?.endDate,
+                          times: rule.recurrenceEnd.flatMap { $0.endDate == nil ? $0.occurrenceCount : nil })
+    }
+
+    private static func rule(_ kept: KeptRepeat) -> EKRecurrenceRule? {
+        guard let frequency = EKRecurrenceFrequency(rawValue: kept.frequency), kept.interval > 0 else { return nil }
+        func numbers(_ list: [Int]) -> [NSNumber]? { list.isEmpty ? nil : list.map { NSNumber(value: $0) } }
+        let days = kept.weekdays.compactMap { day in EKWeekday(rawValue: day.day).map { EKRecurrenceDayOfWeek($0, weekNumber: day.week) } }
+        let end = kept.until.map { EKRecurrenceEnd(end: $0) } ?? kept.times.flatMap { $0 > 0 ? EKRecurrenceEnd(occurrenceCount: $0) : nil }
+        return EKRecurrenceRule(recurrenceWith: frequency, interval: kept.interval, daysOfTheWeek: days.isEmpty ? nil : days,
+                                daysOfTheMonth: numbers(kept.daysOfMonth), monthsOfTheYear: numbers(kept.months), weeksOfTheYear: numbers(kept.weeksOfYear),
+                                daysOfTheYear: numbers(kept.daysOfYear), setPositions: numbers(kept.positions), end: end)
+    }
+
+    /// What a form can change of a reminder, as it is now.
+    struct ReminderNow: Equatable {
+        let draft: ReminderDraft
+        let listID: String?
+    }
+
+    func reminderNow(id: String) -> ReminderNow? {
+        guard remindersAllowed, let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { return nil }
+        return ReminderNow(draft: ReminderDraft(of: ReminderReader.reminder(from: reminder, personTags: [:])), listID: reminder.calendar?.calendarIdentifier)
+    }
+
+    /// Undoes a change made on the form a moment ago. A reminder changed again since is left alone.
+    func putBack(_ before: ReminderCopy, over left: ReminderNow, id: String) throws {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { throw DeviceSourceError.notFound }
+        guard reminderNow(id: id) == left else {
+            throw DeviceSourceError.invalid("\(reminder.title ?? "That reminder") has been changed since, so Inglenook left it alone. Change it in To do.")
+        }
+        if reminder.calendar?.calendarIdentifier != before.listID, let list = store.calendar(withIdentifier: before.listID), list.allowsContentModifications {
+            reminder.calendar = list
+        }
+        reminder.title = before.title
+        reminder.startDateComponents = before.start
+        reminder.dueDateComponents = before.due
+        for alarm in reminder.alarms ?? [] { reminder.removeAlarm(alarm) }
+        for alarm in before.alarms { reminder.addAlarm(alarm) }
+        reminder.recurrenceRules = before.rules.isEmpty ? nil : before.rules
+        try store.save(reminder, commit: true)
     }
 
     // MARK: A Reminders list kept in step with the shopping list (ListBridge, docs/plans/meals.md section 7)

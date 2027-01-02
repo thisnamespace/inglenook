@@ -153,6 +153,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Events deleted in Inglenook, for 30 days, so they can be put back (`DeletedEvents`). On this device only, and no
     /// brain sees them. Listed in What Inglenook knows (rule 6).
     public var deletedEvents: DeletedEvents = .empty
+    /// Everything else deleted in Inglenook, for the same 30 days (`DeletedThings`, 2 Jan 2027). On this device only, and no
+    /// brain sees it. Listed in What Inglenook knows (rule 6).
+    public var deletedThings: DeletedThings = .empty
     /// Story friends: characters a child made up, in their own words, each with a sealed drawing beside the vault
     /// (`StoryFriends`). On this device only, and no brain is shown one. Listed in What Inglenook knows (rule 6).
     public var storyFriends: StoryFriends = .empty
@@ -362,6 +365,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
         case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits, away, setupHere
         case deletedEvents
+        case deletedThings
         case storyFriends, workouts
     }
 
@@ -430,6 +434,7 @@ public struct Vault: Codable, Sendable, Equatable {
         stories = (try? c.decodeIfPresent(StoryBook.self, forKey: .stories)) ?? .empty
         nextWeek = (try? c.decodeIfPresent(NextWeekBook.self, forKey: .nextWeek)) ?? .off
         deletedEvents = (try? c.decodeIfPresent(DeletedEvents.self, forKey: .deletedEvents)) ?? .empty
+        deletedThings = (try? c.decodeIfPresent(DeletedThings.self, forKey: .deletedThings)) ?? .empty
         storyFriends = (try? c.decodeIfPresent(StoryFriends.self, forKey: .storyFriends)) ?? .empty
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
@@ -698,6 +703,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.firsts = copy.firsts.forAnotherDevice
         copy.nextWeek = .off
         copy.deletedEvents = .empty
+        copy.deletedThings = .empty
         copy.outings.draft = nil
         copy.storyFriends = .empty
         copy.ways = ways.forAnotherDevice
@@ -774,6 +780,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.stepsTogether = stepsTogether
         next.nextWeek = nextWeek
         next.deletedEvents = deletedEvents
+        next.deletedThings = deletedThings
         next.outings.draft = outings.draft
         next.storyFriends = storyFriends
         next.ways = ways.restoring(copy.ways)

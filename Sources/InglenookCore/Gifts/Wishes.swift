@@ -148,6 +148,12 @@ public struct WishBook: Codable, Sendable, Equatable {
 
     public mutating func delete(_ id: Wish.ID) { wishes.removeAll { $0.id == id } }
 
+    /// Those of someone put back in People.
+    mutating func putBack(_ back: [Wish]) {
+        let here = Set(wishes.map(\.id))
+        wishes += back.filter { !here.contains($0.id) }.prefix(max(0, Self.most - wishes.count))
+    }
+
     /// Forgets someone whose profile was deleted.
     public mutating func forget(_ person: FamilyProfile.ID) { wishes.removeAll { $0.person == person } }
 

@@ -100,6 +100,7 @@ struct WhatWeHaveView: View {
             .lookRows()
         }
         .pushedTitle("Use what we have")
+        .saysWhatHappened()
         .scrollDismissesKeyboard(.immediately)
         .lookPage()
         .task { model.takeOffCookedDinners() }
@@ -149,7 +150,7 @@ private struct PantryItemSections: View {
                         .tint(.primary)
                         .accessibilityHint("Changes or deletes it")
                         .swipeActions {
-                            Button("Delete", role: .destructive) { model.setMeals { $0.pantry.remove(item.id) } }
+                            Button("Delete", role: .destructive) { model.deleteWithUndo(item.name, from: \.meals.pantry) { model.setMeals { $0.pantry.remove(item.id) } } }
                         }
                 }
             } header: {
@@ -312,7 +313,7 @@ struct PantryItemEditor: View {
             .lookRows()
             Section {
                 DangerButton("Delete") {
-                    model.setMeals { $0.pantry.remove(item.id) }
+                    model.deleteWithUndo(item.name, from: \.meals.pantry) { model.setMeals { $0.pantry.remove(item.id) } }
                     dismiss()
                 }
             }

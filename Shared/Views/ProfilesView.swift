@@ -87,7 +87,7 @@ struct DeletableProfileRow: View {
                 Task { if await model.mayDeleteProfile(profile.id) { model.deleteProfile(profile.id) } else { refused = true } }
             }
         } message: {
-            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Their name comes off their calendars, which stay as they are."
+            Text("Everything in it goes, including what Inglenook learned. It goes to Recently deleted for \(DeletedThings.days) days, but for their place in meals, days out and aims. Their name comes off their calendars, which stay as they are."
                  + model.storyStays(profile.id) + model.asksFirst(deleting: profile.id))
         }
         .alert(OwnerChange.refused, isPresented: $refused) { Button("OK", role: .cancel) {} }
@@ -373,7 +373,7 @@ struct ProfileEditor: View {
         } message: {
             Text((profileID == model.vault.profiles.owner
                 ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Your name comes off your calendars, which stay as they are."
-                : "Everything in it goes, including what Inglenook learned. Their name comes off their calendars, which stay as they are.") + model.storyStays(profileID)
+                : "Everything in it goes, including what Inglenook learned. It goes to Recently deleted for \(DeletedThings.days) days, but for their place in meals, days out and aims. Their name comes off their calendars, which stay as they are.") + model.storyStays(profileID)
                 + model.asksFirst(deleting: profileID))
         }
         .lookPage()

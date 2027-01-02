@@ -169,6 +169,7 @@ struct GroceryListView: View {
                 .lookRows()
             }
         }
+        .saysWhatHappened()
         .pushedTitle("Shopping list")
         .navigationSubtitle(left == 0 ? "" : "\(left) to get")
         .scrollDismissesKeyboard(.immediately)
@@ -273,6 +274,8 @@ private struct GroceryRow: View {
         withAnimation(reduceMotion ? nil : .default) {
             model.setMeals { $0.list.remove(item.id) }
         }
+        let gone = item
+        ResultDesk.shared.say("Deleted \(gone.name)", undo: { model.setMeals { $0.list.putBack(gone) } })
     }
 }
 

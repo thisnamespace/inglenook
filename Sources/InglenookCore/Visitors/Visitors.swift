@@ -401,6 +401,13 @@ public struct VisitorBook: Codable, Sendable, Hashable {
         answered = answered.filter { !$0.contains(id.uuidString) }
     }
 
+    mutating func putBack(_ visitor: Visitor, visits back: [Visit], answered over: [String]) {
+        people.append(visitor)
+        let here = Set(visits.map(\.id))
+        visits += back.filter { !here.contains($0.id) }.prefix(max(0, Self.maxVisits - visits.count))
+        answered.formUnion(over)
+    }
+
     /// Adds a tag. One already there, in any case, is left as it is and false comes back.
     @discardableResult
     public mutating func addTag(_ text: String, to field: Visitor.Field, for id: Visitor.ID, source: LearningSource? = nil,

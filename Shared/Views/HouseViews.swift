@@ -47,6 +47,7 @@ struct HouseView: View {
             jobsSection
         }
         .pushedTitle("The house")
+        .saysWhatHappened()
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
@@ -227,8 +228,8 @@ struct RunningLowView: View {
                 .lookRows()
                 Section {
                     DangerButton("Delete \(item.name)") {
-                        model.changeHouse { $0.stopTelling(itemID) }
                         dismiss()
+                        model.deleteWithUndo(item.name, from: \.house) { model.changeHouse { $0.stopTelling(itemID) } }
                     }
                 }
                 .lookRows()
@@ -343,8 +344,8 @@ struct ReplaceForm: View {
                 if let item {
                     Section {
                         DangerButton("Delete") {
-                            model.changeHouse { $0.deleteReplacing(item.id) }
                             dismiss()
+                            model.deleteWithUndo(item.name, from: \.house) { model.changeHouse { $0.deleteReplacing(item.id) } }
                         }
                     }
                     .lookRows()
@@ -433,6 +434,7 @@ struct LaundryView: View {
             }
         }
         .pushedTitle("The washing")
+        .saysWhatHappened()
         .lookPage()
     }
 
@@ -464,8 +466,8 @@ struct DryingPlaceView: View {
                     DangerButton("Delete \(place.name)") {
                         var plan = model.vault.house.laundry
                         plan.places.removeAll { $0.id == placeID }
-                        model.changeHouse { $0.setLaundry(plan) }
                         dismiss()
+                        model.deleteWithUndo(place.name, from: \.house) { model.changeHouse { $0.setLaundry(plan) } }
                     }
                 }
                 .lookRows()

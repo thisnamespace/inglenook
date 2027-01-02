@@ -94,6 +94,13 @@ extension GroceryList {
         items.removeAll { $0.id == id }
     }
 
+    /// Undo after a delete: the same item, unless it is on the list again already.
+    public mutating func putBack(_ item: GroceryItem) {
+        let key = GroceryBuilder.key(for: item.name)
+        guard !items.contains(where: { $0.id == item.id || (!$0.ticked && GroceryBuilder.key(for: $0.name) == key) }) else { return }
+        items.append(item)
+    }
+
     /// "12 to buy", "1 to buy", or "Empty".
     public var summary: String {
         let open = items.filter { !$0.ticked }.count

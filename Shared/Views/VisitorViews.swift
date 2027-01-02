@@ -48,6 +48,7 @@ struct VisitorsView: View {
             .lookRows()
             SitterSheetLink()
         }
+        .saysWhatHappened()
         .pushedTitle("People who visit")
         .lookPage()
     }
@@ -123,7 +124,6 @@ struct VisitorView: View {
     @State private var newTags: [Visitor.Field: String] = [:]
     @State private var error: String?
     @State private var saying = false
-    @State private var confirmingDelete = false
     /// Read live as the page opens and gone with it: only the days are counted.
     @State private var pastEvents: [FamilyEvent] = []
 
@@ -168,20 +168,14 @@ struct VisitorView: View {
             pastSection(visitor)
 
             Section {
-                DangerButton("Delete \(visitor.name)") { confirmingDelete = true }
+                DeleteThingButton("Delete \(visitor.name)", .visitor(visitorID)) { dismiss() }
+            } footer: {
+                FooterText("Everything noted about them goes, with their visits. Your calendar and shopping list are not touched.")
             }
             .lookRows()
         }
         .pushedTitle(NameRow.pageTitle)
         .sheet(isPresented: $saying) { ComingSheet(visitor: visitor).talksInFront() }
-        .confirmationDialog("Delete \(visitor.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                model.update { $0.visitors.remove(visitorID) }
-                dismiss()
-            }
-        } message: {
-            Text("Everything noted about them goes, with their visits and what Inglenook learned. Your calendar and shopping list are not touched.")
-        }
         .onAppear {
             name = visitor.name
             room = visitor.room

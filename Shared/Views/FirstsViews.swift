@@ -63,6 +63,7 @@ struct FirstsView: View {
         }
         .sheet(item: $adding) { FirstForm(subject: $0).talksInFront() }
         .sheet(item: $asking) { QuestionForm(subject: $0).talksInFront() }
+        .saysWhatHappened()
         .pushedTitle("Firsts and questions")
         .lookPage()
     }
@@ -117,6 +118,7 @@ struct ChildFirstsView: View {
         }
         .searchable(text: $query, prompt: typeSize.isAccessibilitySize ? "Search" : "Search firsts")
         .sheet(item: $editing) { FirstForm(subject: $0).talksInFront() }
+        .saysWhatHappened()
         .pushedTitle(name.map { "\(Possessive.of($0)) firsts" } ?? "Firsts")
         .lookPage()
     }
@@ -204,7 +206,6 @@ struct FirstForm: View {
     @State private var childID: FamilyProfile.ID?
     @State private var justMe: Bool
     @State private var problem: String?
-    @State private var confirmingDelete = false
 
     init(subject: Subject, onSaved: (() -> Void)? = nil) {
         self.subject = subject
@@ -272,15 +273,7 @@ struct FirstForm: View {
                 JustMeSection(justMe: $justMe, fromOther: subject.first?.fromOther == true)
                 if let first = subject.first {
                     Section {
-                        DangerButton("Delete") { confirmingDelete = true }
-                            .confirmationDialog("Delete this first?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                                Button("Delete", role: .destructive) {
-                                    model.changeFirsts { $0.delete(first.id) }
-                                    dismiss()
-                                }
-                            } message: {
-                                Text(model.vault.family?.sharing.firsts == true ? "It goes from the other parent's phone too. It can't be put back." : "It can't be put back.")
-                            }
+                        DeleteThingButton("Delete", .first(first.id)) { dismiss() }
                     }
                     .lookRows()
                 }
@@ -385,6 +378,7 @@ struct QuestionsView: View {
             }
         }
         .sheet(item: $editing) { QuestionForm(subject: $0).talksInFront() }
+        .saysWhatHappened()
         .pushedTitle(who == nil || who == .anyone ? "Questions to ask" : "For \(who?.phrase ?? "")")
         .lookPage()
     }
@@ -509,10 +503,7 @@ struct QuestionForm: View {
                     .lookRows()
                     JustMeSection(justMe: $justMe, fromOther: question.fromOther)
                     Section {
-                        DangerButton("Delete") {
-                            model.changeFirsts { $0.delete(question: question.id) }
-                            dismiss()
-                        }
+                        DeleteThingButton("Delete", .question(question.id)) { dismiss() }
                     }
                     .lookRows()
                 } else {

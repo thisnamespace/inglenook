@@ -22,6 +22,7 @@ struct SkillsView: View {
             section("Paused", skills(.paused))
         }
         .pushedTitle("Skills")
+        .saysWhatHappened()
         .lookPage()
     }
 
@@ -32,10 +33,10 @@ struct SkillsView: View {
                 ForEach(list) { skill in
                     SkillRow(skill: skill)
                         .swipeActions {
-                            Button("Delete", role: .destructive) { model.deleteSkill(skill.id) }
+                            Button("Delete", role: .destructive) { model.deleteWithUndo(skill.name, from: \.skills) { model.deleteSkill(skill.id) } }
                         }
                         .contextMenu {
-                            Button("Delete", role: .destructive) { model.deleteSkill(skill.id) }
+                            Button("Delete", role: .destructive) { model.deleteWithUndo(skill.name, from: \.skills) { model.deleteSkill(skill.id) } }
                         }
                 }
             } header: {
@@ -94,7 +95,7 @@ struct SkillRow: View {
                     // Always there on a proposal, so one that can't be approved can still be sent away.
                     // A paused skill is deleted with a swipe or a long press, as before.
                     if skill.status == .proposed {
-                        Button("Don't add", role: .destructive) { model.deleteSkill(skill.id) }
+                        Button("Don't add", role: .destructive) { model.deleteWithUndo(skill.name, from: \.skills) { model.deleteSkill(skill.id) } }
                             .buttonStyle(.bordered)
                             .accessibilityLabel("Don't add \(skill.draft.name)")
                     }

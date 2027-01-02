@@ -70,6 +70,7 @@ struct StoriesView: View {
             }
         }
         .sheet(item: $starting) { StoryForm(subject: $0).talksInFront() }
+        .saysWhatHappened()
         .pushedTitle("Memories")
         .lookPage()
     }
@@ -151,6 +152,7 @@ struct StoryView: View {
         }
         .sheet(item: $editing) { StoryMomentForm(subject: $0).talksInFront() }
         .sheet(item: $changing) { StoryForm(subject: $0).talksInFront() }
+        .saysWhatHappened()
         .pushedTitle(story.title)
         .lookPage()
     }
@@ -298,7 +300,6 @@ struct StoryForm: View {
     @State private var isFamily = false
     @State private var people: Set<FamilyProfile.ID> = []
     @State private var problem: String?
-    @State private var confirmingDelete = false
 
     init(subject: Subject) {
         self.subject = subject
@@ -378,17 +379,9 @@ struct StoryForm: View {
         }
         .lookRows()
         Section {
-            DangerButton("Delete story") { confirmingDelete = true }
-                .confirmationDialog("Delete \(story.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                    Button("Delete", role: .destructive) {
-                        model.changeStories { $0.delete(story.id) }
-                        dismiss()
-                    }
-                } message: {
-                    Text(model.vault.family?.sharing.stories == true && !story.justMe
-                        ? "Every moment in it goes, from the other parent's phone too. Firsts, days out and photos stay where they are."
-                        : "Every moment in it goes. Firsts, days out and photos stay where they are.")
-                }
+            DeleteThingButton("Delete story", .story(story.id)) { dismiss() }
+        } footer: {
+            FooterText("Every moment in it goes. Firsts, days out and photos stay where they are.")
         }
         .lookRows()
     }
@@ -588,13 +581,10 @@ struct StoryMomentForm: View {
         Section {
             Button("Move it earlier", systemImage: "arrow.up") { model.changeStories { $0.move(moment.id, by: -1, now: Date()) } }
             Button("Move it later", systemImage: "arrow.down") { model.changeStories { $0.move(moment.id, by: 1, now: Date()) } }
-            DangerButton("Take it out") {
-                model.changeStories { $0.takeOut(moment.id) }
-                dismiss()
-            }
+            DeleteThingButton("Take it out", .moment(moment.id)) { dismiss() }
             .accessibilityIdentifier("moment-take-out")
         } footer: {
-            FooterText(moment.source == nil ? "Taken out, it's gone." : "Taken out of the story, it stays where it came from.")
+            FooterText(moment.source == nil ? DeletedThings.beside : "Taken out of the story, it stays where it came from.")
         }
         .lookRows()
     }
@@ -646,6 +636,7 @@ struct StoryChaptersView: View {
             }
             .lookRows()
         }
+        .saysWhatHappened()
         .pushedTitle("Chapters")
         .lookPage()
     }
@@ -707,6 +698,7 @@ struct StoryChapterView: View {
             }
         }
         .onAppear { if let index, name.isEmpty { name = chapters[index].name } }
+        .saysWhatHappened()
         .pushedTitle("Chapter")
         .lookPage()
     }
@@ -802,7 +794,6 @@ struct RememberedView: View {
 /// A story of someone deleted from People: kept, made the family's, or deleted, and never lost without a word.
 struct StoriesLeftBehindSection: View {
     @Environment(AppModel.self) private var model
-    @State private var deleting: FamilyStory?
 
     var body: some View {
         let left = model.mayKeepStories ? model.vault.stories.leftBehind(profiles: model.vault.profiles) : []
@@ -811,15 +802,7 @@ struct StoriesLeftBehindSection: View {
                 Text("\(story.title) is still here, and someone in it isn't in People now. What would you like to do with it?")
                 Button("Keep it as it is") { model.changeStories { $0.keep(story.id, now: Date()) } }
                 Button("Make it the whole family's") { model.changeStories { $0.keep(story.id, asTheFamilys: true, now: Date()) } }
-                DangerButton("Delete it") { deleting = story }
-                    .confirmationDialog("Delete \(story.title)?", isPresented: Binding(get: { deleting?.id == story.id }, set: { if !$0 { deleting = nil } }),
-                                        titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { model.changeStories { $0.delete(story.id) } }
-                    } message: {
-                        Text(model.vault.family?.sharing.stories == true && !story.justMe
-                            ? "Every moment in it goes, from the other parent's phone too. It can't be put back, except from an encrypted copy you saved."
-                            : "Every moment in it goes. It can't be put back, except from an encrypted copy you saved.")
-                    }
+                DeleteThingButton("Delete it", .story(story.id))
             }
             .lookRows()
         }
@@ -876,7 +859,7 @@ struct StoryTurnRows: View {
             if model.vault.stories.moment(id) == nil {
                 Text("Taken out").foregroundStyle(Brand.inkMuted)
             } else {
-                Button("Take it out", role: .destructive) { model.changeStories { $0.takeOut(id) } }
+                Button("Take it out", role: .destructive) { model.delete(.moment(id)) }
             }
         case .reworded(let id, let before):
             if isSettled {

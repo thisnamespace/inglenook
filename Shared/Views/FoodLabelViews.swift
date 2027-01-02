@@ -100,6 +100,7 @@ struct FoodLabelsView: View {
         }
         .lookPage()
         .navigationTitle("Food labels")
+        .saysWhatHappened()
         .onAppear { if barcode.isEmpty { barcode = digits } }
         #if os(iOS)
         .sheet(isPresented: $scanning) {
@@ -192,8 +193,8 @@ struct FoodLabelView: View {
                 Section {
                     DangerButton("Delete this label") {
                         loaded = false
-                        model.setMeals { $0.forgetLabel(barcode) }
                         dismiss()
+                        model.deleteWithUndo("the label", from: \.meals.labels) { model.setMeals { $0.forgetLabel(barcode) } }
                     }
                 }
                 .lookRows()

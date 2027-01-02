@@ -74,6 +74,7 @@ struct GiftsView: View {
                 .lookRows()
             }
         }
+        .saysWhatHappened()
         .pushedTitle("Gift ideas")
         .sheet(item: $draft) { GiftDraftView(draft: $0.draft).talksInFront() }
         .alert("Add someone", isPresented: $addingPerson) {
@@ -210,7 +211,6 @@ struct GiftPersonView: View {
     let personID: GiftPerson.ID
     @State private var adding: GiftsView.DraftSheet?
     @State private var buying: Buying?
-    @State private var confirmingDelete = false
     @State private var budget = ""
 
     /// An idea about to be marked Bought that they may have already.
@@ -280,23 +280,18 @@ struct GiftPersonView: View {
             }
             birthday(person)
             Section {
-                DangerButton("Delete \(Possessive.of(person.name)) gift ideas") { confirmingDelete = true }
+                DeleteThingButton("Delete \(Possessive.of(person.name)) gift ideas", .giftPerson(person.id)) { dismiss() }
+            } footer: {
+                FooterText("What you've bought and given goes too. Their profile in People isn't touched.")
             }
             .lookRows()
         }
+        .saysWhatHappened()
         .pushedTitle("Ideas for \(person.name)")
         .sheet(item: $adding) { GiftDraftView(draft: $0.draft).talksInFront() }
         .confirmationDialog(buying?.warning ?? "", isPresented: Binding(get: { buying != nil }, set: { if !$0 { buying = nil } }),
                             titleVisibility: .visible, presenting: buying) { buying in
             Button("Mark it bought anyway") { mark(buying.idea) }
-        }
-        .confirmationDialog("Delete \(person.name) and every idea for them?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                model.update { $0.gifts.deletePerson(person.id) }
-                dismiss()
-            }
-        } message: {
-            Text("What you've bought and given goes too. Their profile in People isn't touched.")
         }
         .lookPage()
     }
@@ -404,8 +399,7 @@ struct GiftPersonView: View {
     }
 
     private func delete(_ offsets: IndexSet, from ideas: [GiftIdea]) {
-        let ids = offsets.map { ideas[$0].id }
-        model.update { vault in ids.forEach { vault.gifts.deleteIdea($0) } }
+        model.delete(offsets.map { .giftIdea(ideas[$0].id) })
     }
 }
 
