@@ -183,7 +183,7 @@ struct MailNotReadySections: View {
                 EmptyState(title: "Not set up in this build", systemImage: "envelope",
                            message: "Gmail needs a sign-in client from Google, and this build of Inglenook has none.")
             case .off:
-                EmptyState(title: "Gmail is off", systemImage: "envelope", message: "Turn it on in Settings, Connections, Gmail. Google asks you to sign in.")
+                EmptyState(title: "Gmail is off", systemImage: "envelope", message: "Turn it on in Settings, Connections, Gmail. Google asks you to sign in.", showsWay: false)
                 SourceSettingsLink(id: .gmail) { Text("Open Gmail in Settings") }
             case .signInAgain:
                 EmptyState(title: "Signed out of Google", systemImage: "envelope.badge", message: "Google's sign-in is over, so Inglenook can't see your email.")

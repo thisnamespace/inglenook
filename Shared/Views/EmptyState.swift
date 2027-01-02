@@ -10,15 +10,29 @@ struct EmptyState: View {
     /// True when the message only says how the screen works. It then shows while Show tips is on
     /// in Settings, like a `TipText`.
     var tip = false
+    /// False where the way there is a row of its own beside it.
+    var showsWay = true
     @Environment(AppModel.self) private var model: AppModel?
     @ScaledMetric(relativeTo: .largeTitle) private var archWidth: CGFloat = 72
 
     private var showsMessage: Bool { !tip || (model?.vault.app.showTips ?? true) }
 
     var body: some View {
+        if showsWay, showsMessage, WayThere.named(in: message) != nil {
+            VStack(spacing: 0) {
+                words
+                WayThereButton(message).padding(.bottom, 16)
+            }
+            .listRowSeparator(.hidden)
+        } else {
+            words
+        }
+    }
+
+    private var words: some View {
         // Grows with the text, up to a point, so the words keep the room at the largest sizes.
         let width = min(archWidth, 120)
-        VStack(spacing: 8) {
+        return VStack(spacing: 8) {
             // The symbol stands in the arch: one of the few places the brand's shape appears
             // (docs/design/components/EmptyState.md). The arch and its symbol take the tint; the
             // screen behind them does not.
@@ -277,13 +291,27 @@ struct NoticeRow: View {
 
     let text: String
     let kind: Kind
+    /// False where the way there is a row of its own beside it.
+    let showsWay: Bool
 
-    init(_ text: String, kind: Kind = .note) {
+    init(_ text: String, kind: Kind = .note, showsWay: Bool = true) {
         self.text = text
         self.kind = kind
+        self.showsWay = showsWay
     }
 
     var body: some View {
+        if showsWay, WayThere.named(in: text) != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                line
+                WayThereButton(text)
+            }
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
         Label {
             Text(text).fixedSize(horizontal: false, vertical: true)
         } icon: {

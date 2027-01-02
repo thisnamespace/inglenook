@@ -578,8 +578,11 @@ struct ConversationThread: View {
         } else if let error = exchange.error {
             Bubble(side: .inglenook) {
                 // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
-                Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
+                        .fixedSize(horizontal: false, vertical: true)
+                    WayThereButton(error)
+                }
             }
         } else if let partial = exchange.partial {
             // The answer so far, as it is written. VoiceOver hears the whole of it once it is here.
