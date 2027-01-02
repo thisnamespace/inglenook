@@ -49,6 +49,7 @@ private struct PlacesFrontView: View {
             if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if tab == .family {
                     FamilyFaces { opened = $0 }
+                    SamePersonSection(most: 1)
                     if model.familyChatOn { FamilyChatRow() }
                 }
                 ForEach(PlaceGroup.on(tab)) { group in PlaceGroupSection(group: group) { opened = .place($0) } }
@@ -67,6 +68,7 @@ private struct PlacesFrontView: View {
         // The faces went up behind the search and showed through it.
         .solidHeader()
         .settingsWithinReach()
+        .saysWhatHappened()
         .yourFaceInBar()
         .navigationDestination(item: $opened) { stop in
             switch stop {
@@ -115,8 +117,8 @@ private struct FamilyFaces: View {
     let open: (PlaceStop) -> Void
 
     private var people: [FamilyProfile] {
-        let book = model.vault.profiles
-        return book.people.filter { $0.id != book.owner } + book.people.filter { $0.id == book.owner }
+        let people = model.vault.peopleToList, owner = model.vault.profiles.owner
+        return people.filter { $0.id != owner } + people.filter { $0.id == owner }
     }
 
     var body: some View {

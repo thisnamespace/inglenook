@@ -511,6 +511,7 @@ final class AppModel {
                 connecting = ConnectingSeed.desk
                 vault = ConnectingSeed.vault(vault)
             }
+            if SamePersonSeed.isOn { vault = SamePersonSeed.vault(vault) }
             // "-InglenookSeedSetUp" is the set-up gone through: three invented people, calendars and
             // reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }

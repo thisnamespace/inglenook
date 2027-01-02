@@ -13,9 +13,11 @@ struct PeopleView: View {
     var body: some View {
         Form {
             // First, but only while there is something to say, and once.
+            SamePersonSection()
             ToCheckSection()
             ProfilesSection()
-            FoundPeopleSection()
+            // Calendars that could be someone's already are beside that person, above.
+            FoundPeopleSection(newOnly: true)
             OwnerSection()
             Section {
                 NavigationLink { CalendarsAndListsView() } label: {
@@ -120,12 +122,16 @@ private struct ToCheckSection: View {
 /// called Ella may be anything. Shown at the end of set-up, after switching several on, and in People.
 struct FoundPeopleSection: View {
     @Environment(AppModel.self) private var model
+    /// Leaves out calendars that could be someone's who is here already.
+    var newOnly = false
+    /// The one who is you, so "Me" takes their name and there is no second page.
+    @State private var you: String?
     @State private var ticks: Set<String> = []
     @State private var children: Set<String> = []
     @State private var problem: String?
 
     var body: some View {
-        let found = model.vault.peopleFound(in: model.calendarTitles)
+        let found = model.vault.peopleFound(in: model.calendarTitles).filter { !newOnly || $0.person == nil }
         let chosen = found.filter { ticks.contains($0.name) }
         if !found.isEmpty {
             Section {
@@ -137,9 +143,13 @@ struct FoundPeopleSection: View {
                     .accessibilityIdentifier("found-\(person.name)")
                     if isOn, person.person == nil {
                         Picker("\(person.name) is", selection: Binding(
-                            get: { children.contains(person.name) ? FamilyProfile.Stage.child : .adult },
-                            set: { stage in if stage == .child { children.insert(person.name) } else { children.remove(person.name) } })) {
-                            ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag($0) }
+                            get: { you == person.name ? nil : children.contains(person.name) ? FamilyProfile.Stage.child : .adult },
+                            set: { stage in
+                                if stage == nil { you = person.name } else if you == person.name { you = nil }
+                                if stage == .child { children.insert(person.name) } else { children.remove(person.name) }
+                            })) {
+                            if model.vault.mayFindYou { Text("You").tag(FamilyProfile.Stage?.none) }
+                            ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag(FamilyProfile.Stage?.some($0)) }
                         }
                         .tint(Brand.inkMuted)
                     }
@@ -166,18 +176,27 @@ struct FoundPeopleSection: View {
     private func add(_ people: [FoundPerson]) {
         var next = model.vault
         do {
-            for person in people { try next.add(person, stage: children.contains(person.name) ? .child : .adult) }
+            try Self.add(people, you: you, children: children, to: &next)
         } catch {
             problem = error.localizedDescription
             return
         }
         problem = nil
-        let ticked = children
-        model.update { vault in
-            for person in people { try? vault.add(person, stage: ticked.contains(person.name) ? .child : .adult) }
-        }
+        let ticked = children, me = you
+        model.update { try? Self.add(people, you: me, children: ticked, to: &$0) }
         ticks = []
+        you = nil
         Task { await model.refresh() }
+    }
+
+    private static func add(_ people: [FoundPerson], you: String?, children: Set<String>, to vault: inout Vault) throws {
+        for person in people {
+            if person.name == you, person.person == nil {
+                try vault.addAsYou(person)
+            } else {
+                try vault.add(person, stage: children.contains(person.name) ? .child : .adult)
+            }
+        }
     }
 }
 
