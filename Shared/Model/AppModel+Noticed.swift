@@ -18,7 +18,7 @@ extension AppModel {
         if case .failure(let refusal) = learnedHistory() { throw refusal }
         let settings = noticingBrain
         try checkReady(settings)
-        try await requireConsent(from: nil, settings: settings)
+        try await requireConsent(from: .ask, settings: settings)
         try await agreeCost(settings, CostEstimate.question(characters: shown.text.count))
         // The switch or the level may have changed while that was asked.
         if case .failure(let refusal) = learnedHistory() { throw refusal }
