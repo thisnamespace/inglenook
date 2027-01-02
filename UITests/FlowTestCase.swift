@@ -122,6 +122,8 @@ class FlowTestCase: XCTestCase {
             // Text whose colour was measured by hand, which the audit misjudges when it runs to
             // several lines.
             if issue.auditType == .contrast, measured.contains(where: { element.label.hasPrefix($0) }) { return true }
+            // The audit steps the text through every size and can read it before it has grown, so its words are measured.
+            if issue.auditType == .textClipped, element.elementType == .staticText, Self.holdsItsWords(element) { return true }
             if words.contains(where: { element.label.contains($0) }) {
                 findings.append("\(issue.compactDescription) on \(element.label) at \(element.frame)")
             }
@@ -133,6 +135,15 @@ class FlowTestCase: XCTestCase {
         try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting([.contrast, .dynamicType]), judge)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on \(screen):\n" + findings.joined(separator: "\n"),
                       file: file, line: line)
+    }
+
+    /// Whether a text's frame is tall enough for all its words in body text, at the usual size, wrapped to its width.
+    @MainActor
+    private static func holdsItsWords(_ element: XCUIElement) -> Bool {
+        let frame = element.frame
+        let needs = (element.label as NSString).boundingRect(with: CGSize(width: frame.width, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin,
+                                                             attributes: [.font: UIFont.systemFont(ofSize: 17)], context: nil)
+        return frame.height + 2 >= needs.height
     }
 
     // MARK: Finding and tapping

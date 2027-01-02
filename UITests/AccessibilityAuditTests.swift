@@ -1759,6 +1759,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         open("Settings", in: app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons["connections-days"].firstMatch, in: app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
         app.buttons["Read only"].firstMatch.tap()
@@ -1791,6 +1792,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         open("Settings", in: app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons["connections-days"].firstMatch, in: app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
         app.buttons["Read only"].firstMatch.tap()
@@ -3418,6 +3420,8 @@ final class AccessibilityAuditTests: XCTestCase {
         ("A look through the calendar", "You asked: Can you fix my calendar?", 50), ("A look through the calendar, large text", "You asked: Can you fix my calendar?", 70),
         ("A tidy calendar", "You asked: Any clashes?", 50), ("A tidy calendar, large text", "You asked: Any clashes?", 70),
         ("Shall I keep it?", "You asked: We've run out of glue", 50), ("Shall I keep it?", "Apple's on-device AI answers", 60),
+        // Muted ink on the page, one short line of a footer with its margins, and black on the page under a picture. Each on an iPad.
+        ("Making a story", "Up to 4.", 30), ("Playing a story, large text", "The sea was much colder", 100),
         // Muted ink on a card, over the moment's picture: 201 points for the two.
         ("A story", lastYearsMonth, 190),
         // The letter or code drawn where there is no picture, in tile ink on its wash, 7.7 to 1, in a square of 40 points.
@@ -3436,11 +3440,17 @@ final class AccessibilityAuditTests: XCTestCase {
     /// was 123 points and needs 123. One cut short is narrower than its words.
     @MainActor
     private static func hasRoomForItsWords(_ element: XCUIElement, isLarge: Bool) -> Bool {
+        // One word or two in iOS's own search field, as wide as the screen, with its symbol and margins taken off.
+        if element.elementType == .searchField {
+            let words = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: isLarge ? 40 : 17)]).width
+            return element.frame.height >= (isLarge ? 90 : 42) && element.frame.width - 90 >= words
+        }
         guard element.elementType == .staticText else { return false }
         // Body text and its line, as iOS draws them at the two sizes the audit runs at.
         let size: CGFloat = isLarge ? 40 : 17, line: CGFloat = isLarge ? 48 : 22
         let frame = element.frame, lines = (frame.height / line).rounded()
-        guard lines >= 1, abs(frame.height - lines * line) <= 2 else { return false }
+        // One line beside a symbol that is taller than it is as tall as the symbol.
+        guard lines >= 1, abs(frame.height - lines * line) <= 2 || (lines == 1 && !isLarge && (22...28).contains(frame.height)) else { return false }
         let words = (element.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width
         return lines * frame.width - 32 >= words || (lines == 1 && (-1...3).contains(frame.width - words))
     }
@@ -4153,7 +4163,9 @@ final class AccessibilityAuditTests: XCTestCase {
             try auditAtLargeText(app, "What matters most, on a first run" + suffix, into: &findings)
             tapWhenVisible(on, in: app, reach: 20)
             let notNow = app.buttons["use-not-now"].firstMatch
-            XCTAssertTrue(notNow.waitForExistence(timeout: 5), "It doesn't ask for calendars.")
+            settle(app)
+            // Under everything that may be ticked, which is more than a screen of it.
+            XCTAssertTrue(reveal(notNow, in: app, below: true, reach: 10), "It doesn't ask for calendars.")
             settle(app)
             try auditAtLargeText(app, "One thing to read" + suffix, into: &findings)
             tapWhenVisible(notNow, in: app, reach: 20)
